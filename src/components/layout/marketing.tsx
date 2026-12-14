@@ -1,0 +1,78 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Menu, Moon, Sun, X } from "lucide-react";
+import { Logo } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
+import { useUI } from "@/stores/ui";
+import { useData } from "@/stores/data";
+import { cn } from "@/lib/utils";
+
+export function useGuestStart() {
+  const router = useRouter();
+  const login = useData((s) => s.login);
+  return (to = "/dashboard") => { login("dara", true); router.push(to); };
+}
+
+export function MarketingNav() {
+  const { theme, setTheme } = useUI();
+  const [open, setOpen] = React.useState(false);
+  const [scrolled, setScrolled] = React.useState(false);
+  React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
+  const links = [["서비스 소개", "/#features"], ["직무 분석", "/#preview"], ["기업 분석", "/#company"], ["이용 방법", "/#how"], ["요금제", "/pricing"]];
+  return (
+    <header className={cn("sticky top-0 z-50 transition", scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5">
+        <Link href="/" aria-label="Stable Signal"><Logo /></Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          {links.map(([l, h]) => <Link key={h} href={h} className="rounded-[8px] px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
+        </nav>
+        <div className="ml-auto flex items-center gap-2">
+          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2" aria-label="테마 전환">{theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}</button>
+          <Link href="/login" className="hidden sm:block"><Button variant="ghost" size="sm">로그인</Button></Link>
+          <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm">무료로 시작하기</Button></Link>
+          <button onClick={() => setOpen(!open)} className="rounded-[8px] p-2 md:hidden" aria-label="메뉴">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+        </div>
+      </div>
+      {open && (
+        <div className="border-t border-border bg-surface px-5 py-3 md:hidden">
+          {links.map(([l, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="block py-2.5 text-[15px]">{l}</Link>)}
+          <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full">무료로 시작하기</Button></Link></div>
+        </div>
+      )}
+    </header>
+  );
+}
+
+export function MarketingFooter() {
+  const start = useGuestStart();
+  return (
+    <footer className="border-t border-border bg-surface">
+      <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div>
+          <Logo />
+          <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">당신의 경험을, 기업이 원하는 언어로. 지원하기 전에 먼저 일해보세요.</p>
+        </div>
+        <div>
+          <div className="mb-3 text-[13px] font-semibold">서비스</div>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#features" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li><button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button></li></ul>
+        </div>
+        <div>
+          <div className="mb-3 text-[13px] font-semibold">정책</div>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/terms" className="hover:text-fg">이용약관</Link></li><li><Link href="/legal/privacy" className="hover:text-fg">개인정보 처리방침</Link></li></ul>
+        </div>
+        <div>
+          <div className="mb-3 text-[13px] font-semibold">문의</div>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/contact" className="hover:text-fg">문의하기</Link></li></ul>
+        </div>
+      </div>
+      <div className="border-t border-border">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-5 py-5 text-[12px] text-muted">
+          <span>© 2026 Stable Signal. 고도화 프로토타입 — 모든 기업·채용·재무 정보는 데모용 가상 데이터입니다.</span>
+          <span>실제 지원·이메일 발송·결제는 일어나지 않습니다.</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

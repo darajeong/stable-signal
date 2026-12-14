@@ -1,0 +1,60 @@
+import type { JobEvent } from "@/types";
+import { APPLICATIONS, PROFILES, PROJECTS } from "@/mocks/users";
+import { JOBS } from "@/mocks/jobs";
+import { type EngineState, initialJobState, makeEvent, processEvent } from "./engine";
+
+export function emptyEngineState(userId: string): EngineState {
+  const { knownVersions, jobVersions } = initialJobState();
+  return {
+    userId,
+    profile: structuredClone(PROFILES[userId]),
+    projects: structuredClone(PROJECTS.filter((p) => p.userId === userId)),
+    applications: structuredClone(APPLICATIONS.filter((a) => a.userId === userId)),
+    approvals: [], outbox: [], runs: [], activities: [], notifications: [], processedKeys: [],
+    knownVersions, jobVersions,
+  };
+}
+
+/** 과거 이벤트 처리 이력을 엔진으로 실제 재생해 시드를 만든다 (하드코딩된 결과 없음) */
+export function buildSeedState(userId: string): EngineState {
+  let s = emptyEngineState(userId);
+  const evs: { e: JobEvent; at: string }[] = [];
+  const base = new Date("2026-12-14T08:00:00+09:00").getTime();
+  const push = (type: JobEvent["type"], jobId: string, hoursAgo: number, payload?: JobEvent["payload"]) => {
+    const j = JOBS.find((x) => x.id === jobId)!;
+    evs.push({ e: makeEvent(userId, type, jobId, j.currentVersion, payload, "사람인·잡코리아 Mock Adapter"), at: new Date(base - hoursAgo * 3600_000).toISOString() });
+  };
+  if (userId === "dara") {
+    // 오래된 이벤트부터 (비관련·중복 포함)
+    const silentJobs = ["hyundai-ax-consulting", "skhynix-data-analyst", "coupang-customer-insight", "baemin-ax-consulting", "musinsa-crm-mkt", "cjenm-digital-mkt", "hyundai-data-analyst", "skhynix-ai-strategy", "daangn-customer-insight", "cjenm-global-mkt", "coupang-pm", "musinsa-global-mkt", "baemin-customer-insight", "toss-digital-mkt", "kakao-ai-strategy"];
+    silentJobs.forEach((id, i) => push("JOB_CREATED", id, 200 - i * 9));
+    push("JOB_CREATED", "naver-pm", 96);
+    push("JOB_CREATED", "naver-pm", 95); // 재전송 → 중복
+    push("JOB_CREATED", "toss-pm", 90);
+    push("JOB_CREATED", "toss-pm", 89.5); // 중복
+    push("JOB_CREATED", "kakao-crm-mkt", 60);
+    push("JOB_CREATED", "kakao-ai-strategy", 58);
+    push("JOB_CREATED", "samsung-ai-strategy", 52);
+    push("JOB_CREATED", "samsung-global-mkt", 50);
+    push("JOB_UPDATED", "naver-ai-svc", 30);
+    push("JOB_UPDATED", "naver-ai-svc", 29); // 중복
+    push("JOB_CREATED", "samsung-gbs", 20);
+    push("APPLICATION_STATUS_CHANGED", "kakao-dmkt", 12, { toStage: "서류 합격" });
+    push("JOB_UPDATED", "lg-tvod", 3);
+    push("JOB_UPDATED", "lg-tvod", 2.5); // 중복
+    push("JOB_CREATED", "lg-data-analyst", 2);
+    push("JOB_CREATED", "naver-customer-insight", 1.5);
+    push("JOB_CREATED", "toss-data-analyst", 1);
+  } else if (userId === "hyungjun") {
+    push("JOB_UPDATED", "lg-tvod", 3);
+    push("JOB_CREATED", "cjenm-partner-mkt", 40);
+  } else {
+    push("JOB_UPDATED", "lg-tvod", 3);
+  }
+  for (const { e, at } of evs.sort((a, b) => a.at.localeCompare(b.at))) {
+    s = processEvent(s, { ...e, receivedAt: at }, at).state;
+  }
+  // 일부 결과물은 이미 처리된 상태로 (실제 사용 흐름 재현)
+  s = { ...s, notifications: s.notifications.map((n, i) => (i > 3 ? { ...n, read: true } : n)) };
+  return s;
+}

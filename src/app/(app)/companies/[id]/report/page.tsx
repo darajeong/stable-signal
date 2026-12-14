@@ -1,0 +1,146 @@
+"use client";
+import * as React from "react";
+import { useParams } from "next/navigation";
+import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Download, NotebookPen, Search } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
+import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
+import { useUserData } from "@/stores/data";
+import { buildReport, reportToText, type RBlock, type RPage } from "@/features/report";
+import { CompanyHeader } from "@/components/companies/company-header";
+import { Badge, Card, Empty, Input, MockBadge, Segmented, InferBadge } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { NotionExport } from "@/components/editor/notion-export";
+import { Sig } from "@/components/brand/sig";
+import { SERIES, axisProps, gridProps } from "@/components/charts/chart-kit";
+import { exportPdf } from "@/lib/export";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+type Mode = "3min" | "brief" | "detail" | "deep";
+
+function Block({ b, companyId, highlight }: { b: RBlock; companyId: string; highlight?: string }) {
+  const hl = (s: string) => {
+    if (!highlight) return s;
+    const i = s.toLowerCase().indexOf(highlight.toLowerCase());
+    if (i < 0) return s;
+    return <>{s.slice(0, i)}<mark className="rounded bg-warning-surface px-0.5 text-fg">{s.slice(i, i + highlight.length)}</mark>{s.slice(i + highlight.length)}</>;
+  };
+  const fs = FINANCIALS[companyId];
+  if (b.t === "p") return <p className="text-[14px] leading-relaxed text-fg-2">{hl(b.v)}</p>;
+  if (b.t === "ul") return <ul className="space-y-1.5 text-[14px]">{b.v.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-fg-2" /><span>{hl(x)}</span></li>)}</ul>;
+  if (b.t === "kpi") return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{b.v.map(([k, v]) => <div key={k} className="rounded-[10px] border border-border p-3"><div className="text-[11px] text-muted">{k}</div><div className="num mt-1 text-[18px] font-bold">{v}</div></div>)}</div>;
+  if (b.t === "table") return <div className="overflow-x-auto"><table className="w-full text-[13px]"><thead><tr>{b.head.map((h) => <th key={h} className="border-b border-border py-2 pr-3 text-left font-medium text-muted">{h}</th>)}</tr></thead><tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={cn("border-b border-border py-2 pr-3", typeof c === "number" && "num")}>{typeof c === "number" ? c.toLocaleString() : hl(String(c))}</td>)}</tr>)}</tbody></table></div>;
+  const data = fs.years.map((y) => ({ label: String(y.year), 매출액: y.revenue, 영업이익률: Number(ratios(y).opMargin.toFixed(1)), ...Object.fromEntries(y.segments.map((s) => [s.name, s.revenue])) }));
+  return (
+    <div className="h-[200px]">
+      <ResponsiveContainer>
+        {b.kind === "margin" ? (
+          <LineChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} unit="%" width={40} /><Line dataKey="영업이익률" stroke={SERIES[0]} strokeWidth={2} dot={{ r: 4 }} isAnimationActive={false} /></LineChart>
+        ) : b.kind === "segments" ? (
+          <BarChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={64} />{fs.years[0].segments.map((s, i) => <Bar key={s.name} dataKey={s.name} stackId="a" fill={SERIES[i] ?? "var(--chart-5)"} stroke="var(--surface)" strokeWidth={2} isAnimationActive={false} />)}</BarChart>
+        ) : (
+          <BarChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={64} /><Bar dataKey="매출액" fill={SERIES[0]} radius={[4, 4, 0, 0]} isAnimationActive={false} /></BarChart>
+        )}
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function PageView({ pg, companyId, highlight }: { pg: RPage; companyId: string; highlight?: string }) {
+  return (
+    <article className="space-y-4">
+      <div className="flex items-center justify-between text-[12px] text-muted"><span>{pg.section}</span><span className="num">p.{pg.no}</span></div>
+      <h2 className="text-[22px] font-bold tracking-tight">{pg.title}</h2>
+      {pg.blocks.map((b, i) => <Block key={i} b={b} companyId={companyId} highlight={highlight} />)}
+    </article>
+  );
+}
+
+export default function ReportPage() {
+  const { id } = useParams<{ id: string }>();
+  const { d } = useUserData();
+  const c = COMPANIES.find((x) => x.id === id);
+  const [mode, setMode] = React.useState<Mode>("deep");
+  const [page, setPage] = React.useState(0);
+  const [q, setQ] = React.useState("");
+  const [marks, setMarks] = React.useState<string[]>([]);
+  const [notion, setNotion] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const printRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(`ss-bm-${id}`) ?? "[]")); } catch { /* ignore */ } }, [id]);
+  if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
+  const pages = buildReport(c, d.projects);
+  const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
+  const hits = q ? pages.filter((pg) => JSON.stringify(pg).toLowerCase().includes(q.toLowerCase())) : [];
+  const toggleMark = (pid: string) => { const n = marks.includes(pid) ? marks.filter((x) => x !== pid) : [...marks, pid]; setMarks(n); try { localStorage.setItem(`ss-bm-${id}`, JSON.stringify(n)); } catch { /* ignore */ } };
+  const pdf = async () => { if (!printRef.current) return; setBusy(true); try { await exportPdf(printRef.current, `${c.name}_${mode}_리포트`); toast.success("PDF를 다운로드했어요."); } finally { setBusy(false); } };
+  const cur = pages[page];
+
+  return (
+    <div>
+      <CompanyHeader c={c} />
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <Segmented value={mode} onChange={setMode} options={[{ value: "3min", label: "3분 핵심 요약" }, { value: "brief", label: "면접 전날 1페이지" }, { value: "detail", label: "상세 기업 분석" }, { value: "deep", label: `심층 리포트 (${pages.length}p)` }]} />
+        <div className="ml-auto flex gap-2"><Button variant="secondary" size="sm" onClick={() => setNotion(true)}><NotebookPen />Notion 내보내기</Button><Button size="sm" onClick={pdf} loading={busy}><Download />PDF 다운로드</Button></div>
+      </div>
+
+      {mode === "deep" ? (
+        <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:h-fit">
+            <div className="relative"><Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="리포트 내 검색" className="h-9 pl-9 text-[13px]" aria-label="리포트 검색" /></div>
+            {q && <div className="text-[12px] text-muted">{hits.length}개 페이지에서 발견</div>}
+            <nav className="max-h-[56vh] overflow-y-auto rounded-[12px] border border-border bg-surface p-1.5 scroll-thin" aria-label="목차">
+              {pages.map((pg, i) => (
+                <button key={pg.id} onClick={() => setPage(i)} className={cn("flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[13px]", page === i ? "bg-surface-2 font-medium" : "text-fg-2 hover:bg-surface-2", q && !hits.includes(pg) && "opacity-40")}>
+                  <span className="num w-5 text-[11px] text-muted">{pg.no}</span><span className="flex-1 truncate">{pg.title}</span>{marks.includes(pg.id) && <BookmarkCheck className="size-3.5 text-primary" />}
+                </button>
+              ))}
+            </nav>
+            {marks.length > 0 && <div><div className="mb-1 text-[12px] font-medium text-muted">북마크</div><div className="flex flex-wrap gap-1">{marks.map((m) => { const pg = pages.find((x) => x.id === m); return pg ? <button key={m} onClick={() => setPage(pg.no - 1)}><Badge tone="primary" size="sm">p.{pg.no} {pg.title.slice(0, 8)}</Badge></button> : null; })}</div></div>}
+          </aside>
+          <div>
+            <Card className="min-h-[640px] p-8 md:p-10">
+              <div className="mb-6 flex items-center justify-between"><MockBadge label="가상 데이터 리포트" /><button onClick={() => toggleMark(cur.id)} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg">{marks.includes(cur.id) ? <><BookmarkCheck className="size-4 text-primary" />북마크됨</> : <><Bookmark className="size-4" />북마크</>}</button></div>
+              <PageView pg={cur} companyId={c.id} highlight={q} />
+            </Card>
+            <div className="mt-3 flex items-center justify-between">
+              <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft />이전</Button>
+              <span className="num text-[13px] text-muted">{page + 1} / {pages.length}</span>
+              <Button variant="secondary" size="sm" disabled={page === pages.length - 1} onClick={() => setPage(page + 1)}>다음<ChevronRight /></Button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <Card className="mx-auto max-w-[860px] p-8 md:p-10">
+          {mode === "3min" && (
+            <div className="space-y-6">
+              <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold">{c.name} 3분 핵심 요약</h2><InferBadge /></div>
+              {[["무엇으로 돈을 버나", c.businessModel], ["지금 숫자는", `매출 ${y.revenue.toLocaleString()}억원(${r.growth.toFixed(1)}%), 영업이익률 ${r.opMargin.toFixed(1)}% (가상)`], ["어디로 가나", c.strategy.join(" · ")], ["왜 지금 뽑나", c.hiringThemes.map((h) => `${h.change} → ${h.need}`).join(" / ")], ["조심할 것", c.risks.join(" · ")]].map(([k, v]) => <div key={k} className="grid gap-1 border-b border-border pb-4 md:grid-cols-[160px_1fr]"><div className="text-[13px] font-semibold text-muted">{k}</div><div className="text-[15px] leading-relaxed">{v}</div></div>)}
+            </div>
+          )}
+          {mode === "brief" && (
+            <div className="space-y-5">
+              <div><div className="text-[12px] text-muted">면접 전날 1페이지 브리핑</div><h2 className="text-[22px] font-bold">{c.name} · 내일 꼭 기억할 것</h2></div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div className="rounded-[12px] bg-surface-2 p-4"><div className="text-[12px] font-semibold text-muted">숫자 3개</div><ul className="mt-2 space-y-1 text-[14px]"><li>매출 {(y.revenue / 10000).toFixed(1)}조원</li><li>영업이익률 {r.opMargin.toFixed(1)}%</li><li>성장률 {r.growth.toFixed(1)}%</li></ul></div>
+                <div className="rounded-[12px] bg-surface-2 p-4"><div className="text-[12px] font-semibold text-muted">전략 키워드</div><div className="mt-2 flex flex-wrap gap-1">{c.strategy.map((s) => <Badge key={s} tone="primary">{s}</Badge>)}</div></div>
+                <div className="rounded-[12px] bg-surface-2 p-4 md:col-span-2"><div className="text-[12px] font-semibold text-muted">나를 연결하는 한 문장</div><p className="mt-2 text-[15px]">&ldquo;{c.hiringThemes[0].change}에 필요한 {c.hiringThemes[0].need} 역량을, {d.projects[0]?.name ?? "대표 프로젝트"} 경험({d.projects[0]?.quantitative[0] ?? "성과"})으로 증명하겠습니다.&rdquo;</p></div>
+                <div className="rounded-[12px] border border-border p-4 md:col-span-2"><div className="text-[12px] font-semibold text-muted">역질문</div><ul className="mt-2 space-y-1 text-[14px]"><li>• {c.strategy[0]}에서 이 팀이 맡는 KPI는 무엇인가요?</li><li>• 입사 후 3개월 안에 기대하는 성과가 있다면요?</li></ul></div>
+              </div>
+            </div>
+          )}
+          {mode === "detail" && <div className="space-y-10">{pages.filter((pg) => /^s/.test(pg.id)).map((pg) => <PageView key={pg.id} pg={pg} companyId={c.id} />)}</div>}
+        </Card>
+      )}
+
+      {/* PDF 출력용 (화면 밖) */}
+      <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden>
+        <div ref={printRef} className="force-light w-[794px] bg-white p-10 text-[#111113]">
+          <div className="mb-6 text-[11px] text-[#71717a]">Stable Signal · {c.name} · 가상 데이터 리포트 · 실제 실적 아님</div>
+          {(mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} companyId={c.id} /></div>)}
+        </div>
+      </div>
+      <NotionExport open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} preview={reportToText(c, pages)} />
+    </div>
+  );
+}
