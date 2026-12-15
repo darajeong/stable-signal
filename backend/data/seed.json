@@ -1,0 +1,89 @@
+{
+  "_note": "교육·공모전 데모용 합성 데이터. 회사·인물·공고 모두 가상이며 실제 기업과 무관하다.",
+  "jobs": [
+    {
+      "job_id": "JOB-NOVA-PM",
+      "versions": [
+        {
+          "job_id": "JOB-NOVA-PM", "version": 1, "title": "플랫폼 제휴마케팅 매니저", "company": "노바스크린(가상)",
+          "role": "제휴마케팅", "published_at": "2026-12-01", "deadline": "2026-12-31",
+          "responsibilities": ["콘텐츠 파트너사 제휴 프로모션 기획과 운영", "캠페인 성과 보고"],
+          "required": [
+            {"id": "req-1", "text": "제휴 마케팅 또는 파트너십 운영 경력 3년 이상"},
+            {"id": "req-2", "text": "캠페인 기획과 성과 보고 경험"}
+          ],
+          "preferred": [{"id": "pref-1", "text": "OTT 또는 콘텐츠 업계 경험"}],
+          "documents": ["이력서", "경력기술서"]
+        },
+        {
+          "job_id": "JOB-NOVA-PM", "version": 2, "title": "플랫폼 제휴마케팅 매니저", "company": "노바스크린(가상)",
+          "role": "제휴마케팅", "published_at": "2026-12-10", "deadline": "2026-12-31",
+          "responsibilities": ["콘텐츠 파트너사 제휴 프로모션 기획과 운영", "캠페인 성과 보고", "국가별 매출 데이터 분석과 KPI 관리"],
+          "required": [
+            {"id": "req-1", "text": "제휴 마케팅 또는 파트너십 운영 경력 3년 이상"},
+            {"id": "req-2", "text": "캠페인 기획과 성과 보고 경험"},
+            {"id": "req-3", "text": "SQL 등을 활용한 데이터 분석으로 KPI를 개선한 경험"}
+          ],
+          "preferred": [{"id": "pref-1", "text": "OTT 또는 콘텐츠 업계 경험"}],
+          "documents": ["이력서", "경력기술서", "데이터 분석 포트폴리오"],
+          "change_note": "필수요건에 데이터 분석 기반 KPI 개선 경험 추가, 제출 서류에 데이터 분석 포트폴리오 추가"
+        },
+        {
+          "job_id": "JOB-NOVA-PM", "version": 3, "title": "플랫폼 제휴마케팅 매니저", "company": "노바스크린(가상)",
+          "role": "제휴마케팅", "published_at": "2026-12-12", "deadline": "2026-12-31",
+          "responsibilities": ["콘텐츠 파트너사 제휴 프로모션 기획과 운영", "캠페인 성과 보고", "국가별 매출 데이터 분석과 KPI 관리"],
+          "required": [
+            {"id": "req-1", "text": "제휴 마케팅 또는 파트너십 운영 경력 3년 이상"},
+            {"id": "req-2", "text": "캠페인 기획과 성과 보고 경험"},
+            {"id": "req-3", "text": "SQL 등을 활용한 데이터 분석으로 KPI를 개선한 경험"}
+          ],
+          "preferred": [{"id": "pref-1", "text": "OTT 또는 콘텐츠 업계 경험"}],
+          "documents": null,
+          "change_note": "제출 서류 항목이 공고에서 빠짐(원문 확인 필요)"
+        }
+      ]
+    },
+    {
+      "job_id": "JOB-ORBIT-DS",
+      "versions": [
+        {
+          "job_id": "JOB-ORBIT-DS", "version": 1, "title": "물류 데이터 사이언티스트", "company": "오르빗로지스(가상)",
+          "role": "데이터 사이언스", "published_at": "2026-12-05", "deadline": "2026-12-28",
+          "responsibilities": ["수요 예측 모델 개발"],
+          "required": [{"id": "req-1", "text": "머신러닝 모델 개발 경력 2년 이상"}],
+          "preferred": [], "documents": ["이력서"]
+        }
+      ]
+    }
+  ],
+  "personas": [
+    {
+      "persona_id": "dara", "name": "정다라(가상)", "desired_roles": ["제휴마케팅"], "applied": {},
+      "resume": [
+        {"id": "R-p1-s1", "project": "OTT 콘텐츠 제휴 프로모션", "text": "OTT 3개사와 공동 프로모션을 기획해 신규 가입 전환율을 18% 높였다."},
+        {"id": "R-p1-s2", "project": "OTT 콘텐츠 제휴 프로모션", "text": "주간 캠페인 성과 보고서를 작성해 파트너사와 공유했다."},
+        {"id": "R-p2-s1", "project": "고객 데이터 분석", "text": "SQL로 국가별 매출 데이터를 분석해 이탈 구간을 찾고 KPI 대시보드를 만들었다."},
+        {"id": "R-p2-s2", "project": "고객 데이터 분석", "text": "분석 결과로 프로모션 대상을 바꿔 재구매율을 9% 개선했다."}
+      ]
+    },
+    {
+      "persona_id": "minho", "name": "박민호(가상)", "desired_roles": ["제휴마케팅"], "applied": {"JOB-NOVA-PM": 2},
+      "resume": [
+        {"id": "R-p1-s1", "project": "브랜드 제휴 캠페인", "text": "가전 브랜드와 제휴 캠페인을 4년간 운영했다."},
+        {"id": "R-p1-s2", "project": "브랜드 제휴 캠페인", "text": "분기별 캠페인 성과를 경영진에게 보고했다."}
+      ]
+    },
+    {
+      "persona_id": "sora", "name": "이소라(가상)", "desired_roles": ["데이터 사이언스"], "applied": {},
+      "resume": [
+        {"id": "R-p1-s1", "project": "수요 예측", "text": "XGBoost 수요 예측 모델로 재고 비용을 12% 줄였다."}
+      ]
+    },
+    {
+      "persona_id": "jun", "name": "최준(가상)", "desired_roles": ["제휴마케팅"], "applied": {},
+      "resume": [
+        {"id": "R-p1-s1", "project": "동아리 운영", "text": "대학 동아리 회장으로 행사를 운영했다."}
+      ]
+    }
+  ]
+}

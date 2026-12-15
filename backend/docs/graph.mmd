@@ -1,0 +1,34 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	gate(gate)
+	check_job(check_job)
+	check_evidence(check_evidence)
+	draft(draft)
+	rules(rules)
+	await_approval(await_approval)
+	deliver(deliver)
+	finalize(finalize)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> gate;
+	await_approval --> deliver;
+	check_evidence -.-> draft;
+	check_evidence -.-> finalize;
+	check_job -.-> check_evidence;
+	check_job -.-> finalize;
+	deliver --> finalize;
+	draft --> rules;
+	gate -.-> __end__;
+	gate -.-> check_job;
+	gate -.-> finalize;
+	rules -.-> await_approval;
+	rules -.-> finalize;
+	finalize --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+
