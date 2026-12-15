@@ -44,7 +44,7 @@ export interface ServerApproval {
   draft: ServerDraft;
 }
 
-export interface DecideResult { ok: boolean; code: string; status: string; outbox_created: boolean }
+export interface DecideResult { ok: boolean; code: string; status: string; outbox_created: boolean; slack_sent?: boolean }
 
 export interface ServerEvent { event_id: string; type: "JOB_CREATED" | "JOB_UPDATED"; job_id: string; version: number; persona_id: string; source?: string }
 
@@ -54,10 +54,18 @@ export class AgentServerError extends Error {
 
 const GUEST_KEY = "ss-agent-guest-id";
 
-async function call<T>(path: string, init: RequestInit & { guestId?: string } = {}): Promise<T> {
+/** 발표자용 시연 키. 화면 코드·환경변수에 넣지 않고, 발표자가 입력하면 이 탭(sessionStorage)에만 둔다. */
+const DEMO_KEY = "ss-agent-demo-key";
+export const demoKey = {
+  get: () => (typeof window !== "undefined" ? window.sessionStorage.getItem(DEMO_KEY) ?? "" : ""),
+  set: (v: string) => { if (v) window.sessionStorage.setItem(DEMO_KEY, v); else window.sessionStorage.removeItem(DEMO_KEY); },
+};
+
+async function call<T>(path: string, init: RequestInit & { guestId?: string; withDemoKey?: boolean } = {}): Promise<T> {
   if (!agentServerEnabled()) throw new AgentServerError(0, "AGENT_API_URL_NOT_SET");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (init.guestId) headers["X-Guest-Id"] = init.guestId;
+  if (init.withDemoKey && demoKey.get()) headers["X-Demo-Key"] = demoKey.get();
   const res = await fetch(`${AGENT_API_URL}${path}`, { ...init, headers });
   if (!res.ok) {
     let code = res.statusText;
@@ -89,7 +97,7 @@ export const agentServer = {
   approvals: (guestId: string, persona: string) => call<ServerApproval[]>(`/api/personas/${persona}/approvals`, { guestId }),
   outbox: (guestId: string, persona: string) => call<{ outbox_id: string; approval_id: string; subject: string }[]>(`/api/personas/${persona}/outbox`, { guestId }),
   approve: (guestId: string, persona: string, approvalId: string) =>
-    call<DecideResult>(`/api/personas/${persona}/approvals/${approvalId}/approve`, { method: "POST", guestId }),
+    call<DecideResult>(`/api/personas/${persona}/approvals/${approvalId}/approve`, { method: "POST", guestId, withDemoKey: true }),
   reject: (guestId: string, persona: string, approvalId: string) =>
     call<DecideResult>(`/api/personas/${persona}/approvals/${approvalId}/reject`, { method: "POST", guestId }),
   reset: (guestId: string) => call<{ ok: boolean }>("/api/demo/reset", { method: "POST", guestId }),

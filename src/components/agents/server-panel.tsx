@@ -4,7 +4,7 @@ import { CheckCircle2, CircleDashed, PlayCircle, Server, ThumbsDown, ThumbsUp, X
 import { toast } from "sonner";
 import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { agentServer, agentServerEnabled, serverEvent, type ServerApproval, type ServerRun } from "@/services/agent-server/client";
+import { agentServer, agentServerEnabled, demoKey, serverEvent, type ServerApproval, type ServerRun } from "@/services/agent-server/client";
 import { SERVER_SCENARIOS, runServerScenario, type ServerScenarioResult } from "@/services/agent-server/scenarios";
 
 /** 경력 청크 ID 앞의 게스트 ID는 화면에 보여 줄 필요가 없어 '내 경력:'으로 바꾼다. */
@@ -28,12 +28,13 @@ export function AgentServerPanel() {
   const [version, setVersion] = React.useState(1);
   const [lastRun, setLastRun] = React.useState<ServerRun | null>(null);
   const [approvals, setApprovals] = React.useState<ServerApproval[]>([]);
+  const [hasDemoKey, setHasDemoKey] = React.useState(false);
 
   const enabled = agentServerEnabled();
 
   React.useEffect(() => {
     if (!enabled) return;
-    agentServer.health().then(setHealth).catch((e) => setHealthErr(e instanceof Error ? e.message : String(e)));
+    agentServer.health().then((h) => { setHealth(h); setHasDemoKey(!!demoKey.get()); }).catch((e) => setHealthErr(e instanceof Error ? e.message : String(e)));
   }, [enabled]);
 
   const refreshApprovals = React.useCallback(async (p = persona) => {
@@ -79,7 +80,7 @@ export function AgentServerPanel() {
   const decide = async (a: ServerApproval, approve: boolean) => {
     const g = await agentServer.persistentGuest();
     const r = approve ? await agentServer.approve(g, persona, a.approval_id) : await agentServer.reject(g, persona, a.approval_id);
-    (r.ok ? toast.success : toast.warning)(`${r.code}${r.outbox_created ? " · 모의 발송함에 1건 기록" : ""}`);
+    (r.ok ? toast.success : toast.warning)(`${r.code}${r.outbox_created ? " · 모의 발송함에 1건 기록" : ""}${r.slack_sent ? " · 슬랙 시연 채널에 1건" : ""}`);
     await refreshApprovals();
   };
 
@@ -123,6 +124,15 @@ export function AgentServerPanel() {
           </NativeSelect></div>
           <div className="flex gap-2"><Button className="flex-1" onClick={send} loading={busy === "event"} disabled={!health}>이벤트 보내기</Button><Button variant="ghost" onClick={resetMine} disabled={!health}>초기화</Button></div>
           <p className="text-[12px] text-muted">같은 버전을 두 번 보내면 중복, 높은 버전을 먼저 보내고 낮은 버전을 보내면 옛 버전으로 처리돼요.</p>
+          <details className="rounded-[10px] border border-border p-3 text-[12px]">
+            <summary className="cursor-pointer text-muted">발표자용 · 슬랙 시연 알림 {hasDemoKey ? "(켜짐)" : "(꺼짐)"}</summary>
+            <p className="mt-2 text-muted">시연 키를 넣으면 이 탭에서 승인할 때만 슬랙 시연 채널에 1건이 가요. 키는 이 탭에만 저장되고 탭을 닫으면 사라져요.</p>
+            <div className="mt-2 flex gap-2">
+              <input type="password" autoComplete="off" placeholder="시연 키" className="h-8 flex-1 rounded-[8px] border border-border bg-surface px-2"
+                onKeyDown={(e) => { if (e.key === "Enter") { demoKey.set((e.target as HTMLInputElement).value.trim()); (e.target as HTMLInputElement).value = ""; setHasDemoKey(!!demoKey.get()); } }} />
+              <Button size="xs" variant="ghost" onClick={() => { demoKey.set(""); setHasDemoKey(false); }}>지우기</Button>
+            </div>
+          </details>
         </div>
 
         <div className="space-y-4">
