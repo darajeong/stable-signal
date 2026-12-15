@@ -1,0 +1,153 @@
+"""API와 그래프 사이. 실행을 기록하고, 승인과 거절을 그래프에 전달한다."""
+import logging
+import sqlite3
+from contextlib import contextmanager
+
+from langchain.chat_models import init_chat_model
+from langchain_core.language_models import BaseChatModel
+from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.types import Command
+from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
+
+from . import data, store as st
+from .config import Settings
+from .contracts import Deps
+from .graph import build_graph
+from .steps.search import search_career
+
+log = logging.getLogger(__name__)
+
+
+class LimitReached(Exception):
+    """게스트 세션의 실행 횟수를 모두 썼다."""
+
+
+class NewerVersionRunning(Exception):
+    """더 새로운 공고 버전을 처리하는 중이라 아직 승인할 수 없다."""
+
+
+@contextmanager
+def open_checkpointer(url: str):
+    if url.startswith("sqlite:///"):
+        db = sqlite3.connect(url.removeprefix("sqlite:///"), check_same_thread=False)
+        try:
+            yield SqliteSaver(db)
+        finally:
+            db.close()
+    else:
+        options = {"autocommit": True, "prepare_threshold": None, "row_factory": dict_row}
+        with ConnectionPool(url, kwargs=options, min_size=1, max_size=5) as pool:
+            saver = PostgresSaver(pool)
+            saver.setup()
+            yield saver
+
+
+class Service:
+    def __init__(self, settings: Settings, model: BaseChatModel | None = None):
+        self.settings = settings
+        self.store = st.Store(settings.database_url, settings.approval_ttl_hours)
+        self.store.recover()
+        self._context = open_checkpointer(settings.database_url)
+        self.checkpointer = self._context.__enter__()
+        self.graph = build_graph(self.checkpointer)
+        self.model = model or (init_chat_model(settings.model) if settings.model else None)
+        self.deps = Deps(
+            search=search_career, invalid_reason=self.store.invalid_reason, send=self.store.send, model=self.model,
+        )
+
+    def close(self) -> None:
+        self._context.__exit__(None, None, None)
+        self.store.engine.dispose()
+
+    def start(self, session_id: str, user_id: str, event_id: str) -> dict:
+        """실행을 만든다. 실제 처리는 execute가 한다."""
+        event = data.events()[event_id]
+        status = self.store.application_status(session_id, user_id, event["job_id"])
+        if status is None:
+            raise KeyError(f"{user_id}은 {event['job_id']}에 관심 공고로 등록하지 않았습니다.")
+        if not self.store.use_run(session_id, self.settings.run_limit):
+            raise LimitReached
+        return self.store.create_run(
+            session_id=session_id, user_id=user_id, job_id=event["job_id"], version=event["version"],
+            event_id=event_id, application_status=status,
+        )
+
+    def execute(self, run_id: str) -> dict:
+        run = self.store.run(run_id)
+        event = data.events()[run["event_id"]]
+        claimed = self.store.claim_seen(run, event["content_hash"])
+        if claimed:
+            self.store.finish(run_id, st.RUNNING, {"claimed": True})
+        history = [
+            row for row in self.store.history(run["session_id"], run["user_id"], run["job_id"])
+            if not (claimed and row["version"] == run["version"]
+                    and row["application_status"] == run["application_status"])
+        ]
+        try:
+            state = self.graph.invoke(
+                {
+                    "run_id": run_id, "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
+                    "content_hash": event["content_hash"], "application_status": run["application_status"],
+                    "posting": data.posting(run["job_id"], run["version"]), "history": history,
+                },
+                self._config(run), context=self.deps,
+            )
+        except Exception as error:
+            log.exception("실행 실패: %s", run_id)
+            if claimed:
+                self.store.release_seen(run)  # 같은 사건을 다시 실행할 수 있게 한다
+            self.store.finish(run_id, st.FAILED, {"error": f"처리하지 못했습니다({type(error).__name__}). 다시 실행해 주세요."})
+            return self.store.run(run_id)
+
+        decision = state["decision"]
+        result = {key: state.get(key) for key in ("decision", "facts", "evidence", "searches", "missing", "gaps", "draft")}
+        if claimed:
+            material = decision["action"] != "SILENT"
+            self.store.save_seen(run, state.get("facts"), material)
+            if material:
+                self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
+        self.store.finish(run_id, st.PENDING if decision["action"] == "ACTION" else st.DONE, result)
+        return self.store.run(run_id)
+
+    def decide(self, session_id: str, run_id: str, approved: bool) -> dict:
+        run = self.store.run(run_id)
+        if run is None or run["session_id"] != session_id:
+            raise KeyError(run_id)
+        if approved and run["status"] == st.PENDING and self.store.checking_newer(run):
+            raise NewerVersionRunning
+        if not self.store.transition(run_id, st.PENDING, st.DECIDING):
+            return self.store.run(run_id)  # 이미 처리됐거나 무효가 된 요청
+        try:
+            state = self.graph.invoke(Command(resume=approved), self._config(run), context=self.deps)
+        except Exception:
+            self.store.transition(run_id, st.DECIDING, st.PENDING)
+            raise
+        status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID}[state["outcome"]]
+        self.store.finish(run_id, status, {**run["result"], "outcome_reason": state["outcome_reason"]})
+        return self.store.run(run_id)
+
+    def set_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
+        before = self.store.application_status(session_id, user_id, job_id)
+        if before is None:
+            raise KeyError(job_id)
+        if before != status:
+            self.store.set_application_status(session_id, user_id, job_id, status)
+            self.store.invalidate_pending(
+                {"session_id": session_id, "user_id": user_id, "job_id": job_id}, "지원 상태가 바뀌었습니다."
+            )
+
+    def reset(self, session_id: str) -> None:
+        for run_id in self.store.reset(session_id):
+            self.checkpointer.delete_thread(run_id)
+
+    @staticmethod
+    def _config(run: dict) -> dict:
+        """LangSmith에서 실행 ID와 사건으로 찾을 수 있게 이름과 값을 붙인다."""
+        return {
+            "configurable": {"thread_id": run["id"]},
+            "run_name": f"{run['event_id']} {run['user_id']}",
+            "tags": [run["event_id"], run["user_id"]],
+            "metadata": {"run_id": run["id"], "application_status": run["application_status"]},
+        }

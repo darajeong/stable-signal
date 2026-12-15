@@ -1,0 +1,20 @@
+{"question_id": "Q01", "user_id": "U1", "query": "SQL 실무 경험", "gold": [{"ref": "U1/P-03#2", "quote": "주문 테이블에서 최근 6개월 데이터를 SQL로 추출"}]}
+{"question_id": "Q02", "user_id": "U1", "query": "대시보드 구축 경험", "gold": [{"ref": "U1/P-05#2", "quote": "한 화면에 모았다"}]}
+{"question_id": "Q03", "user_id": "U1", "query": "A/B 테스트를 직접 설계하고 결과를 해석한 경험", "gold": [{"ref": "U1/P-04#2", "quote": "무작위로 두 그룹으로 나눠"}, {"ref": "U1/P-04#3", "quote": "결제 비율이"}]}
+{"question_id": "Q04", "user_id": "U1", "query": "웹 또는 앱 로그 분석 경험", "gold": [{"ref": "U1/P-06#2", "quote": "GA4 이벤트"}, {"ref": "U1/P-06#3", "quote": "나가는 방문자가 가장 많았고"}]}
+{"question_id": "Q05", "user_id": "U1", "query": "Python 활용 경험", "gold": [{"ref": "U1/P-01#2", "quote": "Python으로"}, {"ref": "U1/P-02#2", "quote": "Python으로"}]}
+{"question_id": "Q06", "user_id": "U1", "query": "고객 세분화 분석 경험", "gold": [{"ref": "U1/P-03#4", "quote": "네 그룹으로 나눠"}]}
+{"question_id": "Q07", "user_id": "U1", "query": "반복 업무를 자동화한 경험", "gold": [{"ref": "U1/P-01#2", "quote": "프로그램을 만들었다"}, {"ref": "U1/P-07#2", "quote": "매일 아침 실행되게"}]}
+{"question_id": "Q08", "user_id": "U1", "query": "데이터 품질을 관리한 경험", "gold": [{"ref": "U1/P-07#2", "quote": "중복 주문, 빈 금액"}, {"ref": "U1/P-07#3", "quote": "오류 주문 230건"}]}
+{"question_id": "Q09", "user_id": "U1", "query": "비정형 텍스트 데이터를 분류한 경험", "gold": [{"ref": "U1/P-02#2", "quote": "네 주제로 기준을 정했다"}]}
+{"question_id": "Q10", "user_id": "U1", "query": "구성원에게 데이터 활용을 교육한 경험", "gold": [{"ref": "U1/P-08#2", "quote": "네 번의 교육을 진행"}]}
+{"question_id": "Q11", "user_id": "U2", "query": "SQL 실무 경험", "gold": [{"ref": "U2/P-01#2", "quote": "배차 기록을 SQL로 조회"}]}
+{"question_id": "Q12", "user_id": "U2", "query": "코호트별 잔존율 분석 경험", "gold": [{"ref": "U2/P-02#2", "quote": "가입한 주별 재방문 비율"}]}
+{"question_id": "Q13", "user_id": "U2", "query": "대시보드 구축 경험", "gold": [{"ref": "U2/P-05#2", "quote": "Tableau 대시보드"}]}
+{"question_id": "Q14", "user_id": "U2", "query": "여러 부서와 지표 기준을 합의한 경험", "gold": [{"ref": "U2/P-04#2", "quote": "세 부서를 차례로 만나"}]}
+{"question_id": "Q15", "user_id": "U2", "query": "GA4 로그 활용 경험", "gold": [{"ref": "U2/P-02#2", "quote": "GA4 이벤트 로그"}]}
+{"question_id": "Q16", "user_id": "U2", "query": "클라우드 데이터 웨어하우스 사용 경험", "gold": [{"ref": "U2/P-01#2", "quote": "BigQuery에 쌓인"}]}
+{"question_id": "Q17", "user_id": "U4", "query": "캠페인 성과 보고 경험", "gold": [{"ref": "U4/P-01#2", "quote": "캠페인 여덟 건"}, {"ref": "U4/P-01#3", "quote": "보고서로 만들어"}]}
+{"question_id": "Q18", "user_id": "U4", "query": "통계 도구로 설문 결과를 분석한 경험", "gold": [{"ref": "U4/P-02#2", "quote": "SPSS로 분석"}]}
+{"question_id": "Q19", "user_id": "U4", "query": "시장과 경쟁사 동향을 조사한 경험", "gold": [{"ref": "U4/P-05#2", "quote": "경쟁 상품 40개"}]}
+{"question_id": "Q20", "user_id": "U4", "query": "CRM 메시지 성과를 분석해 개선한 경험", "gold": [{"ref": "U4/P-04#2", "quote": "발송 결과를"}, {"ref": "U4/P-04#3", "quote": "오후 5시"}]}

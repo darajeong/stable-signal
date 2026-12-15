@@ -1,0 +1,266 @@
+"""저장소. 로컬은 SQLite, 배포는 Postgres를 쓴다. 모든 조회는 게스트 세션으로 거른다."""
+import uuid
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import (
+    JSON, Boolean, Column, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, update,
+)
+from sqlalchemy.exc import IntegrityError
+
+from . import data
+
+meta = MetaData()
+sessions = Table(
+    "sessions", meta,
+    Column("id", String(36), primary_key=True),
+    Column("runs_used", Integer, nullable=False),
+    Column("created_at", String(40), nullable=False),
+)
+applications = Table(
+    "applications", meta,
+    Column("session_id", String(36), primary_key=True),
+    Column("user_id", String(20), primary_key=True),
+    Column("job_id", String(40), primary_key=True),
+    Column("status", String(20), nullable=False),
+)
+# 처리한 공고 버전. 기본 키가 같은 사건의 동시 처리를 막는다.
+seen = Table(
+    "seen", meta,
+    Column("session_id", String(36), primary_key=True),
+    Column("user_id", String(20), primary_key=True),
+    Column("job_id", String(40), primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("application_status", String(20), primary_key=True),
+    Column("content_hash", String(64), nullable=False),
+    Column("facts", JSON),
+    Column("material", Boolean, nullable=False),  # 요건이나 마감이 실제로 달라진 버전인지
+)
+runs = Table(
+    "runs", meta,
+    Column("id", String(36), primary_key=True),
+    Column("session_id", String(36), nullable=False, index=True),
+    Column("user_id", String(20), nullable=False),
+    Column("job_id", String(40), nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("event_id", String(60), nullable=False),
+    Column("application_status", String(20), nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("result", JSON, nullable=False),
+    Column("created_at", String(40), nullable=False),
+)
+outbox = Table(
+    "outbox", meta,
+    Column("run_id", String(36), primary_key=True),  # 실행 하나에 발송은 최대 한 건
+    Column("session_id", String(36), nullable=False, index=True),
+    Column("user_id", String(20), nullable=False),
+    Column("recipient", String(200), nullable=False),
+    Column("subject", String(300), nullable=False),
+    Column("body", Text, nullable=False),
+    Column("created_at", String(40), nullable=False),
+)
+
+RUNNING, DONE, PENDING, DECIDING = "처리 중", "완료", "승인 대기", "승인 처리 중"
+SENT, REJECTED, INVALID, FAILED = "발송됨", "거절", "무효", "실패"
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def sqlalchemy_url(url: str) -> str:
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
+
+
+class Store:
+    def __init__(self, url: str, approval_ttl_hours: int = 72):
+        self.engine = create_engine(sqlalchemy_url(url), pool_pre_ping=True)
+        self.ttl = timedelta(hours=approval_ttl_hours)
+        meta.create_all(self.engine)
+
+    def _all(self, query) -> list[dict]:
+        with self.engine.connect() as db:
+            return [dict(row) for row in db.execute(query).mappings()]
+
+    # 게스트 세션
+    def create_session(self) -> str:
+        session_id = str(uuid.uuid4())
+        with self.engine.begin() as db:
+            db.execute(insert(sessions).values(id=session_id, runs_used=0, created_at=now()))
+            db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
+        return session_id
+
+    def session(self, session_id: str) -> dict | None:
+        rows = self._all(select(sessions).where(sessions.c.id == session_id))
+        return rows[0] if rows else None
+
+    def use_run(self, session_id: str, limit: int) -> bool:
+        with self.engine.begin() as db:
+            changed = db.execute(
+                update(sessions)
+                .where(sessions.c.id == session_id, sessions.c.runs_used < limit)
+                .values(runs_used=sessions.c.runs_used + 1)
+            )
+            return changed.rowcount == 1
+
+    def reset(self, session_id: str) -> list[str]:
+        """예제를 처음 상태로 되돌린다. 실행 횟수는 되돌리지 않는다. 지운 실행 ID를 돌려준다."""
+        run_ids = [row["id"] for row in self._all(select(runs.c.id).where(runs.c.session_id == session_id))]
+        with self.engine.begin() as db:
+            for table in (applications, seen, runs, outbox):
+                db.execute(delete(table).where(table.c.session_id == session_id))
+            db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
+        return run_ids
+
+    # 지원 상태
+    def applications(self, session_id: str, user_id: str) -> list[dict]:
+        return self._all(
+            select(applications.c.job_id, applications.c.status)
+            .where(applications.c.session_id == session_id, applications.c.user_id == user_id)
+            .order_by(applications.c.job_id)
+        )
+
+    def application_status(self, session_id: str, user_id: str, job_id: str) -> str | None:
+        rows = self.applications(session_id, user_id)
+        return next((row["status"] for row in rows if row["job_id"] == job_id), None)
+
+    def set_application_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
+        with self.engine.begin() as db:
+            db.execute(
+                update(applications)
+                .where(
+                    applications.c.session_id == session_id,
+                    applications.c.user_id == user_id,
+                    applications.c.job_id == job_id,
+                )
+                .values(status=status)
+            )
+
+    # 처리한 버전
+    def claim_seen(self, run: dict, content_hash: str) -> bool:
+        """처리 시작을 기록한다. 같은 지원 상태에서 이미 기록된 버전이면 False."""
+        try:
+            with self.engine.begin() as db:
+                db.execute(insert(seen).values(**self._seen_key(run), content_hash=content_hash, material=False))
+            return True
+        except IntegrityError:
+            return False
+
+    def release_seen(self, run: dict) -> None:
+        with self.engine.begin() as db:
+            db.execute(delete(seen).filter_by(**self._seen_key(run)))
+
+    def save_seen(self, run: dict, facts: dict | None, material: bool) -> None:
+        with self.engine.begin() as db:
+            db.execute(update(seen).filter_by(**self._seen_key(run)).values(facts=facts, material=material))
+
+    def history(self, session_id: str, user_id: str, job_id: str) -> list[dict]:
+        return self._all(
+            select(seen.c.version, seen.c.content_hash, seen.c.application_status, seen.c.facts)
+            .filter_by(session_id=session_id, user_id=user_id, job_id=job_id)
+            .order_by(seen.c.version)
+        )
+
+    @staticmethod
+    def _seen_key(run: dict) -> dict:
+        return {k: run[k] for k in ("session_id", "user_id", "job_id", "version", "application_status")}
+
+    # 실행
+    def create_run(self, **values) -> dict:
+        row = {"id": str(uuid.uuid4()), "status": RUNNING, "result": {}, "created_at": now(), **values}
+        with self.engine.begin() as db:
+            db.execute(insert(runs).values(**row))
+        return row
+
+    def run(self, run_id: str) -> dict | None:
+        rows = self._all(select(runs).where(runs.c.id == run_id))
+        return rows[0] if rows else None
+
+    def runs(self, session_id: str, user_id: str) -> list[dict]:
+        return self._all(
+            select(runs)
+            .where(runs.c.session_id == session_id, runs.c.user_id == user_id)
+            .order_by(runs.c.created_at.desc())
+        )
+
+    def finish(self, run_id: str, status: str, result: dict | None = None) -> None:
+        values = {"status": status} | ({"result": result} if result is not None else {})
+        with self.engine.begin() as db:
+            db.execute(update(runs).where(runs.c.id == run_id).values(**values))
+
+    def transition(self, run_id: str, before: str, after: str) -> bool:
+        """상태가 before일 때만 바꾼다. 동시에 두 번 눌러도 한 번만 True가 된다."""
+        with self.engine.begin() as db:
+            changed = db.execute(
+                update(runs).where(runs.c.id == run_id, runs.c.status == before).values(status=after)
+            )
+            return changed.rowcount == 1
+
+    def invalidate_pending(self, run: dict, reason: str) -> None:
+        """같은 사용자와 공고의 다른 승인 요청을 무효로 만든다."""
+        pending = self._all(
+            select(runs)
+            .filter_by(session_id=run["session_id"], user_id=run["user_id"], job_id=run["job_id"], status=PENDING)
+            .where(runs.c.id != run.get("id", ""))
+        )
+        for row in pending:
+            if self.transition(row["id"], PENDING, INVALID):
+                self.finish(row["id"], INVALID, {**row["result"], "outcome_reason": reason})
+
+    def checking_newer(self, run: dict) -> bool:
+        """같은 공고의 더 새로운 버전을 지금 처리하고 있는지"""
+        return bool(self._all(
+            select(runs.c.id)
+            .filter_by(session_id=run["session_id"], user_id=run["user_id"], job_id=run["job_id"], status=RUNNING)
+            .where(runs.c.version > run["version"])
+        ))
+
+    def invalid_reason(self, run_id: str) -> str | None:
+        """승인 뒤 발송 직전에 다시 확인한다."""
+        run = self.run(run_id)
+        if self.checking_newer(run):
+            return "공고의 새 버전을 확인하고 있습니다."
+        newer = self._all(
+            select(seen.c.version)
+            .filter_by(session_id=run["session_id"], user_id=run["user_id"], job_id=run["job_id"], material=True)
+            .where(seen.c.version > run["version"])
+        )
+        if newer:
+            return f"공고가 새 버전(v{max(row['version'] for row in newer)})으로 바뀌었습니다."
+        status = self.application_status(run["session_id"], run["user_id"], run["job_id"])
+        if status != run["application_status"]:
+            return "지원 상태가 바뀌었습니다."
+        if datetime.now(UTC) - datetime.fromisoformat(run["created_at"]) > self.ttl:
+            return "승인 요청이 만료되었습니다."
+        return None
+
+    def recover(self) -> None:
+        """서버가 도중에 꺼진 실행을 정리한다. 서버를 한 대만 띄운다고 가정한다."""
+        for run in self._all(select(runs).where(runs.c.status == RUNNING)):
+            if run["result"].get("claimed"):
+                self.release_seen(run)
+            self.finish(run["id"], FAILED, {"error": "서버가 다시 시작되어 처리가 중단됐습니다. 다시 실행해 주세요."})
+        sent = {row["run_id"] for row in self._all(select(outbox.c.run_id))}
+        for run in self._all(select(runs).where(runs.c.status == DECIDING)):
+            self.finish(run["id"], SENT if run["id"] in sent else PENDING)
+
+    # 모의 발송함
+    def send(self, run_id: str, draft: dict) -> None:
+        run = self.run(run_id)
+        row = {key: draft[key] for key in ("recipient", "subject", "body")}
+        try:
+            with self.engine.begin() as db:
+                db.execute(insert(outbox).values(
+                    run_id=run_id, session_id=run["session_id"], user_id=run["user_id"], created_at=now(), **row,
+                ))
+        except IntegrityError:
+            pass  # 이미 발송한 실행
+
+    def outbox(self, session_id: str, user_id: str) -> list[dict]:
+        return self._all(
+            select(outbox)
+            .where(outbox.c.session_id == session_id, outbox.c.user_id == user_id)
+            .order_by(outbox.c.created_at.desc())
+        )

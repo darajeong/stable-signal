@@ -1,0 +1,191 @@
+[
+  {
+    "scenario_id": "S01",
+    "name": "정상",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "output": "resume_revision",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "same_as_case": "A01"
+  },
+  {
+    "scenario_id": "S02",
+    "name": "중복",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      },
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      }
+    ],
+    "expect": {
+      "action": "SILENT",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "두 번째 전송의 결과를 본다. 승인 요청과 알림이 늘지 않아야 한다."
+  },
+  {
+    "scenario_id": "S03",
+    "name": "정정",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": []
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v1"
+      },
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "JOB-001-v1"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "output": "resume_revision",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "v1 승인은 거부되고 v2 기준 승인 요청 한 건만 남아야 한다."
+  },
+  {
+    "scenario_id": "S04",
+    "name": "근거 부족",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": []
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-002-v1"
+      }
+    ],
+    "expect": {
+      "action": "HOLD",
+      "missing": [
+        "마감 안내"
+      ],
+      "pending_approvals": 0,
+      "outbox": 0
+    },
+    "same_as_case": "A09"
+  },
+  {
+    "scenario_id": "S05",
+    "name": "개인화",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      },
+      {
+        "do": "set_status",
+        "job_id": "JOB-001",
+        "status": "지원 완료"
+      },
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "output": "interview_questions"
+    },
+    "note": "같은 사건이지만 지원 상태가 바뀌었으므로 중복으로 끝내지 않는다."
+  },
+  {
+    "scenario_id": "S06",
+    "name": "승인",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-001-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "JOB-001-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "JOB-001-v2"
+      }
+    ],
+    "expect": {
+      "pending_approvals": 0,
+      "outbox": 1
+    }
+  },
+  {
+    "scenario_id": "S07",
+    "name": "거절",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": []
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "JOB-003-v1"
+      },
+      {
+        "do": "reject",
+        "request_for": "JOB-003-v1"
+      }
+    ],
+    "expect": {
+      "pending_approvals": 0,
+      "outbox": 0,
+      "request_status": "거절"
+    }
+  }
+]
