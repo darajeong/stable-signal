@@ -8,16 +8,18 @@
 
 ## 실행
 
-Python 3.12가 필요하다. 저장소 맨 위에서:
+Python 3.12가 필요하다. `backend` 폴더에서 처음 한 번 설치하고 점검한다. 점검은 키 값을 보여 주지 않고 있음/없음만 표시하며, 외부 API는 부르지 않는다.
 
 ```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+cd C:\dev\stable-signal\backend
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-http://localhost:8000/docs 에서 API를 볼 수 있다.
+`setup.ps1`은 `.venv`를 만들고 `requirements.txt`를 설치한 뒤 `pip check`를 하고, `.env`가 없으면 `.env.example`을 복사해 만든다(키는 비어 있음). `requirements.txt`가 바뀌었을 때도 다시 실행하면 된다.
+
+http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명과 예시는 [API.md](API.md)에 있다.
 
 ## 확인
 
@@ -76,7 +78,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 ## 모델과 LangSmith 연결
 
-`backend/.env.example`을 `backend/.env`로 복사해 값을 채운다. `.env`는 커밋하지 않는다. `MODEL`은 `제공사:모델` 형식이다. Anthropic과 Google은 바로 쓸 수 있고, OpenAI는 `langchain-openai`를 `requirements.txt`에 추가해야 한다. 키는 서버 환경변수에만 두고, 각자 본인 키를 쓴다.
+`backend/.env.example`을 `backend/.env`로 복사해 값을 채운다. `.env`는 커밋하지 않는다. `MODEL`은 `제공사:모델` 형식이다. OpenAI, Anthropic, Google 모두 바로 쓸 수 있다(`langchain-openai`는 직접 넣었고, 나머지 둘은 deepagents가 함께 설치한다). 키는 서버 환경변수에만 두고, 각자 본인 키를 쓴다.
 
 `MODEL`을 넣으면 `write.py`가 임시 초안 대신 Deep Agents를 쓴다.
 

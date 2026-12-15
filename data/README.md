@@ -9,6 +9,7 @@ data/
   users/U1/projects/P-01.md  프로젝트 기록
   events.json                공고 도착 이벤트 (예제 재생용)
   applications.json          사용자별 지원 상태
+  submissions/               이미 낸 지원서 일부 (일관성 경보 확인용)
   eval/                      기대 결과. 서비스나 에이전트가 읽으면 안 됩니다.
 ```
 
@@ -53,6 +54,11 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 | `eval/action_cases.jsonl` | 행동 사례 12개(ACTION, SILENT, HOLD 각 4개). `expected_rule`은 기획서 판단 기준의 순서 번호 |
 | `eval/retrieval_questions.jsonl` | 검색 질문 20개와 정답 문단. `gold` 중 하나라도 상위 3개에 있으면 Hit@3 성공 |
 | `eval/scenarios.json` | S01~S07의 시작 상태, 조작 순서, 기대 결과 |
+| `eval/eval_sheet.md` | 사람이 보는 평가 시트 10줄 (다라 5줄, 형준 5줄) |
+
+## 이미 낸 지원서 (`submissions/`)
+
+일관성 경보(사건 6) 확인용입니다. U1이 같은 프로젝트(P-04)를 JOB-001 지원서에는 원본대로 19.6%, JOB-003 지원서에는 21.4%로 적었습니다. 원본 `users/U1/projects/P-04.md` 3번 문단 기준으로 JOB-003 지원서를 고치는 것이 정답입니다.
 
 `processed_versions`는 **현재 지원 상태에서** 이미 처리한 버전입니다. 지원 상태가 바뀌면 같은 버전도 다시 처리합니다.
 

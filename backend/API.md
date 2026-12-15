@@ -1,0 +1,138 @@
+# API (화면 ↔ 백엔드)
+
+노션 12/15 'API 5개 정하기'에서 정한 5개를 실제 주소에 맞춰 적었다. 예시 JSON은 모델 없이(임시 초안) 실제 서버를 돌려 받은 응답이며, 긴 글은 `…`으로 줄였다.
+
+## 공통
+
+- 주소: 개발 중에는 `http://localhost:8000`. `http://localhost:8000/docs`에서 직접 눌러 볼 수 있다.
+- 게스트 세션: 처음에 `POST /sessions`로 `session_id`를 받고, 이후 모든 요청에 `Authorization: Bearer <session_id>`를 붙인다. 다른 세션의 자료는 404로 보인다. 401이 오면 세션을 새로 만든다.
+- 화면 주소 허용: 백엔드 `ALLOWED_ORIGINS`(기본 `http://localhost:3000`).
+- 사용자: 예시 데이터의 가상 사용자 `U1`~`U4` (`data/users/`).
+- 판단 사유: `result.decision.reason_code`는 화면 `src/features/agent/engine.ts`의 `REASONS` 이름이다. 화면 문구는 이 코드로 고른다.
+
+## 5개 요약
+
+| 노션에서 정한 것 | 실제 주소 | 하는 일 |
+| --- | --- | --- |
+| `POST /events` → {run_id, decision, reason_code} | `POST /events` | 공고 사건을 보낸다. 바로 `처리 중` 실행을 돌려주고, 판단은 1번 아래 방법으로 읽는다. |
+| `GET /runs/{run_id}` → 단계, 결과물, LangSmith 링크 | `GET /runs/{run_id}` | 실행 하나의 상태, 판단, 근거, 결과물 |
+| `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false}` | 승인하면 모의 발송함에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. |
+| `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 모의 발송함 |
+| `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
+
+그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /postings/{event_id}`(공고 원문), `GET /health`.
+
+아직 없는 것: 실행 단계별 기록과 LangSmith 링크(`trace_url`). 모델과 LangSmith를 연결하는 날 `GET /runs/{run_id}`에 더한다.
+
+## 1. 사건 보내기 `POST /events`
+
+요청
+
+```json
+{"user_id": "U1", "event_id": "JOB-003-v1"}
+```
+
+응답 `202` (처리는 뒤에서 이어진다)
+
+```json
+{
+  "id": "c62c261f-e0d6-451e-987e-9bb2ea9f176f",
+  "status": "처리 중",
+  "result": {},
+  "user_id": "U1",
+  "job_id": "JOB-003",
+  "version": 1,
+  "event_id": "JOB-003-v1",
+  "application_status": "작성 중",
+  "created_at": "2026-12-15T08:00:43.392724+00:00"
+}
+```
+
+`status`가 `처리 중`이면 1초마다 `GET /runs/{id}`를 다시 읽는다. 오류: 404 관심 공고가 아님, 429 체험 횟수(기본 30회) 초과.
+
+## 2. 실행 읽기 `GET /runs/{run_id}`
+
+```json
+{
+  "id": "c62c261f-e0d6-451e-987e-9bb2ea9f176f",
+  "user_id": "U1",
+  "job_id": "JOB-003",
+  "version": 1,
+  "event_id": "JOB-003-v1",
+  "application_status": "작성 중",
+  "status": "승인 대기",
+  "result": {
+    "event_type": "NEW_POSTING",
+    "decision": {
+      "action": "ACTION",
+      "rule": 7,
+      "reason": "모든 필수 요건에 경력 근거가 있습니다.",
+      "reason_code": "NEW_RELEVANT_POSTING"
+    },
+    "facts": {
+      "deadline": {"kind": "rolling", "value": "상시 채용 (채용 완료 시 종료)"},
+      "required": ["웹 또는 앱 로그 분석 경험", "A/B 테스트를 직접 설계하고 결과를 해석한 경험", "…"],
+      "preferred": ["여러 부서와 지표 기준을 합의한 경험"]
+    },
+    "evidence": {
+      "A/B 테스트를 직접 설계하고 결과를 해석한 경험": [
+        {"ref": "U1/P-06#2", "title": "웹 방문 기록 설계", "text": "상품 보기, 장바구니 담기, 결제 시작, …", "score": 7.001}
+      ]
+    },
+    "searches": 1,
+    "missing": [],
+    "gaps": [],
+    "draft": {
+      "kind": "resume_revision",
+      "made_by": "template",
+      "recipient": "recruit@edu.example.com",
+      "subject": "[지원] 그로스 분석가",
+      "body": "# 요건별로 앞에 둘 경력 …",
+      "files": {}
+    }
+  },
+  "created_at": "2026-12-15T08:00:43.392724+00:00"
+}
+```
+
+| 값 | 뜻 |
+| --- | --- |
+| `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이 와서 무효), 오류면 `실패` |
+| `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
+| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE` |
+| `result.event_type` | 지금은 `NEW_POSTING`뿐 (`RESUME_SAVED`, `STAGE_CHANGED`, `DISCLOSURE`는 사건을 붙일 때) |
+| `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
+| `result.draft.kind` | `resume_revision`(경력기술서 수정안) / `interview_questions`(지원 완료 뒤 면접 준비) |
+| `result.draft.made_by` | `template`(모델 없음, 임시 초안) / `agent`(Deep Agents) |
+| `ref` | 근거 문단 위치. `U1/P-06#2` = U1의 P-06 두 번째 문단 |
+
+## 3. 승인·거절 `POST /runs/{run_id}/decision`
+
+요청
+
+```json
+{"approved": true}
+```
+
+응답: 바뀐 실행. 승인이면 `"status": "발송됨"`, 거절이면 `"거절"`. 같은 승인을 두 번 눌러도 발송함에는 1건만 남는다(S06). 오류: 404 없는 승인 요청, 409 같은 공고의 새 버전을 확인하는 중.
+
+## 4. 모의 발송함 `GET /outbox?user_id=U1`
+
+```json
+[
+  {
+    "run_id": "c62c261f-e0d6-451e-987e-9bb2ea9f176f",
+    "user_id": "U1",
+    "recipient": "recruit@edu.example.com",
+    "subject": "[지원] 그로스 분석가",
+    "body": "# 요건별로 앞에 둘 경력 …",
+    "created_at": "2026-12-15T08:00:43.472243+00:00"
+  }
+]
+```
+
+실제로 메일을 보내지 않는다. 받는 주소는 모두 `example.com`이다.
+
+## 5. 처음부터 다시 `POST /reset`
+
+요청 본문 없음. 응답 `{"ok": true}`. 이 게스트 세션의 지원 상태, 실행, 발송함을 처음 상태로 돌린다. 다른 게스트에는 영향이 없다.
