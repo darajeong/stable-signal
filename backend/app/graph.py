@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Any, TypedDict
+from typing import Any
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
@@ -22,31 +22,8 @@ from app import notify
 from app.gate import REASONS, content_hash, pre_gate
 from app.models import Draft, JobEvent, JobVersion, Persona
 from app.rules import check_draft
+from app.state import SignalState as RunState  # state 필드 설명은 app/state.py
 from app.store import expires_at, new_id, now
-
-
-class RunState(TypedDict, total=False):
-    run_id: str
-    user_key: str
-    event: dict
-    path: str
-    decision: str
-    reason_code: str
-    existing_run_id: str
-    prev_version: int
-    invalidated: list[str]
-    evidence_retries: int
-    coverage: dict
-    draft: dict
-    files: dict
-    todos: list
-    retrieved_ids: list[str]
-    bad_citations: list[str]
-    approval_id: str
-    approval_result: dict
-    missing: list[str]
-    outbox_created: bool
-    slack: dict
 
 
 class Deps:

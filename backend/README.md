@@ -5,7 +5,7 @@
 
 | 도구 | 이 서버에서 맡는 일 | 파일 |
 | --- | --- | --- |
-| LangGraph | 순서·분기·승인 대기(interrupt)·재개·체크포인트 | `app/graph.py` |
+| LangGraph | 순서·분기·승인 대기(interrupt)·재개·체크포인트 | `app/graph.py`, `app/state.py`(노드끼리 주고받는 값과 노션 이름 대응표) |
 | Deep Agents | 조정자 + 하위 에이전트 2개(job-analyst, resume-editor)가 계획·위임·중간 파일로 수정안 작성 | `app/agent.py` |
 | LangChain | 임베딩·검색 도구·구조화 출력(Draft) | `app/retrieval.py`, `app/models.py` |
 | LangSmith | 실행 추적, baseline/filtered 검색 비교 실험 | `.env`의 `LANGSMITH_*` |
