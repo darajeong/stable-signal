@@ -101,8 +101,10 @@ def after_search(state: State) -> str:
 
 
 def hold(state: State) -> dict:
-    return decide("HOLD", 6, f"경력 자료에 근거가 없습니다. 이런 경험이 있나요? {', '.join(state['missing'])}")
+    return decide("HOLD", 6, f"경력 자료에 근거가 없습니다. 이런 경험이 있나요? {', '.join(state['missing'])}", "INSUFFICIENT_EVIDENCE")
 
 
 def accept(state: State) -> dict:
-    return decide("ACTION", 7, "모든 필수 요건에 경력 근거가 있습니다.")
+    seen = any(row["application_status"] == state["application_status"] for row in state["history"])
+    code = "MATERIAL_CHANGE" if seen else "NEW_RELEVANT_POSTING"
+    return decide("ACTION", 7, "모든 필수 요건에 경력 근거가 있습니다.", code)

@@ -88,7 +88,8 @@ class Service:
         try:
             state = self.graph.invoke(
                 {
-                    "run_id": run_id, "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
+                    "run_id": run_id, "event_id": run["event_id"], "event_type": event.get("event_type", "NEW_POSTING"),
+                    "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.posting(run["job_id"], run["version"]), "history": history,
                 },
@@ -102,7 +103,7 @@ class Service:
             return self.store.run(run_id)
 
         decision = state["decision"]
-        result = {key: state.get(key) for key in ("decision", "facts", "evidence", "searches", "missing", "gaps", "draft")}
+        result = {key: state.get(key) for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "draft")}
         if claimed:
             material = decision["action"] != "SILENT"
             self.store.save_seen(run, state.get("facts"), material)
