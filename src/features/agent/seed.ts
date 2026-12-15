@@ -26,7 +26,8 @@ export function buildSeedState(userId: string): EngineState {
   };
   if (userId === "dara") {
     // 오래된 이벤트부터 (비관련·중복 포함)
-    const silentJobs = ["hyundai-ax-consulting", "skhynix-data-analyst", "coupang-customer-insight", "baemin-ax-consulting", "musinsa-crm-mkt", "cjenm-digital-mkt", "hyundai-data-analyst", "skhynix-ai-strategy", "daangn-customer-insight", "cjenm-global-mkt", "coupang-pm", "musinsa-global-mkt", "baemin-customer-insight", "toss-digital-mkt", "kakao-ai-strategy"];
+    // 쿠팡·현대차는 지난 지원이 불합격·철회라 '재도전' 데모용으로 남겨 둔다 (시드에서 미리 처리하지 않음)
+    const silentJobs = ["baemin-ax-consulting", "skhynix-data-analyst", "cjenm-digital-mkt", "baemin-ax-consulting", "musinsa-crm-mkt", "cjenm-digital-mkt", "musinsa-crm-mkt", "skhynix-ai-strategy", "daangn-customer-insight", "cjenm-global-mkt", "coupang-pm", "musinsa-global-mkt", "baemin-customer-insight", "toss-digital-mkt", "kakao-ai-strategy"];
     silentJobs.forEach((id, i) => push("JOB_CREATED", id, 200 - i * 9));
     push("JOB_CREATED", "naver-pm", 96);
     push("JOB_CREATED", "naver-pm", 95); // 재전송 → 중복

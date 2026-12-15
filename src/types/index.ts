@@ -285,6 +285,12 @@ export interface Application {
   history: { at: string; from?: AppStage; to: AppStage; note?: string }[];
   aiStatus: "최신" | "검토 대기" | "분석 중" | "확인 필요";
   hrMails: { id: ID; at: string; from: string; subject: string; body: string; direction: "수신" | "발신(모의)" }[];
+  /** 불합격·지원 철회 시 기록한 사유 (재도전 판단에 사용) */
+  outcome?: { reason?: string; weakComps?: CompetencyKey[] };
+  /** 재도전 승인으로 만들어진 지원 건이면, 지난 지원과의 비교 */
+  retryOf?: RetrySignal;
+  /** 승인된 공시 기반 면접 포인트 */
+  insights?: { id: ID; disclosureId: ID; title: string; summary: string; link: string; points: { text: string; source: string }[]; approvedAt: string }[];
 }
 
 export type CalendarKind = "마감" | "면접" | "과제" | "처우" | "입사";
@@ -371,7 +377,10 @@ export interface InterviewRecord {
 
 export type Decision = "ACTION" | "SILENT" | "HOLD";
 
-export type JobEventType = "JOB_CREATED" | "JOB_UPDATED" | "APPLICATION_STATUS_CHANGED";
+export type JobEventType = "JOB_CREATED" | "JOB_UPDATED" | "APPLICATION_STATUS_CHANGED" | "DISCLOSURE_FILED" | "RESUME_SAVED" | "MARKET_SIGNAL";
+
+/** 사건과 함께 전달되는 경력기술서 스냅샷 (엔진은 순수 함수라 문서를 직접 읽지 않음) */
+export interface ResumeSnapshot { id: ID; title: string; jobId?: ID; html: string }
 
 export interface JobEvent {
   id: ID;
@@ -384,6 +393,12 @@ export interface JobEvent {
     version?: JobVersion;
     toStage?: AppStage;
     applicationId?: ID;
+    /** DISCLOSURE_FILED */
+    disclosureId?: ID;
+    /** RESUME_SAVED: 저장한 문서 / MARKET_SIGNAL: 확인할 문서 */
+    resumeId?: ID;
+    /** RESUME_SAVED · MARKET_SIGNAL: 사용자 문서 스냅샷 */
+    resumes?: ResumeSnapshot[];
   };
   source: string;
 }
@@ -436,21 +451,86 @@ export interface ApprovalRequest {
   title: string;
   change: string;
   output: string;
-  kind: "경력기술서 수정안" | "지원 전략서" | "추가 확인 항목" | "면접 준비 자료" | "HR 메일 발송" | "Notion 내보내기";
+  kind: "경력기술서 수정안" | "지원 전략서" | "추가 확인 항목" | "면접 준비 자료" | "HR 메일 발송" | "Notion 내보내기" | "재도전 전략서" | "면접 포인트" | "일관성 수정안" | "숨은 강점 제안";
   status: ApprovalStatus;
   createdAt: string;
   expiresAt: string;
   decidedAt?: string;
   invalidatedBy?: ID;
   diff?: { field: string; before: string; after: string }[];
-  outbox?: { to: string; subject: string; body: string; channel: "이메일(모의)" | "Notion(모의)" };
+  outbox?: { to: string; subject: string; body: string; channel: OutboxChannel };
+  /** 사건 2·3·4·6(재도전·숨은 강점·공시·일관성)의 결과물 데이터 */
+  signal?: SignalData;
 }
+
+export type OutboxChannel = "이메일(모의)" | "Notion(모의)" | "앱 반영(모의)";
+
+export interface RetrySignal {
+  type: "retry";
+  prevApplicationId: ID;
+  prevJobId: ID;
+  prevTitle: string;
+  prevStage: AppStage;
+  prevReason: string;
+  rows: { label: string; prev: string; now: string; tone: "better" | "same" | "harder" | "info" }[];
+  strategy: string[];
+  evidence: { label: string; text: string }[];
+}
+
+export interface DisclosureSignal {
+  type: "disclosure";
+  disclosureId: ID;
+  title: string;
+  disclosureType: DisclosureType;
+  date: string;
+  location: string;
+  applicationId: ID;
+  summary: string;
+  link: string;
+  matchedTokens: string[];
+  points: { text: string; source: string }[];
+}
+
+export interface ConsistencyEntry { resumeId: ID; resumeTitle: string; line: string; values: string[] }
+export interface ConsistencyItem {
+  id: string;
+  projectId: ID;
+  projectName: string;
+  entries: ConsistencyEntry[];
+  sourceLine: string;
+  sourceValues: string[];
+  /** 원본 자료와 일치하는 문장 (없으면 HOLD) */
+  recommendedLine?: string;
+  chosenLine?: string;
+}
+export interface ConsistencySignal { type: "consistency"; savedResumeId: ID; items: ConsistencyItem[] }
+
+export interface MarketSignal {
+  type: "market";
+  competency: CompetencyKey;
+  label: string;
+  hits: number;
+  window: number;
+  jobIds: ID[];
+  quotes: { jobId: ID; text: string }[];
+  projectId: ID;
+  projectName: string;
+  projectProof: string;
+  resumeId: ID;
+  resumeTitle: string;
+  /** 경력기술서에서의 현재 위치(0부터). 경력기술서에 없으면 -1 */
+  fromIndex: number;
+  beforeOrder: string[];
+  afterOrder: string[];
+}
+
+export type SignalData = RetrySignal | DisclosureSignal | ConsistencySignal | MarketSignal;
 
 export interface OutboxMessage {
   id: ID;
   userId: ID;
   approvalId: ID;
-  channel: "이메일(모의)" | "Notion(모의)";
+  channel: OutboxChannel;
   to: string;
   subject: string;
   body: string;

@@ -149,7 +149,7 @@ const A = (u: string, jobId: string, stage: AppStage, extra: Partial<Application
     id: `app-${u}-${jobId}`, userId: u, jobId, companyId: j.companyId, stage, jobVersion: extra.jobVersion ?? j.currentVersion,
     createdAt: "2026-11-25T10:00:00+09:00", updatedAt: extra.updatedAt ?? "2026-12-12T18:20:00+09:00", deadline: j.deadline, starred: !!extra.starred,
     notes: extra.notes ?? "", history: extra.history ?? [{ at: "2026-11-25T10:00:00+09:00", to: "관심 기업" }, ...(stage !== "관심 기업" ? [{ at: "2026-12-05T10:00:00+09:00", from: "관심 기업" as AppStage, to: stage }] : [])],
-    aiStatus: extra.aiStatus ?? "최신", hrMails: extra.hrMails ?? [],
+    aiStatus: extra.aiStatus ?? "최신", hrMails: extra.hrMails ?? [], outcome: extra.outcome,
   };
 };
 
@@ -160,7 +160,7 @@ export const APPLICATIONS: Application[] = [
   A("dara", "kakao-dmkt", "지원 완료", { hrMails: [{ id: "m1", at: "2026-12-11T15:02:00+09:00", from: "recruit@kakao.demo", subject: "[카카오] 서류 전형 결과 안내", body: "안녕하세요 정다라님, 서류 전형에 합격하셨습니다. 1차 면접은 12월 19일(목) 14:00 판교 아지트에서 진행됩니다.", direction: "수신" }] }),
   A("dara", "toss-pm", "지원 완료", {}),
   A("dara", "cjenm-partner-mkt", "면접 진행", { jobVersion: 1 }),
-  A("dara", "coupang-crm-mkt", "불합격", {}),
+  A("dara", "coupang-crm-mkt", "불합격", { outcome: { reason: "1차 실무 면접 불합격 — 세그먼트 기준을 왜 그렇게 잡았는지, SQL 분석을 어떻게 했는지 근거 설명이 부족했음 (면접 복기 기록)", weakComps: ["sql", "data"] } }),
   A("dara", "lg-platform-bd", "관심 기업", { jobVersion: 1 }),
   A("dara", "musinsa-global-mkt", "지원 완료", {}),
   A("dara", "baemin-customer-insight", "최종 합격", {}),

@@ -4,15 +4,12 @@ import { useSearchParams } from "next/navigation";
 import { BellOff, Search } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import type { Decision } from "@/types";
-import { Card, Chip, Empty, Input, PageHeader, SimBadge, Stat } from "@/components/ui/primitives";
+import { Card, Chip, Empty, Input, Stat } from "@/components/ui/primitives";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime } from "@/lib/utils";
 
-export default function ActivityPage() {
-  return <React.Suspense><Inner /></React.Suspense>;
-}
-function Inner() {
+export function ActivityPanel() {
   const sp = useSearchParams();
   const { d } = useUserData();
   const [f, setF] = React.useState<"전체" | Decision>("전체");
@@ -22,7 +19,7 @@ function Inner() {
   const run = d.runs.find((r) => r.id === sel);
   return (
     <div>
-      <PageHeader title="처리 기록" desc="모든 공고 이벤트의 판단 결과와 에이전트 실행 과정을 기록해요. 모델의 비공개 사고 과정은 노출하지 않고, 작업 상태·도구·근거·결과만 보여줘요." eyebrow={<SimBadge label="시뮬레이션 실행 기록" />} />
+      <p className="mb-3 text-[13px] text-muted">알림을 보내지 않은 SILENT까지 모든 판단 결과와 에이전트 실행 과정을 기록해요. 모델의 비공개 사고 과정은 노출하지 않고, 작업 상태·도구·근거·결과만 보여줘요.</p>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[["전체 처리", d.runs.length], ["검토할 작업 (ACTION)", d.runs.filter((r) => r.decision === "ACTION").length], ["무알림 종료 (SILENT)", d.runs.filter((r) => r.decision === "SILENT").length], ["보류 (HOLD)", d.runs.filter((r) => r.decision === "HOLD").length]].map(([l, v]) => <Card key={l as string} className="p-4"><Stat label={l} value={`${v}건`} /></Card>)}
       </div>

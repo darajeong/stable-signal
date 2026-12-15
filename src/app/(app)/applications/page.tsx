@@ -104,7 +104,7 @@ function Inner() {
       {view === "calendar" && <Card className="p-5"><CalendarWidget /></Card>}
 
       <Dialog open={!!run} onOpenChange={(o) => !o && setRun(null)}>
-        <DialogContent title="관련 AI 작업을 준비했어요" desc="상태 변경 이벤트로 실행된 에이전트 기록이에요 (시뮬레이션)" size="lg" footer={<><Button variant="secondary" size="sm" onClick={() => setRun(null)}>닫기</Button><Link href="/approvals"><Button size="sm">승인 요청 보기</Button></Link></>}>
+        <DialogContent title="관련 AI 작업을 준비했어요" desc="상태 변경 이벤트로 실행된 에이전트 기록이에요 (시뮬레이션)" size="lg" footer={<><Button variant="secondary" size="sm" onClick={() => setRun(null)}>닫기</Button><Link href="/inbox?tab=approvals"><Button size="sm">승인 요청 보기</Button></Link></>}>
           {run && <RunView run={run} live speed={2} />}
         </DialogContent>
       </Dialog>

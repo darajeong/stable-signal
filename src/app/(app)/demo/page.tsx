@@ -12,6 +12,7 @@ import { Avatar, Badge, Callout, Card, CardHeader, Label, NativeSelect, PageHead
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
+import { SignalDemo } from "@/components/agents/signal-demo";
 import { co } from "@/lib/lookup";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { toast } from "sonner";
@@ -105,7 +106,9 @@ export default function DemoPage() {
         </Card>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[380px_1fr]">
+      <SignalDemo onRun={(r) => { setLiveRun(r); if (typeof window !== "undefined") document.getElementById("live-run")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
+
+      <section id="live-run" className="grid scroll-mt-20 gap-5 lg:grid-cols-[380px_1fr]">
         <Card className="h-fit p-5">
           <div className="flex items-center gap-2 text-[15px] font-semibold"><Zap className="size-4 text-primary" />자유 이벤트 발생기</div>
           <p className="mt-1 text-[12px] text-muted">현재 사용자({user.name})의 실제 작업 공간에 이벤트를 보내요. 결과는 홈·승인 요청·처리 기록에 반영돼요.</p>
@@ -118,7 +121,7 @@ export default function DemoPage() {
           <Callout tone="info" className="mt-4">팁: 같은 이벤트를 두 번 보내면 SILENT(중복), 승인 대기 중 &lsquo;공고 정정&rsquo;을 보내면 이전 요청이 무효화돼요.</Callout>
         </Card>
         <div>{liveRun ? <RunView key={liveRun.id} run={liveRun} live speed={1.6} /> : <Card className="flex h-full min-h-[300px] items-center justify-center p-8 text-center text-[13px] text-muted">이벤트를 보내면 에이전트 실행 과정이 여기에 표시돼요.<br />SILENT 결과는 알림 없이 기록만 남겨요.</Card>}
-          <div className="mt-3 flex gap-2 text-[13px]"><Link href="/approvals" className="text-primary">승인 요청 ({d.approvals.filter((a) => a.status === "대기").length})</Link><span className="text-muted">·</span><Link href="/activity" className="text-primary">처리 기록 ({d.runs.length})</Link><span className="text-muted">·</span><Link href="/outbox" className="text-primary">모의 발송함 ({d.outbox.length})</Link></div>
+          <div className="mt-3 flex gap-2 text-[13px]"><Link href="/inbox?tab=approvals" className="text-primary">승인 요청 ({d.approvals.filter((a) => a.status === "대기").length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=activity" className="text-primary">처리 기록 ({d.runs.length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=outbox" className="text-primary">모의 발송함 ({d.outbox.length})</Link></div>
         </div>
       </section>
 

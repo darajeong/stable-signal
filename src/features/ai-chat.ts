@@ -58,10 +58,10 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   const holds = data.runs.filter((r) => r.decision === "HOLD").slice(0, 3);
 
   if (/할\s?일|브리핑|오늘/.test(t) && !/운세|면접 잘/.test(t)) {
-    return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= new Date().toISOString().slice(0, 10)).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ")}\n\n가장 먼저 LG전자 경력기술서 수정안을 확인해 보시는 걸 추천해요. 마감이 가장 가깝고 필수요건이 바뀌었거든요.`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/approvals" }, { label: "처리 기록", href: "/activity" }] });
+    return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= new Date().toISOString().slice(0, 10)).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ")}\n\n가장 먼저 LG전자 경력기술서 수정안을 확인해 보시는 걸 추천해요. 마감이 가장 가깝고 필수요건이 바뀌었거든요.`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/inbox?tab=approvals" }, { label: "처리 기록", href: "/inbox?tab=activity" }] });
   }
   if (/보류|HOLD|왜 멈/.test(t)) {
-    return msg(holds.length ? holds.map((h) => `• ${h.title}: ${h.reason}`).join("\n") + "\n\n필요한 정보를 채워 주시면 다시 판단할게요. 근거 재검색은 공고당 최대 2회로 제한하고 있어요." : "현재 보류된 항목은 없어요.", { tone: "커리어 매니저", evidence: holds.map((h) => ({ label: "실행 기록", href: `/activity?run=${h.id}` })) });
+    return msg(holds.length ? holds.map((h) => `• ${h.title}: ${h.reason}`).join("\n") + "\n\n필요한 정보를 채워 주시면 다시 판단할게요. 근거 재검색은 공고당 최대 2회로 제한하고 있어요." : "현재 보류된 항목은 없어요.", { tone: "커리어 매니저", evidence: holds.map((h) => ({ label: "실행 기록", href: `/inbox?tab=activity&run=${h.id}` })) });
   }
   if (/바뀌|변경|정정/.test(t)) {
     const jobId = ctx.jobId ?? "lg-tvod";

@@ -1,5 +1,5 @@
 import {
-  Home, UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, Sparkles, Activity, Settings, FlaskConical, CreditCard, type LucideIcon,
+  Home, UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, BellRing, Settings, FlaskConical, CreditCard, type LucideIcon,
 } from "lucide-react";
 
 export interface NavItem { label: string; href: string; children?: { label: string; href: string }[]; icon: LucideIcon; badgeKey?: "approvals" | "hold" }
@@ -37,8 +37,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
   {
     group: "AI 활동",
     items: [
-      { label: "승인 요청", href: "/approvals", icon: Sparkles, badgeKey: "approvals" },
-      { label: "처리 기록", href: "/activity", icon: Activity, children: [{ label: "처리 기록", href: "/activity" }, { label: "모의 발송함", href: "/outbox" }] },
+      { label: "알림·발송", href: "/inbox", icon: BellRing, badgeKey: "approvals" },
     ],
   },
   {
@@ -86,9 +85,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/my\/fortune/, ["MY & 설정", "오늘의 면접 운세"]],
   [/^\/my\/compatibility/, ["MY & 설정", "기업 궁합"]],
   [/^\/settings/, ["MY & 설정", "환경설정"]],
-  [/^\/activity/, ["AI 활동", "처리 기록"]],
-  [/^\/approvals/, ["AI 활동", "승인 요청"]],
-  [/^\/outbox/, ["AI 활동", "모의 발송함"]],
+  [/^\/inbox/, ["AI 활동", "알림·발송"]],
   [/^\/demo/, ["데모", "이벤트 시뮬레이터"]],
 ];
 

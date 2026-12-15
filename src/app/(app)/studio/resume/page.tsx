@@ -14,6 +14,8 @@ import { Badge, Callout, Card, Empty, NativeSelect, Segmented, SimBadge, Textare
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
+import { SignalDialog } from "@/components/agents/signal-detail";
+import { DECISION_COPY } from "@/features/agent/engine";
 import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, rephrase, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
 import { latestVersion } from "@/features/agent/engine";
@@ -34,6 +36,8 @@ function Studio() {
   const sp = useSearchParams();
   const { d, user } = useUserData();
   const saveResume = useData((s) => s.saveResume);
+  const checkConsistency = useData((s) => s.checkConsistency);
+  const [consistencyOpen, setConsistencyOpen] = React.useState(false);
   const resumes = d.resumes.filter((r) => r.kind === "경력기술서");
   const [docId, setDocId] = React.useState(sp.get("doc") ?? resumes.find((r) => r.jobId)?.id ?? resumes[0]?.id);
   const doc = resumes.find((r) => r.id === docId) ?? resumes[0];
@@ -100,7 +104,14 @@ function Studio() {
           <div className="flex flex-wrap items-center gap-2">
             <Segmented value={mode} onChange={setMode} options={[{ value: "chat", label: <><MessageSquareText />AI 대화형 작성</> }, { value: "edit", label: <><PenLine />문서 편집</> }, { value: "compare", label: <><SplitSquareHorizontal />원본·수정본 비교</> }]} />
             <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전</Button>
-            <Button variant="secondary" size="sm" onClick={() => { saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); toast.success("새 버전으로 저장했어요."); }}><Save />버전 저장</Button>
+            <Button variant="secondary" size="sm" onClick={() => {
+              saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); setDirty(false); setSavedAt(new Date().toISOString());
+              // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다
+              const r = checkConsistency(doc.id);
+              if (r.decision === "ACTION") toast.warning("새 버전으로 저장했어요. 다른 지원서와 수치가 다른 곳이 있어요.", { description: r.run.reason, action: { label: "비교 보기", onClick: () => setConsistencyOpen(true) } });
+              else if (r.decision === "HOLD") toast.warning(`새 버전으로 저장했어요. ${DECISION_COPY.HOLD}`, { description: r.run.reason });
+              else toast.success("새 버전으로 저장했어요.", { description: r.reasonCode === "CONSISTENCY_OK" ? "다른 지원서와 같은 프로젝트의 수치가 모두 같아요." : r.run.reason });
+            }}><Save />버전 저장</Button>
             <Dropdown>
               <DropdownTrigger asChild><Button size="sm"><Download />내보내기<ChevronDown /></Button></DropdownTrigger>
               <DropdownContent>
@@ -116,6 +127,23 @@ function Studio() {
       </div>
 
       <div className="px-4 pt-5 md:px-8">
+        {(() => {
+          const ap = d.approvals.find((a) => a.signal?.type === "consistency" && (a.status === "대기" || a.status === "나중에"));
+          if (!ap || ap.signal?.type !== "consistency") return null;
+          return (
+            <>
+              <Callout tone="warning" className="mb-4" title={`일관성 경보 · 지원서마다 다르게 적힌 프로젝트 ${ap.signal.items.length}건`}>
+                <span>{ap.signal.items.map((i) => i.projectName).join(", ")} — 원본 자료 기준으로 통일할 수 있어요. </span>
+                <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => setConsistencyOpen(true)}>비교하고 통일하기</button>
+              </Callout>
+              <SignalDialog a={ap} open={consistencyOpen} onOpenChange={(o) => {
+                setConsistencyOpen(o);
+                // 승인으로 문서가 바뀌었으면 편집 중인 화면도 최신 내용으로 맞춘다
+                if (!o) { const st = useData.getState(); const fresh = st.byUser[st.currentUserId]?.resumes.find((r) => r.id === doc.id); if (fresh && fresh.html !== html) { setHtml(fresh.html); setSavedAt(fresh.updatedAt); setDirty(false); } }
+              }} />
+            </>
+          );
+        })()}
         {mode === "edit" && <EditMode html={html} onEdit={onEdit} editorRef={editorRef} onReorder={(h) => commit(h, "프로젝트 순서 변경", "직접 수정")} />}
         {mode === "compare" && <CompareMode key={doc.id + jobId + doc.versions.length} blocks={blocks} job={job} match={match} projects={d.projects} onCommit={(h, label) => commit(h, label, "AI 수정안 반영")} onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("원본으로 복구했어요."); }} />}
         {mode === "chat" && <ChatMode blocks={blocks} onApply={(id, text) => { const h = blocksToHtml(blocks.map((b) => (b.id === id ? { ...b, text } : b))); commit(h, "AI 대화형 수정 반영", "AI 수정안 반영"); toast.success("문서에 반영했어요."); }} roleName={ROLES[job.roleKey].name} />}

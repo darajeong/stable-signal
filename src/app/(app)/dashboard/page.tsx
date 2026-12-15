@@ -11,6 +11,8 @@ import { Sig } from "@/components/brand/sig";
 import { ApprovalActions, ApprovalStatusBadge } from "@/components/agents/approval-actions";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { CalendarWidget } from "@/components/dashboard/calendar";
+import { MarketCard } from "@/components/dashboard/market-card";
+import { ApprovalMark, SignalTypeBadge, isDocSignal } from "@/components/agents/signal-detail";
 import { co, job } from "@/lib/lookup";
 import { matchJob } from "@/features/analysis";
 import { latestVersion } from "@/features/agent/engine";
@@ -31,7 +33,7 @@ export default function DashboardPage() {
   const { d, user } = useUserData();
   const update = useData((s) => s.update);
   const pending = d.approvals.filter((a) => a.status === "대기" || a.status === "나중에");
-  const holds = d.runs.filter((r) => r.decision === "HOLD" && !d.approvals.some((a) => a.runId === r.id)).filter((r, i, arr) => arr.findIndex((x) => x.jobId === r.jobId) === i);
+  const holds = d.runs.filter((r) => r.decision === "HOLD" && !d.approvals.some((a) => a.runId === r.id)).filter((r, i, arr) => arr.findIndex((x) => x.jobId === r.jobId && x.title.split(" · ")[0] === r.title.split(" · ")[0]) === i);
   const lastRun = d.runs[0];
   const newJobs = d.runs.filter((r) => r.decision !== "SILENT" && Date.now() - new Date(r.createdAt).getTime() < 3 * 86400_000).length;
 
@@ -69,7 +71,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex gap-2">
           <Link href="/demo"><Button variant="secondary" size="sm"><Radar />공고 이벤트 시뮬레이터</Button></Link>
-          <Link href="/approvals"><Button size="sm">승인 요청 {pending.length}건<ArrowRight /></Button></Link>
+          <Link href="/inbox?tab=approvals"><Button size="sm">승인 요청 {pending.length}건<ArrowRight /></Button></Link>
         </div>
       </section>
 
@@ -88,9 +90,9 @@ export default function DashboardPage() {
                     const c = co(a.companyId);
                     return (
                       <tr key={a.id} className="border-b border-border last:border-0 hover:bg-surface-2/40">
-                        <td className="px-5 py-4"><div className="flex items-center gap-3"><CompanyMark name={c.name} color={c.color} size={34} /><div><div className="font-semibold">{c.name}</div><div className="text-[12px] text-muted">{job(a.jobId).title} · v{a.jobVersion}</div></div></div></td>
+                        <td className="px-5 py-4"><div className="flex items-center gap-3"><ApprovalMark a={a} size={34} /><div><div className="font-semibold">{isDocSignal(a) ? a.title.split(" · ")[0] : c.name}</div><div className="max-w-[260px] truncate text-[12px] text-muted">{isDocSignal(a) ? a.title.split(" · ").slice(1).join(" · ") : `${job(a.jobId).title} · v${a.jobVersion}`}</div></div></div></td>
                         <td className="max-w-[280px] px-3 py-4 text-fg-2">{a.change}</td>
-                        <td className="px-3 py-4"><div className="font-medium">{a.kind}</div><div className="text-[12px] text-muted">{fromNow(a.createdAt)}</div></td>
+                        <td className="px-3 py-4"><div className="flex items-center gap-1.5 font-medium">{a.kind}<SignalTypeBadge a={a} /></div><div className="text-[12px] text-muted">{fromNow(a.createdAt)}</div></td>
                         <td className="px-3 py-4"><ApprovalStatusBadge a={a} /></td>
                         <td className="px-5 py-4"><ApprovalActions a={a} compact /></td>
                       </tr>
@@ -100,11 +102,11 @@ export default function DashboardPage() {
                     const c = co(job(r.jobId).companyId);
                     return (
                       <tr key={r.id} className="border-b border-border last:border-0 hover:bg-surface-2/40">
-                        <td className="px-5 py-4"><div className="flex items-center gap-3"><CompanyMark name={c.name} color={c.color} size={34} /><div><div className="font-semibold">{c.name}</div><div className="text-[12px] text-muted">{job(r.jobId).title}</div></div></div></td>
+                        <td className="px-5 py-4"><div className="flex items-center gap-3">{r.title.startsWith(c.name) ? <CompanyMark name={c.name} color={c.color} size={34} /> : <span className="inline-flex size-[34px] shrink-0 items-center justify-center rounded-[10px] bg-warning-surface text-warning" aria-hidden><CircleAlert className="size-4" /></span>}<div><div className="font-semibold">{r.title.startsWith(c.name) ? c.name : r.title.split(" · ")[0]}</div><div className="max-w-[260px] truncate text-[12px] text-muted">{r.title.startsWith(c.name) ? job(r.jobId).title : r.title.split(" · ").slice(1).join(" · ")}</div></div></div></td>
                         <td className="max-w-[280px] px-3 py-4 text-fg-2">{r.reason}</td>
-                        <td className="px-3 py-4"><div className="font-medium">추가 확인 항목</div><div className="text-[12px] text-muted">근거 재검색 {r.evidenceRetries}/2</div></td>
+                        <td className="px-3 py-4"><div className="font-medium">추가 확인 항목</div><div className="text-[12px] text-muted">{r.evidenceRetries ? `근거 재검색 ${r.evidenceRetries}/2` : r.title.split(" · ")[0]}</div></td>
                         <td className="px-3 py-4"><Badge tone="warning" size="sm"><CircleAlert />확인 필요</Badge></td>
-                        <td className="px-5 py-4 text-right"><Link href={`/activity?run=${r.id}`}><Button size="xs" variant="secondary">AI 처리 과정 보기</Button></Link></td>
+                        <td className="px-5 py-4 text-right"><Link href={`/inbox?tab=activity&run=${r.id}`}><Button size="xs" variant="secondary">AI 처리 과정 보기</Button></Link></td>
                       </tr>
                     );
                   })}
@@ -120,6 +122,9 @@ export default function DashboardPage() {
         <div className="mb-2 text-[13px] font-medium text-fg-2">새로운 채용공고 분석</div>
         <AnalyzeInput variant="bar" />
       </section>
+
+      {/* 사건 3 · 숨은 강점 */}
+      <section><MarketCard /></section>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1.15fr]">
         {/* 3. 지원 현황 */}
@@ -183,7 +188,7 @@ export default function DashboardPage() {
         </Card>
         {/* AI 활동 기록 */}
         <Card>
-          <CardHeader icon={<ListChecks className="size-[18px] text-muted" />} title="AI 활동 기록" desc="SILENT 결과는 알림 없이 기록만 남겨요." action={<Link href="/activity" className="text-[13px] text-primary">전체 기록</Link>} />
+          <CardHeader icon={<ListChecks className="size-[18px] text-muted" />} title="AI 활동 기록" desc="SILENT 결과는 알림 없이 기록만 남겨요." action={<Link href="/inbox?tab=activity" className="text-[13px] text-primary">전체 기록</Link>} />
           <div className="grid grid-cols-2 gap-px border-y border-border bg-border">
             {[["확인한 공고", stats.checked], ["중복 제외", stats.dup], ["관련 없음·지원 완료 제외", stats.irrelevant], ["개인화 분석 결과", stats.action], ["근거 부족 등 보류", stats.hold]].map(([l, v], i) => (
               <div key={l as string} className={cn("bg-surface px-5 py-4", i === 4 && "col-span-2")}><div className="text-[12px] text-muted">{l}</div><div className="num mt-1 text-[22px] font-bold">{v}<span className="ml-0.5 text-[13px] font-medium text-muted">건</span></div></div>

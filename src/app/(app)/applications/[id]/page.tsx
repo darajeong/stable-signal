@@ -2,8 +2,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import { ArrowRight, Bookmark, BookmarkCheck, FileText, Inbox, Mail, PenLine, RefreshCw, Send, Sparkles } from "lucide-react";
-import { APP_STAGES, type AppStage, type ApprovalRequest } from "@/types";
+import { ArrowRight, Bookmark, BookmarkCheck, FileText, Inbox, Landmark, Mail, PenLine, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
+import { APP_STAGES, type AppStage, type ApprovalRequest, type CompetencyKey } from "@/types";
+import { RetryView, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
+import { COMPETENCIES } from "@/mocks/competencies";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, CardHeader, CompanyMark, Empty, Input, Label, MockBadge, NativeSelect, Stat, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -44,7 +46,9 @@ function Inner() {
   const a = analyzeVersion(job.roleKey, v, c.name, v.title);
   const m = matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: v, projects: d.projects, profile: d.profile });
   const approvals = d.approvals.filter((x) => x.jobId === app.jobId);
-  const pending = approvals.find((x) => x.status === "대기" || x.status === "나중에");
+  // 이 지원 건과 무관한 결과물(일관성 경보·숨은 강점)은 문서 단위라 여기 배너에서 제외
+  const pending = approvals.find((x) => (x.status === "대기" || x.status === "나중에") && x.signal?.type !== "consistency" && x.signal?.type !== "market" && (!x.signal || x.applicationId === app.id || x.signal.type === "retry"));
+  const disclosureApprovals = d.approvals.filter((x) => x.signal?.type === "disclosure" && x.applicationId === app.id && x.status !== "승인");
   const runs = d.runs.filter((r) => r.jobId === app.jobId);
   const resume = d.resumes.find((r) => r.applicationId === app.id);
   const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
@@ -84,17 +88,20 @@ function Inner() {
           <div className="flex flex-col gap-4 bg-primary-surface/50 p-5 md:flex-row md:items-start">
             <Sig size={44} mood="working" />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2"><span className="text-[16px] font-semibold">{pending.kind === "경력기술서 수정안" ? "채용공고가 변경되었습니다." : "AI가 작업을 준비했습니다."}</span><ApprovalStatusBadge a={pending} /></div>
+              <div className="flex flex-wrap items-center gap-2"><span className="text-[16px] font-semibold">{pending.kind === "경력기술서 수정안" ? "채용공고가 변경되었습니다." : pending.signal?.type === "disclosure" ? "새 공시가 올라왔습니다." : "AI가 작업을 준비했습니다."}</span><ApprovalStatusBadge a={pending} /><SignalTypeBadge a={pending} /></div>
               <p className="mt-1 text-[14px] text-fg-2">{pending.change}</p>
               {pending.kind === "경력기술서 수정안" && <p className="mt-0.5 text-[14px] text-fg-2">관련 프로젝트 {m.topProjects.filter((t) => t.project.competencies.includes("data")).length}건을 확인하여 {pending.output}을 준비했습니다.</p>}
-              <div className="mt-4 max-w-xl rounded-[12px] border border-border bg-surface p-3"><DiffTable a={pending} /></div>
+              {pending.signal ? <SignalSummary a={pending} /> : <div className="mt-4 max-w-xl rounded-[12px] border border-border bg-surface p-3"><DiffTable a={pending} /></div>}
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-border px-5 py-3">
-            <Button size="xs" variant="secondary" onClick={() => setTab("posting")}>변경 원문 보기</Button>
-            <Button size="xs" variant="secondary" onClick={() => { const rid = ensureResume(); router.push(`/studio/resume?doc=${rid}&job=${job.id}&mode=compare`); }}>수정안 비교</Button>
-            <Button size="xs" variant="secondary" onClick={() => setTab("match")}>근거 확인</Button>
-            <Button size="xs" variant="secondary" onClick={() => { const rid = ensureResume(); router.push(`/studio/resume?doc=${rid}&job=${job.id}&mode=edit`); }}><PenLine />직접 수정</Button>
+            {!pending.signal && <>
+              <Button size="xs" variant="secondary" onClick={() => setTab("posting")}>변경 원문 보기</Button>
+              <Button size="xs" variant="secondary" onClick={() => { const rid = ensureResume(); router.push(`/studio/resume?doc=${rid}&job=${job.id}&mode=compare`); }}>수정안 비교</Button>
+              <Button size="xs" variant="secondary" onClick={() => setTab("match")}>근거 확인</Button>
+              <Button size="xs" variant="secondary" onClick={() => { const rid = ensureResume(); router.push(`/studio/resume?doc=${rid}&job=${job.id}&mode=edit`); }}><PenLine />직접 수정</Button>
+            </>}
+            {pending.signal?.type === "disclosure" && <Button size="xs" variant="secondary" onClick={() => setTab("company")}><Landmark />기업 분석 탭에서 보기</Button>}
             <div className="ml-auto"><ApprovalActions a={pending} compact /></div>
           </div>
         </Card>
@@ -106,6 +113,12 @@ function Inner() {
         </TabsList>
         <div className="pt-6">
           <TabsContent value="strategy">
+            {app.retryOf && (
+              <Card className="mb-4 p-6">
+                <div className="mb-4 flex flex-wrap items-center gap-2"><RotateCcw className="size-4 text-primary" /><span className="text-[16px] font-semibold">재도전 · 지난 지원과 비교</span><Badge size="sm" tone="primary">승인된 재도전 전략서</Badge></div>
+                <RetryView s={app.retryOf} />
+              </Card>
+            )}
             <div className="grid gap-4 lg:grid-cols-3">
               <Card className="p-6 lg:col-span-2">
                 <div className="text-[13px] text-muted">지원 전략 요약 (근거 포함)</div>
@@ -148,6 +161,7 @@ function Inner() {
           <TabsContent value="job"><div className="space-y-8"><DayTimeline a={a} /><div><div className="mb-3 text-[16px] font-semibold">팀장의 시선</div><LeaderView a={a} companyName={c.name} title={v.title} /></div></div></TabsContent>
           <TabsContent value="company">
             <div className="grid gap-4 md:grid-cols-4">{[["매출액(2025)", `${(y.revenue / 10000).toFixed(1)}조`, r.growth], ["영업이익률", `${r.opMargin.toFixed(1)}%`, undefined], ["부채비율", `${r.debtRatio.toFixed(0)}%`, undefined], ["ROE", `${r.roe.toFixed(1)}%`, undefined]].map(([l, val, t]) => <Card key={l as string} className="p-5"><Stat label={l as string} value={val as string} trend={t as number | undefined} sub={t !== undefined ? "YoY" : undefined} /></Card>)}</div>
+            <InsightsCard appId={app.id} pendingCount={disclosureApprovals.filter((x) => x.status === "대기" || x.status === "나중에").length} companyId={c.id} />
             <Card className="mt-4 overflow-hidden"><CardHeader title="이 회사는 왜 지금 채용할까?" action={<Link href={`/companies/${c.id}?tab=recruit`} className="text-[13px] text-primary">기업 분석 전체</Link>} /><table className="w-full text-[14px]"><tbody>{c.hiringThemes.map((h) => <tr key={h.change} className="border-t border-border"><td className="px-5 py-3 font-medium">{h.change}</td><td className="px-3 py-3">{h.need}</td><td className="px-5 py-3 text-fg-2">{h.strategy}</td></tr>)}</tbody></table></Card>
             <p className="mt-2 text-[11px] text-muted">가상 재무 데이터 · 기준일 {fs.asOf}</p>
           </TabsContent>
@@ -177,7 +191,10 @@ function Inner() {
           <TabsContent value="history">
             <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
               <Card className="p-6"><ol className="relative space-y-5 border-l border-border pl-6">{[...app.history].reverse().map((h, i) => <li key={i} className="relative"><span className="absolute top-1 -left-[29px] size-2.5 rounded-full border-2 border-primary bg-surface" /><div className="text-[14px] font-medium">{h.from ? `${h.from} → ${h.to}` : `${h.to} 등록`}</div><div className="text-[12px] text-muted">{fmtDateTime(h.at)}</div></li>)}</ol></Card>
+              <div className="space-y-4">
+              {(app.stage === "불합격" || app.stage === "지원 철회") && <OutcomeForm appId={app.id} />}
               <Card className="p-5"><Label htmlFor="notes">메모</Label><Textarea id="notes" rows={8} defaultValue={app.notes} onBlur={(e) => { update((dd) => ({ applications: dd.applications.map((x) => (x.id === app.id ? { ...x, notes: e.target.value } : x)) })); toast("메모를 저장했어요."); }} placeholder="이 지원 건에 대한 메모" /></Card>
+              </div>
             </div>
           </TabsContent>
           <TabsContent value="ai">
@@ -240,3 +257,44 @@ function AddMail({ appId }: { appId: string }) {
   );
 }
 
+/** 승인된 공시 기반 면접 포인트 */
+function InsightsCard({ appId, pendingCount, companyId }: { appId: string; pendingCount: number; companyId: string }) {
+  const { d } = useUserData();
+  const app = d.applications.find((a) => a.id === appId);
+  const list = app?.insights ?? [];
+  return (
+    <Card className="mt-4 overflow-hidden">
+      <CardHeader icon={<Landmark className="size-4" />} title="면접에서 쓸 공시 포인트" desc="새 공시가 지원 직무와 관련 있을 때 만든 포인트예요. 승인한 것만 여기에 저장돼요." action={<div className="flex items-center gap-2">{pendingCount > 0 && <Link href="/inbox?tab=approvals" className="text-[13px] text-primary">승인 대기 {pendingCount}건</Link>}<Link href={`/companies/${companyId}/disclosures`} className="text-[13px] text-primary">공시 목록</Link></div>} />
+      {list.length === 0 ? <div className="border-t border-border px-5 py-6 text-[13px] text-muted">아직 저장된 공시 포인트가 없어요. 공시 화면에서 &lsquo;사건으로 보내기&rsquo;를 눌러 보세요. (시뮬레이션)</div> : (
+        <ul className="divide-y divide-border border-t border-border">{list.map((ins) => (
+          <li key={ins.id} className="px-5 py-4">
+            <div className="flex flex-wrap items-center gap-2"><span className="text-[14px] font-semibold">{ins.title}</span><MockBadge label="가상 공시" /><span className="text-[12px] text-muted">승인 {fmtDate(ins.approvedAt)}</span></div>
+            <p className="mt-1 text-[13px] text-fg-2">{ins.link}</p>
+            <ul className="mt-2 space-y-1.5">{ins.points.map((p, i) => <li key={i} className="text-[13px]"><div className="flex gap-2"><span className="text-primary">✦</span>{p.text}</div><div className="pl-5 text-[11px] text-muted">출처 · {p.source}</div></li>)}</ul>
+          </li>
+        ))}</ul>
+      )}
+    </Card>
+  );
+}
+
+const WEAK_OPTIONS: CompetencyKey[] = ["data", "sql", "communication", "strategy", "partnership", "global", "pm", "leadership", "research", "performance"];
+
+/** 탈락·철회 사유 기록 — 재도전 판단(사건 2)의 근거가 된다 */
+function OutcomeForm({ appId }: { appId: string }) {
+  const { d } = useUserData();
+  const setOutcome = useData((s) => s.setOutcome);
+  const app = d.applications.find((a) => a.id === appId)!;
+  const [reason, setReason] = React.useState(app.outcome?.reason ?? "");
+  const [weak, setWeak] = React.useState<CompetencyKey[]>(app.outcome?.weakComps ?? []);
+  return (
+    <Card className="p-5">
+      <div className="flex items-center gap-2 text-[15px] font-semibold"><RotateCcw className="size-4 text-primary" />{app.stage === "불합격" ? "탈락" : "철회"} 사유 기록</div>
+      <p className="mt-1 text-[13px] text-muted">같은 회사에 새 자리가 열리면 이 기록을 바탕으로 지난번과 비교해 재도전 전략을 준비해요. 기록이 없으면 판단을 보류해요.</p>
+      <Textarea className="mt-3" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 1차 면접에서 SQL 분석 과정을 구체적으로 설명하지 못함" aria-label="사유" />
+      <div className="mt-3 text-[12px] font-medium text-fg-2">아쉬웠던 역량</div>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">{WEAK_OPTIONS.map((k) => { const on = weak.includes(k); return <button key={k} type="button" aria-pressed={on} onClick={() => setWeak((w) => (on ? w.filter((x) => x !== k) : [...w, k]))} className={cn("rounded-full border px-2.5 py-1 text-[12px] transition", on ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2 hover:border-border-strong")}>{COMPETENCIES[k]?.label ?? k}</button>; })}</div>
+      <Button size="sm" className="mt-4" disabled={!reason.trim()} onClick={() => { setOutcome(appId, { reason: reason.trim(), weakComps: weak }); toast.success("사유를 기록했어요.", { description: "같은 회사의 새 공고가 오면 재도전 비교에 사용돼요." }); }}>저장</Button>
+    </Card>
+  );
+}

@@ -4,37 +4,36 @@ import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import type { ApprovalStatus } from "@/types";
-import { Card, Chip, CompanyMark, Empty, PageHeader, SimBadge } from "@/components/ui/primitives";
+import { Card, Chip, Empty } from "@/components/ui/primitives";
 import { ApprovalActions, ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
+import { ApprovalMark, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
 import { Sig } from "@/components/brand/sig";
-import { co } from "@/lib/lookup";
 import { cn, fmtDateTime, fromNow } from "@/lib/utils";
 
-export default function ApprovalsPage() {
-  return <React.Suspense><Inner /></React.Suspense>;
-}
-function Inner() {
+export function ApprovalsPanel() {
   const sp = useSearchParams();
   const focus = sp.get("focus");
   const { d } = useUserData();
-  const [f, setF] = React.useState<"전체" | ApprovalStatus>("대기");
+  const focused = d.approvals.find((a) => a.id === focus);
+  const [f, setF] = React.useState<"전체" | ApprovalStatus>(focused && focused.status !== "대기" ? "전체" : "대기");
+  React.useEffect(() => { if (focus) document.getElementById(`apr-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [focus]);
   const list = d.approvals.filter((a) => f === "전체" || a.status === f);
   const counts = (s: ApprovalStatus) => d.approvals.filter((a) => a.status === s).length;
   return (
     <div>
-      <PageHeader title="승인 요청" desc="AI가 준비한 결과물은 승인 전까지 아무 곳에도 반영되거나 발송되지 않아요. 승인 직전에 최신 공고 버전·권한·만료 여부를 다시 확인해요." eyebrow={<SimBadge />} />
+      <p className="mb-3 text-[13px] text-muted">AI가 준비한 결과물은 승인 전까지 아무 곳에도 반영되거나 발송되지 않아요. 승인 직전에 최신 공고 버전·권한·만료 여부를 다시 확인해요.</p>
       <div className="mb-4 flex flex-wrap gap-1.5">{(["대기", "나중에", "승인", "거절", "무효화", "만료", "전체"] as const).map((s) => <Chip key={s} active={f === s} onClick={() => setF(s)}>{s === "무효화" ? "최신 변경으로 무효화" : s}{s !== "전체" && <span className="num text-[11px] opacity-70">{counts(s)}</span>}</Chip>)}</div>
       {list.length === 0 ? <Card><Empty icon={<Sig size={64} mood="calm" />} title="해당 상태의 승인 요청이 없어요." desc="새 공고 변화가 감지되면 여기로 모아 드릴게요." /></Card> : (
         <div className="space-y-3">
-          {list.map((a) => { const c = co(a.companyId); return (
-            <Card key={a.id} className={cn("p-5", focus === a.id && "border-primary ring-2 ring-[var(--ring)]", (a.status === "무효화" || a.status === "만료" || a.status === "거절") && "opacity-75")}>
+          {list.map((a) => { return (
+            <Card key={a.id} id={`apr-${a.id}`} className={cn("p-5", focus === a.id && "border-primary ring-2 ring-[var(--ring)]", (a.status === "무효화" || a.status === "만료" || a.status === "거절") && "opacity-75")}>
               <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-                <CompanyMark name={c.name} color={c.color} size={40} />
+                <ApprovalMark a={a} size={40} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{a.title}</span><ApprovalStatusBadge a={a} /><span className="text-[12px] text-muted">공고 v{a.jobVersion}</span></div>
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-[15px] font-semibold">{a.title}</span><ApprovalStatusBadge a={a} /><SignalTypeBadge a={a} />{(!a.signal || a.signal.type === "retry") && <span className="text-[12px] text-muted">공고 v{a.jobVersion}</span>}</div>
                   <div className="mt-1 flex items-center gap-1.5 text-[14px]"><Sparkles className="size-4 text-primary" /><b className="font-medium">{a.kind}</b><span className="text-fg-2">· {a.output}</span></div>
                   <p className="mt-1 text-[13px] text-fg-2">{a.change}</p>
-                  {a.diff && <div className="mt-3 max-w-2xl rounded-[12px] border border-border p-3"><DiffTable a={a} /></div>}
+                  {a.signal ? <SignalSummary a={a} /> : a.diff && <div className="mt-3 max-w-2xl rounded-[12px] border border-border p-3"><DiffTable a={a} /></div>}
                   <div className="mt-3 text-[12px] text-muted">생성 {fromNow(a.createdAt)} · 만료 {fmtDateTime(a.expiresAt)}{a.decidedAt && ` · 처리 ${fmtDateTime(a.decidedAt)}`}{a.invalidatedBy && " · 새 버전 요청으로 대체됨"}{a.outbox && ` · 승인 시 ${a.outbox.channel} → ${a.outbox.to}`}</div>
                 </div>
                 <ApprovalActions a={a} />

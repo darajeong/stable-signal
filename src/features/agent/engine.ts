@@ -5,6 +5,10 @@ import { JOBS } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
 import { ROLES } from "@/mocks/roles";
 import { matchJob } from "@/features/analysis";
+import { DECISION_COPY, hash, rid } from "./record";
+import { SIGNAL_REASONS, findRetryTarget, handleDisclosure, handleMarket, handleResumeSaved, handleRetry } from "./signals";
+
+export { DECISION_COPY } from "./record";
 
 /* ─────────────────────────────────────────────
    이벤트 기반 판단 엔진 (순수 함수)
@@ -42,17 +46,12 @@ export const REASONS: Record<string, { decision: Decision; text: string }> = {
   INSUFFICIENT_EVIDENCE: { decision: "HOLD", text: "관련 경력의 근거 자료가 부족해 판단을 보류했어요." },
 };
 
-export const DECISION_COPY: Record<Decision, string> = {
-  ACTION: "검토할 작업이 있어요.",
-  SILENT: "추가로 필요한 작업이 없어요.",
-  HOLD: "확인이 필요한 정보가 있어요.",
-};
+/** 화면에서 사유 코드를 설명할 때 쓰는 전체 목록 (공고 사건 + 사건 2·3·4·6) */
+export const ALL_REASONS: Record<string, { decision: Decision; text: string }> = { ...REASONS, ...SIGNAL_REASONS };
 
 export const MAX_EVIDENCE_RETRIES = 2;
 const APPROVAL_TTL_DAYS = 7;
 
-let counter = 0;
-const rid = (p: string) => `${p}_${Date.now().toString(36)}${(++counter).toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
 export function eventKey(e: JobEvent) {
   return `${e.userId}:${e.jobId}:v${e.version}:${e.type}${e.payload?.toStage ? `:${e.payload.toStage}` : ""}`;
@@ -114,6 +113,25 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
     activities: [...prev.activities],
     notifications: [...prev.notifications],
   };
+  // 사건 2·3·4·6 — 공고가 아닌 사건은 별도 처리 (signals.ts)
+  if (event.type === "DISCLOSURE_FILED" || event.type === "RESUME_SAVED" || event.type === "MARKET_SIGNAL") {
+    if (event.type === "MARKET_SIGNAL") return handleMarket(state, event, nowIso);
+    const sigKey = event.type === "DISCLOSURE_FILED"
+      ? `${state.userId}:disclosure:${event.payload?.disclosureId ?? "-"}`
+      : `${state.userId}:resume:${hash((event.payload?.resumes ?? []).map((r) => `${r.id}=${r.html}`).sort().join("§"))}`;
+    if (state.processedKeys.includes(sigKey)) {
+      const handled = event.type === "DISCLOSURE_FILED" ? handleDisclosure : handleResumeSaved;
+      const r = handled(state, event, nowIso);
+      // 중복이면 결과를 버리고 SILENT 기록만 남긴다
+      const dupRun = { ...r.run, decision: "SILENT" as const, reasonCode: "SIGNAL_DUPLICATE", reason: SIGNAL_REASONS.SIGNAL_DUPLICATE.text, status: "종료(무알림)" as const, notified: false, approvalId: undefined, outputs: [], steps: r.run.steps.slice(0, 1) };
+      const activity: ActivityLog = { id: rid("act"), userId: state.userId, at: nowIso, decision: "SILENT", title: r.run.title, detail: dupRun.reason, code: "SIGNAL_DUPLICATE", runId: dupRun.id, jobId: r.run.jobId, notified: false };
+      const st: EngineState = { ...state, runs: [dupRun, ...state.runs], activities: [activity, ...state.activities] };
+      return { state: st, decision: "SILENT", reasonCode: "SIGNAL_DUPLICATE", run: dupRun, invalidated: [] };
+    }
+    state.processedKeys.push(sigKey);
+    return event.type === "DISCLOSURE_FILED" ? handleDisclosure(state, event, nowIso) : handleResumeSaved(state, event, nowIso);
+  }
+
   const job = baseJob(event.jobId);
   const co = COMPANIES.find((c) => c.id === job?.companyId);
   const key = eventKey(event);
@@ -143,14 +161,14 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
           hold: `# hold_reason.md\n${rs.text}\n\n필요한 정보:\n${reasonCode === "MISSING_REQUIRED_INFO" ? "- 필수 제출 서류 목록(공고 원문 확인)" : "- 필수요건과 연결되는 프로젝트의 역할·성과·결과물"}`,
         },
       }),
-      outputs: extra?.approval ? [{ name: extra.approval.output, kind: extra.approval.kind, href: `/approvals?focus=${extra.approval.id}` }] : [],
+      outputs: extra?.approval ? [{ name: extra.approval.output, kind: extra.approval.kind, href: `/inbox?tab=approvals&focus=${extra.approval.id}` }] : [],
     };
     if (extra?.approval) extra.approval.runId = run.id;
     state.runs = [run, ...state.runs];
     const activity: ActivityLog = { id: rid("act"), userId: state.userId, at: nowIso, decision, title: run.title, detail: rs.text, code: reasonCode, runId: run.id, jobId: event.jobId, notified: decision !== "SILENT" };
     state.activities = [activity, ...state.activities];
     if (decision !== "SILENT") {
-      state.notifications = [{ id: rid("ntf"), userId: state.userId, at: nowIso, title: decision === "ACTION" ? `${co?.name} · ${DECISION_COPY.ACTION}` : `${co?.name} · ${DECISION_COPY.HOLD}`, body: rs.text, href: decision === "ACTION" ? "/approvals" : `/activity?run=${run.id}`, read: false, kind: decision }, ...state.notifications];
+      state.notifications = [{ id: rid("ntf"), userId: state.userId, at: nowIso, title: decision === "ACTION" ? `${co?.name} · ${DECISION_COPY.ACTION}` : `${co?.name} · ${DECISION_COPY.HOLD}`, body: rs.text, href: decision === "ACTION" ? "/inbox?tab=approvals" : `/inbox?tab=activity&run=${run.id}`, read: false, kind: decision }, ...state.notifications];
     }
     return { state, decision, reasonCode, run, approval: extra?.approval, invalidated };
   };
@@ -193,6 +211,12 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   }
   const v = latestVersion(state, job.id);
   change = v.changeNote ?? (prevVersion && prevVersion.version !== v.version ? `v${prevVersion.version} → v${v.version} 변경` : undefined);
+
+  // 2-1. 재도전: 지난번 불합격·철회한 회사의 다른 자리 (관련성과 무관하게 먼저 확인)
+  if (event.type === "JOB_CREATED") {
+    const prevApp = findRetryTarget(state, job);
+    if (prevApp) return handleRetry(state, event, job, prevApp, nowIso);
+  }
 
   // 3. 관련성
   if (!isRelevant(state, job)) { reasonCode = "NOT_RELEVANT"; return finish("SILENT"); }

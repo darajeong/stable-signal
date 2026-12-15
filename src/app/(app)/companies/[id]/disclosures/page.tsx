@@ -2,7 +2,14 @@
 import * as React from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { GitCompare } from "lucide-react";
+import Link from "next/link";
+import { GitCompare, Send } from "lucide-react";
+import { useData, useUserData } from "@/stores/data";
+import { DECISION_COPY } from "@/features/agent/engine";
+import { ApprovalStatusBadge } from "@/components/agents/approval-actions";
+import { DecisionBadge } from "@/components/agents/run-view";
+import type { Decision } from "@/types";
+import { toast } from "sonner";
 import { services } from "@/services";
 import { COMPANIES } from "@/mocks/companies";
 import { DISCLOSURES } from "@/mocks/disclosures";
@@ -26,6 +33,9 @@ function Inner() {
   const [type, setType] = React.useState<DisclosureType | null>(null);
   const [sel, setSel] = React.useState<string | null>(sp.get("id"));
   const [compare, setCompare] = React.useState(false);
+  const { d } = useUserData();
+  const sendDisclosure = useData((st) => st.sendDisclosure);
+  const [sent, setSent] = React.useState<Record<string, { decision: Decision; reason: string; runId: string }>>({});
   if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
   const list = (data ?? []).filter((d) => !type || d.type === type);
   const cur = (data ?? []).find((d) => d.id === sel) ?? list[0];
@@ -47,8 +57,25 @@ function Inner() {
           <Card className="p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div><div className="flex items-center gap-2"><Badge size="sm">{cur.type}</Badge><MockBadge label="가상 공시 예시" /></div><h2 className="mt-2 text-[20px] font-semibold tracking-tight">{cur.title}</h2><div className="mt-1 text-[13px] text-muted">공시일 {fmtDate(cur.date)} · 원문 위치: {cur.location}</div></div>
-              {prev && <Button variant={compare ? "soft" : "secondary"} size="sm" onClick={() => setCompare(!compare)}><GitCompare />이전 공시와 비교</Button>}
+              <div className="flex flex-wrap gap-2">
+                {prev && <Button variant={compare ? "soft" : "secondary"} size="sm" onClick={() => setCompare(!compare)}><GitCompare />이전 공시와 비교</Button>}
+                <Button size="sm" onClick={() => { const r = sendDisclosure(cur.id); setSent((x) => ({ ...x, [cur.id]: { decision: r.decision, reason: r.run.reason, runId: r.run.id } })); (r.decision === "ACTION" ? toast.success : r.decision === "HOLD" ? toast.warning : toast)(DECISION_COPY[r.decision], { description: r.run.reason }); }}><Send />사건으로 보내기</Button>
+              </div>
             </div>
+            {(() => {
+              const ap = d.approvals.find((a) => a.signal?.type === "disclosure" && a.signal.disclosureId === cur.id);
+              const r = sent[cur.id];
+              if (!ap && !r) return <p className="mt-3 text-[12px] text-muted">새 공시가 올라온 상황을 재생해요. 지원 중인 직무와 관련 있을 때만 면접 포인트를 만들고, 승인하면 지원 건에 저장돼요. <span className="whitespace-nowrap">(시뮬레이션)</span></p>;
+              return (
+                <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[12px] border border-border bg-surface-2/60 px-4 py-3 text-[13px]">
+                  {r && <DecisionBadge d={r.decision} />}
+                  {ap && <ApprovalStatusBadge a={ap} />}
+                  <span className="min-w-0 flex-1 text-fg-2">{r?.reason ?? ap?.output}</span>
+                  {ap && <Link href={ap.status === "승인" && ap.applicationId ? `/applications/${ap.applicationId}?tab=company` : `/inbox?tab=approvals&focus=${ap.id}`} className="text-primary">{ap.status === "승인" ? "지원 건에서 보기" : "승인 요청 보기"}</Link>}
+                  {!ap && r && <Link href={`/inbox?tab=activity&run=${r.runId}`} className="text-primary">처리 기록</Link>}
+                </div>
+              );
+            })()}
             {compare && prev ? (
               <div className="mt-5 grid gap-3 md:grid-cols-2">
                 {[prev, cur].map((x, i) => <div key={x.id} className={cn("rounded-[12px] border p-4", i === 1 ? "border-primary/40" : "border-border")}><div className="text-[12px] font-semibold text-muted">{i === 0 ? "이전" : "현재"} · {x.title}</div><ul className="mt-2 space-y-1.5 text-[13px]">{x.changes.map((ch) => <li key={ch}>• {ch}</li>)}</ul><p className="mt-3 text-[13px] text-fg-2">{x.summary}</p></div>)}
