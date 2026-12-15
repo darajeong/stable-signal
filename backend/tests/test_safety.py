@@ -118,3 +118,15 @@ def test_run_limit(settings):
         body = {"user_id": "U1", "event_id": "JOB-001-v1"}
         assert client.post("/events", json=body, headers=headers).status_code == 202
         assert client.post("/events", json=body, headers=headers).status_code == 429
+
+
+def test_checkpointer_ready_before_first_run(service, settings):
+    """체크포인터 표와 WAL은 시작할 때 만든다. 첫 실행 때 만들면 동시 실행과 겹쳐 'database is locked'가 난다."""
+    import sqlite3
+
+    db = sqlite3.connect(settings.database_url.removeprefix("sqlite:///"))
+    try:
+        assert db.execute("SELECT name FROM sqlite_master WHERE name = 'checkpoints'").fetchone()
+        assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    finally:
+        db.close()

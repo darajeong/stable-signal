@@ -31,9 +31,13 @@ class NewerVersionRunning(Exception):
 @contextmanager
 def open_checkpointer(url: str):
     if url.startswith("sqlite:///"):
-        db = sqlite3.connect(url.removeprefix("sqlite:///"), check_same_thread=False)
+        db = sqlite3.connect(url.removeprefix("sqlite:///"), check_same_thread=False, timeout=30)
         try:
-            yield SqliteSaver(db)
+            saver = SqliteSaver(db)
+            # 표 만들기와 WAL 전환은 시작할 때 한 번만 한다. 처음 실행 때 미루면
+            # 동시에 들어온 실행들의 쓰기와 겹쳐 'database is locked'로 실패한다.
+            saver.setup()
+            yield saver
         finally:
             db.close()
     else:
