@@ -18,6 +18,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from app import agent as agent_mod
+from app import notify
 from app.gate import REASONS, content_hash, pre_gate
 from app.models import Draft, JobEvent, JobVersion, Persona
 from app.rules import check_draft
@@ -45,6 +46,7 @@ class RunState(TypedDict, total=False):
     approval_result: dict
     missing: list[str]
     outbox_created: bool
+    slack: dict
 
 
 class Deps:
@@ -157,8 +159,20 @@ def build_graph(deps: Deps, checkpointer):
                                           "subject": f"[Stable Signal] 경력기술서 수정안 · {state['event']['job_id']} "
                                                      f"v{state['event']['version']}",
                                           "body": state["draft"]["summary"], "created_at": now()})
-            return {"outbox_created": created}
-        return {"outbox_created": False}
+            slack = {"sent": False, "reason": "NOT_REQUESTED"}
+            if not created:                                         # 이미 기록됨(중복) → 슬랙도 보내지 않는다
+                slack["reason"] = "OUTBOX_DUPLICATE"
+            elif not ans.get("notify"):                             # 시연 키 없는 요청(게스트) → 모의 발송함만
+                slack["reason"] = "NOT_DEMO_REQUEST"
+            elif not notify.slack_ready(s):
+                slack["reason"] = "SLACK_DISABLED"
+            else:
+                d = state["draft"]
+                ok, err = notify.send_slack(s, notify.build_message(state["event"]["job_id"], state["event"]["version"],
+                                                                    state["run_id"], len(d["changes"])))
+                slack = {"sent": ok, "reason": err}                 # 실패해도 승인은 그대로 성공
+            return {"outbox_created": created, "slack": slack}
+        return {"outbox_created": False, "slack": {"sent": False, "reason": "REJECTED"}}
 
     def finalize(state: RunState) -> RunState:
         code = state.get("reason_code") or "NOT_RELEVANT"
@@ -170,7 +184,7 @@ def build_graph(deps: Deps, checkpointer):
                       invalidated=state.get("invalidated", []), missing=state.get("missing", []), evidence_retries=state.get("evidence_retries", 0),
                       coverage=state.get("coverage"), bad_citations=state.get("bad_citations", []),
                       files=state.get("files", {}), todos=state.get("todos", []),
-                      outbox_created=state.get("outbox_created", False), finished_at=now())
+                      outbox_created=state.get("outbox_created", False), slack=state.get("slack"), finished_at=now())
         return {"decision": decision, "reason_code": code}
 
     g = StateGraph(RunState)

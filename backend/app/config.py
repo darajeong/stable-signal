@@ -43,6 +43,11 @@ class Settings:
     # 공개 체험 보호: 게스트 1명당 하루 Live 실행 수, 실행 1회 토큰 상한
     guest_daily_live_runs: int
     max_tokens_per_run: int
+    # 슬랙 시연 채널(노션 9. 알림 정책). 시연 키가 맞는 승인 요청만 보낸다.
+    slack_enabled: bool
+    slack_webhook_url: str
+    slack_timeout_sec: float
+    demo_key: str
     langsmith_tracing: bool
     langsmith_project: str
     allowed_origins: tuple[str, ...]
@@ -72,6 +77,10 @@ def get_settings() -> Settings:
         approval_ttl_days=int(_env("SS_APPROVAL_TTL_DAYS", "7")),
         guest_daily_live_runs=int(_env("SS_GUEST_DAILY_LIVE_RUNS", "5")),
         max_tokens_per_run=int(_env("SS_MAX_TOKENS_PER_RUN", "120000")),
+        slack_enabled=_bool("SLACK_ENABLED", False),
+        slack_webhook_url=_env("SLACK_WEBHOOK_URL"),
+        slack_timeout_sec=float(_env("SLACK_TIMEOUT_SEC", "3")),
+        demo_key=_env("SS_DEMO_KEY"),
         langsmith_tracing=_bool("LANGSMITH_TRACING", False),
         langsmith_project=_env("LANGSMITH_PROJECT", "stable-signal"),
         allowed_origins=tuple(o for o in _env("SS_ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o),
