@@ -120,9 +120,11 @@ def run_offline_drafter(ctx: AgentContext) -> dict:
     for req in targets:
         job_hits = json.loads(t["search_job_posting"].invoke({"query": req["text"]}))
         res_hits = json.loads(t["search_resume"].invoke({"query": req["text"]}))
-        if not job_hits or not res_hits:
+        used = {c.sentence_id for c in changes}
+        fresh = [h for h in res_hits if h["chunk_id"].split(":")[-1] not in used]   # 한 문장은 한 번만 고친다
+        if not job_hits or not fresh:
             continue
-        best = res_hits[0]
+        best = fresh[0]
         sid = best["chunk_id"].split(":")[-1]
         before = next(s.text for s in ctx.persona.resume if s.id == sid)
         changes.append(DraftChange(

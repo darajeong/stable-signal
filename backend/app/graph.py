@@ -43,6 +43,7 @@ class RunState(TypedDict, total=False):
     bad_citations: list[str]
     approval_id: str
     approval_result: dict
+    missing: list[str]
     outbox_created: bool
 
 
@@ -87,8 +88,10 @@ def build_graph(deps: Deps, checkpointer):
 
     def check_job(state: RunState) -> RunState:
         _, job, _ = _ctx(state)
-        if not job.documents:                                       # S04 변형: 원문 정보 누락은 추측하지 않고 보류
-            return {"decision": "HOLD", "reason_code": "MISSING_REQUIRED_INFO"}
+        missing = [name for name, ok in (("마감일", job.deadline), ("필수요건", job.required),
+                                         ("제출 서류", job.documents)) if not ok]
+        if missing:                                                 # S04: 핵심 날짜·조건이 없으면 추측하지 않고 보류
+            return {"decision": "HOLD", "reason_code": "MISSING_REQUIRED_INFO", "missing": missing}
         return {}
 
     def check_evidence(state: RunState) -> RunState:
@@ -136,7 +139,9 @@ def build_graph(deps: Deps, checkpointer):
                             "expires_at": expires_at(s.approval_ttl_days), "draft": state["draft"]})
         code = "MATERIAL_CHANGE" if e.type == "JOB_UPDATED" and e.version > 1 else "NEW_RELEVANT_POSTING"
         st.update_run(state["run_id"], status="WAITING_APPROVAL", decision="ACTION", reason_code=code,
-                      approval_id=approval_id)
+                      reason=REASONS[code][1], approval_id=approval_id, files=state.get("files", {}),
+                      todos=state.get("todos", []), evidence_retries=state.get("evidence_retries", 0),
+                      coverage=state.get("coverage"))   # 승인 대기 중에도 화면이 중간 결과를 볼 수 있게
         return {"decision": "ACTION", "reason_code": code, "approval_id": approval_id}
 
     def await_approval(state: RunState) -> RunState:
@@ -162,7 +167,7 @@ def build_graph(deps: Deps, checkpointer):
         if decision == "ACTION" and not (state.get("approval_result") or {}).get("approved"):
             status = "REJECTED"
         st.update_run(state["run_id"], status=status, decision=decision, reason_code=code, reason=REASONS[code][1],
-                      invalidated=state.get("invalidated", []), evidence_retries=state.get("evidence_retries", 0),
+                      invalidated=state.get("invalidated", []), missing=state.get("missing", []), evidence_retries=state.get("evidence_retries", 0),
                       coverage=state.get("coverage"), bad_citations=state.get("bad_citations", []),
                       files=state.get("files", {}), todos=state.get("todos", []),
                       outbox_created=state.get("outbox_created", False), finished_at=now())
