@@ -61,5 +61,23 @@
     "received_at": "2026-12-17T16:00:00+09:00",
     "file": "jobs/JOB-004/v1.md",
     "content_hash": "ff73045a982bd253c3ec3452075b7a7e4dbfcaf6a90a46b0b396e5a7e4c6d445"
+  },
+  {
+    "event_id": "JOB-006-v1",
+    "source": "replay",
+    "job_id": "JOB-006",
+    "version": 1,
+    "received_at": "2025-06-04T09:00:00+09:00",
+    "file": "jobs/JOB-006/v1.md",
+    "content_hash": "5ce01111c45d5135dbebbc616d3c971c0c4fb9bcf20f4faffbc1da434b696186"
+  },
+  {
+    "event_id": "JOB-005-v1",
+    "source": "replay",
+    "job_id": "JOB-005",
+    "version": 1,
+    "received_at": "2026-12-19T10:00:00+09:00",
+    "file": "jobs/JOB-005/v1.md",
+    "content_hash": "4da73dd1896a80dbbd6053892833d05caeb37e6543a4ddb1c1d38614b0888cb0"
   }
 ]

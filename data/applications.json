@@ -38,5 +38,10 @@
     "user_id": "U4",
     "job_id": "JOB-004",
     "status": "작성 중"
+  },
+  {
+    "user_id": "U1",
+    "job_id": "JOB-005",
+    "status": "작성 중"
   }
 ]
