@@ -17,7 +17,7 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-http://localhost:8000/docs 에서 API를 볼 수 있다.
+http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명과 예시는 [API.md](API.md)에 있다.
 
 ## 확인
 
@@ -76,7 +76,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 ## 모델과 LangSmith 연결
 
-`backend/.env.example`을 `backend/.env`로 복사해 값을 채운다. `.env`는 커밋하지 않는다. `MODEL`은 `제공사:모델` 형식이다. Anthropic과 Google은 바로 쓸 수 있고, OpenAI는 `langchain-openai`를 `requirements.txt`에 추가해야 한다. 키는 서버 환경변수에만 두고, 각자 본인 키를 쓴다.
+`backend/.env.example`을 `backend/.env`로 복사해 값을 채운다. `.env`는 커밋하지 않는다. `MODEL`은 `제공사:모델` 형식이다. OpenAI, Anthropic, Google 모두 바로 쓸 수 있다(`langchain-openai`는 직접 넣었고, 나머지 둘은 deepagents가 함께 설치한다). 키는 서버 환경변수에만 두고, 각자 본인 키를 쓴다.
 
 `MODEL`을 넣으면 `write.py`가 임시 초안 대신 Deep Agents를 쓴다.
 

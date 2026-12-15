@@ -85,6 +85,18 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             "has_model": service.model is not None,
         }
 
+    @app.get("/runs/{run_id}")
+    def read_run(run_id: str, service: ServiceDep, session_id: SessionDep):
+        """실행 하나. 처리 중이면 화면이 이 주소를 다시 읽는다."""
+        run = service.store.run(run_id)
+        if not run or run["session_id"] != session_id:
+            raise HTTPException(404, "없는 실행입니다.")
+        return {key: value for key, value in run.items() if key != "session_id"}
+
+    @app.get("/outbox")
+    def read_outbox(user_id: str, service: ServiceDep, session_id: SessionDep):
+        return service.store.outbox(session_id, user_id)
+
     @app.post("/events", status_code=202)
     def run_event(body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, session_id: SessionDep):
         """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다."""
