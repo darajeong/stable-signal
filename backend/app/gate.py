@@ -17,7 +17,7 @@ REASONS = {
     "STALE_VERSION": ("SILENT", "이미 더 최신 버전을 처리해서 이 옛 버전은 반영하지 않았어요."),
     "NOT_RELEVANT": ("SILENT", "희망 직무와 관련이 없어 조용히 종료했어요."),
     "ALREADY_APPLIED": ("SILENT", "이미 이 버전 이상의 공고에 지원을 마쳐 추가 작업이 없어요."),
-    "MISSING_REQUIRED_INFO": ("HOLD", "공고에 필수 제출 서류 정보가 없어 원문 확인이 필요해요."),
+    "MISSING_REQUIRED_INFO": ("HOLD", "공고에 핵심 정보(마감일·필수요건·제출 서류)가 빠져 있어 추측하지 않고 원문 확인을 요청해요."),
     "INSUFFICIENT_EVIDENCE": ("HOLD", "필수요건과 연결되는 경력 근거가 부족해 판단을 보류했어요."),
     "CITATION_INVALID": ("HOLD", "검색되지 않은 근거가 인용되어 수정안을 확정하지 않았어요."),
     "NO_CHANGES": ("HOLD", "근거를 붙인 수정 문장이 없어 수정안을 확정하지 않았어요."),
