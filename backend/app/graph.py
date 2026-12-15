@@ -136,7 +136,9 @@ def build_graph(deps: Deps, checkpointer):
                             "expires_at": expires_at(s.approval_ttl_days), "draft": state["draft"]})
         code = "MATERIAL_CHANGE" if e.type == "JOB_UPDATED" and e.version > 1 else "NEW_RELEVANT_POSTING"
         st.update_run(state["run_id"], status="WAITING_APPROVAL", decision="ACTION", reason_code=code,
-                      approval_id=approval_id)
+                      reason=REASONS[code][1], approval_id=approval_id, files=state.get("files", {}),
+                      todos=state.get("todos", []), evidence_retries=state.get("evidence_retries", 0),
+                      coverage=state.get("coverage"))   # 승인 대기 중에도 화면이 중간 결과를 볼 수 있게
         return {"decision": "ACTION", "reason_code": code, "approval_id": approval_id}
 
     def await_approval(state: RunState) -> RunState:

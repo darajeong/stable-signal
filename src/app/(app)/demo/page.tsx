@@ -12,6 +12,7 @@ import { Avatar, Badge, Callout, Card, CardHeader, Label, NativeSelect, PageHead
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
+import { AgentServerPanel } from "@/components/agents/server-panel";
 import { co } from "@/lib/lookup";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { toast } from "sonner";
@@ -74,6 +75,10 @@ export default function DemoPage() {
             </Card>
           ))}
         </div>
+      </section>
+
+      <section>
+        <AgentServerPanel />
       </section>
 
       <section>
