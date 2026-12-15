@@ -1,0 +1,7 @@
+# 로컬에서 Postgres로 확인할 때만 쓴다: docker compose up -d
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
