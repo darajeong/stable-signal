@@ -12,6 +12,22 @@ from langchain_core.language_models import BaseChatModel
 DRAFTING, SUBMITTED, WITHDRAWN = "작성 중", "지원 완료", "지원 포기"
 MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 
+# 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
+# 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING)뿐이다. 새 공고와 공고의 새 버전 모두 여기에 든다.
+EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "DISCLOSURE")
+
+# 판단 사유 코드. 화면 src/features/agent/engine.ts의 REASONS와 같은 이름을 써서 화면 문구를 그대로 쓴다.
+# tests/test_reason_codes.py가 화면 목록에 있는 이름인지 확인한다.
+REASON_CODES = {
+    "NEW_RELEVANT_POSTING": "ACTION",  # 처음 처리하는 공고에 근거가 다 있음
+    "MATERIAL_CHANGE": "ACTION",  # 이전 버전보다 요건이나 마감이 바뀌었고 근거가 다 있음
+    "DUPLICATE_EVENT": "SILENT",  # 규칙 1: 이미 처리한 버전, 내용이 같은 재게시
+    "STALE_VERSION": "SILENT",  # 규칙 2: 더 새로운 버전을 이미 처리함
+    "NO_ACTION_NEEDED": "SILENT",  # 규칙 3 지원 포기, 규칙 4 요건과 마감이 같음
+    "MISSING_REQUIRED_INFO": "HOLD",  # 규칙 5: 공고에 마감이나 필수 요건이 없음
+    "INSUFFICIENT_EVIDENCE": "HOLD",  # 규칙 6: 경력 자료에 근거가 없음
+}
+
 
 class Deadline(TypedDict):
     kind: Literal["date", "rolling", "missing"]
@@ -45,7 +61,8 @@ class Seen(TypedDict):
 class Decision(TypedDict):
     action: Literal["ACTION", "SILENT", "HOLD"]
     rule: int  # 기획서 판단 기준의 순서 번호 1~7
-    reason: str
+    reason: str  # 이번 실행에 맞춘 설명
+    reason_code: str  # REASON_CODES의 이름. 화면은 이 코드로 문구를 고른다.
 
 
 class Draft(TypedDict):
@@ -58,8 +75,17 @@ class Draft(TypedDict):
 
 
 class State(TypedDict, total=False):
+    """그래프가 읽고 쓰는 값. 노션 state 초안의 이름과는 이렇게 대응한다.
+
+    event_id, event_type, user_id, job_id, version: 같은 이름
+    evidence: evidence / attempts: searches / decision, reason_code: decision["action"], decision["reason_code"]
+    outputs: draft / approval_id: run_id (승인 요청은 실행 하나에 하나)
+    """
+
     # 시작할 때 채워지는 값
     run_id: str
+    event_id: str
+    event_type: str  # EVENT_TYPES 중 하나
     user_id: str
     job_id: str
     version: int
@@ -87,5 +113,7 @@ class Deps:
     model: BaseChatModel | None = None
 
 
-def decide(action: str, rule: int, reason: str) -> dict:
-    return {"decision": {"action": action, "rule": rule, "reason": reason}}
+def decide(action: str, rule: int, reason: str, code: str) -> dict:
+    if REASON_CODES.get(code) != action:
+        raise ValueError(f"사유 코드 {code}는 {action} 판단에 쓸 수 없습니다.")
+    return {"decision": {"action": action, "rule": rule, "reason": reason, "reason_code": code}}

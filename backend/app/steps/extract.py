@@ -40,7 +40,7 @@ def extract(state: State) -> dict:
         if row["facts"] and row["application_status"] == state["application_status"]
     ]
     if past and same_facts(past[-1]["facts"], facts):
-        return {"facts": facts} | decide("SILENT", 4, f"이전 버전(v{past[-1]['version']})과 요건, 마감이 같습니다.")
+        return {"facts": facts} | decide("SILENT", 4, f"이전 버전(v{past[-1]['version']})과 요건, 마감이 같습니다.", "NO_ACTION_NEEDED")
 
     missing = []
     if facts["deadline"]["kind"] == "missing":
@@ -49,6 +49,6 @@ def extract(state: State) -> dict:
         missing.append("필수 요건")
     if missing:
         return {"facts": facts, "missing": missing} | decide(
-            "HOLD", 5, f"공고 원문에서 찾을 수 없습니다: {', '.join(missing)}"
+            "HOLD", 5, f"공고 원문에서 찾을 수 없습니다: {', '.join(missing)}", "MISSING_REQUIRED_INFO"
         )
     return {"facts": facts}
