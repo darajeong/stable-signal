@@ -57,9 +57,10 @@ export function AgentServerPanel() {
     return r.pass;
   };
   const runAll = async () => {
-    let passed = 0;
-    for (const s of SERVER_SCENARIOS) if (await runOne(s.id)) passed++;
-    toast[passed === SERVER_SCENARIOS.length ? "success" : "error"](`AI 서버 시나리오 ${SERVER_SCENARIOS.length}개 중 ${passed}개 통과`);
+    let req = 0, extra = 0;
+    for (const s of SERVER_SCENARIOS) if (await runOne(s.id)) { if (s.extra) extra++; else req++; }
+    const nReq = SERVER_SCENARIOS.filter((s) => !s.extra).length, nExtra = SERVER_SCENARIOS.length - nReq;
+    toast[req === nReq ? "success" : "error"](`필수 S01~S07 ${nReq}개 중 ${req}개 통과`, { description: `추가 검증 ${nExtra}개 중 ${extra}개 통과` });
   };
 
   const send = async () => {
@@ -95,14 +96,14 @@ export function AgentServerPanel() {
         icon={<Server className="size-4" />}
         title="AI 서버로 실행 (LangGraph · Deep Agents)"
         desc={healthErr ? `서버에 연결하지 못했어요: ${healthErr}` : health ? `연결됨 · ${health.mode === "live" ? "Live(실제 모델)" : "오프라인(대본 모드, 비용 0)"} · 검색 ${health.retrieval_mode}` : "연결 확인 중…"}
-        action={<Button size="sm" onClick={runAll} disabled={!!busy || !health}><PlayCircle />서버로 S01~S07 실행</Button>}
+        action={<Button size="sm" onClick={runAll} disabled={!!busy || !health}><PlayCircle />서버로 전체 시나리오 실행</Button>}
       />
       <div className="overflow-x-auto scroll-thin">
         <table className="w-full min-w-[900px] text-[13px]">
           <thead><tr className="border-y border-border bg-surface-2/60 text-left text-[12px] text-muted">{["ID", "입력", "기대 결과", "서버 결과", "성공 여부", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
           <tbody>{SERVER_SCENARIOS.map((s) => { const r = results[s.id]; return (
             <tr key={s.id} className="border-b border-border align-top last:border-0">
-              <td className="px-4 py-3"><div className="font-mono font-semibold">{s.id}</div><div className="mt-0.5 text-[12px] text-muted">{s.title}</div></td>
+              <td className="px-4 py-3"><div className="font-mono font-semibold">{s.id}</div><div className="mt-0.5 text-[12px] text-muted">{s.title}</div>{s.extra && <Badge tone="outline" size="sm" className="mt-1">추가 검증</Badge>}</td>
               <td className="max-w-[240px] px-4 py-3">{s.input}</td>
               <td className="max-w-[220px] px-4 py-3 text-fg-2">{s.expected}</td>
               <td className="max-w-[260px] px-4 py-3">{r ? <>{r.actual}{r.error && <div className="text-[12px] text-error">{r.error}</div>}<div className="mt-1 font-mono text-[11px] text-muted">{r.runs.map((x) => x.run_id).join(" ")}</div></> : <span className="text-muted">미실행</span>}</td>
