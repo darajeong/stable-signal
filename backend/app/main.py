@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from langgraph.types import Command
 
-from app import retrieval
+from app import notify, retrieval
 from app.config import Settings, get_settings
 from app.graph import Deps, build_graph, start_config
 from app.models import DecisionIn, JobEvent, JobVersion, Persona
@@ -116,7 +116,7 @@ async def lifespan(_: FastAPI):
 s0 = get_settings()
 app = FastAPI(title="Stable Signal AI", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=list(s0.allowed_origins), allow_methods=["GET", "POST"],
-                   allow_headers=["Content-Type", "X-Guest-Id"])
+                   allow_headers=["Content-Type", "X-Guest-Id", "X-Demo-Key"])
 
 
 def guest(x_guest_id: str = Header(default="")) -> str:
@@ -193,7 +193,8 @@ def list_outbox(persona_id: str, gid: str = Depends(guest)):
     return [{k: v for k, v in o.items() if k != "user_key"} for o in rt().store.list_outbox(f"{gid}:{persona_id}")]
 
 
-def _decide(persona_id: str, approval_id: str, gid: str, approved: bool, body: DecisionIn | None) -> dict:
+def _decide(persona_id: str, approval_id: str, gid: str, approved: bool, body: DecisionIn | None,
+            demo_key: str | None = None) -> dict:
     r = rt()
     user_key = f"{gid}:{persona_id}"
     with r.lock(approval_id):                               # 같은 승인 버튼 연타·동시 요청 → 한 번만 처리
@@ -213,13 +214,16 @@ def _decide(persona_id: str, approval_id: str, gid: str, approved: bool, body: D
         status = "APPROVED" if approved else "REJECTED"
         r.store.update_approval(approval_id, status=status, decided_at=now(), comment=body.comment if body else None)
         cfg = start_config(a["run_id"], user_key, r.s.mode, r.s.retrieval_mode)
-        out = r.graph.invoke(Command(resume={"approved": approved}), config=cfg)
-        return {"ok": True, "code": status, "status": status, "outbox_created": bool(out.get("outbox_created"))}
+        resume = {"approved": approved, "notify": approved and notify.is_demo_request(r.s, demo_key)}
+        out = r.graph.invoke(Command(resume=resume), config=cfg)
+        return {"ok": True, "code": status, "status": status, "outbox_created": bool(out.get("outbox_created")),
+                "slack_sent": bool((out.get("slack") or {}).get("sent"))}
 
 
 @app.post("/api/personas/{persona_id}/approvals/{approval_id}/approve")
-def approve(persona_id: str, approval_id: str, body: DecisionIn | None = None, gid: str = Depends(guest)):
-    return _decide(persona_id, approval_id, gid, True, body)
+def approve(persona_id: str, approval_id: str, body: DecisionIn | None = None, gid: str = Depends(guest),
+            x_demo_key: str | None = Header(default=None)):
+    return _decide(persona_id, approval_id, gid, True, body, x_demo_key)
 
 
 @app.post("/api/personas/{persona_id}/approvals/{approval_id}/reject")
