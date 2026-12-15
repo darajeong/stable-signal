@@ -8,14 +8,16 @@
 
 ## 실행
 
-Python 3.12가 필요하다. 저장소 맨 위에서:
+Python 3.12가 필요하다. `backend` 폴더에서 처음 한 번 설치하고 점검한다. 점검은 키 값을 보여 주지 않고 있음/없음만 표시하며, 외부 API는 부르지 않는다.
 
 ```powershell
-cd backend
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+cd C:\dev\stable-signal\backend
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\check-env.ps1
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
+
+`setup.ps1`은 `.venv`를 만들고 `requirements.txt`를 설치한 뒤 `pip check`를 하고, `.env`가 없으면 `.env.example`을 복사해 만든다(키는 비어 있음). `requirements.txt`가 바뀌었을 때도 다시 실행하면 된다.
 
 http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명과 예시는 [API.md](API.md)에 있다.
 
