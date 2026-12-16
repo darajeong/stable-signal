@@ -10,6 +10,7 @@ from langgraph.runtime import Runtime
 
 from .. import data
 from ..contracts import MAX_RESEARCH, Deps, Evidence, State, decide
+from .match import matching
 
 
 def tokens(text: str) -> list[str]:
@@ -119,6 +120,7 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
         "searches": attempt + 1,
         "missing": [r for r in facts["required"] if not evidence[r]],
         "gaps": [r for r in facts["preferred"] if not evidence[r]],
+        "matching": matching(facts, evidence),
     }
 
 

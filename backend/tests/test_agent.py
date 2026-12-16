@@ -28,7 +28,7 @@ def test_agent_delegates_and_leaves_files(settings):
         settings,
         call("task", subagent_type="career-matcher", description="근거표를 만들어 줘"),
         call("search_my_career", query="SQL"),
-        call("write_file", file_path="/work/evidence.md", content="| SQL | U1/P-03#2 |"),
+        call("write_file", file_path="/work/matching.json", content='{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'),
         call("write_file", file_path="/work/other.md", content="권한 밖의 파일"),
         AIMessage("끝"),
         call("write_file", file_path="/result.md", content="SQL로 주문 데이터를 추출했다. [U1/P-03#2]"),
@@ -38,7 +38,7 @@ def test_agent_delegates_and_leaves_files(settings):
     assert run["status"] == "승인 대기"
     assert draft["made_by"] == "agent"
     assert draft["body"] == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
-    assert draft["files"] == {"/work/evidence.md": "| SQL | U1/P-03#2 |"}
+    assert draft["files"] == {"/work/matching.json": '{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'}
 
 
 def test_unknown_source_fails(settings):

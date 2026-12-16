@@ -49,7 +49,7 @@ def test_workers_use_light_model_and_writer_uses_top(settings):
         ],
         light=[
             said(LIGHT, 500, name="search_my_career", query="SQL"),
-            said(LIGHT, 500, name="write_file", file_path="/work/evidence.md", content="| SQL | U1/P-03#2 |"),
+            said(LIGHT, 500, name="write_file", file_path="/work/matching.json", content='{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'),
             said(LIGHT, 500, "끝"),
         ],
     )
