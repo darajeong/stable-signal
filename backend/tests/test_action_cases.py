@@ -8,7 +8,6 @@ from app import data
 from tests.conftest import load_cases, play, prepare
 
 TODO_ACTION = {
-    "A08": "A: 표현만 다른 요건을 같다고 판단하기",
     "A11": "B: 데이터팀이 한 SQL 추출을 근거에서 빼기",
     "A12": "B: 제품팀이 한 실험 설계를 근거에서 빼기",
 }
