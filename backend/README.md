@@ -45,6 +45,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 | `backend/app/steps/compare.py` | 중복, 옛 버전, 지원 포기 거르기(규칙 1~3) | A |
 | `backend/app/steps/extract.py` | 요건과 마감 추출, 변경 판단(규칙 4~5) | A |
 | `backend/app/steps/search.py` | 경력 검색, 재검색, 보류(규칙 6~7) | B |
+| `backend/app/index_careers.py` | 경력·지원서를 문단 조각으로 나누고, 본인+공개 조각만 통과시키는 필터. `python -m app.index_careers`로 조각 수와 격리를 확인한다 | 형준 |
+| `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence` | 함께 |
 | `backend/app/steps/write.py` | Deep Agents로 결과물 작성 | B, 공고 분석 역할은 A |
 | `backend/app/steps/approval.py` | 승인 대기, 발송 직전 재확인, 모의 발송 | B |
 | `backend/app/store.py`, `service.py`, `main.py` | 저장소, 실행 관리, API | A |
