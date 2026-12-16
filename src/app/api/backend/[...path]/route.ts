@@ -6,16 +6,19 @@
  * - BACKEND_URL은 서버 환경변수다(NEXT_PUBLIC_ 붙이지 않기). 개발 중에는 비워 두면 http://localhost:8000.
  * - 게스트 세션은 브라우저가 Authorization: Bearer <session_id>로 보내고, 여기서는 그대로 전달만 한다.
  * - 백엔드 API.md에 있는 주소만 통과시킨다. 그 밖의 경로는 404.
- * - 한 번에 25초까지만 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
+ * - 운세 생성은 55초, 나머지는 25초까지 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
  *   화면(src/features/backend/client.ts wakeBackend)이 '서버 깨우는 중'을 띄우고 다시 부른다.
  *
  * 예) POST /api/backend/events → POST {BACKEND_URL}/events
  */
 import type { NextRequest } from "next/server";
 
+export const maxDuration = 60;
+
 const ALLOWED = [
   /^health$/,
   /^sessions$/,
+  /^fortune$/,
   /^state$/,
   /^events$/,
   /^applications$/,
@@ -52,8 +55,11 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       headers,
       body: request.method === "GET" ? undefined : await request.text(),
       cache: "no-store",
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(joined === "fortune" ? 55_000 : 25_000),
     });
+    if (joined === "health" && response.status === 503) {
+      return Response.json({ detail: "서버 준비 중" }, { status: 502 });
+    }
     return new Response(await response.text(), {
       status: response.status,
       headers: { "content-type": response.headers.get("content-type") ?? "application/json" },

@@ -566,7 +566,19 @@ export interface TarotCard {
   keyword: string;
 }
 
+export interface FortuneReading {
+  date: string;
+  ai: boolean;
+  pillars: Record<string, string | null>;
+  summary: string;
+  career: string;
+  interview: string;
+  caution: string;
+  mission: string;
+}
+
 export interface FortuneResult {
+  reading?: FortuneReading;
   date: string;
   userId: ID;
   cardId: string;

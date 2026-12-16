@@ -84,26 +84,36 @@ const WAKING = new Set([502, 504]);
 
 /**
  * 백엔드를 깨운다. Render 무료 서버는 15분 쉬면 잠들고, 깨는 데 1분쯤 걸린다.
- * /health가 200이 될 때까지 다시 부르고, 처음 실패하면 onWaking()을 한 번 부른다(화면에 '서버 깨우는 중').
+ * /health가 준비 완료를 알릴 때까지 다시 부르고, 처음 실패하면 onWaking()을 한 번 부른다(화면에 '서버 깨우는 중').
  */
 export async function wakeBackend(onWaking?: () => void, timeoutMs = 120_000): Promise<void> {
   const started = Date.now();
   let told = false;
-  for (;;) {
+  const deadline = started + timeoutMs;
+  while (Date.now() < deadline) {
     let status = 0;
     try {
-      status = (await fetch("/api/backend/health", { cache: "no-store" })).status;
+      const response = await fetch("/api/backend/health", {
+        cache: "no-store",
+        signal: AbortSignal.timeout(Math.max(1, deadline - Date.now())),
+      });
+      status = response.status;
+      if (status === 200) {
+        const health = await response.json();
+        if (health?.ok === true) return;
+        status = 502;
+      }
     } catch {
       status = 0; // 네트워크 오류도 깨는 중으로 본다
     }
-    if (status === 200) return;
     if (status !== 0 && !WAKING.has(status)) {
       throw new BackendError(status, status === 503 ? "백엔드 주소(BACKEND_URL)가 설정되지 않았어요." : `백엔드 확인 실패 (HTTP ${status})`);
     }
     if (!told) { told = true; onWaking?.(); }
-    if (Date.now() - started > timeoutMs) throw new BackendError(504, "서버가 깨어나지 않았어요. 잠시 뒤 새로고침해 주세요.");
-    await new Promise((r) => setTimeout(r, 3000));
+    const remaining = deadline - Date.now();
+    if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(3000, remaining)));
   }
+  throw new BackendError(504, "서버가 깨어나지 않았어요. 잠시 뒤 다시 시도해 주세요.");
 }
 
 export const readState = (userId: string) => api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`);
