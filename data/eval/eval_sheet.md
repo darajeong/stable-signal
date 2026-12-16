@@ -18,3 +18,16 @@
 - 문단 번호는 `data/README.md` 규칙(머리말과 제목은 세지 않음)을 따른다.
 - 재도전·새 공시는 데이터는 있고 사건은 아직 없다(12/20·12/21). 사유 코드는 화면 `src/features/agent/signals.ts`의 이름이고, 사건을 만들 때 백엔드 `REASON_CODES`에 더한다.
 - C01은 아직 백엔드에 사건이 없다. 일관성 경보 사건(12/20 형준)을 만들 때 이 줄로 확인한다.
+
+## 터미널 실행 기록 (노션 12/17 '터미널 테스트 4개')
+
+`backend`에서 `python -m evals.scenarios S01 S02 S04 S05 --trace`로 돌렸다. 모델 없이(임시 초안, 비용 0) 판단 흐름만 확인하고, LangSmith `stable-signal` 프로젝트에 기록했다. LangSmith에서는 실행 이름이나 metadata `run_id`로 찾는다.
+
+| 사례 ID | 결과 | 판단 | 실행 ID | LangSmith 이름 | 날짜 |
+| --- | --- | --- | --- | --- | --- |
+| S01 | PASS | ACTION (`MATERIAL_CHANGE`), 승인 대기 | `da431173-2eba-430e-9bce-1192ffa6dd7a` | JOB-001-v2 U1 | 12/16 |
+| S02 | PASS | SILENT (`DUPLICATE_EVENT`), 두 번째 v2 | `02cab1ea-80f1-4473-9b94-c3ad0844beab` | JOB-001-v2 U1 | 12/16 |
+| S04 | PASS | HOLD (`MISSING_REQUIRED_INFO`), 마감 안내 없음 | `88e38805-6d35-4169-9aad-d5fd151ef343` | JOB-002-v1 U1 | 12/16 |
+| S05 | PASS | ACTION (`NEW_RELEVANT_POSTING`), 지원 완료 → 면접 준비 자료 | `8b48c3a5-3a8b-4977-a8e6-d9fac29c22e6` | JOB-001-v2 U1 | 12/16 |
+
+- 실제 모델(luna) 실행 기록: S01 PASS, 168,253토큰, 추정 $0.0216 (12/16, PR #16).
