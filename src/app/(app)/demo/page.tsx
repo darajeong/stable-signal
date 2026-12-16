@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
 import { SignalDemo } from "@/components/agents/signal-demo";
+import { BackendPanel } from "@/components/agents/backend-panel";
 import { co } from "@/lib/lookup";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { toast } from "sonner";
@@ -76,6 +77,8 @@ export default function DemoPage() {
           ))}
         </div>
       </section>
+
+      <BackendPanel />
 
       <section>
         <Card className="overflow-hidden">

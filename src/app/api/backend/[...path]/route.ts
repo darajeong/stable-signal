@@ -1,0 +1,72 @@
+/**
+ * 화면 → 파이썬 백엔드 중계 (노션 12/17 다라 '사이트 → 백엔드 연결').
+ *
+ * 브라우저는 백엔드 주소를 모른다. 이 Route Handler(서버)가 BACKEND_URL로 그대로 넘기고 응답을 돌려준다.
+ * - 서버에서 부르므로 CORS 설정이 필요 없다.
+ * - BACKEND_URL은 서버 환경변수다(NEXT_PUBLIC_ 붙이지 않기). 개발 중에는 비워 두면 http://localhost:8000.
+ * - 게스트 세션은 브라우저가 Authorization: Bearer <session_id>로 보내고, 여기서는 그대로 전달만 한다.
+ * - 백엔드 API.md에 있는 주소만 통과시킨다. 그 밖의 경로는 404.
+ *
+ * 예) POST /api/backend/events → POST {BACKEND_URL}/events
+ */
+import type { NextRequest } from "next/server";
+
+const ALLOWED = [
+  /^health$/,
+  /^sessions$/,
+  /^state$/,
+  /^events$/,
+  /^applications$/,
+  /^outbox$/,
+  /^reset$/,
+  /^runs\/[\w-]+$/,
+  /^runs\/[\w-]+\/decision$/,
+  /^postings\/[\w-]+$/,
+];
+
+function backendUrl(): string | null {
+  const url = process.env.BACKEND_URL?.trim();
+  if (url) return url.replace(/\/+$/, "");
+  return process.env.NODE_ENV === "production" ? null : "http://localhost:8000";
+}
+
+async function forward(request: NextRequest, path: string[]): Promise<Response> {
+  const joined = path.join("/");
+  if (!ALLOWED.some((re) => re.test(joined))) {
+    return Response.json({ detail: "없는 주소입니다." }, { status: 404 });
+  }
+  const base = backendUrl();
+  if (!base) {
+    return Response.json({ detail: "백엔드 주소(BACKEND_URL)가 설정되지 않았어요." }, { status: 503 });
+  }
+
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  const auth = request.headers.get("authorization");
+  if (auth) headers.authorization = auth;
+
+  try {
+    const response = await fetch(`${base}/${joined}${request.nextUrl.search}`, {
+      method: request.method,
+      headers,
+      body: request.method === "GET" ? undefined : await request.text(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+    return new Response(await response.text(), {
+      status: response.status,
+      headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+    });
+  } catch {
+    return Response.json({ detail: "백엔드에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요." }, { status: 502 });
+  }
+}
+
+type Ctx = { params: Promise<{ path: string[] }> };
+
+export async function GET(request: NextRequest, { params }: Ctx) {
+  return forward(request, (await params).path);
+}
+
+export async function POST(request: NextRequest, { params }: Ctx) {
+  return forward(request, (await params).path);
+}

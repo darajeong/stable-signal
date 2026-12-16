@@ -7,9 +7,7 @@ import pytest
 from app import data
 from tests.conftest import load_cases, play, prepare
 
-TODO_ACTION = {
-    "A08": "A: 표현만 다른 요건을 같다고 판단하기",
-}
+TODO_ACTION: dict[str, str] = {}  # 12/16: A08(다라 #19)과 A11·A12(형준 #18)까지 모두 통과
 TODO_EVIDENCE: dict[str, str] = {}
 
 

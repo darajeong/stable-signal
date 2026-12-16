@@ -29,13 +29,18 @@ from dotenv import dotenv_values  # noqa: E402
 
 values = {**(dotenv_values(env_file) if env_file.exists() else {}), **os.environ}
 model = values.get("MODEL") or ""
+light = (values.get("MODEL_LIGHT") or "") if model else ""  # MODEL이 없으면 작업자 모델도 쓰지 않는다
+models = (model, light)
 tracing = (values.get("LANGSMITH_TRACING") or "").lower() == "true"
 search = (values.get("SEARCH_METHOD") or "keyword").lower()
 # (이름, 지금 꼭 필요한가, 설명)
 NAMES = [
-    ("MODEL", False, "비우면 모델 없이 임시 초안"),
-    ("OPENAI_API_KEY", model.startswith("openai:") or search == "vector", "MODEL이 openai:로 시작하거나 SEARCH_METHOD=vector면 필요"),
-    ("ANTHROPIC_API_KEY", model.startswith("anthropic:"), "MODEL이 anthropic:으로 시작하면 필요"),
+    ("MODEL", False, "상위 모델(조정·최종 작성). 비우면 모델 없이 임시 초안"),
+    ("MODEL_LIGHT", False, "작업자 모델(공고 분석·경력 대조). 비우면 MODEL 하나로 모든 역할"),
+    ("RUN_TOKEN_LIMIT", False, "실행 하나의 토큰 상한. 비우면 200000"),
+    ("OPENAI_API_KEY", any(m.startswith("openai:") for m in models) or search == "vector",
+     "MODEL·MODEL_LIGHT가 openai:로 시작하거나 SEARCH_METHOD=vector면 필요"),
+    ("ANTHROPIC_API_KEY", any(m.startswith("anthropic:") for m in models), "MODEL·MODEL_LIGHT가 anthropic:으로 시작하면 필요"),
     ("SEARCH_METHOD", False, "keyword(기본) 또는 vector(OpenAI 임베딩)"),
     ("LANGSMITH_TRACING", False, "true면 LangSmith에 기록"),
     ("LANGSMITH_API_KEY", tracing, "LANGSMITH_TRACING=true면 필요"),

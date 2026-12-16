@@ -49,7 +49,7 @@ def open_checkpointer(url: str):
 
 
 class Service:
-    def __init__(self, settings: Settings, model: BaseChatModel | None = None):
+    def __init__(self, settings: Settings, model: BaseChatModel | None = None, model_light: BaseChatModel | None = None):
         self.settings = settings
         self.store = st.Store(settings.database_url, settings.approval_ttl_hours)
         self.store.recover()
@@ -57,8 +57,12 @@ class Service:
         self.checkpointer = self._context.__enter__()
         self.graph = build_graph(self.checkpointer)
         self.model = model or (init_chat_model(settings.model) if settings.model else None)
+        # 작업자 모델이 상위 모델과 같으면 따로 만들지 않는다(재실행해도 같은 모델이라 의미가 없다).
+        light = settings.model_light if settings.model_light != settings.model else ""
+        self.model_light = model_light or (init_chat_model(light) if light and self.model else None)
         self.deps = Deps(
-            search=search_career, invalid_reason=self.store.invalid_reason, send=self.store.send, model=self.model,
+            search=search_career, invalid_reason=self.store.invalid_reason, send=self.store.send,
+            model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
         )
 
     def close(self) -> None:
@@ -103,11 +107,17 @@ class Service:
             log.exception("실행 실패: %s", run_id)
             if claimed:
                 self.store.release_seen(run)  # 같은 사건을 다시 실행할 수 있게 한다
-            self.store.finish(run_id, st.FAILED, {"error": f"처리하지 못했습니다({type(error).__name__}). 다시 실행해 주세요."})
+            failed = {"error": f"처리하지 못했습니다({type(error).__name__}). 다시 실행해 주세요."}
+            if getattr(error, "usage", None):
+                failed["usage"] = error.usage  # 실패해도 쓴 토큰은 남긴다
+            self.store.finish(run_id, st.FAILED, failed)
             return self.store.run(run_id)
 
         decision = state["decision"]
-        result = {key: state.get(key) for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "draft")}
+        result = {
+            key: state.get(key)
+            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "draft", "usage")
+        }
         if claimed:
             material = decision["action"] != "SILENT"
             self.store.save_seen(run, state.get("facts"), material)
