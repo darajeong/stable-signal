@@ -32,6 +32,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 .venv\Scripts\python -m app.try_search                   # 터미널 검색 시험, TRY-SEARCH: PASS
 .venv\Scripts\python -m evals.scenarios S01 S02 S04 S05  # 시나리오 터미널 시험(모델 없음), SCENARIOS: PASS
 .venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
+.venv\Scripts\python -m evals.scenarios S01 --trace      # 모델 없이 LangSmith에만 기록(비용 없음). 평가 시트 실행 ID용
+.venv\Scripts\python scripts\check_deploy.py <배포 주소>  # 배포한 서버 확인, CHECK-DEPLOY: PASS
 ```
 
 `xfailed`로 나오는 항목이 남은 일이다. 구현이 끝나 통과하면 테스트가 `XPASS(strict)` 실패로 알려 준다. 그때 `tests/test_action_cases.py`의 목록에서 지운다.
@@ -55,7 +57,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 | `backend/app/try_search.py` | 터미널 검색 시험 (`python -m app.try_search "질문" --user U1`) | 함께 |
 | `backend/app/steps/write.py` | Deep Agents로 결과물 작성. 역할별 모델(상위·작업자)과 상위 모델 재실행(승격) | B, 공고 분석 역할은 A |
 | `backend/app/usage.py` | 실행 하나의 토큰을 모델별로 세는 비용 장부와 토큰 상한 | 형준 |
-| `backend/evals/scenarios.py` | 필수 시나리오 S01~S07을 터미널에서 돌려 정답과 비교. `--live`면 실제 모델과 비용 장부 | 형준 |
+| `backend/evals/scenarios.py` | 필수 시나리오 S01~S07을 터미널에서 돌려 정답과 비교. `--live`면 실제 모델과 비용 장부, `--trace`면 모델 없이 LangSmith 기록 | 형준 |
+| `backend/scripts/check_deploy.py` | 배포한 서버가 화면 흐름대로 동작하는지 확인(사건 3개, 승인, 세션, 화면 주소 허용) | 형준 |
 | `backend/app/steps/approval.py` | 승인 대기, 발송 직전 재확인, 모의 발송 | B |
 | `backend/app/store.py`, `service.py`, `main.py` | 저장소, 실행 관리, API | A |
 | `data/` | 예시 데이터와 평가 자료([설명](../data/README.md)) | 함께 |
@@ -107,7 +110,8 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 ## 배포할 때
 
+- Render 배포 순서, 정할 것, 확인 방법은 [DEPLOY.md](DEPLOY.md)에 있다.
 - API는 맨 위 폴더에서 `docker build -f backend/Dockerfile .`로 만든다. 환경변수는 `DATABASE_URL`(Postgres), `ALLOWED_ORIGINS`(화면 주소)와 모델, LangSmith 값이 필요하다.
 - `docker-compose.yml`은 내 컴퓨터에서 Postgres로 확인할 때만 쓰는 로컬용이다. 수업 DB에서는 본인 스키마와 본인 계정만 쓴다.
 - 중단 복구가 서버 한 대를 가정하므로 API는 한 대만 띄운다. 새 버전을 배포할 때도 두 대가 겹치지 않게 한다.
-- Postgres, Docker 이미지, 실제 모델 호출, LangSmith 기록은 아직 실행해 보지 않았다.
+- Postgres와 Docker 이미지 빌드는 아직 해 보지 않았다. 실제 모델 호출과 LangSmith 기록은 12/16에 확인했다.

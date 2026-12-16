@@ -4,6 +4,7 @@
     python -m evals.scenarios                    # 전부. 모델 없이(임시 초안) 돌려 비용이 없다
     python -m evals.scenarios S01 S02 S04 S05    # 고른 것만
     python -m evals.scenarios S01 --live         # .env의 MODEL·MODEL_LIGHT로 실제 실행(비용 발생). 비용 장부도 출력한다
+    python -m evals.scenarios S01 S02 --trace    # 모델 없이 돌리되 LangSmith에 기록한다(비용 없음). 평가 시트에 적을 실행 ID용
 
 기록은 임시 SQLite에 남기고 끝나면 지운다. LangSmith에서는 실행 이름 '사건ID 사용자'(예: JOB-001-v2 U1)로 찾는다.
 """
@@ -67,8 +68,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("ids", nargs="*", help="예: S01 S02. 비우면 전부")
     parser.add_argument("--live", action="store_true", help=".env의 모델로 실제 실행(비용 발생)")
+    parser.add_argument("--trace", action="store_true", help="모델 없이 돌리되 LangSmith에 기록한다(비용 없음)")
     args = parser.parse_args(argv)
-    if not args.live:
+    if not (args.live or args.trace):
         os.environ["LANGSMITH_TRACING"] = "false"  # 모델 없는 연습 실행은 기록하지 않는다
 
     from app import data
@@ -104,6 +106,10 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"    상위 모델 재실행: {usage['escalated']}")
         finally:
             service.close()
+            if args.live or args.trace:
+                from langchain_core.tracers.langchain import wait_for_all_tracers
+
+                wait_for_all_tracers()  # 끝나기 전에 LangSmith로 다 보낸다
 
     print(f"SCENARIOS: {'PASS' if passed == len(chosen) else 'FAIL'} ({passed}/{len(chosen)})")
     return 0 if passed == len(chosen) else 1
