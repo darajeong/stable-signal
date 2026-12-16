@@ -2,6 +2,7 @@
 import re
 
 from ..contracts import Facts, State, decide
+from .search import tokens
 
 
 def read_facts(posting: str) -> Facts:
@@ -26,11 +27,48 @@ def read_facts(posting: str) -> Facts:
 
 
 def same_facts(before: Facts, after: Facts) -> bool:
-    """임시 구현: 글자가 완전히 같을 때만 같다고 본다.
+    """마감이 같고, 필수·우대 요건이 표현만 다를 뿐 하나씩 짝지어지면 같다고 본다(A08).
 
-    TODO(A): "SQL 실무 경험"과 "실무에서 SQL을 사용한 경험"처럼 표현만 다른 경우를 같다고 판단한다(A08).
+    "SQL 실무 경험"과 "실무에서 SQL을 사용한 경험"은 같고, "SQL 사용 경험"이 우대에서 필수로 옮겨 가거나
+    "경력 2년"이 "경력 3년"으로 바뀌면 다르다. 모델 없이 규칙으로만 판단한다(같은 입력이면 늘 같은 결과).
     """
-    return before == after
+    if before["deadline"] != after["deadline"]:
+        return False
+    return all(_same_items(before[key], after[key]) for key in ("required", "preferred"))
+
+
+def _same_items(before: list[str], after: list[str]) -> bool:
+    """요건 목록이 순서와 상관없이 하나씩 같은 뜻으로 짝지어지는지 본다."""
+    if len(before) != len(after):
+        return False
+    left = list(after)
+    for item in before:
+        match = next((other for other in left if _same_requirement(item, other)), None)
+        if match is None:
+            return False
+        left.remove(match)
+    return True
+
+
+def _same_requirement(a: str, b: str) -> bool:
+    """숫자·영문 낱말이 모두 같고, 짧은 쪽의 한글 낱말이 긴 쪽에 모두 들어 있으면 같은 요건이다.
+
+    한글은 두 글자씩 잘라 비교한다(검색과 같은 tokens). 조사·어미가 붙어도("구축 경험" → "구축한 경험") 짝이 맞고,
+    낱말이 바뀌면("구축 경험" → "운영 경험") 짝이 안 맞는다.
+    한계: 긴 쪽에만 있는 말(예: "~는 없어도 됩니다")은 보지 않는다. 그런 공고가 생기면 모델 판단으로 바꾼다.
+    """
+    if a.strip() == b.strip():
+        return True
+    if _exact_words(a) != _exact_words(b):
+        return False
+    words_a, words_b = set(tokens(a)), set(tokens(b))
+    small, large = sorted((words_a, words_b), key=len)
+    return bool(small) and small <= large
+
+
+def _exact_words(text: str) -> set[str]:
+    """숫자와 영문 낱말(SQL, Python, 2 등). 이것이 다르면 뜻이 다른 요건이다."""
+    return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
 def extract(state: State) -> dict:
