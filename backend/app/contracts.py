@@ -101,6 +101,7 @@ class State(TypedDict, total=False):
     gaps: list[str]  # 근거가 없는 우대 요건
     decision: Decision
     draft: Draft
+    usage: dict  # 모델을 쓴 실행의 비용 장부: 역할별 모델, 모델별 토큰, 추정 비용, 상위 모델 재실행 이유
     outcome: Literal["sent", "rejected", "invalid"]
     outcome_reason: str
 
@@ -110,7 +111,9 @@ class Deps:
     search: Callable[[str, str], list[Evidence]]  # (user_id, query) -> 근거 후보
     invalid_reason: Callable[[str], str | None]  # run_id -> 발송하면 안 되는 이유
     send: Callable[[str, Draft], None]  # 모의 발송함 기록. 같은 run_id는 한 번만 남는다.
-    model: BaseChatModel | None = None
+    model: BaseChatModel | None = None  # 상위 모델: 조정자와 writer
+    model_light: BaseChatModel | None = None  # 작업자 모델: posting-analyst, career-matcher. 없으면 model을 쓴다.
+    token_limit: int = 0  # 실행 하나의 토큰 상한. 0이면 상한 없음.
 
 
 def decide(action: str, rule: int, reason: str, code: str) -> dict:

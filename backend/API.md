@@ -104,6 +104,7 @@
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.draft.kind` | `resume_revision`(경력기술서 수정안) / `interview_questions`(지원 완료 뒤 면접 준비) |
 | `result.draft.made_by` | `template`(모델 없음, 임시 초안) / `agent`(Deep Agents) |
+| `result.usage` | 모델을 쓴 실행의 비용 장부. 임시 초안이면 `null`. `roles`(역할별 모델), `by_model`(모델별 input·output·total 토큰), `total_tokens`, `token_limit`, `cost_usd`(추정, 가격을 모르면 `null`), `escalated`(상위 모델로 다시 실행한 이유, 없으면 `null`). 실패한 실행에도 남는다 |
 | `ref` | 근거 문단 위치. `U1/P-06#2` = U1의 P-06 두 번째 문단 |
 
 ## 3. 승인·거절 `POST /runs/{run_id}/decision`
