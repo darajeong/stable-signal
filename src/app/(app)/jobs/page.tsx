@@ -47,7 +47,7 @@ export default function JobsPage() {
     <div>
       <PageHeader title="공고 검색" desc="사람인·잡코리아 데이터는 현재 Mock Adapter로 제공돼요. 관심 공고를 모니터링하면 변경 시 AI가 먼저 대응해요."
         eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>}
-        actions={<><Button variant="secondary" size="sm" onClick={() => setDirect(true)}>URL·JD 직접 입력</Button><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
+        actions={<><Button variant="secondary" size="sm" onClick={() => setDirect(true)}>공고 직접 입력</Button><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
@@ -75,7 +75,7 @@ export default function JobsPage() {
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Card key={i} className="space-y-3 p-5"><Skeleton className="h-9 w-9" /><Skeleton className="w-2/3" /><Skeleton className="w-1/2" /><Skeleton className="h-12" /></Card>)}</div>
       ) : list.length === 0 ? (
-        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄이거나 JD를 직접 입력해 분석해 보세요." action={<Button size="sm" onClick={() => setDirect(true)}>JD 직접 입력</Button>} /></Card>
+        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄이거나 공고를 직접 입력해 분석해 보세요." action={<Button size="sm" onClick={() => setDirect(true)}>공고 직접 입력</Button>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((j) => {
@@ -120,7 +120,7 @@ export default function JobsPage() {
         </div>
       )}
 
-      <Dialog open={direct} onOpenChange={setDirect}><DialogContent title="URL 또는 JD 직접 입력" size="lg"><AnalyzeInput /></DialogContent></Dialog>
+      <Dialog open={direct} onOpenChange={setDirect}><DialogContent title="공고 직접 입력" size="lg"><AnalyzeInput /></DialogContent></Dialog>
       <CompareDialog open={cmpOpen} onOpenChange={setCmpOpen} />
     </div>
   );
