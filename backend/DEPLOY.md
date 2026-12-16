@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 모델 (`MODEL`) | **처음에는 비운다** | 비워도 판단(ACTION·SILENT·HOLD), 승인, 모의 발송함이 모두 동작한다(12/16 확인). 결과물만 임시 초안이 된다. 비용 0. |
 | 모델을 넣는다면 | 본인 OpenAI 키 + `MODEL=openai:gpt-6-luna`, `RUN_TOKEN_LIMIT` 낮게 | 공개 사이트라 누가 눌러도 키 주인에게 비용이 나간다. 세션당 30회(`RUN_LIMIT`) 상한은 있지만 세션은 새로 만들 수 있다. Claude 팀 키는 넣지 않는다(로컬 최종 데모용). |
-| DB (`DATABASE_URL`) | 처음에는 비운다 → 나중에 Postgres | 비우면 서버 안 SQLite를 쓴다. Render 무료 서버는 잠들거나 다시 배포하면 파일이 지워져 게스트 기록이 사라진다. 오래 남기려면 Postgres 주소를 넣는다. |
+| DB (`DATABASE_URL`) | 처음에는 비운다 → 나중에 Postgres | 비우면 서버 안 SQLite를 쓴다. Render 무료 서버는 잠들거나 다시 배포하면 파일이 지워져 게스트 기록이 사라진다. 오래 남기려면 Postgres 주소를 넣는다. 표는 `DATABASE_SCHEMA`(기본 `stable_signal`) 스키마에 자동으로 생긴다. Supabase는 session pooler 주소를 쓴다. |
 | LangSmith 기록 | 처음에는 끈다 | 켜면 사이트 방문자의 실행까지 키 주인의 LangSmith에 쌓인다. |
 
 ## 2. Render에서 만드는 순서 (Docker 방법, 추천)

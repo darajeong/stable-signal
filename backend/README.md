@@ -34,6 +34,7 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 .venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
 .venv\Scripts\python -m evals.scenarios S01 --trace      # 모델 없이 LangSmith에만 기록(비용 없음). 평가 시트 실행 ID용
 .venv\Scripts\python scripts\check_deploy.py <배포 주소>  # 배포한 서버 확인, CHECK-DEPLOY: PASS
+$env:POSTGRES_TESTS=1; .venv\Scripts\python -m pytest tests/test_postgres.py -v  # .env의 DATABASE_URL이 Postgres일 때만. 임시 스키마를 만들었다 지운다
 ```
 
 `xfailed`로 나오는 항목이 남은 일이다. 구현이 끝나 통과하면 테스트가 `XPASS(strict)` 실패로 알려 준다. 그때 `tests/test_action_cases.py`의 목록에서 지운다.
@@ -113,6 +114,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 - Render 배포 순서, 정할 것, 확인 방법은 [DEPLOY.md](DEPLOY.md)에 있다.
 - API는 맨 위 폴더에서 `docker build -f backend/Dockerfile .`로 만든다. 환경변수는 `DATABASE_URL`(Postgres), `ALLOWED_ORIGINS`(화면 주소)와 모델, LangSmith 값이 필요하다.
+- Postgres에서는 표를 public이 아닌 `DATABASE_SCHEMA`(기본 `stable_signal`) 스키마에 자동으로 만든다. SQL을 손으로 실행할 필요가 없다. 체크포인터 표(`checkpoints` 등)도 같은 스키마에 생긴다.
 - `docker-compose.yml`은 내 컴퓨터에서 Postgres로 확인할 때만 쓰는 로컬용이다. 수업 DB에서는 본인 스키마와 본인 계정만 쓴다.
 - 중단 복구가 서버 한 대를 가정하므로 API는 한 대만 띄운다. 새 버전을 배포할 때도 두 대가 겹치지 않게 한다.
-- Postgres와 Docker 이미지 빌드는 아직 해 보지 않았다. 실제 모델 호출과 LangSmith 기록은 12/16에 확인했다.
+- 12/16 확인: 로컬 PostgreSQL 18에서 표가 전용 스키마에만 생기고(public 그대로), 승인 대기 중 서버를 껐다 켜도 승인하면 발송함 1건, `check_deploy.py` 8/8. Docker 이미지는 Render가 빌드해 배포했다. 실제 모델 호출과 LangSmith 기록도 12/16에 확인했다. Supabase는 아직이다.

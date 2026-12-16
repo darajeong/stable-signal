@@ -29,7 +29,7 @@ class NewerVersionRunning(Exception):
 
 
 @contextmanager
-def open_checkpointer(url: str):
+def open_checkpointer(url: str, schema: str = "stable_signal"):
     if url.startswith("sqlite:///"):
         db = sqlite3.connect(url.removeprefix("sqlite:///"), check_same_thread=False, timeout=30)
         try:
@@ -41,8 +41,16 @@ def open_checkpointer(url: str):
         finally:
             db.close()
     else:
+        schema = st.check_schema(schema)
+
+        def use_schema(conn) -> None:
+            # 체크포인터는 표 이름만 쓰므로, 풀의 연결마다 우리 스키마를 먼저 찾게 한다.
+            conn.execute(f'SET search_path TO "{schema}"')
+
         options = {"autocommit": True, "prepare_threshold": None, "row_factory": dict_row}
-        with ConnectionPool(url, kwargs=options, min_size=1, max_size=5) as pool:
+        with ConnectionPool(st.libpq_url(url), kwargs=options, min_size=1, max_size=5, configure=use_schema) as pool:
+            with pool.connection() as conn:
+                conn.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
             saver = PostgresSaver(pool)
             saver.setup()
             yield saver
@@ -51,9 +59,9 @@ def open_checkpointer(url: str):
 class Service:
     def __init__(self, settings: Settings, model: BaseChatModel | None = None, model_light: BaseChatModel | None = None):
         self.settings = settings
-        self.store = st.Store(settings.database_url, settings.approval_ttl_hours)
+        self.store = st.Store(settings.database_url, settings.approval_ttl_hours, settings.database_schema)
         self.store.recover()
-        self._context = open_checkpointer(settings.database_url)
+        self._context = open_checkpointer(settings.database_url, settings.database_schema)
         self.checkpointer = self._context.__enter__()
         self.graph = build_graph(self.checkpointer)
         self.model = model or (init_chat_model(settings.model) if settings.model else None)
