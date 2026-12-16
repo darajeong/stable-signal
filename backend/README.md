@@ -30,6 +30,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 .venv\Scripts\python -m evals.hit_at_3
 .venv\Scripts\python -m evals.hit_at_3 --method vector   # OpenAI 임베딩, OPENAI_API_KEY 필요
 .venv\Scripts\python -m app.try_search                   # 터미널 검색 시험, TRY-SEARCH: PASS
+.venv\Scripts\python -m evals.scenarios S01 S02 S04 S05  # 시나리오 터미널 시험(모델 없음), SCENARIOS: PASS
+.venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
 ```
 
 `xfailed`로 나오는 항목이 남은 일이다. 구현이 끝나 통과하면 테스트가 `XPASS(strict)` 실패로 알려 준다. 그때 `tests/test_action_cases.py`의 목록에서 지운다.
@@ -51,7 +53,9 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 | `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence`. `method`(또는 `SEARCH_METHOD`)로 keyword·vector를 고른다 | 함께 |
 | `backend/app/vector_search.py` | 벡터 검색: InMemoryVectorStore + OpenAI 임베딩, 본인+공개 조각만. 공고·공시 조각은 `public_chunks()`에 더한다 | 함께 |
 | `backend/app/try_search.py` | 터미널 검색 시험 (`python -m app.try_search "질문" --user U1`) | 함께 |
-| `backend/app/steps/write.py` | Deep Agents로 결과물 작성 | B, 공고 분석 역할은 A |
+| `backend/app/steps/write.py` | Deep Agents로 결과물 작성. 역할별 모델(상위·작업자)과 상위 모델 재실행(승격) | B, 공고 분석 역할은 A |
+| `backend/app/usage.py` | 실행 하나의 토큰을 모델별로 세는 비용 장부와 토큰 상한 | 형준 |
+| `backend/evals/scenarios.py` | 필수 시나리오 S01~S07을 터미널에서 돌려 정답과 비교. `--live`면 실제 모델과 비용 장부 | 형준 |
 | `backend/app/steps/approval.py` | 승인 대기, 발송 직전 재확인, 모의 발송 | B |
 | `backend/app/store.py`, `service.py`, `main.py` | 저장소, 실행 관리, API | A |
 | `data/` | 예시 데이터와 평가 자료([설명](../data/README.md)) | 함께 |
@@ -66,7 +70,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 - `read_facts`: 모델로 요건과 마감을 뽑고 원문에 있는 문장인지 확인한다.
 - `same_facts`: 표현만 다른 요건을 같다고 판단한다. 통과할 사례: A08
 - `posting-analyst`: 이전 버전과 달라진 점을 정리한다.
-- 공고에 지원 주소가 없을 때와 실행당 토큰 상한을 처리한다.
+- 공고에 지원 주소가 없을 때를 처리한다. (실행당 토큰 상한은 12/16 `RUN_TOKEN_LIMIT`으로 처리)
 - 배포한다.
 
 ### B 경력 담당
@@ -87,6 +91,19 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 `backend/.env.example`을 `backend/.env`로 복사해 값을 채운다. `.env`는 커밋하지 않는다. `MODEL`은 `제공사:모델` 형식이다. OpenAI, Anthropic, Google 모두 바로 쓸 수 있다(`langchain-openai`는 직접 넣었고, 나머지 둘은 deepagents가 함께 설치한다). 키는 서버 환경변수에만 두고, 각자 본인 키를 쓴다.
 
 `MODEL`을 넣으면 `write.py`가 임시 초안 대신 Deep Agents를 쓴다.
+
+### 역할별 모델과 비용 장부 (12/16)
+
+| 역할 | 모델 | 팀 약속 |
+| --- | --- | --- |
+| 조정자, `writer` | `MODEL` (상위) | 팀 Claude 키 (오기 전까지는 luna) |
+| `posting-analyst`, `career-matcher` | `MODEL_LIGHT` (작업자, 비우면 `MODEL`) | 실행하는 사람 본인 OpenAI 키 |
+| 임베딩 (`SEARCH_METHOD=vector`) | `OPENAI_EMBEDDING_MODEL` | 본인 OpenAI 키 |
+
+- 승격: 작업자 모델을 쓴 결과가 출처 확인(`check_refs`)을 통과하지 못하면 상위 모델만으로 한 번 다시 실행하고, 그 이유를 `result.usage.escalated`에 남긴다.
+- 토큰 상한: `RUN_TOKEN_LIMIT`(기본 200000, 재실행 포함). 넘으면 그 자리에서 멈추고 실패로 기록한다.
+- 비용 장부: 실행 결과의 `result.usage`에 역할별 모델, 모델별 토큰, 추정 비용(`usage.py`의 가격표)이 남는다. 실패한 실행에도 남는다.
+- 12/22 비교: `MODEL_LIGHT`를 비운 실행(전부 상위)과 채운 실행(나눠 쓰기)의 `result.usage`를 같은 사건으로 비교한다.
 
 ## 배포할 때
 
