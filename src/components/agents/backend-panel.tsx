@@ -1,0 +1,205 @@
+"use client";
+/**
+ * /demo '실제 백엔드' 카드 (노션 12/17 다라 '사이트 → 백엔드 연결').
+ * 목업 엔진 대신 파이썬 백엔드(LangGraph)로 공고 사건을 보내고, 판단·근거·결과물과 승인/거절을 보여 준다.
+ * 백엔드가 꺼져 있으면 안내만 보이고, 아래 목업 시뮬레이터는 그대로 쓸 수 있다.
+ */
+import * as React from "react";
+import { CheckCircle2, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { REASONS } from "@/features/agent/engine";
+import {
+  BackendError, decideRun, readState, resetSession, sendEvent, waitRun,
+  type BackendRun, type BackendState,
+} from "@/features/backend/client";
+
+const USERS = [
+  { id: "U1", label: "U1 · 작성 중, 근거 있음" },
+  { id: "U2", label: "U2 · JOB-001 지원 완료" },
+  { id: "U3", label: "U3 · JOB-001 지원 포기" },
+  { id: "U4", label: "U4 · 근거 부족" },
+];
+
+const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
+
+function statusTone(status: string) {
+  if (status === "발송됨" || status === "완료") return "success" as const;
+  if (status === "승인 대기") return "primary" as const;
+  if (status === "실패" || status === "거절" || status === "무효") return "error" as const;
+  return "outline" as const;
+}
+
+export function BackendPanel() {
+  const [userId, setUserId] = React.useState("U1");
+  const [state, setState] = React.useState<BackendState | null>(null);
+  const [eventId, setEventId] = React.useState("JOB-001-v1");
+  const [run, setRun] = React.useState<BackendRun | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+
+  const refresh = React.useCallback(async (uid: string) => {
+    try {
+      const s = await readState(uid);
+      setState(s);
+      setError(null);
+      return s;
+    } catch (e) {
+      setState(null);
+      setError(e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    let alive = true;
+    readState(userId)
+      .then((s) => { if (alive) { setState(s); setError(null); } })
+      .catch((e) => { if (alive) { setState(null); setError(e instanceof Error ? e.message : String(e)); } });
+    return () => { alive = false; };
+  }, [userId]);
+
+  const send = async (id: string) => {
+    setBusy(true);
+    try {
+      const started = await sendEvent(userId, id);
+      setRun(started);
+      const done = await waitRun(started.id, setRun);
+      const d = done.result.decision;
+      if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(`${d.action} · ${d.reason_code}`, { description: d.reason });
+      else if (done.status === "실패") toast.error("실행이 실패했어요.", { description: done.result.error });
+      await refresh(userId);
+    } catch (e) {
+      const msg = e instanceof BackendError && e.status === 429 ? "체험 횟수를 다 썼어요. '초기화'로 다시 시작할 수 있어요." : e instanceof Error ? e.message : String(e);
+      toast.error("보내지 못했어요.", { description: msg });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const decide = async (approved: boolean) => {
+    if (!run) return;
+    setBusy(true);
+    try {
+      const next = await decideRun(run.id, approved);
+      setRun(next);
+      toast[approved ? "success" : "message"](approved ? "승인했어요. 모의 발송함에 기록됐어요(실제 발송 없음)." : "거절했어요. 발송하지 않아요.");
+      await refresh(userId);
+    } catch (e) {
+      toast.error("처리하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reset = async () => {
+    setBusy(true);
+    try {
+      await resetSession();
+      setRun(null);
+      await refresh(userId);
+      toast("이 게스트 세션을 처음 상태로 돌렸어요.");
+    } catch (e) {
+      toast.error("초기화하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const decision = run?.result.decision;
+  const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
+
+  return (
+    <section>
+      <Card className="overflow-hidden">
+        <CardHeader
+          icon={<Server className="size-4 text-primary" />}
+          title="실제 백엔드 실행 (LangGraph)"
+          desc="아래 시뮬레이터와 달리 파이썬 백엔드가 실제로 판단해요. 공고는 예제 데이터를 같은 처리 경로로 재생하고, 승인해도 실제 메일은 보내지 않아요(모의 발송함)."
+          action={state && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge tone="outline" size="sm">예제 재생</Badge>
+              <Badge tone={state.has_model ? "primary" : "outline"} size="sm">{state.has_model ? "모델 사용" : "모델 없음 · 임시 초안"}</Badge>
+              <Badge tone="neutral" size="sm">실행 {state.runs_used}/{state.run_limit}</Badge>
+            </div>
+          )}
+        />
+        <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
+          <div className="space-y-3">
+            <div><Label>사용자 (가상)</Label><NativeSelect value={userId} onChange={(e) => { setUserId(e.target.value); setRun(null); }}>{USERS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</NativeSelect></div>
+            <div><Label>보낼 공고 사건</Label>
+              <NativeSelect value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
+                {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{ev.event_id}</option>)}
+              </NativeSelect>
+            </div>
+            <Button className="w-full" onClick={() => send(eventId)} disabled={!state || busy} loading={busy}><Send />사건 보내기</Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send("JOB-001-v1")} title="새 공고 JOB-001 v1을 보낸다">S01 새 공고</Button>
+              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send(run?.event_id ?? "JOB-001-v1")} title="방금 보낸 사건을 한 번 더 보낸다">S02 다시 보내기</Button>
+            </div>
+            <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />이 세션 초기화</Button>
+            {state && <p className="text-[12px] text-muted">모의 발송함 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건</p>}
+          </div>
+
+          <div>
+            {error ? (
+              <Callout tone="warning" title="백엔드에 연결하지 못했어요">
+                <p>{error}</p>
+                <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 아래 목업 시뮬레이터는 그대로 쓸 수 있어요.</p>
+              </Callout>
+            ) : !run ? (
+              <div className="flex h-full min-h-[200px] items-center justify-center rounded-[12px] border border-dashed border-border p-6 text-center text-[13px] text-muted">
+                사건을 보내면 백엔드 판단 결과가 여기에 표시돼요.<br />같은 사건을 두 번 보내면 두 번째는 SILENT(중복)예요.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[13px] font-semibold">{run.event_id}</span>
+                  <Badge tone={statusTone(run.status)}>{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
+                  {decision && <Badge tone={ACTION_TONE[decision.action]}>{decision.action}</Badge>}
+                  {decision && <span className="font-mono text-[12px] text-muted">{decision.reason_code} · 규칙 {decision.rule}</span>}
+                  <span className="text-[12px] text-muted">지원 상태: {run.application_status}{application && application !== run.application_status ? ` → 지금 ${application}` : ""}</span>
+                </div>
+                {decision && (
+                  <div className="rounded-[10px] bg-surface-2 px-4 py-3 text-[13px]">
+                    <div>{decision.reason}</div>
+                    {REASONS[decision.reason_code] && <div className="mt-1 text-[12px] text-muted">화면 문구: {REASONS[decision.reason_code].text}</div>}
+                  </div>
+                )}
+                {run.result.missing && run.result.missing.length > 0 && <Callout tone="warning" title="부족한 정보">{run.result.missing.join(", ")}</Callout>}
+                {run.result.evidence && Object.keys(run.result.evidence).length > 0 && (
+                  <div>
+                    <div className="mb-2 text-[13px] font-semibold">요건별 근거 (원문 위치)</div>
+                    <ul className="space-y-1.5 text-[12px]">
+                      {Object.entries(run.result.evidence).map(([req, rows]) => (
+                        <li key={req} className="rounded-[8px] border border-border px-3 py-2">
+                          <div className="font-medium">{req}</div>
+                          {rows.length ? rows.map((row) => <div key={row.ref} className="mt-1 text-fg-2"><span className="font-mono text-primary">{row.ref}</span> {row.text.slice(0, 80)}{row.text.length > 80 ? "…" : ""}</div>) : <div className="mt-1 text-muted">근거 없음</div>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {run.result.draft && (
+                  <div>
+                    <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">결과물 <Badge tone="outline" size="sm">{run.result.draft.kind === "interview_questions" ? "면접 준비 자료" : "경력기술서 수정안"}</Badge><Badge tone="outline" size="sm">{run.result.draft.made_by === "agent" ? "Deep Agents" : "임시 초안"}</Badge></div>
+                    <div className="text-[12px] text-muted">받는 곳 {run.result.draft.recipient} · 제목 {run.result.draft.subject}</div>
+                    <pre className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-mono text-[12px] whitespace-pre-wrap scroll-thin">{run.result.draft.body}</pre>
+                  </div>
+                )}
+                {run.status === "승인 대기" && (
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => decide(true)} disabled={busy}><CheckCircle2 />승인하고 모의 발송</Button>
+                    <Button size="sm" variant="secondary" onClick={() => decide(false)} disabled={busy}><XCircle />거절</Button>
+                  </div>
+                )}
+                <div className="font-mono text-[11px] text-muted">실행 ID {run.id}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Card>
+    </section>
+  );
+}

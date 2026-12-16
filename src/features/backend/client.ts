@@ -1,0 +1,104 @@
+/**
+ * 실제 파이썬 백엔드를 부르는 브라우저 쪽 도우미 (backend/API.md 기준).
+ * 모든 요청은 같은 사이트의 /api/backend/* (Route Handler)를 거쳐 BACKEND_URL로 간다.
+ * 목업 엔진(src/features/agent/engine.ts)은 그대로 두고, 이 파일은 /demo의 '실제 백엔드' 카드만 쓴다.
+ */
+
+const SESSION_KEY = "ss-backend-session";
+
+export type BackendAction = "ACTION" | "SILENT" | "HOLD";
+
+export interface BackendEvidence { ref: string; title: string; text: string; score: number }
+
+export interface BackendRun {
+  id: string;
+  user_id: string;
+  job_id: string;
+  version: number;
+  event_id: string;
+  application_status: string;
+  status: "처리 중" | "완료" | "승인 대기" | "발송됨" | "거절" | "무효" | "실패" | string;
+  created_at: string;
+  result: {
+    decision?: { action: BackendAction; rule: number; reason: string; reason_code: string };
+    evidence?: Record<string, BackendEvidence[]>;
+    missing?: string[];
+    gaps?: string[];
+    draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string };
+    error?: string;
+  };
+}
+
+export interface BackendState {
+  applications: { user_id: string; job_id: string; status: string }[];
+  events: { event_id: string; job_id: string; version: number; source: string; received_at: string }[];
+  runs: BackendRun[];
+  outbox: { run_id: string; recipient: string; subject: string; created_at: string }[];
+  runs_used: number;
+  run_limit: number;
+  has_model: boolean;
+}
+
+export class BackendError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+function storedSession(): string | null {
+  return typeof window === "undefined" ? null : window.localStorage.getItem(SESSION_KEY);
+}
+
+async function newSession(): Promise<string> {
+  const res = await fetch("/api/backend/sessions", { method: "POST" });
+  if (!res.ok) throw new BackendError(res.status, await detail(res));
+  const body = await res.json();
+  const id: string = body.session_id ?? body.id;
+  window.localStorage.setItem(SESSION_KEY, id);
+  return id;
+}
+
+async function detail(res: Response): Promise<string> {
+  try {
+    const body = await res.json();
+    return typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail ?? body);
+  } catch {
+    return `HTTP ${res.status}`;
+  }
+}
+
+/** 세션을 붙여 백엔드를 부른다. 401(세션 만료·초기화)이면 세션을 새로 만들어 한 번 다시 부른다. */
+export async function api<T>(path: string, init?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> {
+  const call = async (session: string) => fetch(`/api/backend/${path}`, {
+    method: init?.method ?? "GET",
+    headers: { authorization: `Bearer ${session}`, "content-type": "application/json" },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+    cache: "no-store",
+  });
+  let res = await call(storedSession() ?? (await newSession()));
+  if (res.status === 401) res = await call(await newSession());
+  if (!res.ok) throw new BackendError(res.status, await detail(res));
+  return res.json() as Promise<T>;
+}
+
+export const readState = (userId: string) => api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`);
+
+export const sendEvent = (userId: string, eventId: string) =>
+  api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId } });
+
+export const readRun = (runId: string) => api<BackendRun>(`runs/${runId}`);
+
+export const decideRun = (runId: string, approved: boolean) =>
+  api<BackendRun>(`runs/${runId}/decision`, { method: "POST", body: { approved } });
+
+export const resetSession = () => api<{ ok: boolean }>("reset", { method: "POST" });
+
+/** '처리 중'이 끝날 때까지 1초마다 다시 읽는다(모델을 쓰면 1~2분). */
+export async function waitRun(runId: string, onTick?: (run: BackendRun) => void, timeoutMs = 180_000): Promise<BackendRun> {
+  const started = Date.now();
+  for (;;) {
+    const run = await readRun(runId);
+    onTick?.(run);
+    if (run.status !== "처리 중") return run;
+    if (Date.now() - started > timeoutMs) throw new BackendError(408, "처리 시간이 너무 길어요. 잠시 뒤 다시 확인해 주세요.");
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
