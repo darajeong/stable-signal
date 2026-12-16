@@ -11,7 +11,7 @@ import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/compone
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
 import {
-  BackendError, decideRun, readState, resetSession, sendEvent, waitRun,
+  BackendError, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
   type BackendRun, type BackendState,
 } from "@/features/backend/client";
 
@@ -38,6 +38,8 @@ export function BackendPanel() {
   const [run, setRun] = React.useState<BackendRun | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [waking, setWaking] = React.useState(false);
+  const [attempt, setAttempt] = React.useState(0);
 
   const refresh = React.useCallback(async (uid: string) => {
     try {
@@ -52,13 +54,18 @@ export function BackendPanel() {
     }
   }, []);
 
+  // 처음 열 때 서버부터 깨운다. 잠들어 있으면 '서버 깨우는 중'을 띄우고 깨어날 때까지 기다린다.
   React.useEffect(() => {
     let alive = true;
-    readState(userId)
+    wakeBackend(() => { if (alive) setWaking(true); })
+      .then(() => readState(userId))
       .then((s) => { if (alive) { setState(s); setError(null); } })
-      .catch((e) => { if (alive) { setState(null); setError(e instanceof Error ? e.message : String(e)); } });
+      .catch((e) => { if (alive) { setState(null); setError(e instanceof Error ? e.message : String(e)); } })
+      .finally(() => { if (alive) setWaking(false); });
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, attempt]);
+
+  const reconnect = () => { setError(null); setAttempt((n) => n + 1); };
 
   const send = async (id: string) => {
     setBusy(true);
@@ -71,6 +78,19 @@ export function BackendPanel() {
       else if (done.status === "실패") toast.error("실행이 실패했어요.", { description: done.result.error });
       await refresh(userId);
     } catch (e) {
+      if (e instanceof BackendError && (e.status === 502 || e.status === 504)) {
+        // 오래 쉬어서 서버가 다시 잠든 경우. 깨운 뒤 다시 누르게 한다(같은 사건이 두 번 가지 않게 자동 재전송은 안 함).
+        setWaking(true);
+        try {
+          await wakeBackend();
+          toast("서버를 깨웠어요. 한 번 더 눌러 주세요.");
+        } catch (err) {
+          toast.error("서버가 깨어나지 않았어요.", { description: err instanceof Error ? err.message : String(err) });
+        } finally {
+          setWaking(false);
+        }
+        return;
+      }
       const msg = e instanceof BackendError && e.status === 429 ? "체험 횟수를 다 썼어요. '초기화'로 다시 시작할 수 있어요." : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
@@ -143,9 +163,14 @@ export function BackendPanel() {
           </div>
 
           <div>
-            {error ? (
+            {waking ? (
+              <Callout tone="info" title="서버 깨우는 중…" icon={<Loader2 className="size-4 animate-spin" />}>
+                <p>무료 서버라 오래 쉬면 잠들어요. 깨어나는 데 1분쯤 걸리고, 깨면 자동으로 이어져요.</p>
+              </Callout>
+            ) : error ? (
               <Callout tone="warning" title="백엔드에 연결하지 못했어요">
                 <p>{error}</p>
+                <Button size="xs" variant="secondary" className="mt-2" onClick={reconnect}><RotateCcw />다시 연결</Button>
                 <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 아래 목업 시뮬레이터는 그대로 쓸 수 있어요.</p>
               </Callout>
             ) : !run ? (

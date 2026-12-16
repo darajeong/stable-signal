@@ -79,6 +79,33 @@ export async function api<T>(path: string, init?: { method?: "GET" | "POST"; bod
   return res.json() as Promise<T>;
 }
 
+/** 서버가 잠에서 깨는 중일 때 오는 응답. 503(주소 미설정)은 설정 문제라 다시 부르지 않는다. */
+const WAKING = new Set([502, 504]);
+
+/**
+ * 백엔드를 깨운다. Render 무료 서버는 15분 쉬면 잠들고, 깨는 데 1분쯤 걸린다.
+ * /health가 200이 될 때까지 다시 부르고, 처음 실패하면 onWaking()을 한 번 부른다(화면에 '서버 깨우는 중').
+ */
+export async function wakeBackend(onWaking?: () => void, timeoutMs = 120_000): Promise<void> {
+  const started = Date.now();
+  let told = false;
+  for (;;) {
+    let status = 0;
+    try {
+      status = (await fetch("/api/backend/health", { cache: "no-store" })).status;
+    } catch {
+      status = 0; // 네트워크 오류도 깨는 중으로 본다
+    }
+    if (status === 200) return;
+    if (status !== 0 && !WAKING.has(status)) {
+      throw new BackendError(status, status === 503 ? "백엔드 주소(BACKEND_URL)가 설정되지 않았어요." : `백엔드 확인 실패 (HTTP ${status})`);
+    }
+    if (!told) { told = true; onWaking?.(); }
+    if (Date.now() - started > timeoutMs) throw new BackendError(504, "서버가 깨어나지 않았어요. 잠시 뒤 새로고침해 주세요.");
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
+
 export const readState = (userId: string) => api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`);
 
 export const sendEvent = (userId: string, eventId: string) =>
