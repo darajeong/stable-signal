@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from . import data
+from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
 
@@ -65,6 +66,16 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.post("/sessions")
     def create_session(service: ServiceDep):
         return {"session_id": service.store.create_session()}
+
+    @app.post("/fortune")
+    def fortune(body: FortuneInput, service: ServiceDep, session_id: SessionDep):
+        model = service.model_light or service.model
+        if model is not None and not service.store.use_run(session_id, settings.run_limit):
+            raise HTTPException(429, "체험 횟수를 모두 사용했습니다.")
+        try:
+            return interpret(body, model, settings.run_token_limit)
+        except Exception:
+            raise HTTPException(502, "운세를 완성하지 못했어요. 다시 시도해 주세요.") from None
 
     @app.get("/state")
     def read_state(user_id: str, service: ServiceDep, session_id: SessionDep):
