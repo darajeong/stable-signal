@@ -17,7 +17,7 @@ from langchain_core.embeddings import Embeddings
 from langchain_core.vectorstores import InMemoryVectorStore
 
 from . import config  # noqa: F401  .env의 OPENAI_API_KEY를 먼저 올린다(터미널에서 바로 부를 때)
-from . import index_careers
+from . import index_careers, index_postings
 from .contracts import Evidence
 
 
@@ -28,8 +28,8 @@ def default_embeddings() -> Embeddings:
 
 
 def public_chunks() -> list[Document]:
-    """모두에게 보이는 공고·공시 조각. TODO(다라): index_postings의 조각 목록을 돌려준다."""
-    return []
+    """모두에게 보이는 공고·공시 조각 (index_postings.py, 12/16 다라)."""
+    return index_postings.build()
 
 
 class VectorSearch:
