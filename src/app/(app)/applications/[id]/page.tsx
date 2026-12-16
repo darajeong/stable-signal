@@ -37,6 +37,14 @@ function Inner() {
   const app = d.applications.find((a) => a.id === id);
   const [tab, setTab] = React.useState(sp.get("tab") ?? "strategy");
   const [runOpen, setRunOpen] = React.useState<string | null>(null);
+  // 다른 사용자의 지원 건 주소(예: 메뉴의 '기업별 작업 공간')로 들어오면
+  // 지금 사용자의 같은 공고 지원 건으로, 없으면 대표 지원 건으로 옮긴다.
+  const fallback = app ? undefined
+    : d.applications.find((a) => a.jobId === id.replace(/^app-[^-]+-/, "")) ?? d.applications.find((a) => a.starred) ?? d.applications[0];
+  React.useEffect(() => {
+    if (fallback) router.replace(`/applications/${fallback.id}${sp.toString() ? `?${sp.toString()}` : ""}`);
+  }, [fallback, router, sp]);
+  if (!app && fallback) return <Empty icon={<Sig mood="happy" size={56} />} title="지금 사용자의 작업 공간으로 이동하고 있어요." desc="사용자별 작업 공간은 서로 분리돼요." />;
   if (!app) return <Empty icon={<Sig mood="concerned" size={56} />} title="지원 건을 찾을 수 없어요." desc="다른 사용자의 지원 건이거나 삭제되었을 수 있어요. 사용자별 작업 공간은 서로 분리돼요." action={<Link href="/applications"><Button size="sm">지원 현황으로</Button></Link>} />;
   const c = co(app.companyId);
   const job = getJob(app.jobId);
