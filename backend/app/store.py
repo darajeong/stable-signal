@@ -1,9 +1,13 @@
-"""저장소. 로컬은 SQLite, 배포는 Postgres를 쓴다. 모든 조회는 게스트 세션으로 거른다."""
+"""저장소. 로컬은 SQLite, 배포는 Postgres를 쓴다. 모든 조회는 게스트 세션으로 거른다.
+
+Postgres에서는 표를 public이 아닌 우리 스키마(기본 stable_signal)에 만든다.
+"""
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
-    JSON, Boolean, Column, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, update,
+    JSON, Boolean, Column, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, text, update,
 )
 from sqlalchemy.exc import IntegrityError
 
@@ -67,6 +71,25 @@ def now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+SCHEMA_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+
+
+def is_postgres(url: str) -> bool:
+    return url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://"))
+
+
+def check_schema(schema: str) -> str:
+    """SQL에 그대로 넣으므로 영문 소문자·숫자·밑줄만 받는다."""
+    if not SCHEMA_NAME.fullmatch(schema):
+        raise ValueError(f"DATABASE_SCHEMA는 영문 소문자, 숫자, 밑줄만 쓸 수 있습니다: {schema!r}")
+    return schema
+
+
+def libpq_url(url: str) -> str:
+    """psycopg가 바로 읽는 주소. SQLAlchemy식 postgresql+psycopg://도 받는다."""
+    return "postgresql://" + url.split("://", 1)[1] if is_postgres(url) else url
+
+
 def sqlalchemy_url(url: str) -> str:
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
@@ -75,8 +98,15 @@ def sqlalchemy_url(url: str) -> str:
 
 
 class Store:
-    def __init__(self, url: str, approval_ttl_hours: int = 72):
-        self.engine = create_engine(sqlalchemy_url(url), pool_pre_ping=True)
+    def __init__(self, url: str, approval_ttl_hours: int = 72, schema: str = "stable_signal"):
+        engine = create_engine(sqlalchemy_url(url), pool_pre_ping=True)
+        if is_postgres(url):
+            schema = check_schema(schema)
+            with engine.begin() as db:
+                db.execute(text(f'CREATE SCHEMA IF NOT EXISTS "{schema}"'))
+            # 표 이름에 스키마를 붙여 실행한다(create_all 포함). public은 건드리지 않는다.
+            engine = engine.execution_options(schema_translate_map={None: schema})
+        self.engine = engine
         self.ttl = timedelta(hours=approval_ttl_hours)
         meta.create_all(self.engine)
 

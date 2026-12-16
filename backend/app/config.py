@@ -10,6 +10,8 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///local.db"
+    # Postgres일 때만 쓴다. public 스키마 대신 이 스키마에 표를 만든다(수업 규칙: public에 실습 표를 만들지 않는다).
+    database_schema: str = "stable_signal"
     model: str = ""  # "제공사:모델" 형식. 비어 있으면 모델 없이 임시 초안을 만든다.
     # 상위 모델(MODEL)은 조정과 최종 작성, 작업자 모델(MODEL_LIGHT)은 공고 분석과 경력 대조를 맡는다.
     # 비우거나 MODEL과 같으면 MODEL 하나로 모든 역할을 한다.
