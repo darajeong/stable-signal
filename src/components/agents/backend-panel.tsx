@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
+import { useData, useUserData } from "@/stores/data";
+import { uid } from "@/lib/utils";
 import {
   BackendError, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
   type BackendRun, type BackendState,
@@ -22,6 +24,9 @@ const USERS = [
   { id: "U4", label: "U4 · 근거 부족" },
 ];
 
+/** 화면 사용자와 같은 상황의 백엔드 가상 사용자. 다라=작성 중(ACTION), 형준=지원 완료(SILENT), 서윤=근거 부족(HOLD) */
+const SCREEN_TO_BACKEND: Record<string, string> = { dara: "U1", hyungjun: "U2", seoyun: "U4" };
+
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
 
 function statusTone(status: string) {
@@ -32,7 +37,11 @@ function statusTone(status: string) {
 }
 
 export function BackendPanel() {
-  const [userId, setUserId] = React.useState("U1");
+  const { user } = useUserData();
+  const screenUserId = useData((s) => s.currentUserId);
+  const update = useData((s) => s.update);
+  const linkedId = SCREEN_TO_BACKEND[screenUserId] ?? "U1";
+  const [userId, setUserId] = React.useState(linkedId);
   const [state, setState] = React.useState<BackendState | null>(null);
   const [eventId, setEventId] = React.useState("JOB-001-v1");
   const [run, setRun] = React.useState<BackendRun | null>(null);
@@ -40,6 +49,9 @@ export function BackendPanel() {
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
+  // 화면 사용자를 바꾸면 백엔드 가상 사용자도 같이 바꾼다(아래에서 직접 골라도 된다).
+  const [linkedFor, setLinkedFor] = React.useState(linkedId);
+  if (linkedFor !== linkedId) { setLinkedFor(linkedId); setUserId(linkedId); setRun(null); }
 
   const refresh = React.useCallback(async (uid: string) => {
     try {
@@ -104,7 +116,15 @@ export function BackendPanel() {
     try {
       const next = await decideRun(run.id, approved);
       setRun(next);
-      toast[approved ? "success" : "message"](approved ? "승인했어요. 모의 발송함에 기록됐어요(실제 발송 없음)." : "거절했어요. 발송하지 않아요.");
+      const draft = next.result.draft ?? run.result.draft;
+      if (next.status === "발송됨" && draft) {
+        // 백엔드 모의 발송함에 들어간 1건을 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만).
+        const key = `backend:${next.id}`;
+        update((dd) => dd.outbox.some((o) => o.idempotencyKey === key) ? {} : ({
+          outbox: [{ id: uid("out"), userId: dd.userId, approvalId: next.id, channel: "이메일(모의)", to: `${draft.recipient} · 실제 백엔드 ${next.user_id}`, subject: draft.subject, body: draft.body, createdAt: new Date().toISOString(), idempotencyKey: key }, ...dd.outbox],
+        }));
+      }
+      toast[approved ? "success" : "message"](approved ? "승인했어요. 보낸 기록에 남겼어요(실제 발송 없음)." : "거절했어요. 발송하지 않아요.");
       await refresh(userId);
     } catch (e) {
       toast.error("처리하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
@@ -147,7 +167,8 @@ export function BackendPanel() {
         />
         <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
           <div className="space-y-3">
-            <div><Label>사용자 (가상)</Label><NativeSelect value={userId} onChange={(e) => { setUserId(e.target.value); setRun(null); }}>{USERS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</NativeSelect></div>
+            <div><Label>사용자 (가상)</Label><NativeSelect value={userId} onChange={(e) => { setUserId(e.target.value); setRun(null); }}>{USERS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</NativeSelect>
+              <p className="mt-1 text-[12px] text-muted">화면 사용자 {user?.name ?? screenUserId} → {linkedId}{userId !== linkedId ? ` (지금은 ${userId}를 직접 고름)` : ""}</p></div>
             <div><Label>보낼 공고 사건</Label>
               <NativeSelect value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
                 {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{ev.event_id}</option>)}

@@ -67,7 +67,7 @@ export default function DemoPage() {
 
       <section>
         <div className="mb-3 text-[16px] font-semibold">데모 사용자</div>
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {USERS.map((u) => (
             <Card key={u.id} className={cn("p-5", u.id === user.id && "border-primary ring-2 ring-[var(--ring)]")}>
               <div className="flex items-center gap-3"><Avatar name={u.name} color={u.avatarColor} size={40} /><div className="min-w-0 flex-1"><div className="font-semibold">{u.name} <span className="text-[12px] font-normal text-muted">가상 프로필</span></div><div className="truncate text-[12px] text-muted">{u.persona}</div></div><DecisionBadge d={u.expectedDecision} /></div>

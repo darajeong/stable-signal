@@ -55,12 +55,17 @@ function Inner() {
   const { d } = useUserData();
   const move = useData((s) => s.moveApplication);
   const update = useData((s) => s.update);
-  const [view, setView] = React.useState<"kanban" | "list" | "calendar">("kanban");
+  // 홈에서 단계(예: 면접 진행 = 서류 합격,면접 진행)를 눌러 들어오면 그 단계만 리스트로 보여 준다.
+  const stageParam = sp.get("stage");
+  const [view, setView] = React.useState<"kanban" | "list" | "calendar">(stageParam ? "list" : "kanban");
   const [active, setActive] = React.useState<string | null>(null);
   const [run, setRun] = React.useState<AgentRun | null>(null);
   const [addOpen, setAddOpen] = React.useState(false);
   const [newJob, setNewJob] = React.useState(JOBS[0].id);
-  const [filter, setFilter] = React.useState<string>(sp.get("stage") ?? "전체");
+  const [filter, setFilter] = React.useState<string>(stageParam ?? "전체");
+  const [stageFor, setStageFor] = React.useState(stageParam);
+  if (stageFor !== stageParam) { setStageFor(stageParam); if (stageParam) { setFilter(stageParam); setView("list"); } }
+  const inFilter = (a: Application) => filter === "전체" || filter.split(",").includes(a.stage);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const doMove = (id: string, stage: AppStage) => {
     const r = move(id, stage);
@@ -84,10 +89,10 @@ function Inner() {
       )}
       {view === "list" && (
         <Card className="overflow-x-auto">
-          <div className="flex items-center gap-2 border-b border-border px-4 py-3"><span className="text-[13px] text-muted">단계</span><NativeSelect value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 w-[160px]"><option>전체</option>{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
+          <div className="flex items-center gap-2 border-b border-border px-4 py-3"><span className="text-[13px] text-muted">단계</span><NativeSelect value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 w-[160px]"><option>전체</option>{filter.includes(",") && <option value={filter}>{filter.split(",").join(" · ")}</option>}{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
           <table className="w-full min-w-[860px] text-[13px]">
             <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["기업 · 직무", "단계", "공고 버전", "마감", "AI 상태", "최근 업데이트", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
-            <tbody>{apps.filter((a) => filter === "전체" || a.stage === filter).map((a) => { const c = co(a.companyId); return (
+            <tbody>{apps.filter(inFilter).map((a) => { const c = co(a.companyId); return (
               <tr key={a.id} className="border-b border-border last:border-0 hover:bg-surface-2/40">
                 <td className="px-4 py-3"><Link href={`/applications/${a.id}`} className="flex items-center gap-2.5"><CompanyMark name={c.name} color={c.color} size={28} className="rounded-[8px]" /><div><div className="font-semibold hover:text-primary">{c.name}</div><div className="text-[12px] text-muted">{job(a.jobId).title}</div></div></Link></td>
                 <td className="px-4 py-3"><NativeSelect value={a.stage} onChange={(e) => doMove(a.id, e.target.value as AppStage)} className="h-8 w-[130px] text-[12px]" aria-label="단계 변경">{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></td>

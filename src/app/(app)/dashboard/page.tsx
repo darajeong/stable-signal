@@ -135,7 +135,7 @@ export default function DashboardPage() {
               const n = d.applications.filter((a) => f.stages.includes(a.stage)).length;
               const max = Math.max(...FUNNEL.map((x) => d.applications.filter((a) => x.stages.includes(a.stage)).length), 1);
               return (
-                <Link key={f.label} href={`/applications?stage=${encodeURIComponent(f.stages[0])}`} className="group flex items-center gap-3">
+                <Link key={f.label} href={`/applications?stage=${encodeURIComponent(f.stages.join(","))}`} className="group flex items-center gap-3">
                   <span className="w-[72px] shrink-0 text-[13px] text-fg-2">{f.label}</span>
                   <span className="relative h-9 flex-1 overflow-hidden rounded-[8px] bg-surface-2">
                     <span className="absolute inset-y-0 left-0 rounded-[8px] transition-all group-hover:brightness-110" style={{ width: `${Math.max(6, (n / max) * 100)}%`, background: `color-mix(in oklab, var(--primary) ${100 - i * 14}%, var(--surface-2))` }} />
