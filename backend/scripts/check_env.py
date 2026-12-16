@@ -30,10 +30,13 @@ from dotenv import dotenv_values  # noqa: E402
 values = {**(dotenv_values(env_file) if env_file.exists() else {}), **os.environ}
 model = values.get("MODEL") or ""
 tracing = (values.get("LANGSMITH_TRACING") or "").lower() == "true"
+search = (values.get("SEARCH_METHOD") or "keyword").lower()
 # (이름, 지금 꼭 필요한가, 설명)
 NAMES = [
     ("MODEL", False, "비우면 모델 없이 임시 초안"),
-    ("OPENAI_API_KEY", model.startswith("openai:"), "MODEL이 openai:로 시작하면 필요"),
+    ("OPENAI_API_KEY", model.startswith("openai:") or search == "vector", "MODEL이 openai:로 시작하거나 SEARCH_METHOD=vector면 필요"),
+    ("ANTHROPIC_API_KEY", model.startswith("anthropic:"), "MODEL이 anthropic:으로 시작하면 필요"),
+    ("SEARCH_METHOD", False, "keyword(기본) 또는 vector(OpenAI 임베딩)"),
     ("LANGSMITH_TRACING", False, "true면 LangSmith에 기록"),
     ("LANGSMITH_API_KEY", tracing, "LANGSMITH_TRACING=true면 필요"),
     ("LANGSMITH_PROJECT", False, "예: stable-signal"),

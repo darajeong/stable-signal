@@ -28,6 +28,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 ```powershell
 .venv\Scripts\python -m pytest -rx
 .venv\Scripts\python -m evals.hit_at_3
+.venv\Scripts\python -m evals.hit_at_3 --method vector   # OpenAI 임베딩, OPENAI_API_KEY 필요
+.venv\Scripts\python -m app.try_search                   # 터미널 검색 시험, TRY-SEARCH: PASS
 ```
 
 `xfailed`로 나오는 항목이 남은 일이다. 구현이 끝나 통과하면 테스트가 `XPASS(strict)` 실패로 알려 준다. 그때 `tests/test_action_cases.py`의 목록에서 지운다.
@@ -46,7 +48,9 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 | `backend/app/steps/extract.py` | 요건과 마감 추출, 변경 판단(규칙 4~5) | A |
 | `backend/app/steps/search.py` | 경력 검색, 재검색, 보류(규칙 6~7) | B |
 | `backend/app/index_careers.py` | 경력·지원서를 문단 조각으로 나누고, 본인+공개 조각만 통과시키는 필터. `python -m app.index_careers`로 조각 수와 격리를 확인한다 | 형준 |
-| `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence` | 함께 |
+| `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence`. `method`(또는 `SEARCH_METHOD`)로 keyword·vector를 고른다 | 함께 |
+| `backend/app/vector_search.py` | 벡터 검색: InMemoryVectorStore + OpenAI 임베딩, 본인+공개 조각만. 공고·공시 조각은 `public_chunks()`에 더한다 | 함께 |
+| `backend/app/try_search.py` | 터미널 검색 시험 (`python -m app.try_search "질문" --user U1`) | 함께 |
 | `backend/app/steps/write.py` | Deep Agents로 결과물 작성 | B, 공고 분석 역할은 A |
 | `backend/app/steps/approval.py` | 승인 대기, 발송 직전 재확인, 모의 발송 | B |
 | `backend/app/store.py`, `service.py`, `main.py` | 저장소, 실행 관리, API | A |
@@ -67,7 +71,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 ### B 경력 담당
 
-- `KeywordRetriever`: 벡터 검색(기준)과 하이브리드 검색(개선)을 만든다. 지금 키워드 검색의 Hit@3은 8/20이다. 통과할 사례: A01
+- `KeywordRetriever`: 벡터 검색(기준)과 하이브리드 검색(개선)을 만든다. Hit@3은 키워드 8/20, 벡터 10/20이다(12/16). 남은 것은 하이브리드(개선). 통과할 사례: A01
 - `rewrite`: 다시 검색할 때 다른 표현으로 바꾼다.
 - `supports`: 본인이 실제로 한 일만 근거로 인정한다. 통과할 사례: A03, A11, A12
 - `career-matcher`, `writer`: 지시문과 결과물 형식을 다듬는다.

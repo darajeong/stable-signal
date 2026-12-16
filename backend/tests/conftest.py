@@ -3,6 +3,7 @@ import os
 
 os.environ["LANGSMITH_TRACING"] = "false"  # 테스트는 바깥으로 기록을 보내지 않는다
 os.environ["MODEL"] = ""
+os.environ["SEARCH_METHOD"] = "keyword"  # 테스트는 OpenAI 임베딩을 부르지 않는다
 
 import pytest
 
