@@ -74,6 +74,14 @@ class Draft(TypedDict):
     files: dict[str, str]  # 에이전트가 남긴 중간 파일
 
 
+class Matching(TypedDict):
+    """요건별 근거, 적합도, 앞에 둘 프로젝트 순위. 모델 없이 계산한다(steps/match.py)."""
+
+    fit: dict  # {"score": 0~100, "required": [근거 있는 수, 전체], "preferred": [근거 있는 수, 전체]}
+    requirements: list[dict]  # [{"requirement", "kind": "필수"|"우대", "refs": [출처]}]
+    top_projects: list[dict]  # 최대 5개 [{"project": "U1/P-03", "title", "requirements", "refs", "points", "score"}]
+
+
 class State(TypedDict, total=False):
     """그래프가 읽고 쓰는 값. 노션 state 초안의 이름과는 이렇게 대응한다.
 
@@ -99,6 +107,7 @@ class State(TypedDict, total=False):
     searches: int
     missing: list[str]  # HOLD일 때 부족한 정보
     gaps: list[str]  # 근거가 없는 우대 요건
+    matching: Matching  # 적합도와 프로젝트 순위 (search 단계)
     decision: Decision
     draft: Draft
     usage: dict  # 모델을 쓴 실행의 비용 장부: 역할별 모델, 모델별 토큰, 추정 비용, 상위 모델 재실행 이유

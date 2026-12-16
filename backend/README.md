@@ -51,6 +51,7 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 | `backend/app/steps/compare.py` | 중복, 옛 버전, 지원 포기 거르기(규칙 1~3) | A |
 | `backend/app/steps/extract.py` | 요건과 마감 추출, 변경 판단(규칙 4~5) | A |
 | `backend/app/steps/search.py` | 경력 검색, 재검색, 보류(규칙 6~7) | B |
+| `backend/app/steps/match.py` | 적합도와 앞에 둘 프로젝트 TOP5 계산(모델 없음, `result.matching`) | B |
 | `backend/app/index_careers.py` | 경력·지원서를 문단 조각으로 나누고, 본인+공개 조각만 통과시키는 필터. `python -m app.index_careers`로 조각 수와 격리를 확인한다 | 형준 |
 | `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence`. `method`(또는 `SEARCH_METHOD`)로 keyword·vector를 고른다 | 함께 |
 | `backend/app/vector_search.py` | 벡터 검색: InMemoryVectorStore + OpenAI 임베딩, 본인+공개 조각만. 공고·공시 조각은 `public_chunks()`에 더한다 | 함께 |
@@ -81,7 +82,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 - `KeywordRetriever`: 벡터 검색(기준)과 하이브리드 검색(개선)을 만든다. Hit@3은 키워드 8/20, 벡터 10/20이다(12/16). 남은 것은 하이브리드(개선).
 - `rewrite` (12/16 처리): 다시 검색할수록 넓게 찾는다. 원문 → 흔한 낱말(경험·활용 등) 빼기 → 다른 표현 더하기(`SYNONYMS` 표, 예: 대시보드 → Looker Studio). 우대 요건이 비어도 다시 찾는다. A01 통과. 남은 것: 표에 없는 표현은 못 찾는다.
 - `supports` (12/16 처리): 다른 팀이 맡은 문장("데이터팀이 맡았다")과 앞으로 할 일("수강 예정")을 빼고, 남은 본인 문장이 검색어와 겹칠 때만 근거로 본다. A03, A11, A12 통과. 남은 것: 규칙에 없는 말투("보조했다", "참여했다")는 거르지 못한다.
-- `career-matcher`, `writer`: 지시문과 결과물 형식을 다듬는다.
+- `career-matcher` (12/18 처리): 검색으로 계산한 적합도·TOP5(`/input/matching.json`)를 받아 요건별 본인이 한 일과 프로젝트 순위 이유를 `/work/matching.json`에 쓴다. 쓰는 검색 도구도 다른 팀이 한 일과 예정인 일을 뺀다. 남은 것: `writer` 결과물 형식 다듬기.
 - `check_refs`: 본문이 인용한 문단으로 뒷받침되는지 확인한다.
 - 검색 질문을 LangSmith 데이터셋으로 올려 실험 두 개를 비교한다.
 

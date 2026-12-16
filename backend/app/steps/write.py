@@ -11,8 +11,9 @@ from langchain_core.tools import tool
 from langgraph.runtime import Runtime
 
 from .. import data
-from ..contracts import SUBMITTED, Deps, Draft, State
+from ..contracts import SUBMITTED, Deps, Draft, Evidence, State
 from ..usage import TokenLimitExceeded, label, track
+from .search import supports
 
 RESULT = "/result.md"
 REF = re.compile(r"\[(U\d+/[\w-]+#\d+)\]")
@@ -64,9 +65,9 @@ def template(state: State, interview: bool) -> str:
 
 COORDINATOR = """너는 이직 준비생의 지원 자료를 준비하는 조정자다.
 1. 할 일을 계획한다.
-2. posting-analyst에게 공고 분석을, career-matcher에게 경력 대조를 맡긴다.
+2. posting-analyst에게 공고 분석을, career-matcher에게 경력 대조를 한 번씩만 맡긴다. 결과 파일이 이미 있으면 다시 맡기지 않는다.
 3. 두 파일을 검토한 뒤 writer에게 {goal} 작성을 맡긴다.
-4. /result.md가 아래 규칙을 지키는지 확인하고, 어긋나면 writer에게 고치게 한다.
+4. /result.md가 아래 규칙을 지키는지 확인한다. 없는 출처, 지어낸 경험·숫자·역할, 다른 사람이 한 일처럼 규칙을 어겼을 때만 writer에게 한 번 고치게 한다. 문장 다듬기나 따옴표 같은 사소한 것은 고치게 하지 않는다. 확인이 끝나면 마친다.
 
 규칙
 - 경력 자료에 없는 경험, 숫자, 역할을 지어내지 않는다.
@@ -123,6 +124,11 @@ def ledger(roles: dict, escalated: str | None, report: dict) -> dict:
     return {"roles": {role: label(model) for role, model in roles.items()}, "escalated": escalated, **report}
 
 
+def career_search(deps: Deps, user_id: str, query: str) -> list[Evidence]:
+    """search_my_career 도구가 돌려줄 문단. 그래프 검색과 같은 규칙으로 다른 팀이 한 일과 예정인 일을 뺀다."""
+    return [row for row in deps.search(user_id, query) if supports(query, row)]
+
+
 def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
     @tool
     def read_posting() -> str:
@@ -131,8 +137,8 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
 
     @tool
     def search_my_career(query: str) -> str:
-        """사용자 본인의 경력 자료에서 관련 문단과 출처를 찾는다."""
-        return json.dumps(deps.search(state["user_id"], query), ensure_ascii=False)
+        """사용자 본인의 경력 자료에서 관련 문단과 출처를 찾는다. 다른 팀이 한 일과 예정인 일은 빠져 있다."""
+        return json.dumps(career_search(deps, state["user_id"], query), ensure_ascii=False)
 
     goal = INTERVIEW if interview else REVISION
     return create_deep_agent(
@@ -150,17 +156,24 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
                 "permissions": files_rule("/work/requirements.md"),
             },
             {
-                "name": "career-matcher",  # TODO(B)
-                "description": "요건마다 본인 경력 근거를 찾아 /work/evidence.md에 표로 정리한다.",
-                "system_prompt": "/input/evidence.json을 먼저 읽고, 부족하면 search_my_career로 더 찾는다. 요건, 본인이 한 일, 출처를 /work/evidence.md에 표로 적는다. 다른 팀이 한 일은 근거에서 뺀다.",
+                "name": "career-matcher",
+                "description": "요건마다 본인 경력 근거를 연결하고 앞에 둘 프로젝트 순위를 /work/matching.json에 정리한다.",
+                "system_prompt": (
+                    "/input/matching.json(검색으로 계산한 적합도와 프로젝트 순위)과 /input/evidence.json을 먼저 읽는다. "
+                    "근거가 빈 요건은 search_my_career로 다른 표현을 써서 더 찾는다. "
+                    "결과를 /work/matching.json에 JSON으로 쓴다: "
+                    '{"requirements": [{"requirement", "kind", "did": 본인이 한 일 한 문장, "refs": [출처]}], '
+                    '"top_projects": [{"project", "title", "why": 앞에 둘 이유 한 문장, "refs": [출처]}]}. '
+                    "출처는 자료와 검색 결과에 있는 것만 쓰고, 다른 팀이 한 일이나 예정인 일은 근거로 쓰지 않는다."
+                ),
                 "model": roles["career-matcher"],
                 "tools": [search_my_career],
-                "permissions": files_rule("/work/evidence.md"),
+                "permissions": files_rule("/work/matching.json"),
             },
             {
-                "name": "writer",  # TODO(B)
+                "name": "writer",
                 "description": f"정리된 파일을 읽고 {goal}을 /result.md에 쓴다.",
-                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/evidence.md에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다.",
+                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 고칠 때는 /result.md만 다시 읽고 필요한 곳만 고친다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/matching.json에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다.",
                 "model": roles["writer"],
                 "tools": [],
                 "permissions": files_rule(RESULT),
@@ -179,6 +192,7 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
                 "/input/posting.md": create_file_data(state["posting"]),
                 "/input/resume.md": create_file_data(resume),
                 "/input/evidence.json": create_file_data(json.dumps(state["evidence"], ensure_ascii=False, indent=2)),
+                "/input/matching.json": create_file_data(json.dumps(state.get("matching") or {}, ensure_ascii=False, indent=2)),
             },
         },
         {"recursion_limit": 100},  # 토큰 상한은 run_with_roles의 track이 건다

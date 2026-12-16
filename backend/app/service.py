@@ -116,7 +116,7 @@ class Service:
         decision = state["decision"]
         result = {
             key: state.get(key)
-            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "draft", "usage")
+            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "draft", "usage")
         }
         if claimed:
             material = decision["action"] != "SILENT"
