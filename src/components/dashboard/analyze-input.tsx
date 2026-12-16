@@ -1,15 +1,19 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileUp, FileText, Link2Off } from "lucide-react";
+import { ArrowRight, CloudDownload, FileUp, FileText, Link2, Link2Off } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SAMPLE_JDS } from "@/mocks/jobs";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
+import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 
 export const ANALYZE_KEY = "ss-analyze-input";
+
+/** 불러온 실제 공고의 출처. 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
+export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
 
 export function isUrlOnly(text: string) {
   return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
@@ -21,14 +25,35 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const [busy, setBusy] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const hintId = React.useId();
+  const [source, setSource] = React.useState<ImportSource | null>(null);
   const urlOnly = isUrlOnly(value);
+  const importable = urlOnly && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
-    const input = jobId ? { jobId, segment } : { text: value, segment };
+    const input = jobId ? { jobId, segment } : { text: value, segment, source: source ?? undefined };
     sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input));
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
+  };
+
+  const onImport = async () => {
+    if (busy || !importable) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/job-import?url=${encodeURIComponent(value.trim())}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.detail ?? "공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." });
+        return;
+      }
+      const job = data as ImportedJob;
+      setValue(job.text);
+      setSource({ source: job.source, url: job.url, company: job.company });
+      toast.success(`${job.company} · ${job.title}`, { description: `${job.source} 공개 API에서 실제 공고를 불러왔어요. 확인 후 분석을 눌러 주세요.` });
+    } catch {
+      toast.error("공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." });
+    } finally { setBusy(false); }
   };
 
   const onFile = async (f?: File) => {
@@ -41,6 +66,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
         return;
       }
       setValue(text);
+      setSource(null);
       toast.success(`${f.name}에서 텍스트를 추출했어요.`, { description: "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
     } catch {
       toast.error("텍스트를 추출하지 못했어요.", { description: "공고 본문을 직접 붙여넣어 주세요." });
@@ -51,27 +77,37 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
     <div className={cn("w-full", className)}>
       <div className={cn(
         "rounded-[18px] border bg-surface p-3 focus-within:ring-4 focus-within:ring-[var(--ring)]",
-        urlOnly ? "border-warning" : "border-border focus-within:border-primary/50",
+        urlOnly && !importable ? "border-warning" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
       )}>
-        <p id={hintId} aria-live="polite" className={cn("flex items-start gap-1.5 px-2 py-1 text-[13px]", urlOnly ? "text-warning" : "text-fg-2")}>
-          <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />
-          {urlOnly ? "URL만으로는 분석할 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요." : "공고 URL 분석은 아직 지원하지 않아요."}
+        <p id={hintId} aria-live="polite" className={cn("flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
+          {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />}
+          {source
+            ? `${source.source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 분석해 주세요.`
+            : importable
+              ? "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+              : urlOnly
+                ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
+                : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
         <textarea
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            if (!e.target.value.trim()) setSource(null);
+          }}
           rows={compact ? 2 : 3}
           placeholder="채용공고 본문을 여기에 붙여넣어 주세요."
           className="w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted"
           aria-label="채용공고 본문"
           aria-describedby={hintId}
-          aria-invalid={urlOnly}
+          aria-invalid={urlOnly && !importable}
           disabled={busy}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              submit();
+              if (importable) void onImport();
+              else submit();
             }
           }}
         />
@@ -95,9 +131,15 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           </Button>
           <div className="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto">
             {!compact && <Segmented size="sm" value={segment} onChange={setSegment} options={[{ value: "신입", label: "신입" }, { value: "경력", label: "경력" }]} />}
-            <Button type="button" disabled={busy || urlOnly || !value.trim()} onClick={() => submit()} size={compact ? "sm" : "md"} className="flex-1">
-              {compact ? "분석하기" : "무료로 분석하기"}<ArrowRight />
-            </Button>
+            {importable ? (
+              <Button type="button" disabled={busy} onClick={() => void onImport()} size={compact ? "sm" : "md"} className="flex-1">
+                <CloudDownload />공고 불러오기
+              </Button>
+            ) : (
+              <Button type="button" disabled={busy || urlOnly || !value.trim()} onClick={() => submit()} size={compact ? "sm" : "md"} className="flex-1">
+                {compact ? "분석하기" : "무료로 분석하기"}<ArrowRight />
+              </Button>
+            )}
           </div>
         </div>
       </div>

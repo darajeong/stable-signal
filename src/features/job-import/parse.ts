@@ -1,0 +1,122 @@
+/**
+ * 채용 페이지 URL → 공개 채용 API 주소.
+ *
+ * - Greenhouse: boards.greenhouse.io/{보드}/jobs/{번호}, job-boards.greenhouse.io/…, 또는 회사 채용 페이지에 붙는 ?gh_jid={번호}
+ *   (회사 페이지는 보드 이름을 모르니 도메인 이름으로 추측한다. 예: www.coupang.jobs → coupang)
+ * - Lever: jobs.lever.co/{회사}/{공고ID}
+ * - 그 밖의 사이트(사람인·잡코리아·회사 자체 페이지)는 null → 화면이 "본문을 붙여넣어 주세요"를 안내한다.
+ *
+ * API 주소는 여기서 직접 만들고 보드·회사 이름은 영문·숫자·-만 허용한다.
+ * 그래서 서버가 사용자가 넣은 아무 주소로나 요청을 보내지 않는다.
+ */
+export type JobSource =
+  | { kind: "greenhouse"; board: string; id: string }
+  | { kind: "lever"; company: string; id: string };
+
+const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/i;
+const NUM = /^\d{1,15}$/;
+const LEVER_ID = /^[0-9a-f-]{20,40}$/i;
+const SKIP_LABELS = new Set(["www", "careers", "career", "jobs", "job", "recruit", "apply", "boards", "job-boards", "co", "com", "net", "kr", "io"]);
+
+export function parseJobUrl(input: string): JobSource | null {
+  let url: URL;
+  try {
+    const raw = input.trim();
+    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  const parts = url.pathname.split("/").filter(Boolean);
+
+  if (host === "jobs.lever.co" || host === "jobs.eu.lever.co") {
+    const [company, id] = parts;
+    return company && id && SLUG.test(company) && LEVER_ID.test(id) ? { kind: "lever", company: company.toLowerCase(), id } : null;
+  }
+
+  if (host.endsWith("greenhouse.io")) {
+    const jobsAt = parts.indexOf("jobs");
+    const board = parts[0] === "embed" ? url.searchParams.get("for") ?? "" : parts[0];
+    const id = jobsAt >= 0 ? parts[jobsAt + 1] : url.searchParams.get("token") ?? "";
+    return board && SLUG.test(board) && id && NUM.test(id) ? { kind: "greenhouse", board: board.toLowerCase(), id } : null;
+  }
+
+  const ghId = url.searchParams.get("gh_jid");
+  if (ghId && NUM.test(ghId)) {
+    const board = url.searchParams.get("for") ?? guessBoard(host);
+    return board && SLUG.test(board) ? { kind: "greenhouse", board: board.toLowerCase(), id: ghId } : null;
+  }
+  return null;
+}
+
+/** www.coupang.jobs → coupang, careers.example.com → example */
+function guessBoard(host: string) {
+  return host.split(".").find((label) => !SKIP_LABELS.has(label)) ?? null;
+}
+
+export function apiUrlFor(src: JobSource) {
+  return src.kind === "greenhouse"
+    ? `https://boards-api.greenhouse.io/v1/boards/${src.board}/jobs/${src.id}`
+    : `https://api.lever.co/v0/postings/${src.company}/${src.id}?mode=json`;
+}
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
+
+function decode(text: string) {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e: string) => {
+    if (e[0] === "#") {
+      const code = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
+}
+
+/** 공고 HTML → 읽기 좋은 글. Greenhouse는 HTML이 한 번 더 이스케이프돼(&lt;p&gt;) 와서 먼저 풀어 준다. */
+export function htmlToText(html: string) {
+  const unescaped = /&lt;\/?[a-z]/i.test(html) ? decode(html) : html;
+  const text = unescaped
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<li[^>]*>/gi, "\n- ")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|ul|ol|tr|section)>/gi, "\n")
+    .replace(/<[^>]+>/g, "");
+  return decode(text)
+    .replace(/[ \t ]+/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export type ImportedJob = {
+  title: string;
+  company: string;
+  location: string;
+  text: string;
+  source: "Greenhouse" | "Lever";
+  url: string;
+};
+
+type GreenhouseJob = { title?: string; content?: string; absolute_url?: string; location?: { name?: string }; company_name?: string };
+type LeverJob = { text?: string; descriptionPlain?: string; description?: string; additionalPlain?: string; hostedUrl?: string; categories?: { location?: string }; lists?: { text?: string; content?: string }[] };
+
+/** API 응답 → 분석 입력창에 넣을 본문. 회사·제목을 맨 위에 붙여 분석이 회사 이름을 알 수 있게 한다. */
+export function toImportedJob(src: JobSource, data: unknown, pageUrl: string): ImportedJob {
+  if (src.kind === "greenhouse") {
+    const d = data as GreenhouseJob;
+    const company = d.company_name || src.board;
+    const body = htmlToText(d.content ?? "");
+    return finish(d.title ?? "", company, d.location?.name ?? "", body, "Greenhouse", d.absolute_url || pageUrl);
+  }
+  const d = data as LeverJob;
+  const lists = (d.lists ?? []).map((l) => `${l.text ?? ""}\n${htmlToText(l.content ?? "")}`).join("\n\n");
+  const body = [d.descriptionPlain || htmlToText(d.description ?? ""), lists, d.additionalPlain ?? ""].filter((s) => s.trim()).join("\n\n");
+  return finish(d.text ?? "", src.company, d.categories?.location ?? "", body, "Lever", d.hostedUrl || pageUrl);
+}
+
+function finish(title: string, company: string, location: string, body: string, source: ImportedJob["source"], url: string): ImportedJob {
+  // 첫 줄 "[회사] 직무"는 parseJD(src/features/analysis.ts)가 회사 이름·제목으로 읽는 형식이다.
+  return { title, company, location, text: `[${company}] ${title}\n\n${body}`.trim(), source, url };
+}

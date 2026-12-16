@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowRight, RotateCcw } from "lucide-react";
 import { services } from "@/services";
 import { useUserData } from "@/stores/data";
-import { AnalyzeInput, ANALYZE_KEY, isUrlOnly } from "@/components/dashboard/analyze-input";
+import { AnalyzeInput, ANALYZE_KEY, isUrlOnly, type ImportSource } from "@/components/dashboard/analyze-input";
 import { RunView } from "@/components/agents/run-view";
 import { Badge, Card, InferBadge, MockBadge, PageHeader } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
@@ -37,10 +37,12 @@ function AnalyzeInner() {
   const [res, setRes] = React.useState<Result | null>(null);
   const [run, setRun] = React.useState<AgentRun | null>(null);
   const [segment, setSegment] = React.useState<"신입" | "경력">("경력");
-  const start = React.useCallback((input: { text?: string; jobId?: string; segment?: "신입" | "경력"; url?: string }) => {
+  const [source, setSource] = React.useState<ImportSource | null>(null);
+  const start = React.useCallback((input: { text?: string; jobId?: string; segment?: "신입" | "경력"; url?: string; source?: ImportSource }) => {
     if (!input.jobId && isUrlOnly(input.text || input.url || "")) return;
     void services.jobs.analyzeJob({ jobId: input.jobId, text: input.text }).then((r) => {
       setSegment(input.segment ?? "경력");
+      setSource(input.source ?? null);
       setRes(r);
       setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: user.name.slice(1) }));
       setPhase("running");
@@ -75,7 +77,7 @@ function AnalyzeInner() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={<><Badge tone="success">무료 분석</Badge>{res.job ? <MockBadge label="가상 공고" /> : <Badge tone="outline">직접 입력한 공고</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
+        eyebrow={<><Badge tone="success">무료 분석</Badge>{res.job ? <MockBadge label="가상 공고" /> : source ? <a href={source.url} target="_blank" rel="noreferrer"><Badge tone="success">실제 공고 · 출처 {source.source}</Badge></a> : <Badge tone="outline">직접 입력한 공고</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
         title={<>{res.companyName} · {res.title}</>}
         desc={a.overview}
         actions={<><Button variant="secondary" size="sm" onClick={() => setPhase("input")}><RotateCcw />다른 공고 분석</Button>{res.job && <Link href={`/jobs/${res.job.id}/preview`}><Button size="sm">직무 상세 페이지<ArrowRight /></Button></Link>}</>}
