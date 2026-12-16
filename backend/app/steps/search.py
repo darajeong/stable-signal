@@ -63,19 +63,46 @@ def search_career(user_id: str, query: str) -> list[Evidence]:
     ]
 
 
+GENERIC = re.compile(r"(경험|경력|활용|사용|실무|직접|이상)\S*")
+
+# 공고 표현 → 경력 문서에서 같은 일을 가리키는 다른 표현. 세 번째 검색에서만 더한다.
+# 예: 공고는 '대시보드'라고 쓰지만 경력에는 'Looker Studio로 한 화면에 모았다'고 적혀 있다(A01).
+SYNONYMS = {
+    "대시보드": "Looker Studio Tableau 화면",
+    "A/B": "실험 그룹",
+    "SQL": "쿼리",
+    "로그": "방문 이벤트",
+}
+
+
 def rewrite(requirement: str, attempt: int) -> str:
-    """임시 구현: 다시 검색할 때 흔한 낱말을 뺀다. TODO(B): 다른 표현으로 바꿔 검색한다."""
+    """다시 검색할수록 넓게 찾는다. 0: 원문 → 1: 흔한 낱말(경험·활용 등) 빼기 → 2: 다른 표현 더하기."""
     if attempt == 0:
         return requirement
-    return re.sub(r"(경험|경력|활용|사용|실무|직접|이상)\S*", " ", requirement).strip() or requirement
+    core = " ".join(GENERIC.sub(" ", requirement).split()) or requirement
+    if attempt == 1:
+        return core
+    return " ".join([core, *(alt for word, alt in SYNONYMS.items() if word.lower() in requirement.lower())])
 
 
-def supports(requirement: str, passage: Evidence) -> bool:
-    """임시 구현: 검색에 걸리면 모두 근거로 본다.
+# 다른 팀이 맡은 일: "SQL 작성과 추출은 데이터팀이 맡았다", "제품팀이 A/B 테스트를 진행했다"
+OTHERS = re.compile(r"[가-힣A-Za-z]+팀(이|에서)\s.*(맡았|담당했|진행했|수행했)")
+# 아직 하지 않은 일: "SQL 온라인 강의 수강 예정"
+FUTURE = re.compile(r"예정|할 계획")
 
-    TODO(B): 본인이 실제로 한 일인지 판단한다. "SQL 추출은 데이터팀이 맡았다"는 근거가 아니다(A03, A11, A12).
+
+def supports(query: str, passage: Evidence) -> bool:
+    """본인이 실제로 한 일인지 문장 단위로 본다(모델 없이 규칙으로).
+
+    다른 팀이 맡은 문장과 앞으로 할 일을 적은 문장을 빼고, 남은 본인 문장이 검색어와 겹칠 때만 근거로 본다
+    (A03, A11, A12). 뺄 문장이 없는 문단은 검색 결과를 그대로 믿는다.
     """
-    return True
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", passage["text"]) if s.strip()]
+    own = [s for s in sentences if not OTHERS.search(s) and not FUTURE.search(s)]
+    if len(own) == len(sentences):
+        return True
+    terms = {t for t in tokens(GENERIC.sub(" ", query)) if len(t) > 1}
+    return any(terms & set(tokens(s)) for s in own)
 
 
 def search(state: State, runtime: Runtime[Deps]) -> dict:
@@ -84,8 +111,9 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
     facts = state["facts"]
     for requirement in facts["required"] + facts["preferred"]:
         if not evidence.get(requirement):
-            found = runtime.context.search(state["user_id"], rewrite(requirement, attempt))
-            evidence[requirement] = [row for row in found if supports(requirement, row)]
+            query = rewrite(requirement, attempt)
+            found = runtime.context.search(state["user_id"], query)
+            evidence[requirement] = [row for row in found if supports(query, row)]
     return {
         "evidence": evidence,
         "searches": attempt + 1,
@@ -95,9 +123,10 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
 
 
 def after_search(state: State) -> str:
-    if not state["missing"]:
-        return "accept"
-    return "search" if state["searches"] <= MAX_RESEARCH else "hold"
+    """필수든 우대든 근거가 빈 요건이 있으면 표현을 바꿔 다시 찾는다. 그래도 필수가 비면 HOLD(규칙 6)."""
+    if (state["missing"] or state["gaps"]) and state["searches"] <= MAX_RESEARCH:
+        return "search"
+    return "hold" if state["missing"] else "accept"
 
 
 def hold(state: State) -> dict:
