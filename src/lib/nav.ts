@@ -10,7 +10,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
     group: "커리어",
     items: [
       { label: "MY 커리어", href: "/career/profile", icon: UserRound, children: [
-        { label: "내 프로필", href: "/career/profile" }, { label: "자료 등록", href: "/career/documents" }, { label: "프로젝트 보관함", href: "/career/projects" }, { label: "강점과 약점", href: "/career/personality" }, { label: "추천 직무", href: "/career/recommendations" },
+        { label: "내 프로필", href: "/career/profile" }, { label: "자료 등록", href: "/career/documents" }, { label: "프로젝트 보관함", href: "/career/projects" }, { label: "내 노션 자료", href: "/career/notion" }, { label: "강점과 약점", href: "/career/personality" }, { label: "추천 직무", href: "/career/recommendations" },
       ] },
       { label: "직무 탐색", href: "/jobs", icon: Compass, children: [
         { label: "공고 검색", href: "/jobs" }, { label: "공고 분석", href: "/jobs/analyze" }, { label: "직무 체험", href: "/jobs/lg-tvod/preview" }, { label: "적합도 분석", href: "/jobs/lg-tvod/match" },
@@ -57,6 +57,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/career\/profile/, ["MY 커리어", "내 프로필"]],
   [/^\/career\/documents/, ["MY 커리어", "자료 등록"]],
   [/^\/career\/projects/, ["MY 커리어", "프로젝트 보관함"]],
+  [/^\/career\/notion/, ["MY 커리어", "내 노션 자료"]],
   [/^\/career\/personality/, ["MY 커리어", "강점과 약점"]],
   [/^\/career\/recommendations/, ["MY 커리어", "추천 직무"]],
   [/^\/jobs\/analyze/, ["직무 탐색", "공고 분석"]],

@@ -46,3 +46,6 @@ next-env.d.ts
 __pycache__/
 .pytest_cache/
 *.db
+
+# 내 노션 실제 자료(R1). 로컬 전용, 절대 커밋하지 않는다 (backend/scripts/import_notion.py)
+/backend/private/

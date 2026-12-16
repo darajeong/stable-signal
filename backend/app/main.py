@@ -4,9 +4,9 @@ from typing import Annotated, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from . import data
+from . import data, private_notes
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -25,6 +25,11 @@ class ChangeStatus(BaseModel):
 
 class Decide(BaseModel):
     approved: bool
+
+
+class AskNotes(BaseModel):
+    question: str = Field(min_length=1, max_length=300)
+    kinds: list[Literal["resume", "interview", "project"]] = []
 
 
 def get_service(request: Request) -> Service:
@@ -148,6 +153,32 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if not event:
             raise HTTPException(404, "없는 공고입니다.")
         return {"event_id": event_id, "text": data.posting(event["job_id"], event["version"])}
+
+    # 내 노션 실제 자료(R1). 로컬에서 PRIVATE_NOTES=true일 때만 열린다. 배포 서버는 항상 404.
+    def require_notes() -> None:
+        if not private_notes.enabled():
+            raise HTTPException(404, "내 노션 자료는 로컬에서만 볼 수 있어요.")
+
+    @app.get("/private/notes")
+    def list_notes(_: SessionDep):
+        require_notes()
+        return {"documents": private_notes.documents(), "has_model": app.state.service.model is not None}
+
+    @app.get("/private/notes/{doc_id}")
+    def read_note(doc_id: str, _: SessionDep):
+        require_notes()
+        doc = private_notes.document(doc_id)
+        if not doc:
+            raise HTTPException(404, "없는 자료입니다.")
+        return doc
+
+    @app.post("/private/ask")
+    def ask_notes(body: AskNotes, service: ServiceDep, _: SessionDep):
+        require_notes()
+        try:
+            return private_notes.ask(body.question, body.kinds, service.model, settings.run_token_limit)
+        except Exception:
+            raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     return app
 
