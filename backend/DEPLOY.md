@@ -1,0 +1,62 @@
+# 백엔드 배포 (Render, 노션 12/17)
+
+배포 주소가 생기면 다라가 Vercel의 `BACKEND_URL`에 넣어 사이트와 연결한다. 키와 비밀번호는 Render 화면의 환경변수에만 넣는다. GitHub, Slack, 화면 공유에는 올리지 않는다.
+
+## 1. 먼저 정할 것 (다라·형준)
+
+| 정할 것 | 추천 | 이유 |
+| --- | --- | --- |
+| 모델 (`MODEL`) | **처음에는 비운다** | 비워도 판단(ACTION·SILENT·HOLD), 승인, 모의 발송함이 모두 동작한다(12/16 확인). 결과물만 임시 초안이 된다. 비용 0. |
+| 모델을 넣는다면 | 본인 OpenAI 키 + `MODEL=openai:gpt-6-luna`, `RUN_TOKEN_LIMIT` 낮게 | 공개 사이트라 누가 눌러도 키 주인에게 비용이 나간다. 세션당 30회(`RUN_LIMIT`) 상한은 있지만 세션은 새로 만들 수 있다. Claude 팀 키는 넣지 않는다(로컬 최종 데모용). |
+| DB (`DATABASE_URL`) | 처음에는 비운다 → 나중에 Postgres | 비우면 서버 안 SQLite를 쓴다. Render 무료 서버는 잠들거나 다시 배포하면 파일이 지워져 게스트 기록이 사라진다. 오래 남기려면 Postgres 주소를 넣는다. |
+| LangSmith 기록 | 처음에는 끈다 | 켜면 사이트 방문자의 실행까지 키 주인의 LangSmith에 쌓인다. |
+
+## 2. Render에서 만드는 순서 (Docker 방법, 추천)
+
+1. render.com에 로그인한다(가입과 비밀번호는 본인이 직접).
+2. **New → Web Service** → **Public Git Repository**에 `https://github.com/darajeong/stable-signal`을 넣는다.
+3. 설정을 이렇게 고른다.
+
+   | 칸 | 값 |
+   | --- | --- |
+   | Name | `stable-signal-api` (주소가 `https://stable-signal-api.onrender.com`처럼 된다) |
+   | Region | Singapore (한국과 가장 가깝다) |
+   | Branch | `main` |
+   | Language | Docker |
+   | Root Directory | 비운다 |
+   | Dockerfile Path | `backend/Dockerfile` |
+   | Docker Build Context Directory | `.` |
+   | Instance Type | Free |
+   | Health Check Path | `/health` (Advanced 안에 있다) |
+
+4. **Environment Variables**에 넣는다. `PORT`는 Render가 알아서 넣는다.
+
+   | 이름 | 값 |
+   | --- | --- |
+   | `ALLOWED_ORIGINS` | `https://stable-signal.vercel.app` |
+   | `MODEL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
+   | `DATABASE_URL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
+   | `LANGSMITH_TRACING` | `false` (기록을 켜려면 `true`와 `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT=stable-signal`) |
+
+5. **Create Web Service**를 누른다. 빌드 로그 끝에 `Application startup complete`가 나오면 된다(처음 빌드는 몇 분 걸린다).
+6. 확인한다. 내 컴퓨터 `backend` 폴더에서:
+
+   ```
+   .venv\Scripts\python scripts\check_deploy.py https://stable-signal-api.onrender.com
+   ```
+
+   `CHECK-DEPLOY: PASS (8/8)`이면 끝이다. 사건 3개(ACTION·SILENT·HOLD), 승인 → 모의 발송함 1건, 세션 없는 요청 차단, 화면 주소 허용과 다른 주소 차단, `/docs`를 확인한다. 키는 필요 없다. 서버에 모델을 넣었다면 첫 사건에서 비용이 들고, 비용 장부가 함께 나온다.
+7. 주소를 다라에게 보낸다 → Vercel `BACKEND_URL`.
+
+## 3. 알아 둘 것
+
+- **잠자기**: 무료 서버는 15분 동안 요청이 없으면 잠든다. 다음 첫 요청은 1분쯤 걸린다. 시연 전에 `주소/health`를 한 번 열어 깨운다. 화면(`route.ts`)도 첫 요청을 오래 기다리게 둔다.
+- **서버는 한 대만**: 승인과 중단 복구가 서버 한 대를 가정한다. 인스턴스 수를 늘리지 않는다.
+- **새 코드 반영**: main에 머지돼도 자동으로 다시 배포되지 않으면 Render에서 **Manual Deploy → Deploy latest commit**을 누른다.
+- **노션의 다른 방법(Python 직접)**: Root Directory `backend`, Build `pip install -r requirements.txt`, Start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, 환경변수 `PYTHON_VERSION=3.12.8`. 예시 데이터(`data/`)가 `backend` 밖에 있어서, 우리가 내 컴퓨터에서 같은 배치로 확인한 Docker 방법을 추천한다.
+
+## 4. 12/16 확인한 것
+
+- Docker 이미지와 같은 배치(`app`과 `data`만, `.env` 없음, 키 없음)로 서버를 띄우고 `check_deploy.py`로 8/8 통과.
+- 이미지에는 `.env`가 들어가지 않는다(`.dockerignore`가 `backend/requirements.txt`, `backend/app`, `data`만 넣는다. 평가 자료 `data/eval`도 뺀다).
+- 실제 Docker 빌드는 이 컴퓨터에서 Docker Desktop이 꺼져 있어 해 보지 못했다. Render에서 처음 빌드할 때 확인한다.
