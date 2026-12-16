@@ -5,6 +5,7 @@
  * - 서버에서 부르므로 CORS 설정이 필요 없다.
  * - BACKEND_URL은 서버 환경변수다(NEXT_PUBLIC_ 붙이지 않기). 개발 중에는 비워 두면 http://localhost:8000.
  * - 게스트 세션은 브라우저가 Authorization: Bearer <session_id>로 보내고, 여기서는 그대로 전달만 한다.
+ * - 팀 시연 키(X-Demo-Key)도 그대로 전달만 한다. 백엔드가 DEMO_KEY와 맞을 때만 슬랙 시연 채널에 알린다.
  * - 백엔드 API.md에 있는 주소만 통과시킨다. 그 밖의 경로는 404.
  * - 운세 생성은 55초, 나머지는 25초까지 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
  *   화면(src/features/backend/client.ts wakeBackend)이 '서버 깨우는 중'을 띄우고 다시 부른다.
@@ -48,6 +49,8 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const headers: Record<string, string> = { "content-type": "application/json" };
   const auth = request.headers.get("authorization");
   if (auth) headers.authorization = auth;
+  const demoKey = request.headers.get("x-demo-key");
+  if (demoKey) headers["x-demo-key"] = demoKey;
 
   try {
     const response = await fetch(`${base}/${joined}${request.nextUrl.search}`, {

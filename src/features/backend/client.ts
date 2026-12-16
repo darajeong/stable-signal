@@ -5,6 +5,7 @@
  */
 
 const SESSION_KEY = "ss-backend-session";
+const DEMO_KEY = "ss-demo-key";
 
 export type BackendAction = "ACTION" | "SILENT" | "HOLD";
 
@@ -26,6 +27,8 @@ export interface BackendRun {
     gaps?: string[];
     draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string };
     error?: string;
+    /** 팀 시연 키로 승인했을 때만: "보냄" 또는 "보내지 못함(이유)" */
+    slack?: string;
   };
 }
 
@@ -42,6 +45,25 @@ export interface BackendState {
 export class BackendError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+
+/**
+ * 팀 시연 키(슬랙 시연 채널 알림용, 노션 9. 알림 정책). 발표용 브라우저에서 /demo#demo-key=키 로 한 번 열면 저장된다.
+ * 주소창의 키는 바로 지운다(화면 공유에 보이지 않게). /demo#demo-key= 로 열면 지운다.
+ * 키가 없으면(일반 방문자) 승인은 그대로 되고 모의 발송함에만 남는다.
+ */
+export function demoKey(): string | null {
+  if (typeof window === "undefined") return null;
+  const found = window.location.hash.match(/(?:^#|&)demo-key=([^&]*)/);
+  if (found) {
+    const key = decodeURIComponent(found[1]).trim();
+    if (key) window.localStorage.setItem(DEMO_KEY, key);
+    else window.localStorage.removeItem(DEMO_KEY);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  }
+  return window.localStorage.getItem(DEMO_KEY);
+}
+
+if (typeof window !== "undefined") demoKey(); // 이 파일을 쓰는 화면(/demo)이 열리자마자 주소창의 키를 치운다
 
 function storedSession(): string | null {
   return typeof window === "undefined" ? null : window.localStorage.getItem(SESSION_KEY);
@@ -66,10 +88,12 @@ async function detail(res: Response): Promise<string> {
 }
 
 /** 세션을 붙여 백엔드를 부른다. 401(세션 만료·초기화)이면 세션을 새로 만들어 한 번 다시 부른다. */
-export async function api<T>(path: string, init?: { method?: "GET" | "POST"; body?: unknown }): Promise<T> {
+export async function api<T>(
+  path: string, init?: { method?: "GET" | "POST"; body?: unknown; headers?: Record<string, string> },
+): Promise<T> {
   const call = async (session: string) => fetch(`/api/backend/${path}`, {
     method: init?.method ?? "GET",
-    headers: { authorization: `Bearer ${session}`, "content-type": "application/json" },
+    headers: { authorization: `Bearer ${session}`, "content-type": "application/json", ...init?.headers },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     cache: "no-store",
   });
@@ -123,8 +147,12 @@ export const sendEvent = (userId: string, eventId: string) =>
 
 export const readRun = (runId: string) => api<BackendRun>(`runs/${runId}`);
 
-export const decideRun = (runId: string, approved: boolean) =>
-  api<BackendRun>(`runs/${runId}/decision`, { method: "POST", body: { approved } });
+export const decideRun = (runId: string, approved: boolean) => {
+  const key = demoKey();
+  return api<BackendRun>(`runs/${runId}/decision`, {
+    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined,
+  });
+};
 
 export const resetSession = () => api<{ ok: boolean }>("reset", { method: "POST" });
 

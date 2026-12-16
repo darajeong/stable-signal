@@ -277,7 +277,8 @@ class Store:
             self.finish(run["id"], SENT if run["id"] in sent else PENDING)
 
     # 모의 발송함
-    def send(self, run_id: str, draft: dict) -> None:
+    def send(self, run_id: str, draft: dict) -> bool:
+        """새로 기록했으면 True, 이미 있던 실행이면 False"""
         run = self.run(run_id)
         row = {key: draft[key] for key in ("recipient", "subject", "body")}
         try:
@@ -286,7 +287,8 @@ class Store:
                     run_id=run_id, session_id=run["session_id"], user_id=run["user_id"], created_at=now(), **row,
                 ))
         except IntegrityError:
-            pass  # 이미 발송한 실행
+            return False  # 이미 발송한 실행
+        return True
 
     def outbox(self, session_id: str, user_id: str) -> list[dict]:
         return self._all(
