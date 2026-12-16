@@ -1,28 +1,33 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, FileUp, Link2, Sparkles, Type } from "lucide-react";
+import { ArrowRight, FileUp, FileText, Link2Off } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
-import { SAMPLE_JDS, JOBS, jobToText } from "@/mocks/jobs";
+import { SAMPLE_JDS } from "@/mocks/jobs";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
 
 export const ANALYZE_KEY = "ss-analyze-input";
 
-/** 채용공고 URL / JD 입력 → /jobs/analyze 로 전달 */
+export function isUrlOnly(text: string) {
+  return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
+}
 export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar"; className?: string }) {
   const router = useRouter();
   const [value, setValue] = React.useState("");
   const [segment, setSegment] = React.useState<"경력" | "신입">("경력");
   const [busy, setBusy] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
-  const isUrl = /^https?:\/\//.test(value.trim());
+  const hintId = React.useId();
+  const urlOnly = isUrlOnly(value);
+  const compact = variant === "bar";
 
-  const submit = (text = value, jobId?: string) => {
-    if (!text.trim() && !jobId) { toast("채용공고 URL 또는 JD를 입력해 주세요.", { description: "예시 공고로 바로 체험할 수도 있어요." }); return; }
-    sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({ text, jobId, segment, url: /^https?:\/\//.test(text.trim()) ? text.trim() : undefined }));
+  const submit = (jobId?: string) => {
+    if (busy || (!jobId && (urlOnly || !value.trim()))) return;
+    const input = jobId ? { jobId, segment } : { text: value, segment };
+    sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input));
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
   };
 
@@ -30,51 +35,82 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
     if (!f) return;
     setBusy(true);
     try {
-      const t = await extractTextFromFile(f);
-      setValue(t.slice(0, 6000));
+      const text = (await extractTextFromFile(f)).trim();
+      if (!text) {
+        toast.error("파일에서 글자를 찾지 못했어요. 공고 본문을 직접 붙여넣어 주세요.");
+        return;
+      }
+      setValue(text);
       toast.success(`${f.name}에서 텍스트를 추출했어요.`, { description: "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
     } catch {
-      toast.error("텍스트를 추출하지 못했어요.", { description: "JD 내용을 직접 붙여넣어 주세요." });
+      toast.error("텍스트를 추출하지 못했어요.", { description: "공고 본문을 직접 붙여넣어 주세요." });
     } finally { setBusy(false); }
   };
 
-  if (variant === "bar") {
-    return (
-      <form onSubmit={(e) => { e.preventDefault(); submit(); }} className={cn("flex flex-col gap-2 rounded-[14px] border border-border bg-surface p-2 sm:flex-row sm:items-center", className)}>
-        <div className="flex flex-1 items-center gap-2 px-2">
-          {isUrl ? <Link2 className="size-[18px] text-primary" /> : <Sparkles className="size-[18px] text-primary" />}
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="채용공고 URL 또는 JD를 붙여넣어 바로 분석해 보세요." className="h-10 flex-1 bg-transparent text-[14px] outline-none placeholder:text-muted" aria-label="채용공고 입력" />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button type="button" onClick={() => submit(jobToText(JOBS.find((j) => j.id === "lg-tvod")!), "lg-tvod")} className="h-9 rounded-[9px] px-3 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">예시 공고</button>
-          <Button type="submit" size="sm">분석하기<ArrowRight /></Button>
-        </div>
-      </form>
-    );
-  }
-
   return (
     <div className={cn("w-full", className)}>
-      <div className="rounded-[18px] border border-border bg-surface p-2 shadow-[var(--shadow-md)] focus-within:border-primary/50 focus-within:ring-4 focus-within:ring-[var(--ring)]">
-        <textarea value={value} onChange={(e) => setValue(e.target.value)} rows={3} placeholder="채용공고 URL 또는 JD를 입력해 주세요." className="w-full resize-none bg-transparent px-4 pt-3 text-[16px] leading-relaxed outline-none placeholder:text-muted" aria-label="채용공고 URL 또는 JD"
-          onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); }} />
-        <div className="flex flex-wrap items-center gap-2 px-2 pt-1 pb-1">
-          <span className="inline-flex items-center gap-1 rounded-[8px] bg-surface-2 px-2 py-1 text-[12px] text-fg-2">{isUrl ? <><Link2 className="size-3.5" />URL</> : <><Type className="size-3.5" />텍스트</>}</span>
-          <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1 rounded-[8px] px-2 py-1 text-[12px] text-fg-2 hover:bg-surface-2" disabled={busy}><FileUp className="size-3.5" />{busy ? "추출 중…" : "PDF 첨부"}</button>
-          <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <button type="button" onClick={() => { const j = JOBS.find((x) => x.id === "lg-tvod")!; setValue(jobToText(j)); }} className="rounded-[8px] px-2 py-1 text-[12px] text-fg-2 hover:bg-surface-2">예시 공고 불러오기</button>
-          <div className="ml-auto flex items-center gap-2">
-            <Segmented size="sm" value={segment} onChange={setSegment} options={[{ value: "신입", label: "신입" }, { value: "경력", label: "경력" }]} />
-            <Button onClick={() => submit()} size="md" className="px-5">무료로 분석하기<ArrowRight /></Button>
+      <div className={cn(
+        "rounded-[18px] border bg-surface p-3 focus-within:ring-4 focus-within:ring-[var(--ring)]",
+        urlOnly ? "border-warning" : "border-border focus-within:border-primary/50",
+        !compact && "shadow-[var(--shadow-md)]",
+      )}>
+        <p id={hintId} aria-live="polite" className={cn("flex items-start gap-1.5 px-2 py-1 text-[13px]", urlOnly ? "text-warning" : "text-fg-2")}>
+          <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {urlOnly ? "URL만으로는 분석할 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요." : "공고 URL 분석은 아직 지원하지 않아요."}
+        </p>
+        <textarea
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          rows={compact ? 2 : 3}
+          placeholder="채용공고 본문을 여기에 붙여넣어 주세요."
+          className="w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted"
+          aria-label="채용공고 본문"
+          aria-describedby={hintId}
+          aria-invalid={urlOnly}
+          disabled={busy}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+        />
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          <Button type="button" variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={busy}>
+            {!busy && <FileUp />}{busy ? "읽는 중…" : "PDF 첨부"}
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".pdf,.txt,.md"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              void onFile(file);
+            }}
+          />
+          <Button type="button" variant="soft" size="sm" disabled={busy} onClick={() => submit("lg-tvod")}>
+            <FileText />예시 공고로 시작
+          </Button>
+          <div className="ml-auto flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto">
+            {!compact && <Segmented size="sm" value={segment} onChange={setSegment} options={[{ value: "신입", label: "신입" }, { value: "경력", label: "경력" }]} />}
+            <Button type="button" disabled={busy || urlOnly || !value.trim()} onClick={() => submit()} size={compact ? "sm" : "md"} className="flex-1">
+              {compact ? "분석하기" : "무료로 분석하기"}<ArrowRight />
+            </Button>
           </div>
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        {SAMPLE_JDS.map((s) => (
-          <button key={s.jobId} onClick={() => submit(jobToText(JOBS.find((j) => j.id === s.jobId)!), s.jobId)} className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-fg-2 transition hover:border-primary hover:text-primary">{s.label}</button>
-        ))}
-      </div>
-      <p className="mt-3 text-center text-[12px] text-muted">추천 예시 공고는 실제 기업명을 사용한 <b className="font-medium text-fg-2">가상 채용공고</b>입니다. 실제 채용 정보가 아닙니다.</p>
+      {!compact && (
+        <>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {SAMPLE_JDS.map((s) => (
+              <button key={s.jobId} type="button" disabled={busy} onClick={() => submit(s.jobId)} className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-fg-2 transition hover:border-primary hover:text-primary">{s.label}</button>
+            ))}
+          </div>
+          <p className="mt-3 text-center text-[12px] text-muted">예시 공고는 실제 기업명을 사용한 가상 채용공고입니다.</p>
+        </>
+      )}
     </div>
   );
 }
