@@ -101,3 +101,19 @@ def test_ask_filters_kind(client, notes):
     body = client.post("/private/ask", json={"question": "지원 동기", "kinds": ["interview"]}).json()
     assert body["evidence"] and all(hit["kind"] == "interview" for hit in body["evidence"])
     assert client.post("/private/ask", json={"question": "x", "kinds": ["secret"]}).status_code == 422
+
+
+def test_hide_and_show(client, notes):
+    assert client.post("/private/hidden", json={"ids": ["resume-a", "resume-b", "없는-자료"], "hidden": True}).json() == {"hidden": ["resume-a", "resume-b"]}
+    docs = {doc["id"]: doc["hidden"] for doc in client.get("/private/notes").json()["documents"]}
+    assert docs == {"resume-a": True, "resume-b": True, "interview-c": False}
+    # 숨긴 자료는 검색에 나오지 않는다
+    assert client.post("/private/ask", json={"question": "SQL 추출"}).json()["evidence"] == []
+    assert client.post("/private/hidden", json={"ids": ["resume-a"], "hidden": False}).json() == {"hidden": ["resume-b"]}
+    assert client.post("/private/ask", json={"question": "SQL 추출"}).json()["evidence"]
+
+
+def test_hidden_list_survives_reload(client, notes):
+    client.post("/private/hidden", json={"ids": ["interview-c"], "hidden": True})
+    assert (notes / "hidden.json").exists()
+    assert private_notes.hidden() == {"interview-c"}

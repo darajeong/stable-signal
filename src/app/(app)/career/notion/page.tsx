@@ -5,7 +5,7 @@
  * 배포 사이트에서는 백엔드와 중계가 모두 막혀 있어 "로컬 전용" 안내만 보인다.
  */
 import * as React from "react";
-import { BookUser, ExternalLink, Lock, MessageSquareText, Search } from "lucide-react";
+import { BookUser, Eye, EyeOff, ExternalLink, Lock, MessageSquareText, Search } from "lucide-react";
 import { Badge, Callout, Card, Chip, Empty, Input, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { api, BackendError, wakeBackend } from "@/features/backend/client";
@@ -16,7 +16,7 @@ const KIND_LABEL: Record<Kind, string> = { resume: "경력기술서", interview:
 
 interface NoteDoc {
   id: string; kind: Kind; title: string; edited: string; company: string; role: string;
-  interview_1: string; interview_2: string; url: string; paragraphs: number;
+  interview_1: string; interview_2: string; url: string; paragraphs: number; hidden: boolean;
 }
 interface NoteHit { ref: string; title: string; text: string; score: number; kind: Kind; doc_id: string }
 interface AskResult { answer: string | null; refs: string[]; evidence: NoteHit[]; ai: boolean }
@@ -34,6 +34,8 @@ export default function NotionNotesPage() {
   const [asking, setAsking] = React.useState(false);
   const [result, setResult] = React.useState<AskResult | null>(null);
   const [error, setError] = React.useState("");
+  const [showHidden, setShowHidden] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
 
   React.useEffect(() => {
     (async () => {
@@ -57,6 +59,23 @@ export default function NotionNotesPage() {
       setOpenText(doc.text.replace(/^---[\s\S]*?---\s*/, ""));
     } catch {
       setOpenText("자료를 열지 못했어요.");
+    }
+  }
+
+  /** 숨기기·보이기. 숨긴 자료는 검색·질문·대시보드에 쓰지 않는다(발표 때 보여 줄 것만 고르기). */
+  async function setHidden(ids: string[], hidden: boolean) {
+    if (!ids.length || saving) return;
+    setSaving(true);
+    try {
+      const body = await api<{ hidden: string[] }>("private/hidden", { method: "POST", body: { ids, hidden } });
+      const off = new Set(body.hidden);
+      setDocs((current) => current?.map((doc) => ({ ...doc, hidden: off.has(doc.id) })) ?? null);
+      setResult(null);
+      if (hidden && ids.includes(openId)) setOpenId("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "저장하지 못했어요.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -106,8 +125,11 @@ export default function NotionNotesPage() {
     );
   }
 
-  const counts = (docs ?? []).reduce<Record<string, number>>((acc, doc) => ({ ...acc, [doc.kind]: (acc[doc.kind] ?? 0) + 1 }), {});
-  const shown = (docs ?? []).filter((doc) => kind === "all" || doc.kind === kind);
+  const visible = (docs ?? []).filter((doc) => !doc.hidden);
+  const hiddenCount = (docs?.length ?? 0) - visible.length;
+  const counts = visible.reduce<Record<string, number>>((acc, doc) => ({ ...acc, [doc.kind]: (acc[doc.kind] ?? 0) + 1 }), {});
+  const inKind = (docs ?? []).filter((doc) => kind === "all" || doc.kind === kind);
+  const shown = inKind.filter((doc) => showHidden || !doc.hidden);
   const titleOf = (docId: string) => docs?.find((doc) => doc.id === docId)?.title ?? docId;
 
   return (
@@ -150,25 +172,43 @@ export default function NotionNotesPage() {
       </Card>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <Chip active={kind === "all"} onClick={() => setKind("all")}>전체 {docs?.length ?? ""}</Chip>
+        <Chip active={kind === "all"} onClick={() => setKind("all")}>전체 {docs ? visible.length : ""}</Chip>
         {(Object.keys(KIND_LABEL) as Kind[]).map((k) => (
           <Chip key={k} active={kind === k} onClick={() => setKind(k)}>{KIND_LABEL[k]} {counts[k] ?? 0}</Chip>
         ))}
+        <div className="ml-auto flex flex-wrap items-center gap-1.5">
+          <Button size="xs" variant="secondary" onClick={() => setShowHidden((v) => !v)} aria-pressed={showHidden}>
+            {showHidden ? <EyeOff /> : <Eye />}{showHidden ? "숨긴 자료 감추기" : `숨긴 자료 보기 ${hiddenCount}`}
+          </Button>
+          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), true)}><EyeOff />이 목록 모두 숨기기</Button>
+          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => !doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), false)}><Eye />모두 보이기</Button>
+        </div>
       </div>
+      {hiddenCount > 0 && <p className="-mt-3 text-[12px] text-muted">숨긴 자료 {hiddenCount}개는 검색·질문·대시보드에 쓰지 않아요. 노션에서 다시 가져와도 숨김은 그대로예요.</p>}
 
       {!docs ? (
         <div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : shown.length === 0 ? (
-        <Empty icon={<BookUser />} title="가져온 자료가 없어요" desc="scripts/import_notion.py를 실행해 노션 자료를 가져와 주세요." />
+        <Empty icon={<BookUser />} title={inKind.length ? "모두 숨겨 두었어요" : "가져온 자료가 없어요"} desc={inKind.length ? "'숨긴 자료 보기'를 눌러 다시 보이게 할 수 있어요." : "scripts/import_notion.py를 실행해 노션 자료를 가져와 주세요."} />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {shown.map((doc) => (
-            <Card key={doc.id} className={cn("p-4", openId === doc.id && "md:col-span-2")}>
-              <button onClick={() => open(doc.id)} className="flex w-full items-start gap-3 text-left" aria-expanded={openId === doc.id}>
+            <Card key={doc.id} className={cn("relative p-4", openId === doc.id && "md:col-span-2", doc.hidden && "border-dashed opacity-55")}>
+              <button
+                onClick={() => setHidden([doc.id], !doc.hidden)}
+                disabled={saving}
+                className="absolute top-3 right-3 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
+                aria-label={doc.hidden ? `${doc.title} 보이기` : `${doc.title} 숨기기`}
+                title={doc.hidden ? "다시 보이기" : "숨기기 (검색·질문·대시보드에서 빠져요)"}
+              >
+                {doc.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+              <button onClick={() => open(doc.id)} className="flex w-full items-start gap-3 pr-8 text-left" aria-expanded={openId === doc.id}>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <Badge tone={doc.kind === "interview" ? "warning" : doc.kind === "project" ? "info" : "primary"}>{KIND_LABEL[doc.kind]}</Badge>
                     <span className="truncate text-[14px] font-semibold">{doc.title}</span>
+                    {doc.hidden && <Badge size="sm">숨김</Badge>}
                   </div>
                   <div className="mt-1 text-[12px] text-muted">
                     {[doc.role, doc.interview_1 && `1차 면접 ${doc.interview_1}`, doc.interview_2 && `2차 면접 ${doc.interview_2}`, `수정 ${doc.edited}`, `조각 ${doc.paragraphs}개`].filter(Boolean).join(" · ")}

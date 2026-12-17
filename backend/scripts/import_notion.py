@@ -9,7 +9,7 @@
 
 노션 통합(Integration)이 연결된 페이지만 가져온다. 안 보이는 페이지는 노션에서
 그 페이지 ··· → 연결(Connections) → 우리 통합을 추가한 뒤 다시 실행한다.
-실행할 때마다 폴더를 새로 채운다(노션에서 지운 페이지는 여기서도 사라진다).
+실행할 때마다 폴더를 새로 채운다(노션에서 지운 페이지는 여기서도 사라진다). 화면에서 숨긴 목록은 남는다.
 """
 import os
 import re
@@ -194,8 +194,10 @@ def main() -> int:
         return key, titles.get(parent.get(key, ""), "")
 
     target = notes_dir()
-    if target.exists():
-        shutil.rmtree(target)
+    # 종류별 폴더만 새로 채운다. 화면에서 고른 숨김 목록(hidden.json)은 그대로 둔다.
+    for kind in KINDS:
+        if (target / kind).exists():
+            shutil.rmtree(target / kind)
     for kind in KINDS:
         (target / kind).mkdir(parents=True, exist_ok=True)
 

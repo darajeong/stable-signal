@@ -32,7 +32,7 @@ const ALLOWED = [
 ];
 
 // 로컬 전용 (튜터 규칙: 실제 경력 자료는 로컬에서만). 배포(production)에서는 막는다.
-const LOCAL_ONLY = [/^private\/notes$/, /^private\/notes\/[\w-]+$/, /^private\/ask$/];
+const LOCAL_ONLY = [/^private\/notes$/, /^private\/notes\/[\w-]+$/, /^private\/ask$/, /^private\/hidden$/];
 
 function backendUrl(): string | null {
   const url = process.env.BACKEND_URL?.trim();

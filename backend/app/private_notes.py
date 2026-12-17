@@ -5,6 +5,7 @@ scripts/import_notion.py가 backend/private/notion/{resume,interview,project}/*.
 - 폴더는 .gitignore로 막혀 있다. 질문할 때도 LangSmith 기록을 끈다(공유 화면에 실제 경력이 나오지 않게).
 - 예시 사용자(U1~U4)의 경력 검색과 평가에는 섞지 않는다. 이 자료는 '내 경력 물어보기' 화면 전용이다.
 """
+import json
 import os
 import re
 from functools import cache
@@ -24,6 +25,27 @@ KIND_LABELS = {"resume": "경력기술서", "interview": "면접 기록", "proje
 
 def notes_dir() -> Path:
     return Path(os.environ.get("PRIVATE_NOTES_DIR") or Path(__file__).resolve().parents[1] / "private" / "notion")
+
+
+def hidden_file() -> Path:
+    return notes_dir() / "hidden.json"
+
+
+def hidden() -> set[str]:
+    """화면에서 숨긴 자료 ID. 숨긴 자료는 목록에 표시만 되고 검색·질문·대시보드에는 쓰지 않는다."""
+    try:
+        return set(json.loads(hidden_file().read_text(encoding="utf-8")))
+    except (FileNotFoundError, ValueError):
+        return set()
+
+
+def set_hidden(ids: list[str], hide: bool) -> set[str]:
+    known = {doc["id"] for doc in load()[0]}
+    current = hidden() & known  # 노션에서 사라진 자료는 정리한다
+    chosen = set(ids) & known
+    current = current | chosen if hide else current - chosen
+    hidden_file().write_text(json.dumps(sorted(current), ensure_ascii=False), encoding="utf-8")
+    return current
 
 
 def enabled() -> bool:
@@ -89,7 +111,8 @@ def load() -> tuple[list[dict], list[dict]]:
 
 
 def documents() -> list[dict]:
-    return [{k: v for k, v in doc.items() if k != "text"} for doc in load()[0]]
+    off = hidden()
+    return [{**{k: v for k, v in doc.items() if k != "text"}, "hidden": doc["id"] in off} for doc in load()[0]]
 
 
 def document(doc_id: str) -> dict | None:
@@ -100,7 +123,8 @@ def search(query: str, kinds: list[str] | None = None, k: int = 6) -> list[dict]
     """키워드 점수(BM25)로 문단을 찾는다. 공고·공시 검색과 같은 계산(search._rank)을 쓴다."""
     from .search import _rank
 
-    rows = [row for row in load()[1] if not kinds or row["kind"] in kinds]
+    off = hidden()
+    rows = [row for row in load()[1] if (not kinds or row["kind"] in kinds) and row["doc_id"] not in off]
     by_ref = {row["ref"]: row for row in rows}
     found, seen = [], set()
     # 경력기술서는 회사별 버전마다 같은 문장이 많다. 같은 글은 한 번만 보여 준다.

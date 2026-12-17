@@ -32,6 +32,11 @@ class AskNotes(BaseModel):
     kinds: list[Literal["resume", "interview", "project"]] = []
 
 
+class HideNotes(BaseModel):
+    ids: list[str] = Field(max_length=500)
+    hidden: bool
+
+
 def get_service(request: Request) -> Service:
     return request.app.state.service
 
@@ -171,6 +176,12 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if not doc:
             raise HTTPException(404, "없는 자료입니다.")
         return doc
+
+    @app.post("/private/hidden")
+    def hide_notes(body: HideNotes, _: SessionDep):
+        """자료를 숨기거나 다시 보이게 한다. 숨긴 자료는 검색·질문·대시보드에 쓰지 않는다(발표 때 고르기)."""
+        require_notes()
+        return {"hidden": sorted(private_notes.set_hidden(body.ids, body.hidden))}
 
     @app.post("/private/ask")
     def ask_notes(body: AskNotes, service: ServiceDep, _: SessionDep):
