@@ -11,6 +11,7 @@ import { Sig } from "@/components/brand/sig";
 import { ApprovalActions, ApprovalStatusBadge } from "@/components/agents/approval-actions";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { CalendarWidget } from "@/components/dashboard/calendar";
+import { EveCard } from "@/components/dashboard/eve-card";
 import { MarketCard } from "@/components/dashboard/market-card";
 import { NotionNotesCard } from "@/components/dashboard/notion-notes-card";
 import { ApprovalMark, SignalTypeBadge, isDocSignal } from "@/components/agents/signal-detail";
@@ -126,6 +127,9 @@ export default function DashboardPage() {
         <div className="mb-2 text-[13px] font-medium text-fg-2">새로운 채용공고 분석</div>
         <AnalyzeInput variant="bar" />
       </section>
+
+      {/* 사건 8 · 면접 전날 브리핑 (실제 백엔드) */}
+      <section><EveCard /></section>
 
       {/* 사건 3 · 숨은 강점 */}
       <section><MarketCard /></section>
