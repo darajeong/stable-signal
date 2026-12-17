@@ -1,5 +1,7 @@
 "use client";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
+import { ConsistencyBackendCard } from "@/components/agents/consistency-backend-card";
+import { STUDIO_SAVED_EVENT } from "@/features/backend/consistency";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
@@ -109,6 +111,7 @@ function Studio() {
               saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); setDirty(false); setSavedAt(new Date().toISOString());
               // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다
               const r = checkConsistency(doc.id);
+              window.dispatchEvent(new Event(STUDIO_SAVED_EVENT)); // 같은 사건을 실제 백엔드에도 보낸다 (ConsistencyBackendCard)
               if (r.decision === "ACTION") toast.warning("새 버전으로 저장했어요. 다른 지원서와 수치가 다른 곳이 있어요.", { description: r.run.reason, action: { label: "비교 보기", onClick: () => setConsistencyOpen(true) } });
               else if (r.decision === "HOLD") toast.warning(`새 버전으로 저장했어요. ${DECISION_COPY.HOLD}`, { description: r.run.reason });
               else toast.success("새 버전으로 저장했어요.", { description: r.reasonCode === "CONSISTENCY_OK" ? "다른 지원서와 같은 프로젝트의 수치가 모두 같아요." : r.run.reason });
@@ -145,6 +148,7 @@ function Studio() {
             </>
           );
         })()}
+        <ConsistencyBackendCard className="mb-4" />
         {mode === "edit" && <EditMode html={html} onEdit={onEdit} editorRef={editorRef} onReorder={(h) => commit(h, "프로젝트 순서 변경", "직접 수정")} />}
         {mode === "compare" && <div className="px-4 pt-4 md:px-8"><BackendResultCard view="revision" className="p-5" /></div>}
         {mode === "compare" && <CompareMode key={doc.id + jobId + doc.versions.length} blocks={blocks} job={job} match={match} projects={d.projects} onCommit={(h, label) => commit(h, label, "AI 수정안 반영")} onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("원본으로 복구했어요."); }} />}

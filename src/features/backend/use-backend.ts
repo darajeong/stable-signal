@@ -59,9 +59,10 @@ export function recordSent(update: Update, run: BackendRun, draft = run.result.d
   }));
 }
 
-/** 결과물이 있는 가장 최근 실행 (승인 대기·발송됨·거절 순서와 상관없이 최신) */
+/** 결과물이 있는 가장 최근 '공고' 실행 (승인 대기·발송됨·거절 순서와 상관없이 최신).
+ * 사건 3·5·6·8의 결과물(숨은 강점, 면접 패키지, 일관성 수정안, 면접 전날 브리핑)은 각자 카드가 따로 있어 여기서 뺀다. */
 export function latestWithDraft(state: BackendState | null): BackendRun | undefined {
-  return state?.runs.find((run) => run.result.draft);
+  return state?.runs.find((run) => run.result.draft && (run.result.event_type ?? "NEW_POSTING") === "NEW_POSTING");
 }
 
 /** LangSmith Trace 주소. 첫 실행의 Trace ID가 실행 ID와 같다(backend/app/service.py). */
