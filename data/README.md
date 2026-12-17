@@ -57,7 +57,7 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 
 | 파일 | 내용 |
 | --- | --- |
-| `eval/action_cases.jsonl` | 행동 사례 12개(ACTION, SILENT, HOLD 각 4개). `expected_rule`은 기획서 판단 기준의 순서 번호 |
+| `eval/action_cases.jsonl` | 행동 사례 20개(ACTION 8, SILENT 5, HOLD 7). A01~A12는 공고 도착, A13~A20은 사건 3·5·6·8(`event` 칸). `expected_rule`은 기획서 판단 기준의 순서 번호 |
 | `eval/retrieval_questions.jsonl` | 검색 질문 20개와 정답 문단. `gold` 중 하나라도 상위 3개에 있으면 Hit@3 성공 |
 | `eval/scenarios.json` | S01~S07의 시작 상태, 조작 순서, 기대 결과 |
 | `eval/eval_sheet.md` | 사람이 보는 평가 시트 10줄 (다라 5줄, 형준 5줄) |
