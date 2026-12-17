@@ -32,7 +32,7 @@ def hidden_file() -> Path:
 
 
 def hidden() -> set[str]:
-    """화면에서 숨긴 자료 ID. 숨긴 자료는 목록에 표시만 되고 검색·질문·대시보드에는 쓰지 않는다."""
+    """화면에서 '적용 안 함'으로 고른 자료 ID. 이 자료는 검색·질문·대시보드에 쓰지 않는다."""
     try:
         return set(json.loads(hidden_file().read_text(encoding="utf-8")))
     except (FileNotFoundError, ValueError):
