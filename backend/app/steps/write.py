@@ -30,11 +30,12 @@ class DraftError(RuntimeError):
 
 def write(state: State, runtime: Runtime[Deps]) -> dict:
     deps = runtime.context
-    interview = state["application_status"] == SUBMITTED
+    package = is_package(state)
+    interview = package or state["application_status"] == SUBMITTED
     title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
     if interview:
         recipient = f"{state['user_id'].lower()}@example.com"  # 면접 준비 자료는 본인에게 보낸다
-        subject = f"[면접 준비] {title} 예상 질문"
+        subject = f"[면접 준비] {title} {'면접 패키지' if package else '예상 질문'}"
     else:
         # TODO(A): 주소가 없는 공고를 처리한다. 지금은 빈 값으로 둔다.
         address = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", state["posting"])
@@ -43,15 +44,61 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
 
     usage = None
     if deps.model is None:
-        body, files, made_by = template(state, interview), {}, "template"
+        body, files, made_by = (package_template(state) if package else template(state, interview)), {}, "template"
     else:
         body, files, usage = run_with_roles(state, deps, interview)
         made_by = "agent"
     draft: Draft = {
-        "kind": "interview_questions" if interview else "resume_revision",
+        "kind": "interview_package" if package else "interview_questions" if interview else "resume_revision",
         "made_by": made_by, "recipient": recipient, "subject": subject, "body": body, "files": files,
     }
     return {"draft": draft} if usage is None else {"draft": draft, "usage": usage}
+
+
+def is_package(state: State) -> bool:
+    """사건 5(서류 합격)의 면접 패키지인지"""
+    return state.get("event_type") == "STAGE_CHANGED"
+
+
+def package_template(state: State) -> str:
+    """모델 없이 만드는 면접 패키지: 면접 정보, 기업·직무 요약, 예상 질문 10개, 역질문 3개."""
+    interview = state.get("interview") or {}
+    facts, evidence = state["facts"], state["evidence"]
+    title = re.search(r"^# (.+?)\s*$", state["posting"], flags=re.M).group(1)
+    company = re.search(r"^- 회사: ([^(\n]+)", state["posting"], flags=re.M)
+    lines = [f"# 면접 준비 패키지: {title}", "", f"- 면접: {interview.get('date', '')} · {interview.get('format', '')}", ""]
+    lines += ["## 기업·직무 요약", f"- 회사: {company.group(1).strip() if company else '공고 참고'}"]
+    lines += [f"- 필수 요건: \"{item}\"" for item in facts["required"]]
+    lines += [f"- 우대 요건: \"{item}\"" for item in facts["preferred"]]
+    lines += ["", "## 예상 질문 10개"]
+    questions = []
+    for requirement in facts["required"] + facts["preferred"]:
+        found = evidence.get(requirement) or []
+        basis = f"{found[0]['text']} [{found[0]['ref']}]" if found else "근거 없음 (경험이 있다면 미리 정리해 두기)"
+        questions.append((f"공고의 \"{requirement}\" 요건과 관련해 직접 해 본 일을 말해 주세요.", basis))
+    top = (state.get("matching") or {}).get("top_projects") or []
+    if top:
+        refs = " ".join(f"[{ref}]" for ref in top[0].get("refs", [])[:2])
+        questions.append((f"가장 성과가 컸던 프로젝트('{top[0]['title']}')에서 본인 역할은 무엇이었나요?", f"{top[0]['title']} {refs}".strip()))
+    questions += [(text, "공고와 내 경력 요약을 바탕으로 답변 준비") for text in GENERAL_QUESTIONS]
+    for number, (question, basis) in enumerate(questions[:10], 1):
+        lines += [f"{number}. {question}", f"   - 답변 근거: {basis}"]
+    first = facts["required"][0] if facts["required"] else "이 직무"
+    lines += ["", "## 역질문 3개", f"1. 공고에서 \"{first}\" 요건을 강조하신 이유와, 입사 후 바로 맡게 될 일이 궁금합니다.",
+              "2. 입사 후 3개월 안에 기대하시는 성과는 무엇인가요?", "3. 팀에서 분석 결과를 의사결정에 반영하는 방식이 궁금합니다."]
+    return "\n".join(lines).strip()
+
+
+GENERAL_QUESTIONS = [
+    "이 회사와 직무에 지원한 이유는 무엇인가요?",
+    "지금 회사를 옮기려는 이유는 무엇인가요?",
+    "협업하던 부서와 의견이 달랐던 경험과 해결 방법을 말해 주세요.",
+    "입사 후 90일 동안 무엇부터 하겠습니까?",
+    "최근 스스로 공부해 업무에 적용한 것이 있나요?",
+    "실패했던 분석이나 프로젝트에서 배운 점은 무엇인가요?",
+    "우리 서비스를 써 보고 개선하고 싶은 점이 있나요?",
+    "마지막으로 하고 싶은 말이 있나요?",
+]
 
 
 def template(state: State, interview: bool) -> str:
@@ -87,6 +134,11 @@ POSTING_ANALYST = """공고를 읽고 /work/requirements.md에 아래 세 부분
 
 REVISION = "경력기술서 수정안(수정 전, 수정 후, 바꾼 이유, 경력 근거)"
 INTERVIEW = "면접 예상 질문과 답변 근거"
+PACKAGE = "면접 준비 패키지(기업 요약, 예상 질문 10개와 답변 근거, 역질문 3개)"
+PACKAGE_ORDER = (
+    " 면접 패키지는 맨 위에 /input/interview.json의 면접 일정과 형식을 적고, "
+    "기업·직무 요약 → 예상 질문 10개(질문마다 답변 근거와 출처) → 역질문 3개 순서로 쓴다. 근거가 없는 질문은 '근거 없음'으로 적는다."
+)
 
 
 def files_rule(*writable: str) -> list[FilesystemPermission]:
@@ -168,7 +220,8 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
         """사용자 본인의 경력 자료에서 관련 문단과 출처를 찾는다. 다른 팀이 한 일과 예정인 일은 빠져 있다."""
         return json.dumps(career_search(deps, state["user_id"], query), ensure_ascii=False)
 
-    goal = INTERVIEW if interview else REVISION
+    package = is_package(state)
+    goal = PACKAGE if package else INTERVIEW if interview else REVISION
     return create_deep_agent(
         model=roles["coordinator"],
         system_prompt=COORDINATOR.format(goal=goal),
@@ -204,7 +257,7 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
             {
                 "name": "writer",
                 "description": f"정리된 파일을 읽고 {goal}을 /result.md에 쓴다.",
-                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 고칠 때는 /result.md만 다시 읽고 필요한 곳만 고친다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/matching.json에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다.",
+                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 고칠 때는 /result.md만 다시 읽고 필요한 곳만 고친다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/matching.json에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다." + (PACKAGE_ORDER if package else ""),
                 "model": roles["writer"],
                 "tools": [],
                 "permissions": files_rule(RESULT),
@@ -224,7 +277,8 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
                 "/input/resume.md": create_file_data(resume),
                 "/input/evidence.json": create_file_data(json.dumps(state["evidence"], ensure_ascii=False, indent=2)),
                 "/input/matching.json": create_file_data(json.dumps(state.get("matching") or {}, ensure_ascii=False, indent=2)),
-            },
+            } | ({"/input/interview.json": create_file_data(json.dumps(state.get("interview") or {}, ensure_ascii=False, indent=2))}
+                 if is_package(state) else {}),
         },
         {"recursion_limit": 100},  # 토큰 상한은 run_with_roles의 track이 건다
     )
