@@ -48,3 +48,51 @@ def test_unknown_source_fails(settings):
         AIMessage("완료"),
     )
     assert run["status"] == "실패"
+
+
+def test_posting_analyst_searches_posting_and_reads_previous_version(settings):
+    """posting-analyst는 지금 공고 버전만 검색하고, 앞 버전을 읽어 달라진 점을 /work/requirements.md에 쓴다."""
+    run = run_with(
+        settings,
+        call("task", subagent_type="posting-analyst", description="요건과 달라진 점을 정리해 줘"),
+        call("search_postings", query="SQL"),
+        call("read_previous_posting"),
+        call("write_file", file_path="/work/requirements.md", content="## 이전 버전과 달라진 점\n- SQL: 우대 → 필수"),
+        AIMessage("끝"),
+        call("write_file", file_path="/result.md", content="SQL로 주문 데이터를 추출했다. [U1/P-03#2]"),
+        AIMessage("완료"),
+    )
+    assert run["status"] == "승인 대기"
+    assert run["result"]["draft"]["files"]["/work/requirements.md"].startswith("## 이전 버전과 달라진 점")
+
+
+def test_posting_tools_stay_in_current_version():
+    from app.steps.write import posting_search, previous_posting
+
+    state = {"user_id": "U1", "job_id": "JOB-001", "version": 2}
+    refs = [row["ref"] for row in posting_search(state, "SQL 실무 경험")]
+    assert refs and all(ref.startswith("JOB-001/v2#") for ref in refs)
+    assert "SQL" in previous_posting(state)
+    assert previous_posting({**state, "version": 1}) is None
+
+
+def test_roles_only_get_read_tools(monkeypatch):
+    """권한 확인(노션 12/17): 팀원 도구는 읽기·검색만 있고, 발송·DB 쓰기 도구는 어떤 역할에도 없다. 쓰기는 정해진 파일 한 곳뿐."""
+    from app.steps import write as w
+
+    captured = {}
+    monkeypatch.setattr(w, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    state = {"user_id": "U1", "job_id": "JOB-001", "version": 2, "posting": "공고"}
+    w.build_agent(state, None, False, dict.fromkeys(("coordinator", "writer", "posting-analyst", "career-matcher")))
+
+    tools = {spec["name"]: sorted(t.name for t in spec["tools"]) for spec in captured["subagents"]}
+    assert tools == {
+        "posting-analyst": ["read_posting", "read_previous_posting", "search_postings"],
+        "career-matcher": ["search_my_career"],
+        "writer": [],
+    }
+    assert "tools" not in captured  # 조정자에게는 직접 도구를 주지 않는다(계획 write_todos와 위임 task는 Deep Agents 기본 도구)
+    writable = {spec["name"]: spec["permissions"][0].paths for spec in captured["subagents"]}
+    assert writable == {"posting-analyst": ["/work/requirements.md"], "career-matcher": ["/work/matching.json"], "writer": ["/result.md"]}
+    every = [t for spec in captured["subagents"] for t in spec["tools"]]
+    assert not [t.name for t in every if any(word in t.name for word in ("send", "outbox", "approve", "slack", "db"))]
