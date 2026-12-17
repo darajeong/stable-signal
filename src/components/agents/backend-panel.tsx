@@ -11,7 +11,7 @@ import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/compone
 import { Button } from "@/components/ui/button";
 import { ALL_REASONS } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
-import { uid } from "@/lib/utils";
+import { recordSent } from "@/features/backend/use-backend";
 import {
   BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
   type BackendRun, type BackendState,
@@ -119,14 +119,7 @@ export function BackendPanel() {
     try {
       const next = await decideRun(run.id, approved);
       setRun(next);
-      const draft = next.result.draft ?? run.result.draft;
-      if (next.status === "발송됨" && draft) {
-        // 백엔드 모의 발송함에 들어간 1건을 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만).
-        const key = `backend:${next.id}`;
-        update((dd) => dd.outbox.some((o) => o.idempotencyKey === key) ? {} : ({
-          outbox: [{ id: uid("out"), userId: dd.userId, approvalId: next.id, channel: "이메일(모의)", to: `${draft.recipient} · 실제 백엔드 ${next.user_id}`, subject: draft.subject, body: draft.body, createdAt: new Date().toISOString(), idempotencyKey: key }, ...dd.outbox],
-        }));
-      }
+      recordSent(update, next, next.result.draft ?? run.result.draft);
       // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
       if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).");
       else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");

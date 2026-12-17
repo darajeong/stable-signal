@@ -26,9 +26,19 @@ def slack_ready(settings: Settings) -> bool:
     return settings.slack_enabled and settings.slack_webhook_url.startswith("https://hooks.slack.com/")
 
 
+# 결과물 종류 이름과 조사(contracts.Draft.kind). 제목·본문 대신 어떤 결과물을 승인했는지만 알린다.
+KINDS = {
+    "resume_revision": "경력기술서 수정안을",
+    "interview_questions": "면접 예상 질문을",
+    "interview_package": "면접 패키지를",
+    "interview_briefing": "면접 전날 브리핑을",
+}
+
+
 def build_message(run: dict) -> str:
+    kind = KINDS.get(((run.get("result") or {}).get("draft") or {}).get("kind"), "승인 요청을")
     return (
-        f"[Stable Signal] {run['job_id']} v{run['version']} 승인 요청을 승인했어요. "
+        f"[Stable Signal] {run['job_id']} v{run['version']} {kind} 승인했어요. "
         f"모의 발송함에 1건 기록(실제 메일은 보내지 않음) · 실행 {run['id']}"
     )
 

@@ -158,3 +158,11 @@ def test_send_slack_turns_broken_address_into_reason(monkeypatch, tmp_path):
     monkeypatch.setattr(httpx, "post", broken)
     reason = notify.send_slack(make_settings(tmp_path), "안녕")
     assert reason == "InvalidURL" and HOOK not in reason
+
+
+def test_message_names_the_result_kind_only():
+    run = {"id": "r1", "job_id": "JOB-001", "version": 1, "result": {"draft": {"kind": "interview_briefing", "subject": "[면접 전날] 브리핑", "body": "예상 질문"}}}
+    message = notify.build_message(run)
+    assert "면접 전날 브리핑을 승인했어요" in message and "r1" in message
+    assert "[면접 전날] 브리핑" not in message and "예상 질문" not in message  # 제목·본문은 넣지 않는다
+    assert "승인 요청을 승인했어요" in notify.build_message({**run, "result": {}})  # 결과물을 모르면 예전 문구
