@@ -10,6 +10,8 @@
  * - 운세 생성은 55초, 나머지는 25초까지 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
  *   화면(src/features/backend/client.ts wakeBackend)이 '서버 깨우는 중'을 띄우고 다시 부른다.
  *
+ * - 내 노션 실제 자료(private/*, R1)는 로컬 개발(next dev)에서만 통과시킨다. 배포 사이트에서는 백엔드에 닿기 전에 404.
+ *
  * 예) POST /api/backend/events → POST {BACKEND_URL}/events
  */
 import type { NextRequest } from "next/server";
@@ -30,6 +32,9 @@ const ALLOWED = [
   /^postings\/[\w-]+$/,
 ];
 
+// 로컬 전용 (튜터 규칙: 실제 경력 자료는 로컬에서만). 배포(production)에서는 막는다.
+const LOCAL_ONLY = [/^private\/notes$/, /^private\/notes\/[\w-]+$/, /^private\/ask$/, /^private\/hidden$/];
+
 function backendUrl(): string | null {
   const url = process.env.BACKEND_URL?.trim();
   if (url) return url.replace(/\/+$/, "");
@@ -38,7 +43,11 @@ function backendUrl(): string | null {
 
 async function forward(request: NextRequest, path: string[]): Promise<Response> {
   const joined = path.join("/");
-  if (!ALLOWED.some((re) => re.test(joined))) {
+  const localOnly = LOCAL_ONLY.some((re) => re.test(joined));
+  if (localOnly && process.env.NODE_ENV === "production") {
+    return Response.json({ detail: "내 노션 자료는 로컬에서만 볼 수 있어요." }, { status: 404 });
+  }
+  if (!localOnly && !ALLOWED.some((re) => re.test(joined))) {
     return Response.json({ detail: "없는 주소입니다." }, { status: 404 });
   }
   const base = backendUrl();

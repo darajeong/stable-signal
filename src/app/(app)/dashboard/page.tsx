@@ -12,6 +12,7 @@ import { ApprovalActions, ApprovalStatusBadge } from "@/components/agents/approv
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { CalendarWidget } from "@/components/dashboard/calendar";
 import { MarketCard } from "@/components/dashboard/market-card";
+import { NotionNotesCard } from "@/components/dashboard/notion-notes-card";
 import { ApprovalMark, SignalTypeBadge, isDocSignal } from "@/components/agents/signal-detail";
 import { co, job } from "@/lib/lookup";
 import { matchJob } from "@/features/analysis";
@@ -74,6 +75,9 @@ export default function DashboardPage() {
           <Link href="/inbox?tab=approvals"><Button size="sm">승인 요청 {pending.length}건<ArrowRight /></Button></Link>
         </div>
       </section>
+
+      {/* 내 노션 실제 자료 (로컬 전용, 다라만) */}
+      {d.userId === "dara" && <NotionNotesCard />}
 
       {/* 1. AI가 준비한 작업 */}
       <section>
