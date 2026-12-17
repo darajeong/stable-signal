@@ -33,6 +33,7 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 .venv\Scripts\python -m evals.scenarios S01 S02 S04 S05  # 시나리오 터미널 시험(모델 없음), SCENARIOS: PASS
 .venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
 .venv\Scripts\python -m evals.scenarios S01 --trace      # 모델 없이 LangSmith에만 기록(비용 없음). 평가 시트 실행 ID용
+.venv\Scripts\python -m evals.judgment --repetitions 3  # 판단·효율 측정: 행동 사례를 기본/개선으로 LangSmith 실험(모델 없음, 비용 없음) → data/eval/judgment_efficiency.md
 .venv\Scripts\python scripts\check_deploy.py <배포 주소>  # 배포한 서버 확인, CHECK-DEPLOY: PASS
 $env:POSTGRES_TESTS=1; .venv\Scripts\python -m pytest tests/test_postgres.py -v  # .env의 DATABASE_URL이 Postgres일 때만. 임시 스키마를 만들었다 지운다
 ```
