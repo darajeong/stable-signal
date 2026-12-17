@@ -55,8 +55,19 @@
 
 - **잠자기**: 무료 서버는 15분 동안 요청이 없으면 잠든다. 다음 첫 요청은 1분쯤 걸린다. 시연 전에 `주소/health`를 한 번 열어 깨운다. 화면(`route.ts`)도 첫 요청을 오래 기다리게 둔다.
 - **서버는 한 대만**: 승인과 중단 복구가 서버 한 대를 가정한다. 인스턴스 수를 늘리지 않는다.
-- **새 코드 반영**: main에 머지돼도 자동으로 다시 배포되지 않으면 Render에서 **Manual Deploy → Deploy latest commit**을 누른다.
+- **새 코드 반영**: main에 `backend/`나 `data/`가 바뀌어 머지되면 GitHub Actions(`.github/workflows/render-deploy.yml`)가 Render 배포 훅을 불러 자동으로 다시 배포한다. 아래 '자동 배포 연결'을 한 번 해 둬야 한다. 급하면 Render에서 **Manual Deploy → Deploy latest commit**을 누르거나 Actions 탭에서 **Render 배포 → Run workflow**를 누른다.
 - **노션의 다른 방법(Python 직접)**: Root Directory `backend`, Build `pip install -r requirements.txt`, Start `uvicorn app.main:app --host 0.0.0.0 --port $PORT`, 환경변수 `PYTHON_VERSION=3.12.8`. 예시 데이터(`data/`)가 `backend` 밖에 있어서, 우리가 내 컴퓨터에서 같은 배치로 확인한 Docker 방법을 추천한다.
+
+## 자동 배포 연결 (12/17)
+
+저장소(다라 계정)와 Render 서비스(형준 계정)가 달라 Render의 'On Commit' 자동 배포가 머지 소식을 받지 못했다(#31·#32·#35 자동 배포 안 됨). 그래서 배포 훅을 쓴다.
+
+1. (형준) Render → Settings → **Deploy Hook** 주소를 복사해 다라에게 **카톡으로만** 보낸다. 이 주소만 있으면 누구나 배포를 부를 수 있으니 비밀번호처럼 다룬다(슬랙·GitHub·노션에 적지 않는다).
+2. (다라, 저장소 관리자) GitHub → Settings → Secrets and variables → Actions → **New repository secret**: 이름 `RENDER_DEPLOY_HOOK_URL`, 값은 받은 주소.
+3. (형준) 두 번 배포되지 않게 Render → Settings → **Auto-Deploy**를 Off로 바꾼다.
+4. 확인: Actions 탭 → Render 배포 → Run workflow → 초록색 → Render Events에 새 배포 → `scripts/check_deploy.py`로 8/8.
+
+- 훅 주소가 새 나왔거나 새어 나갔으면 Render에서 **Regenerate**로 바꾸고 2번 값을 고친다.
 
 ## 4. 12/16 확인한 것
 
