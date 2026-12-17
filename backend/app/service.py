@@ -115,7 +115,8 @@ class Service:
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.posting(run["job_id"], run["version"]), "history": history,
                 },
-                self._config(run), context=self.deps,
+                # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
+                {**self._config(run), "run_id": run["id"]}, context=self.deps,
             )
         except Exception as error:
             log.exception("실행 실패: %s", run_id)

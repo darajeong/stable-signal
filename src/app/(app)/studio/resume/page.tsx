@@ -1,4 +1,5 @@
 "use client";
+import { BackendResultCard } from "@/components/agents/backend-result-card";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
@@ -145,6 +146,7 @@ function Studio() {
           );
         })()}
         {mode === "edit" && <EditMode html={html} onEdit={onEdit} editorRef={editorRef} onReorder={(h) => commit(h, "프로젝트 순서 변경", "직접 수정")} />}
+        {mode === "compare" && <div className="px-4 pt-4 md:px-8"><BackendResultCard view="revision" className="p-5" /></div>}
         {mode === "compare" && <CompareMode key={doc.id + jobId + doc.versions.length} blocks={blocks} job={job} match={match} projects={d.projects} onCommit={(h, label) => commit(h, label, "AI 수정안 반영")} onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("원본으로 복구했어요."); }} />}
         {mode === "chat" && <ChatMode blocks={blocks} onApply={(id, text) => { const h = blocksToHtml(blocks.map((b) => (b.id === id ? { ...b, text } : b))); commit(h, "AI 대화형 수정 반영", "AI 수정안 반영"); toast.success("문서에 반영했어요."); }} roleName={ROLES[job.roleKey].name} />}
       </div>

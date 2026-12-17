@@ -9,6 +9,7 @@ import { JobHeader } from "@/components/jobs/job-header";
 import { MatchPanel } from "@/components/jobs/analysis";
 import { Empty } from "@/components/ui/primitives";
 import { Sig } from "@/components/brand/sig";
+import { BackendResultCard } from "@/components/agents/backend-result-card";
 
 export default function MatchPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,6 +22,7 @@ export default function MatchPage() {
   return (
     <div>
       <JobHeader job={job} v={v} />
+      <BackendResultCard view="match" className="mt-5 p-5" />
       {d.projects.length === 0 ? <Empty icon={<Sig mood="thinking" size={56} />} title="비교할 프로젝트가 없어요." desc="프로젝트 보관함에 경험을 등록하면 적합도를 계산할 수 있어요." /> : <MatchPanel m={m} jobId={id} companyId={job.companyId} applicationHref={app ? `/applications/${app.id}?tab=resume` : undefined} />}
     </div>
   );

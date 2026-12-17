@@ -1,4 +1,5 @@
 "use client";
+import { BackendResultCard } from "@/components/agents/backend-result-card";
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
@@ -89,6 +90,9 @@ function Inner() {
           </div>
         </div>
       </div>
+
+      {/* 실제 백엔드 지원 전략서 (노션 12/17 다라) */}
+      <BackendResultCard view="strategy" className="mt-5 p-5" />
 
       {/* 핵심 변경 이벤트 */}
       {pending && (

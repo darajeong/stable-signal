@@ -25,7 +25,9 @@ export interface BackendRun {
     evidence?: Record<string, BackendEvidence[]>;
     missing?: string[];
     gaps?: string[];
-    draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string };
+    draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string; files?: Record<string, string> };
+    matching?: BackendMatching;
+    outcome_reason?: string;
     error?: string;
     /** 팀 시연 키로 승인했을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
@@ -40,6 +42,14 @@ export interface BackendState {
   runs_used: number;
   run_limit: number;
   has_model: boolean;
+  langsmith_url?: string | null;
+}
+
+/** 적합도와 앞에 둘 프로젝트 (backend/app/steps/match.py, 모델 없이 계산) */
+export interface BackendMatching {
+  fit: { score: number; required: [number, number]; preferred: [number, number] };
+  requirements: { requirement: string; kind: string; refs: string[] }[];
+  top_projects: { project: string; title: string; requirements: string[]; refs: string[]; points?: number; score: number }[];
 }
 
 export class BackendError extends Error {
