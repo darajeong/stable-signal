@@ -124,7 +124,10 @@ export function BackendPanel() {
           outbox: [{ id: uid("out"), userId: dd.userId, approvalId: next.id, channel: "이메일(모의)", to: `${draft.recipient} · 실제 백엔드 ${next.user_id}`, subject: draft.subject, body: draft.body, createdAt: new Date().toISOString(), idempotencyKey: key }, ...dd.outbox],
         }));
       }
-      toast[approved ? "success" : "message"](approved ? "승인했어요. 보낸 기록에 남겼어요(실제 발송 없음)." : "거절했어요. 발송하지 않아요.");
+      // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
+      if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).");
+      else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
+      else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
       await refresh(userId);
     } catch (e) {
       toast.error("처리하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
