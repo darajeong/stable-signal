@@ -70,6 +70,11 @@
 3건 이상 나온 경험이 없으면 `MARKET_NO_TREND`, 그 프로젝트에 성과 수치나 역할이 없으면 `MARKET_PROOF_MISSING`(HOLD, `missing`에 빠진 항목)이다.
 같은 제안이 승인 대기 중이면 `SIGNAL_DUPLICATE`. 집계와 위치는 `result.market`에 있다. 승인하면 `[숨은 강점] …` 1건이 모의 발송함에 남고, 다음 판단부터 그 프로젝트를 앞쪽으로 본다.
 
+사건 2 재도전은 공고 사건 그대로 `{"user_id": "U1", "event_id": "JOB-005-v1"}`를 보낸다(`event_type: "NEW_POSTING"`). 공고의 회사와 같은 회사에서
+불합격·지원 철회한 기록(`data/past_applications.json`)이 있으면 재도전으로 본다. 지난 직무와 같은 유형(`role_key`)이면 `RETRY_SAME_ROLE`(완료),
+사유가 비어 있으면 `RETRY_REASON_MISSING`(HOLD, `missing`에 빠진 사유), 그 외에는 근거를 찾아 재도전 전략서(`draft.kind: "retry_strategy"`, 본인에게,
+승인 대기)를 만든다(`RETRY_NEW_ROLE`). 판단에 쓴 지난 기록은 `result.retry`에 있다. JOB-005로 U1 ACTION, U2 HOLD, U3 SILENT.
+
 사건 8 면접 전날은 `{"user_id": "U1", "event_id": "U1-JOB-001-eve"}`를 보낸다(면접 하루 전 11시로 시간을 옮긴 사건). `GET /state`의 `events`에 `event_type: "INTERVIEW_EVE"`로 보인다.
 지원 상태가 `서류 합격`이고 면접 시간·장소(`data/interviews.json`)가 있으면 1페이지 브리핑(`draft.kind: "interview_briefing"`,
 기업 요약 + 예상 질문 5개와 내 경력 근거 + 오늘의 면접 운세, 승인 대기)을 모델 없이 만든다(`INTERVIEW_EVE_BRIEFING`).

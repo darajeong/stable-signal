@@ -100,7 +100,7 @@ def main():
         if case["expected_action"] == "ACTION":
             check(bool(case.get("career_citations")), f"{name}: ACTION에는 경력 근거가 필요함")
     counts = Counter(case["expected_action"] for case in cases)
-    check(counts == {"ACTION": 8, "SILENT": 7, "HOLD": 7}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 + 사건 3·5·6·8 8개 + 규칙 8·9 2개
+    check(counts == {"ACTION": 9, "SILENT": 8, "HOLD": 8}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 + 사건 3·5·6·8 8개 + 규칙 8·9 2개 + 사건 2 3개
     check({case["expected_rule"] for case in cases} == set(range(1, 10)), "판단 규칙 1~9 중 빠진 것이 있음")
 
     # 검색 질문

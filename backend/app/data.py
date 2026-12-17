@@ -48,6 +48,13 @@ def profiles() -> dict[str, dict]:
     return {row["user_id"]: row for row in rows}
 
 
+@cache
+def past_applications(user_id: str) -> list[dict]:
+    """한 사용자의 지난 지원 결과와 탈락·철회 사유(예시 데이터). 재도전(사건 2)이 같은 회사 기록을 찾는다."""
+    rows = json.loads((DATA / "past_applications.json").read_text(encoding="utf-8"))
+    return [row for row in rows if row["user_id"] == user_id]
+
+
 def desired_roles(user_id: str) -> list[str]:
     """사용자의 희망 직무. 등록하지 않은 공고가 관련 있는지 볼 때 쓴다(규칙 8)."""
     return profiles().get(user_id, {}).get("desired_roles", [])
