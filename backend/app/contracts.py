@@ -15,9 +15,10 @@ MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 
 # 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
 # 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING), 지원 상태 변경(STAGE_CHANGED, 사건 5 서류 합격),
-# 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보), 최근 공고 흐름(MARKET_TREND, 사건 3 숨은 강점)이다.
+# 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보), 최근 공고 흐름(MARKET_TREND, 사건 3 숨은 강점),
+# 면접 전날(INTERVIEW_EVE, 사건 8 면접 전날 브리핑)이다.
 # 새 공고와 공고의 새 버전은 모두 NEW_POSTING에 든다.
-EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "MARKET_TREND", "DISCLOSURE")
+EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "MARKET_TREND", "INTERVIEW_EVE", "DISCLOSURE")
 
 # 판단 사유 코드. 화면 src/features/agent/engine.ts의 REASONS와 같은 이름을 써서 화면 문구를 그대로 쓴다.
 # tests/test_reason_codes.py가 화면 목록에 있는 이름인지 확인한다.
@@ -44,6 +45,10 @@ REASON_CODES = {
     "MARKET_NO_TREND": "SILENT",  # 5건 중 3건 이상 나온 요건이 없음
     "MARKET_PROOF_MISSING": "HOLD",  # 경험은 있지만 그 프로젝트에 성과 수치나 역할이 없음
     "SIGNAL_DUPLICATE": "SILENT",  # 같은 공고 흐름으로 만든 제안이 승인을 기다리고 있음
+    # 사건 8 면접 전날 (화면 signals.ts의 SIGNAL_REASONS)
+    "INTERVIEW_EVE_BRIEFING": "ACTION",  # 내일 면접이 있고 브리핑이 없음 → 1페이지 브리핑
+    "INTERVIEW_BRIEFING_READY": "SILENT",  # 이 면접의 브리핑을 이미 만들었음
+    "INTERVIEW_TIME_PLACE_MISSING": "HOLD",  # 면접 시간이나 장소가 비어 있음
 }
 
 
@@ -84,7 +89,7 @@ class Decision(TypedDict):
 
 
 class Draft(TypedDict):
-    kind: Literal["resume_revision", "interview_questions", "interview_package"]
+    kind: Literal["resume_revision", "interview_questions", "interview_package", "interview_briefing"]
     made_by: Literal["template", "agent"]
     recipient: str
     subject: str
@@ -121,6 +126,7 @@ class State(TypedDict, total=False):
     history: list[Seen]
     interview: dict | None  # 사건 5: 면접 일정·형식 (data/interviews.json)
     prepared: bool  # 사건 5: 이 지원 건의 면접 패키지를 이미 만들었는지
+    briefed: bool  # 사건 8: 이 면접의 전날 브리핑을 이미 만들었는지 (면접 일정·장소는 interview)
     market_prior: dict  # 사건 3: 앞서 만든 제안 {"pending": 승인 대기 중인지, "moved": 승인해서 앞으로 올린 프로젝트 이름}
     # 단계마다 채우는 값
     facts: Facts
