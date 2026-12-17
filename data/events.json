@@ -73,6 +73,7 @@
   },
   {
     "event_id": "JOB-005-v1",
+    "role_key": "eats-ad-account",
     "source": "replay",
     "job_id": "JOB-005",
     "version": 1,

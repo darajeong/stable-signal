@@ -124,7 +124,8 @@ class Service:
                     "received_at": event.get("received_at", ""), "desired_roles": data.desired_roles(run["user_id"]),
                 } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
                   | (self._market_inputs(run) if event.get("event_type") == "MARKET_TREND" else {})
-                  | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {}),
+                  | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {})
+                  | (self._retry_inputs(run, event) if posting else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,
             )
@@ -141,8 +142,8 @@ class Service:
         decision = state["decision"]
         result = {
             key: state.get(key)
-            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "draft",
-                        "usage")
+            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "retry",
+                        "draft", "usage")
         }
         if claimed:
             # 접수가 끝난 공고(규칙 9)는 SILENT지만, 이전 버전의 승인 대기 수정안을 보내면 안 되므로 실질 변경으로 기록한다.
@@ -205,6 +206,11 @@ class Service:
             for other in self.store.runs(run["session_id"], run["user_id"])
         )
         return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "briefed": briefed}
+
+    @staticmethod
+    def _retry_inputs(run: dict, event: dict) -> dict:
+        """사건 2(재도전)에 필요한 값: 이 공고의 직무 유형, 이 사용자의 지난 지원 결과와 사유."""
+        return {"role_key": event.get("role_key", ""), "past_applications": data.past_applications(run["user_id"])}
 
     def _market_inputs(self, run: dict) -> dict:
         """사건 3(숨은 강점)에 필요한 값: 같은 사건의 제안이 승인 대기 중인지, 승인해서 앞으로 올린 프로젝트."""

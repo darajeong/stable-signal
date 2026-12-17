@@ -38,9 +38,13 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
     if state.get("event_type") == "INTERVIEW_EVE":
         return {"draft": briefing(state)}  # 사건 8: 1페이지 브리핑은 모델 없이 규칙으로 쓴다(비용 0)
     package = is_package(state)
-    interview = package or state["application_status"] == SUBMITTED
+    retrying = bool(state.get("retry")) and not package
+    interview = package or (not retrying and state["application_status"] == SUBMITTED)
     title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
-    if interview:
+    if retrying:
+        recipient = f"{state['user_id'].lower()}@example.com"  # 재도전 전략서는 지원 전에 본인이 읽는 자료라 본인에게 보낸다
+        subject = f"[재도전 전략] {title}"
+    elif interview:
         recipient = f"{state['user_id'].lower()}@example.com"  # 면접 준비 자료는 본인에게 보낸다
         subject = f"[면접 준비] {title} {'면접 패키지' if package else '예상 질문'}"
     else:
@@ -51,7 +55,8 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
 
     usage = None
     if deps.model is None:
-        body, files, made_by = (package_template(state) if package else template(state, interview)), {}, "template"
+        body = package_template(state) if package else retry_template(state) if retrying else template(state, interview)
+        files, made_by = {}, "template"
     else:
         try:
             body, files, usage = run_with_roles(state, deps, interview)
@@ -61,7 +66,7 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
             return held | {"usage": error.usage}
         made_by = "agent"
     draft: Draft = {
-        "kind": "interview_package" if package else "interview_questions" if interview else "resume_revision",
+        "kind": "interview_package" if package else "retry_strategy" if retrying else "interview_questions" if interview else "resume_revision",
         "made_by": made_by, "recipient": recipient, "subject": subject, "body": body, "files": files,
     }
     return {"draft": draft} if usage is None else {"draft": draft, "usage": usage}
@@ -122,6 +127,34 @@ GENERAL_QUESTIONS = [
 ]
 
 
+def retry_template(state: State) -> str:
+    """모델 없이 만드는 재도전 전략서: 지난 지원과 사유, 이번 요건별 근거, 이번 전략."""
+    past, facts, evidence = state["retry"], state["facts"], state["evidence"]
+    title = re.search(r"^# (.+?)\s*$", state["posting"], flags=re.M).group(1)
+    label = "탈락" if past["result"] == "불합격" else "철회"
+    lines = [f"# 재도전 전략서: {title}", "", "## 지난 지원",
+             f"- 회사·직무: {past['company']} '{past['role']}' ({past.get('applied_at') or '지원일 기록 없음'} 지원)",
+             f"- 결과: {past['result']} ({past.get('stage') or '단계 기록 없음'})",
+             f"- {label} 사유: \"{past['reason']}\"", "", "## 이번 공고 요건과 내 근거"]
+    strong, weak = [], []
+    for kind, items in (("필수", facts["required"]), ("우대", facts["preferred"])):
+        for requirement in items:
+            found = evidence.get(requirement) or []
+            if found:
+                strong.append(requirement)
+                lines.append(f"- [{kind}] \"{requirement}\" → {found[0]['text']} [{found[0]['ref']}]")
+            else:
+                weak.append(requirement)
+                lines.append(f"- [{kind}] \"{requirement}\" → 근거 없음 (보완할 점)")
+    lines += ["", "## 이번 전략",
+              f"1. 지난번 {label} 사유(\"{past['reason']}\")를 다시 듣지 않도록, 이번 공고가 지난 직무와 어떻게 다른지 지원서 첫 문단에 적는다."]
+    if strong:
+        lines.append("2. 근거가 있는 요건을 앞에 둔다: " + ", ".join(f"\"{item}\"" for item in strong))
+    if weak:
+        lines.append(f"{3 if strong else 2}. 근거가 없는 요건은 지원 전에 경험을 정리하거나 보완 계획을 준비한다: " + ", ".join(f"\"{item}\"" for item in weak))
+    return "\n".join(lines).strip()
+
+
 def template(state: State, interview: bool) -> str:
     lines = ["# 면접에서 물어볼 수 있는 요건" if interview else "# 요건별로 앞에 둘 경력", ""]
     for requirement, found in state["evidence"].items():
@@ -156,6 +189,12 @@ POSTING_ANALYST = """공고를 읽고 /work/requirements.md에 아래 세 부분
 REVISION = "경력기술서 수정안(수정 전, 수정 후, 바꾼 이유, 경력 근거)"
 INTERVIEW = "면접 예상 질문과 답변 근거"
 PACKAGE = "면접 준비 패키지(기업 요약, 예상 질문 10개와 답변 근거, 역질문 3개)"
+RETRY = "재도전 전략서(지난 탈락·철회 사유와 새 직무 요건 비교, 이번에 앞세울 경력, 보완할 점)"
+RETRY_ORDER = (
+    " 재도전 전략서는 맨 위에 /input/retry.json의 지난 지원(회사·직무·결과·사유)을 적고, "
+    "지난 사유와 이번 공고 요건을 나란히 비교한 뒤 → 이번에 앞세울 경력(출처) → 근거가 없는 요건의 보완할 점 순서로 쓴다. "
+    "지난 사유를 사용자의 약점으로 단정하지 말고, 이번 직무와 무엇이 다른지 중심으로 쓴다."
+)
 PACKAGE_ORDER = (
     " 면접 패키지는 맨 위에 /input/interview.json의 면접 일정과 형식을 적고, "
     "기업·직무 요약 → 예상 질문 10개(질문마다 답변 근거와 출처) → 역질문 3개 순서로 쓴다. 근거가 없는 질문은 '근거 없음'으로 적는다."
@@ -242,7 +281,9 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
         return json.dumps(career_search(deps, state["user_id"], query), ensure_ascii=False)
 
     package = is_package(state)
-    goal = PACKAGE if package else INTERVIEW if interview else REVISION
+    retrying = bool(state.get("retry")) and not package
+    goal = PACKAGE if package else RETRY if retrying else INTERVIEW if interview else REVISION
+    order = PACKAGE_ORDER if package else RETRY_ORDER if retrying else ""
     return create_deep_agent(
         model=roles["coordinator"],
         system_prompt=COORDINATOR.format(goal=goal),
@@ -278,7 +319,7 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
             {
                 "name": "writer",
                 "description": f"정리된 파일을 읽고 {goal}을 /result.md에 쓴다.",
-                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 고칠 때는 /result.md만 다시 읽고 필요한 곳만 고친다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/matching.json에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다." + (PACKAGE_ORDER if package else ""),
+                "system_prompt": f"/work와 /input의 파일만 근거로 {goal}을 한국어로 /result.md에 쓴다. 고칠 때는 /result.md만 다시 읽고 필요한 곳만 고친다. 경력을 쓴 문장 끝에 출처를 [U1/P-03#2] 형식으로 붙인다. 이 형식은 /input/resume.md, /input/evidence.json, /work/matching.json에 실제로 있는 경력 출처에만 쓰고, 공고 위치에는 쓰지 않는다." + order,
                 "model": roles["writer"],
                 "tools": [],
                 "permissions": files_rule(RESULT),
@@ -299,7 +340,9 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
                 "/input/evidence.json": create_file_data(json.dumps(state["evidence"], ensure_ascii=False, indent=2)),
                 "/input/matching.json": create_file_data(json.dumps(state.get("matching") or {}, ensure_ascii=False, indent=2)),
             } | ({"/input/interview.json": create_file_data(json.dumps(state.get("interview") or {}, ensure_ascii=False, indent=2))}
-                 if is_package(state) else {}),
+                 if is_package(state) else {})
+              | ({"/input/retry.json": create_file_data(json.dumps(state["retry"], ensure_ascii=False, indent=2))}
+                 if state.get("retry") and not is_package(state) else {}),
         },
         {"recursion_limit": 100},  # 토큰 상한은 run_with_roles의 track이 건다
     )

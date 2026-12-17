@@ -9,6 +9,7 @@ from .steps.consistency import consistency
 from .steps.eve import eve
 from .steps.extract import extract
 from .steps.market import market
+from .steps.retry import retry
 from .steps.search import accept, after_search, hold, search
 from .steps.stage import stage
 from .steps.write import write
@@ -42,14 +43,15 @@ def after_write(state: State) -> str:
 
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Deps)
-    for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market, eve):
+    for step in (compare, retry, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market, eve):
         graph.add_node(step.__name__, step)
     graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage", "market", "eve"])
     graph.add_conditional_edges("consistency", after_consistency, ["approve", END])
     graph.add_conditional_edges("stage", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("eve", unless("decision", "search"), ["search", END])  # 사건 8도 사건 5처럼 근거를 찾아 쓴다
     graph.add_conditional_edges("market", after_consistency, ["approve", END])  # 사건 3도 수정안이 있을 때만 승인을 기다린다
-    graph.add_conditional_edges("compare", unless("decision", "extract"), ["extract", END])
+    graph.add_conditional_edges("compare", unless("decision", "retry"), ["retry", END])
+    graph.add_conditional_edges("retry", unless("decision", "extract"), ["extract", END])  # 사건 2: 같은 회사의 지난 불합격·철회 기록을 본다
     graph.add_conditional_edges("extract", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("search", after_search, ["search", "hold", "accept"])
     graph.add_edge("hold", END)
