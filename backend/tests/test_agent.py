@@ -45,13 +45,16 @@ def test_agent_delegates_and_leaves_files(settings):
     assert draft["files"] == {"/work/matching.json": '{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'}
 
 
-def test_unknown_source_fails(settings):
+def test_unknown_source_holds(settings):
+    """출처 검사(노션 12/16): 경력 자료에 없는 출처를 쓰면 실패가 아니라 HOLD로 끝나고 승인 요청을 만들지 않는다."""
     run = run_with(
         settings,
         call("write_file", file_path="/result.md", content="없는 경험 [U2/P-01#2]"),
         AIMessage("완료"),
     )
-    assert run["status"] == "실패"
+    assert run["status"] == "완료"
+    assert run["result"]["decision"]["action"] == "HOLD"
+    assert "U2/P-01#2" in run["result"]["decision"]["reason"]
 
 
 def test_posting_analyst_searches_posting_and_reads_previous_version(settings):

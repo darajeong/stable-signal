@@ -13,7 +13,7 @@ from langgraph.runtime import Runtime
 
 from .. import data
 from ..search import search_evidence
-from ..contracts import SUBMITTED, Deps, Draft, Evidence, State
+from ..contracts import SUBMITTED, Deps, Draft, Evidence, State, decide
 from ..usage import TokenLimitExceeded, label, track
 from .search import supports
 
@@ -26,6 +26,10 @@ class DraftError(RuntimeError):
     """결과물을 쓸 수 없을 때. 실행은 실패로 끝나고 다시 시도할 수 있다."""
 
     usage: dict | None = None  # 실패해도 쓴 토큰은 실행 기록에 남긴다
+
+
+class SourceError(DraftError):
+    """결과물의 경력 출처를 확인하지 못했을 때(출처 검사, 노션 12/16). 실행은 실패가 아니라 HOLD로 끝난다."""
 
 
 def write(state: State, runtime: Runtime[Deps]) -> dict:
@@ -45,7 +49,12 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
     if deps.model is None:
         body, files, made_by = template(state, interview), {}, "template"
     else:
-        body, files, usage = run_with_roles(state, deps, interview)
+        try:
+            body, files, usage = run_with_roles(state, deps, interview)
+        except SourceError as error:
+            # 상위 모델로 다시 써도 경력 자료에 없는 출처가 남으면 보내지 않고 보류한다. 승인 요청은 만들지 않는다.
+            held = decide("HOLD", 6, f"결과물의 경력 출처를 확인하지 못해 보류했습니다. {error}", "INSUFFICIENT_EVIDENCE")
+            return held | {"usage": error.usage}
         made_by = "agent"
     draft: Draft = {
         "kind": "interview_questions" if interview else "resume_revision",
@@ -121,7 +130,7 @@ def run_with_roles(state: State, deps: Deps, interview: bool) -> tuple[str, dict
                 escalated = f"작업자 모델 결과가 확인을 통과하지 못해 상위 모델로 다시 실행했습니다: {error}"
                 body, files = run_agent(state, deps, interview, role_models(deps, use_light=False))
         except (DraftError, TokenLimitExceeded) as error:
-            failure = DraftError(str(error))
+            failure = (SourceError if isinstance(error, SourceError) else DraftError)(str(error))
             failure.usage = ledger(routed, escalated, budget.report())
             raise failure from error
         return body, files, ledger(routed, escalated, budget.report())
@@ -255,6 +264,6 @@ def check_refs(body: str, allowed: set[str]) -> None:
     """출처가 실제 본인 경력에 있는지 확인한다. TODO(B): 본문이 그 문단으로 뒷받침되는지도 확인한다."""
     refs = set(REF.findall(body))
     if not refs:
-        raise DraftError("결과물에 경력 출처가 없습니다.")
+        raise SourceError("결과물에 경력 출처가 없습니다.")
     if refs - allowed:
-        raise DraftError(f"존재하지 않는 출처입니다: {', '.join(sorted(refs - allowed))}")
+        raise SourceError(f"존재하지 않는 출처입니다: {', '.join(sorted(refs - allowed))}")
