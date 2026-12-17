@@ -5,7 +5,7 @@
  * 배포 사이트에서는 백엔드와 중계가 모두 막혀 있어 "로컬 전용" 안내만 보인다.
  */
 import * as React from "react";
-import { BookUser, Eye, EyeOff, ExternalLink, Lock, MessageSquareText, Search } from "lucide-react";
+import { BookUser, Check, Eye, EyeOff, ExternalLink, Lock, MessageSquareText, Minus, Search } from "lucide-react";
 import { Badge, Callout, Card, Chip, Empty, Input, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { api, BackendError, wakeBackend } from "@/features/backend/client";
@@ -62,7 +62,7 @@ export default function NotionNotesPage() {
     }
   }
 
-  /** 숨기기·보이기. 숨긴 자료는 검색·질문·대시보드에 쓰지 않는다(발표 때 보여 줄 것만 고르기). */
+  /** 적용·적용 안 함. 적용 안 한 자료는 목록에서 빠지고 검색·질문·대시보드에도 쓰지 않는다(발표 때 쓸 것만 고르기). */
   async function setHidden(ids: string[], hidden: boolean) {
     if (!ids.length || saving) return;
     setSaving(true);
@@ -178,37 +178,42 @@ export default function NotionNotesPage() {
         ))}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           <Button size="xs" variant="secondary" onClick={() => setShowHidden((v) => !v)} aria-pressed={showHidden}>
-            {showHidden ? <EyeOff /> : <Eye />}{showHidden ? "숨긴 자료 감추기" : `숨긴 자료 보기 ${hiddenCount}`}
+            {showHidden ? <EyeOff /> : <Eye />}{showHidden ? "적용 안 한 자료 감추기" : `적용 안 한 자료 보기 ${hiddenCount}`}
           </Button>
-          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), true)}><EyeOff />이 목록 모두 숨기기</Button>
-          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => !doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), false)}><Eye />모두 보이기</Button>
+          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), true)}><Minus />이 목록 모두 적용 안 함</Button>
+          <Button size="xs" variant="secondary" disabled={saving || inKind.every((doc) => !doc.hidden)} onClick={() => setHidden(inKind.map((doc) => doc.id), false)}><Check />이 목록 모두 적용</Button>
         </div>
       </div>
-      {hiddenCount > 0 && <p className="-mt-3 text-[12px] text-muted">숨긴 자료 {hiddenCount}개는 검색·질문·대시보드에 쓰지 않아요. 노션에서 다시 가져와도 숨김은 그대로예요.</p>}
+      {hiddenCount > 0 && <p className="-mt-3 text-[12px] text-muted">적용 안 한 자료 {hiddenCount}개는 목록·검색·질문·대시보드에 쓰지 않아요. 노션에서 다시 가져와도 선택은 그대로예요.</p>}
 
       {!docs ? (
         <div className="grid gap-3 md:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-20" />)}</div>
       ) : shown.length === 0 ? (
-        <Empty icon={<BookUser />} title={inKind.length ? "모두 숨겨 두었어요" : "가져온 자료가 없어요"} desc={inKind.length ? "'숨긴 자료 보기'를 눌러 다시 보이게 할 수 있어요." : "scripts/import_notion.py를 실행해 노션 자료를 가져와 주세요."} />
+        <Empty icon={<BookUser />} title={inKind.length ? "모두 적용 안 함으로 두었어요" : "가져온 자료가 없어요"} desc={inKind.length ? "'적용 안 한 자료 보기'를 눌러 다시 적용할 수 있어요." : "scripts/import_notion.py를 실행해 노션 자료를 가져와 주세요."} />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {shown.map((doc) => (
             <Card key={doc.id} className={cn("relative p-4", openId === doc.id && "md:col-span-2", doc.hidden && "border-dashed opacity-55")}>
               <button
+                role="switch"
+                aria-checked={!doc.hidden}
                 onClick={() => setHidden([doc.id], !doc.hidden)}
                 disabled={saving}
-                className="absolute top-3 right-3 rounded-md p-1.5 text-muted hover:bg-surface-2 hover:text-fg"
-                aria-label={doc.hidden ? `${doc.title} 보이기` : `${doc.title} 숨기기`}
-                title={doc.hidden ? "다시 보이기" : "숨기기 (검색·질문·대시보드에서 빠져요)"}
+                className={cn(
+                  "absolute top-3 right-3 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium transition",
+                  doc.hidden ? "border-border text-muted hover:bg-surface-2" : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+                )}
+                aria-label={`${doc.title} 적용`}
+                title={doc.hidden ? "누르면 적용해요 (목록·검색·질문·대시보드에 써요)" : "누르면 적용 안 해요 (목록·검색·질문·대시보드에서 빠져요)"}
               >
-                {doc.hidden ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                {doc.hidden ? <Minus className="size-3" /> : <Check className="size-3" />}{doc.hidden ? "적용 안 함" : "적용"}
               </button>
-              <button onClick={() => open(doc.id)} className="flex w-full items-start gap-3 pr-8 text-left" aria-expanded={openId === doc.id}>
+              <button onClick={() => open(doc.id)} className="flex w-full items-start gap-3 pr-24 text-left" aria-expanded={openId === doc.id}>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <Badge tone={doc.kind === "interview" ? "warning" : doc.kind === "project" ? "info" : "primary"}>{KIND_LABEL[doc.kind]}</Badge>
                     <span className="truncate text-[14px] font-semibold">{doc.title}</span>
-                    {doc.hidden && <Badge size="sm">숨김</Badge>}
+                    
                   </div>
                   <div className="mt-1 text-[12px] text-muted">
                     {[doc.role, doc.interview_1 && `1차 면접 ${doc.interview_1}`, doc.interview_2 && `2차 면접 ${doc.interview_2}`, `수정 ${doc.edited}`, `조각 ${doc.paragraphs}개`].filter(Boolean).join(" · ")}
