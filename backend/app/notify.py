@@ -3,6 +3,7 @@
 - 승인 뒤 모의 발송함에 '새로' 기록됐을 때만 1건 보낸다. 두 번 눌러도 1건, 거절·무효는 0건.
 - 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트는 모의 발송함에만 남는다.
 - 실패해도 승인은 그대로 성공이다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
+  주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 승인이 '승인 처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
 - 웹훅 주소는 비밀번호처럼 다룬다: 로그·응답·실행 기록·LangSmith에 남기지 않는다.
 - 메시지에는 받는 사람, 메일 제목과 본문, 경력 내용을 넣지 않는다.
 """
@@ -38,6 +39,6 @@ def send_slack(settings: Settings, text: str) -> str | None:
         response = httpx.post(settings.slack_webhook_url, json={"text": text}, timeout=settings.slack_timeout_sec)
     except httpx.TimeoutException:
         return "TIMEOUT"
-    except httpx.HTTPError as error:
+    except Exception as error:  # httpx.InvalidURL은 HTTPError가 아니라 따로 잡아야 한다
         return type(error).__name__
     return None if response.status_code == 200 else f"HTTP_{response.status_code}"

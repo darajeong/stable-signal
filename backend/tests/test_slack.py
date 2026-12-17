@@ -123,3 +123,38 @@ def test_send_slack_reason_hides_address(monkeypatch, tmp_path):
     monkeypatch.setattr(httpx, "post", refused)
     reason = notify.send_slack(settings, "안녕")
     assert reason == "ConnectError" and HOOK not in reason
+
+
+def test_pasted_line_break_is_trimmed(tmp_path):
+    """12/17: 대시보드에 웹훅 주소를 붙여넣으며 끝에 줄바꿈이 딸려 와 승인이 멈췄다. 앞뒤 공백은 지운다."""
+    settings = make_settings(tmp_path, slack_webhook_url=f" {HOOK}\n", demo_key=f"{KEY}\r\n")
+    assert settings.slack_webhook_url == HOOK and settings.demo_key == KEY
+    with TestClient(create_app(settings)) as client:
+        demo = Demo(client)
+        run = demo.decide(demo.pending())
+        assert run["status"] == "발송됨" and run["result"]["slack"] == "보냄"
+
+
+def test_notifier_crash_never_freezes_approval(tmp_path):
+    """알림 쪽에서 예외가 나도 '승인 처리 중'에 멈추지 않고 발송됨 + 실패 이유로 끝난다."""
+    with TestClient(create_app(make_settings(tmp_path))) as client:
+        demo = Demo(client)
+
+        def crash(settings, text):
+            raise httpx.InvalidURL("Invalid non-printable ASCII character in URL")
+
+        client.app.state.service.notifier = crash
+        run_id = demo.pending()
+        run = demo.decide(run_id)
+        assert run["status"] == "발송됨" and run["result"]["slack"] == "보내지 못함(InvalidURL)"
+        assert client.get(f"/runs/{run_id}", headers=demo.headers).json()["status"] == "발송됨"
+        assert len(demo.outbox()) == 1
+
+
+def test_send_slack_turns_broken_address_into_reason(monkeypatch, tmp_path):
+    def broken(url, json, timeout):
+        raise httpx.InvalidURL(f"bad url: {url}")
+
+    monkeypatch.setattr(httpx, "post", broken)
+    reason = notify.send_slack(make_settings(tmp_path), "안녕")
+    assert reason == "InvalidURL" and HOOK not in reason
