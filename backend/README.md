@@ -57,6 +57,7 @@ $env:POSTGRES_TESTS=1; .venv\Scripts\python -m pytest tests/test_postgres.py -v 
 | `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence`. `method`(또는 `SEARCH_METHOD`)로 keyword·vector를 고른다 | 함께 |
 | `backend/app/vector_search.py` | 벡터 검색: InMemoryVectorStore + OpenAI 임베딩, 본인+공개 조각만. 공고·공시 조각은 `public_chunks()`에 더한다 | 함께 |
 | `backend/app/try_search.py` | 터미널 검색 시험 (`python -m app.try_search "질문" --user U1`) | 함께 |
+| `backend/app/steps/market.py` | 사건 3 숨은 강점: 최근 공고 5건에서 자주 나온 경험이 경력기술서 뒤쪽에 묻혔는지(ACTION), 이미 앞쪽·경력에 없음(SILENT), 성과 수치 없음(HOLD) | 형준 |
 | `backend/app/steps/stage.py` | 사건 5 서류 합격: 면접 패키지를 만들지(ACTION), 이미 있는지(SILENT), 면접 정보가 빠졌는지(HOLD) | 형준 |
 | `backend/app/steps/write.py` | Deep Agents로 결과물 작성. 역할별 모델(상위·작업자)과 상위 모델 재실행(승격) | B, 공고 분석 역할은 A |
 | `backend/app/usage.py` | 실행 하나의 토큰을 모델별로 세는 비용 장부와 토큰 상한 | 형준 |

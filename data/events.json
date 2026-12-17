@@ -81,6 +81,24 @@
     "content_hash": "5c6b523c47112be6dd6e003fd2d9264c924b8b608fae1b5bc037842f20f7b170"
   },
   {
+    "event_id": "JOB-007-v1",
+    "source": "replay",
+    "job_id": "JOB-007",
+    "version": 1,
+    "received_at": "2026-12-18T09:00:00+09:00",
+    "file": "jobs/JOB-007/v1.md",
+    "content_hash": "aeb2e74241e05f14ed22c15d2ed655aaf1c2e5f55ab209594d2f7c7c6ccaf69f"
+  },
+  {
+    "event_id": "JOB-008-v1",
+    "source": "replay",
+    "job_id": "JOB-008",
+    "version": 1,
+    "received_at": "2026-12-18T09:30:00+09:00",
+    "file": "jobs/JOB-008/v1.md",
+    "content_hash": "2a11e54b4b8560c3d24a009154ccc9f1eea379dcdd03594057b7da0c61905870"
+  },
+  {
     "event_id": "U1-JOB-003-resume",
     "event_type": "RESUME_SAVED",
     "user_id": "U1",
@@ -125,5 +143,22 @@
     "received_at": "2026-12-18T10:05:00+09:00",
     "file": "jobs/JOB-003/v1.md",
     "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
+  },
+  {
+    "event_id": "MARKET-001",
+    "event_type": "MARKET_TREND",
+    "source": "replay",
+    "window": [
+      "JOB-001-v4",
+      "JOB-003-v1",
+      "JOB-004-v1",
+      "JOB-007-v1",
+      "JOB-008-v1"
+    ],
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-18T11:00:00+09:00",
+    "file": "jobs/JOB-001/v4.md",
+    "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
   }
 ]
