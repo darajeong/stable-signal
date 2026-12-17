@@ -6,7 +6,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Re
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from . import data, private_notes
+from . import data, notify, private_notes
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -66,7 +66,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins.split(","),
-        allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type"],
+        allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key"],
     )
 
     @app.get("/health")
@@ -139,9 +139,13 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"ok": True}
 
     @app.post("/runs/{run_id}/decision")
-    def decide(run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep):
+    def decide(
+        run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep,
+        x_demo_key: Annotated[str | None, Header()] = None,
+    ):
+        """승인·거절. 팀 시연 키(X-Demo-Key)로 승인하면 슬랙 시연 채널에도 알린다."""
         try:
-            return service.decide(session_id, run_id, body.approved)
+            return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key))
         except KeyError:
             raise HTTPException(404, "없는 승인 요청입니다.") from None
         except NewerVersionRunning:

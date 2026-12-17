@@ -11,7 +11,7 @@ from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from . import data, store as st
+from . import data, notify, store as st
 from .config import Settings
 from .contracts import Deps
 from .graph import build_graph
@@ -68,10 +68,16 @@ class Service:
         # 작업자 모델이 상위 모델과 같으면 따로 만들지 않는다(재실행해도 같은 모델이라 의미가 없다).
         light = settings.model_light if settings.model_light != settings.model else ""
         self.model_light = model_light or (init_chat_model(light) if light and self.model else None)
+        self.notifier = notify.send_slack  # 테스트에서 바꿔 끼운다
+        self._fresh: set[str] = set()  # 이번 승인에서 모의 발송함에 새로 기록한 실행
         self.deps = Deps(
-            search=search_career, invalid_reason=self.store.invalid_reason, send=self.store.send,
+            search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
         )
+
+    def _send(self, run_id: str, draft: dict) -> None:
+        if self.store.send(run_id, draft):
+            self._fresh.add(run_id)
 
     def close(self) -> None:
         self._context.__exit__(None, None, None)
@@ -134,7 +140,8 @@ class Service:
         self.store.finish(run_id, st.PENDING if decision["action"] == "ACTION" else st.DONE, result)
         return self.store.run(run_id)
 
-    def decide(self, session_id: str, run_id: str, approved: bool) -> dict:
+    def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False) -> dict:
+        """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 알린다(app/notify.py)."""
         run = self.store.run(run_id)
         if run is None or run["session_id"] != session_id:
             raise KeyError(run_id)
@@ -145,10 +152,17 @@ class Service:
         try:
             state = self.graph.invoke(Command(resume=approved), self._config(run), context=self.deps)
         except Exception:
+            self._fresh.discard(run_id)
             self.store.transition(run_id, st.DECIDING, st.PENDING)
             raise
         status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID}[state["outcome"]]
-        self.store.finish(run_id, status, {**run["result"], "outcome_reason": state["outcome_reason"]})
+        result = {**run["result"], "outcome_reason": state["outcome_reason"]}
+        fresh = run_id in self._fresh
+        self._fresh.discard(run_id)
+        if status == st.SENT and fresh and demo and notify.slack_ready(self.settings):
+            error = self.notifier(self.settings, notify.build_message(run))
+            result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
+        self.store.finish(run_id, status, result)
         return self.store.run(run_id)
 
     def set_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
