@@ -89,8 +89,10 @@ def main():
         event = events.get(case["event_id"])
         check(event is not None, f"{name}: 없는 이벤트")
         check(case["expected_action"] in ACTIONS, f"{name}: 알 수 없는 행동")
-        check(applications.get((case["user_id"], event["job_id"])) == case["application_status"],
-              f"{name}: applications.json과 지원 상태가 다름")
+        # 사건 5·8은 카드를 '서류 합격'으로 옮긴 뒤의 사건이라 그 상태로 시작한다. 나머지는 applications.json 그대로
+        status = event.get("to") or ("서류 합격" if event.get("event_type") == "INTERVIEW_EVE" else None)
+        check((status or applications.get((case["user_id"], event["job_id"]))) == case["application_status"],
+              f"{name}: 시작 지원 상태가 다름")
         for cite in case.get("job_citations", []):
             check_job(name, cite)
         for cite in case.get("career_citations", []) + case.get("misleading", []):
@@ -98,7 +100,7 @@ def main():
         if case["expected_action"] == "ACTION":
             check(bool(case.get("career_citations")), f"{name}: ACTION에는 경력 근거가 필요함")
     counts = Counter(case["expected_action"] for case in cases)
-    check(counts == {"ACTION": 4, "SILENT": 4, "HOLD": 4}, f"행동 사례 수가 다름: {dict(counts)}")
+    check(counts == {"ACTION": 8, "SILENT": 5, "HOLD": 7}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 각 4개 + 사건 3·5·6·8 8개
     check({case["expected_rule"] for case in cases} == set(range(1, 8)), "판단 규칙 1~7 중 빠진 것이 있음")
 
     # 검색 질문
