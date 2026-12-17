@@ -10,6 +10,7 @@ from typing import Literal, TypedDict
 from langchain_core.language_models import BaseChatModel
 
 DRAFTING, SUBMITTED, WITHDRAWN = "작성 중", "지원 완료", "지원 포기"
+UNREGISTERED = "미등록"  # 관심 공고로 등록하지 않은 공고. 희망 직무와 관련 있을 때만 처리한다(규칙 8).
 MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 
 # 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
@@ -25,6 +26,8 @@ REASON_CODES = {
     "DUPLICATE_EVENT": "SILENT",  # 규칙 1: 이미 처리한 버전, 내용이 같은 재게시
     "STALE_VERSION": "SILENT",  # 규칙 2: 더 새로운 버전을 이미 처리함
     "NO_ACTION_NEEDED": "SILENT",  # 규칙 3 지원 포기, 규칙 4 요건과 마감이 같음
+    "NOT_RELEVANT": "SILENT",  # 규칙 8: 등록하지 않은 공고가 희망 직무와 관련 없음
+    "POSTING_CLOSED": "SILENT",  # 규칙 9: 접수가 끝난 공고
     "MISSING_REQUIRED_INFO": "HOLD",  # 규칙 5: 공고에 마감이나 필수 요건이 없음
     "INSUFFICIENT_EVIDENCE": "HOLD",  # 규칙 6: 경력 자료에 근거가 없음
     # 사건 6 일관성 경보 (화면 src/features/agent/signals.ts의 SIGNAL_REASONS와 같은 이름)
@@ -65,7 +68,7 @@ class Seen(TypedDict):
 
 class Decision(TypedDict):
     action: Literal["ACTION", "SILENT", "HOLD"]
-    rule: int  # 기획서 판단 기준의 순서 번호 1~7
+    rule: int  # 기획서 판단 기준의 순서 번호 1~7, 대회 기준에 맞춰 더한 8(선호 무관)·9(마감)
     reason: str  # 이번 실행에 맞춘 설명
     reason_code: str  # REASON_CODES의 이름. 화면은 이 코드로 문구를 고른다.
 
@@ -105,6 +108,8 @@ class State(TypedDict, total=False):
     content_hash: str
     application_status: str
     posting: str
+    received_at: str  # 사건이 도착한 시각(ISO). 마감 판단의 기준이다(규칙 9).
+    desired_roles: list[str]  # 사용자의 희망 직무(data/profiles.json). 등록하지 않은 공고를 거를 때 쓴다(규칙 8).
     history: list[Seen]
     # 단계마다 채우는 값
     facts: Facts

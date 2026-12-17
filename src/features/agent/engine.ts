@@ -42,6 +42,7 @@ export const REASONS: Record<string, { decision: Decision; text: string }> = {
   ALREADY_APPLIED: { decision: "SILENT", text: "이미 같은 버전의 공고에 지원을 완료해 추가 작업이 없어요." },
   NO_STATE_CHANGE: { decision: "SILENT", text: "지원 상태가 동일해 추가 작업이 없어요." },
   NO_ACTION_NEEDED: { decision: "SILENT", text: "상태만 기록하고 추가 작업은 필요하지 않아요." },
+  POSTING_CLOSED: { decision: "SILENT", text: "접수가 끝난 공고라 기록만 남기고 승인 대기 중인 수정안은 무효로 했어요." },
   MISSING_REQUIRED_INFO: { decision: "HOLD", text: "공고에 필수 제출 서류 정보가 없어 확인이 필요해요." },
   INSUFFICIENT_EVIDENCE: { decision: "HOLD", text: "관련 경력의 근거 자료가 부족해 판단을 보류했어요." },
 };

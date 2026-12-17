@@ -13,7 +13,7 @@ from psycopg_pool import ConnectionPool
 
 from . import data, notify, store as st
 from .config import Settings
-from .contracts import Deps
+from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
 from .steps.search import search_career
 
@@ -88,9 +88,12 @@ class Service:
         event = data.events()[event_id]
         if event.get("user_id", user_id) != user_id:
             raise KeyError(f"{event_id}는 {event['user_id']}의 지원서 사건입니다.")
+        # 관심 공고로 등록하지 않은 공고도 실행을 만든다. 희망 직무와 관련 없으면 그래프가 이유를 남기고 끝낸다(규칙 8).
+        # 지원서 저장 사건은 등록한 지원서에만 생긴다.
         status = self.store.application_status(session_id, user_id, event["job_id"])
-        if status is None:
+        if status is None and not data.is_posting(event_id):
             raise KeyError(f"{user_id}은 {event['job_id']}에 관심 공고로 등록하지 않았습니다.")
+        status = status or UNREGISTERED
         if not self.store.use_run(session_id, self.settings.run_limit):
             raise LimitReached
         return self.store.create_run(
@@ -118,6 +121,7 @@ class Service:
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.event_text(event), "history": history,
+                    "received_at": event.get("received_at", ""), "desired_roles": data.desired_roles(run["user_id"]),
                 },
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,
@@ -138,9 +142,14 @@ class Service:
             for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "draft", "usage")
         }
         if claimed:
-            material = decision["action"] != "SILENT"
+            # 접수가 끝난 공고(규칙 9)는 SILENT지만, 이전 버전의 승인 대기 수정안을 보내면 안 되므로 실질 변경으로 기록한다.
+            # 그래서 지금 승인 대기인 것은 바로 무효가 되고, 아직 작성 중인 것도 승인 직전 재확인에서 막힌다.
+            closed = decision["reason_code"] == "POSTING_CLOSED"
+            material = decision["action"] != "SILENT" or closed
             self.store.save_seen(run, state.get("facts"), material)
-            if material:
+            if closed:
+                self.store.invalidate_pending(run, f"공고 접수가 끝났습니다(v{run['version']}).")
+            elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         self.store.finish(run_id, st.PENDING if decision["action"] == "ACTION" else st.DONE, result)
         return self.store.run(run_id)

@@ -83,7 +83,7 @@ def main():
         event = events.get(case["event_id"])
         check(event is not None, f"{name}: 없는 이벤트")
         check(case["expected_action"] in ACTIONS, f"{name}: 알 수 없는 행동")
-        check(applications.get((case["user_id"], event["job_id"])) == case["application_status"],
+        check(applications.get((case["user_id"], event["job_id"]), "미등록") == case["application_status"],
               f"{name}: applications.json과 지원 상태가 다름")
         for cite in case.get("job_citations", []):
             check_job(name, cite)
@@ -92,8 +92,8 @@ def main():
         if case["expected_action"] == "ACTION":
             check(bool(case.get("career_citations")), f"{name}: ACTION에는 경력 근거가 필요함")
     counts = Counter(case["expected_action"] for case in cases)
-    check(counts == {"ACTION": 4, "SILENT": 4, "HOLD": 4}, f"행동 사례 수가 다름: {dict(counts)}")
-    check({case["expected_rule"] for case in cases} == set(range(1, 8)), "판단 규칙 1~7 중 빠진 것이 있음")
+    check(counts == {"ACTION": 4, "SILENT": 6, "HOLD": 4}, f"행동 사례 수가 다름: {dict(counts)}")
+    check({case["expected_rule"] for case in cases} == set(range(1, 10)), "판단 규칙 1~9 중 빠진 것이 있음")
 
     # 검색 질문
     for question in questions:
