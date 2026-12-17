@@ -43,6 +43,10 @@ export interface CareerProfile {
   culture: string[];
   values: string[];
   birthYear?: number;
+  /** 면접 운세용 양력 생일(YYYY-MM-DD). 서버에 저장하지 않고 이 브라우저(로컬 저장소)에만 남는다. */
+  birthDate?: string;
+  /** 면접 운세용 태어난 시각(HH:MM, 12시진의 가운데 시각). 모르면 비워 둔다. */
+  birthTime?: string;
   phone?: string;
   headline: string;
 }
