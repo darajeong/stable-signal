@@ -103,7 +103,7 @@ export function BackendPanel() {
         }
         return;
       }
-      const msg = e instanceof BackendError && e.status === 429 ? "체험 횟수를 다 썼어요. '초기화'로 다시 시작할 수 있어요." : e instanceof Error ? e.message : String(e);
+      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
@@ -139,7 +139,7 @@ export function BackendPanel() {
       await resetSession();
       setRun(null);
       await refresh(userId);
-      toast("이 게스트 세션을 처음 상태로 돌렸어요.");
+      toast("이 게스트 세션을 처음 상태로 돌렸어요.", { description: "기록만 지웠어요. 체험 횟수는 그대로예요." });
     } catch (e) {
       toast.error("초기화하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
     } finally {
