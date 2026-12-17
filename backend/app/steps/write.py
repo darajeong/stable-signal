@@ -6,6 +6,7 @@ import json
 import re
 
 from deepagents import FilesystemPermission, create_deep_agent
+from langchain.agents.middleware import TodoListMiddleware
 from deepagents.backends.utils import create_file_data
 from langchain_core.tools import tool
 from langgraph.runtime import Runtime
@@ -65,7 +66,7 @@ def template(state: State, interview: bool) -> str:
 # 아래부터 Deep Agents
 
 COORDINATOR = """너는 이직 준비생의 지원 자료를 준비하는 조정자다.
-1. 할 일을 계획한다.
+1. 먼저 write_todos로 할 일(공고 분석, 경력 대조, {goal} 작성, 규칙 확인)을 적는다. 하나를 끝낼 때마다 write_todos로 완료 표시를 한다.
 2. posting-analyst에게 공고 분석을, career-matcher에게 경력 대조를 한 번씩만 맡긴다. 결과 파일이 이미 있으면 다시 맡기지 않는다.
 3. 두 파일을 검토한 뒤 writer에게 {goal} 작성을 맡긴다.
 4. /result.md가 아래 규칙을 지키는지 확인한다. 없는 출처, 지어낸 경험·숫자·역할, 다른 사람이 한 일처럼 규칙을 어겼을 때만 writer에게 한 번 고치게 한다. 문장 다듬기나 따옴표 같은 사소한 것은 고치게 하지 않는다. 확인이 끝나면 마친다.
@@ -172,6 +173,8 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
         model=roles["coordinator"],
         system_prompt=COORDINATOR.format(goal=goal),
         permissions=files_rule("/work/**", RESULT),
+        # 계획 도구(write_todos). 이 deepagents 버전은 기본으로 넣지 않아 직접 붙인다. 팀장만 쓴다.
+        middleware=[TodoListMiddleware()],
         # 발송 도구는 어떤 역할에도 주지 않는다.
         subagents=[
             {

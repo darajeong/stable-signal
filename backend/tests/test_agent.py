@@ -91,8 +91,17 @@ def test_roles_only_get_read_tools(monkeypatch):
         "career-matcher": ["search_my_career"],
         "writer": [],
     }
-    assert "tools" not in captured  # 조정자에게는 직접 도구를 주지 않는다(계획 write_todos와 위임 task는 Deep Agents 기본 도구)
+    assert "tools" not in captured  # 조정자에게는 직접 도구를 주지 않는다(위임 task는 Deep Agents 기본 도구)
+    assert [type(m).__name__ for m in captured["middleware"]] == ["TodoListMiddleware"]  # 계획 write_todos는 팀장만
     writable = {spec["name"]: spec["permissions"][0].paths for spec in captured["subagents"]}
     assert writable == {"posting-analyst": ["/work/requirements.md"], "career-matcher": ["/work/matching.json"], "writer": ["/result.md"]}
     every = [t for spec in captured["subagents"] for t in spec["tools"]]
     assert not [t.name for t in every if any(word in t.name for word in ("send", "outbox", "approve", "slack", "db"))]
+
+
+def test_coordinator_plans_with_write_todos():
+    """팀장이 계획을 write_todos로 남겨야 Trace에 계획 단계가 보인다"""
+    from app.steps.write import COORDINATOR
+
+    assert "write_todos" in COORDINATOR
+    assert "{goal}" in COORDINATOR
