@@ -7,6 +7,7 @@ from .steps.approval import approve, recheck, send
 from .steps.compare import compare
 from .steps.consistency import consistency
 from .steps.extract import extract
+from .steps.market import market
 from .steps.search import accept, after_search, hold, search
 from .steps.stage import stage
 from .steps.write import write
@@ -19,7 +20,7 @@ def unless(key: str, next_step: str):
     return route
 
 
-FIRST_STEP = {"RESUME_SAVED": "consistency", "STAGE_CHANGED": "stage"}
+FIRST_STEP = {"RESUME_SAVED": "consistency", "STAGE_CHANGED": "stage", "MARKET_TREND": "market"}
 
 
 def entry(state: State) -> str:
@@ -35,11 +36,12 @@ def after_consistency(state: State) -> str:
 
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Deps)
-    for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency, stage):
+    for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market):
         graph.add_node(step.__name__, step)
-    graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage"])
+    graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage", "market"])
     graph.add_conditional_edges("consistency", after_consistency, ["approve", END])
     graph.add_conditional_edges("stage", unless("decision", "search"), ["search", END])
+    graph.add_conditional_edges("market", after_consistency, ["approve", END])  # 사건 3도 수정안이 있을 때만 승인을 기다린다
     graph.add_conditional_edges("compare", unless("decision", "extract"), ["extract", END])
     graph.add_conditional_edges("extract", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("search", after_search, ["search", "hold", "accept"])

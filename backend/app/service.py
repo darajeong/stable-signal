@@ -118,7 +118,8 @@ class Service:
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.event_text(event), "history": history,
-                } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {}),
+                } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
+                  | (self._market_inputs(run) if event.get("event_type") == "MARKET_TREND" else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,
             )
@@ -135,7 +136,8 @@ class Service:
         decision = state["decision"]
         result = {
             key: state.get(key)
-            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "draft", "usage")
+            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "draft",
+                        "usage")
         }
         if claimed:
             material = decision["action"] != "SILENT"
@@ -183,6 +185,17 @@ class Service:
             for other in self.store.runs(run["session_id"], run["user_id"])
         )
         return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "prepared": prepared}
+
+    def _market_inputs(self, run: dict) -> dict:
+        """사건 3(숨은 강점)에 필요한 값: 같은 사건의 제안이 승인 대기 중인지, 승인해서 앞으로 올린 프로젝트."""
+        others = [
+            other for other in self.store.runs(run["session_id"], run["user_id"])
+            if other["id"] != run["id"] and data.events()[other["event_id"]].get("event_type") == "MARKET_TREND"
+        ]
+        pending = any(o["event_id"] == run["event_id"] and o["status"] in (st.PENDING, st.DECIDING) for o in others)
+        sent = sorted((o for o in others if o["status"] == st.SENT and (o.get("result") or {}).get("market")),
+                      key=lambda o: o["created_at"])
+        return {"market_prior": {"pending": pending, "moved": [o["result"]["market"]["project"]["title"] for o in sent]}}
 
     def set_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
         before = self.store.application_status(session_id, user_id, job_id)

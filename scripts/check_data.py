@@ -76,6 +76,12 @@ def main():
         check(digest == event["content_hash"], f"{event['event_id']}: 해시가 다름")
     same = [pair for pair in hashes if list(hashes.values()).count(hashes[pair]) > 1]
     check(sorted(same) == [("JOB-001", 2), ("JOB-001", 3)], f"같은 내용이어야 하는 공고는 v2와 v3뿐: {same}")
+    for event in events.values():  # 사건 3: 최근 공고 흐름 사건은 공고 이벤트 5건을 가리킨다
+        window = event.get("window", [])
+        check(len(window) == (5 if event.get("event_type") == "MARKET_TREND" else 0), f"{event['event_id']}: window는 공고 5건")
+        for event_id in window:
+            check(events.get(event_id, {}).get("event_type", "NEW_POSTING") == "NEW_POSTING" and event_id in events,
+                  f"{event['event_id']}: window에 없는 공고 {event_id}")
 
     # 행동 사례
     for case in cases:
