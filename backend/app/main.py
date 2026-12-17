@@ -93,14 +93,15 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         applications = service.store.applications(session_id, user_id)
         if not applications:
             raise HTTPException(404, "없는 사용자입니다.")
-        jobs = {row["job_id"] for row in applications}
         return {
             "applications": applications,
+            # 공고 사건은 등록하지 않은 공고까지 모두 보여 준다(희망 직무와 무관한 공고를 보내 볼 수 있게, 규칙 8).
+            # 지원서 저장 사건은 그 사용자 것만.
             "events": [
                 {**{key: event[key] for key in ("event_id", "job_id", "version", "source", "received_at")},
                  "event_type": event.get("event_type", "NEW_POSTING"), **({"to": event["to"]} if "to" in event else {})}
                 for event in data.events().values()
-                if event["job_id"] in jobs and event.get("user_id", user_id) == user_id
+                if event.get("user_id", user_id) == user_id
             ],
             "runs": service.store.runs(session_id, user_id),
             "outbox": service.store.outbox(session_id, user_id),

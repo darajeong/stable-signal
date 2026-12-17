@@ -12,6 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 
 from . import data
+from .contracts import UNREGISTERED
 
 meta = MetaData()
 sessions = Table(
@@ -265,7 +266,7 @@ class Store:
         )
         if newer:
             return f"공고가 새 버전(v{max(row['version'] for row in newer)})으로 바뀌었습니다."
-        status = self.application_status(run["session_id"], run["user_id"], run["job_id"])
+        status = self.application_status(run["session_id"], run["user_id"], run["job_id"]) or UNREGISTERED
         if status != run["application_status"]:
             return "지원 상태가 바뀌었습니다."
         if datetime.now(UTC) - datetime.fromisoformat(run["created_at"]) > self.ttl:

@@ -1,5 +1,18 @@
-"""담당 A. 이전 버전과 비교해 처리할 필요가 없는 사건을 거른다(규칙 1~3)."""
-from ..contracts import WITHDRAWN, State, decide
+"""담당 A. 이전 버전과 비교하고 사용자의 선호를 보고, 처리할 필요가 없는 사건을 거른다(규칙 1~3, 8)."""
+import re
+
+from ..contracts import UNREGISTERED, WITHDRAWN, State, decide
+
+
+def posting_title(posting: str) -> str:
+    found = re.search(r"^# (.+?)\s*$", posting, flags=re.M)
+    return found.group(1) if found else ""
+
+
+def relevant(title: str, desired_roles: list[str]) -> bool:
+    """공고 제목에 희망 직무가 들어 있으면 관련 있는 공고다. 띄어쓰기는 무시한다("데이터 분석" = "데이터분석가")."""
+    compact = title.replace(" ", "")
+    return any(role.replace(" ", "") in compact for role in desired_roles if role.strip())
 
 
 def compare(state: State) -> dict:
@@ -17,4 +30,10 @@ def compare(state: State) -> dict:
         return decide("SILENT", 2, f"더 새로운 버전(v{newest})을 이미 처리했습니다.", "STALE_VERSION")
     if state["application_status"] == WITHDRAWN:
         return decide("SILENT", 3, "지원을 포기한 공고입니다.", "NO_ACTION_NEEDED")
+    # 관심 공고로 등록한 공고는 사용자가 이미 골랐으므로 희망 직무와 견주지 않는다.
+    title = posting_title(state["posting"])
+    roles = state.get("desired_roles", [])
+    if state["application_status"] == UNREGISTERED and not relevant(title, roles):
+        wanted = ", ".join(roles) or "없음"
+        return decide("SILENT", 8, f"관심 공고로 등록하지 않았고, 희망 직무({wanted})와 관련 없는 공고입니다: {title}", "NOT_RELEVANT")
     return {}

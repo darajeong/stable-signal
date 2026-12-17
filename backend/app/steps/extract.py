@@ -1,4 +1,4 @@
-"""담당 A. 공고에서 요건과 마감을 뽑고, 실제로 바뀐 내용이 있는지 본다(규칙 4~5)."""
+"""담당 A. 공고에서 요건과 마감을 뽑고, 접수가 끝났는지(규칙 9), 실제로 바뀐 내용이 있는지 본다(규칙 4~5)."""
 import re
 
 from ..contracts import Facts, State, decide
@@ -24,6 +24,24 @@ def read_facts(posting: str) -> Facts:
         "required": bullets("필수 요건"),
         "preferred": bullets("우대 요건"),
     }
+
+
+def closed_reason(posting: str, facts: Facts, received_at: str) -> str | None:
+    """접수가 끝난 공고면 그 근거를 돌려준다(규칙 9).
+
+    공고의 '모집 상태' 줄에 마감·종료가 적혀 있거나, 접수 마감일이 사건이 도착한 날보다 앞서면 끝난 공고다.
+    오늘 날짜가 아니라 사건이 도착한 날과 비교한다. 그래서 같은 사건은 언제 다시 재생해도 결과가 같다.
+    마감일 당일에 도착한 공고는 아직 접수 중으로 본다.
+    """
+    status = re.search(r"^- 모집 상태:\s*(.+?)\s*$", posting, flags=re.M)
+    if status and re.search(r"마감|종료", status.group(1)):
+        return f"공고에 '모집 상태: {status.group(1)}'이 적혀 있습니다."
+    if facts["deadline"]["kind"] == "date" and received_at:
+        deadline = re.search(r"\d{4}-\d{2}-\d{2}", facts["deadline"]["value"]).group(0)
+        arrived = received_at[:10]
+        if deadline < arrived:
+            return f"접수 마감일({deadline})이 공고가 도착한 날({arrived})보다 앞섭니다."
+    return None
 
 
 def same_facts(before: Facts, after: Facts) -> bool:
@@ -73,6 +91,10 @@ def _exact_words(text: str) -> set[str]:
 
 def extract(state: State) -> dict:
     facts = read_facts(state["posting"])
+    # 접수가 끝났으면 요건이 같든 다르든 할 일이 없다. 그래서 규칙 4보다 먼저 본다.
+    closed = closed_reason(state["posting"], facts, state.get("received_at", ""))
+    if closed:
+        return {"facts": facts} | decide("SILENT", 9, f"접수가 끝난 공고입니다. {closed}", "POSTING_CLOSED")
     past = [
         row for row in state["history"]
         if row["facts"] and row["application_status"] == state["application_status"]

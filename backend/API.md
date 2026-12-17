@@ -48,7 +48,9 @@
 }
 ```
 
-`status`가 `처리 중`이면 1초마다 `GET /runs/{id}`를 다시 읽는다. 오류: 404 관심 공고가 아님, 429 체험 횟수(기본 30회) 초과.
+`status`가 `처리 중`이면 1초마다 `GET /runs/{id}`를 다시 읽는다. 오류: 404 없는 사건이거나 다른 사용자의 지원서 저장 사건, 429 체험 횟수(기본 30회) 초과.
+
+관심 공고로 등록하지 않은 공고도 실행이 만들어지고 `application_status`가 `미등록`이 된다. 희망 직무(`data/profiles.json`)와 무관하면 SILENT `NOT_RELEVANT`(규칙 8), 관련 있으면 작성 중인 공고처럼 처리한다. `GET /state`의 `events`도 등록하지 않은 공고 사건까지 모두 보여 준다.
 
 사건 6 일관성 경보는 같은 주소에 지원서 저장 사건을 보낸다: `{"user_id": "U1", "event_id": "U1-JOB-003-resume"}`.
 `GET /state`의 `events`에 `event_type: "RESUME_SAVED"`로 보이고, 그 지원서를 낸 사용자(U1)에게만 보인다.
@@ -121,9 +123,9 @@
 
 | 값 | 뜻 |
 | --- | --- |
-| `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이 와서 무효), 오류면 `실패` |
+| `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이나 접수가 끝난 공고가 와서 무효), 오류면 `실패` |
 | `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
-| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
+| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
 | `result.event_type` | `NEW_POSTING`(공고), `MARKET_TREND`(사건 3 숨은 강점), `STAGE_CHANGED`(사건 5 서류 합격), `INTERVIEW_EVE`(사건 8 면접 전날), `RESUME_SAVED`(사건 6 일관성 경보). `DISCLOSURE`는 사건을 붙일 때 |
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.matching` | 적합도와 앞에 둘 프로젝트(검색 단계까지 간 실행만, 아니면 `null`). 모델 없이 계산해서 배포 서버에서도 나온다. `fit.score`(0~100, 필수 요건을 우대의 두 배로 침), `fit.required`·`fit.preferred`(`[근거 있는 수, 전체]`), `requirements`(요건마다 `requirement`, `kind`(`필수`/`우대`), `refs`(근거 출처, 없으면 빈 목록)), `top_projects`(최대 5개, 앞에 둘 순서: `project`(예 `U1/P-03`), `title`, `requirements`(이 프로젝트가 뒷받침하는 요건), `refs`, `points`, `score`) |

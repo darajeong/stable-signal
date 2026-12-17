@@ -42,6 +42,17 @@ def applications() -> list[dict]:
     return json.loads((DATA / "applications.json").read_text(encoding="utf-8"))
 
 
+@cache
+def profiles() -> dict[str, dict]:
+    rows = json.loads((DATA / "profiles.json").read_text(encoding="utf-8"))
+    return {row["user_id"]: row for row in rows}
+
+
+def desired_roles(user_id: str) -> list[str]:
+    """사용자의 희망 직무. 등록하지 않은 공고가 관련 있는지 볼 때 쓴다(규칙 8)."""
+    return profiles().get(user_id, {}).get("desired_roles", [])
+
+
 def posting(job_id: str, version: int) -> str:
     """공고 원문. 이벤트 목록에 있는 공고만 읽는다."""
     return (DATA / events()[f"{job_id}-v{version}"]["file"]).read_text(encoding="utf-8")

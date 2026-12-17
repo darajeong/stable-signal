@@ -19,7 +19,7 @@
 
    | 칸 | 값 |
    | --- | --- |
-   | Name | `stable-signal-api` (주소가 `https://stable-signal-api.onrender.com`처럼 된다) |
+   | Name | `stable-signal-api` (Render가 뒤에 글자를 붙여 `https://stable-signal-api-9id9.onrender.com`처럼 된다. 지금 서버 주소가 이것이다) |
    | Region | Singapore (한국과 가장 가깝다) |
    | Branch | `main` |
    | Language | Docker |
@@ -45,7 +45,7 @@
 6. 확인한다. 내 컴퓨터 `backend` 폴더에서:
 
    ```
-   .venv\Scripts\python scripts\check_deploy.py https://stable-signal-api.onrender.com
+   .venv\Scripts\python scripts\check_deploy.py https://stable-signal-api-9id9.onrender.com
    ```
 
    `CHECK-DEPLOY: PASS (8/8)`이면 끝이다. 사건 3개(ACTION·SILENT·HOLD), 승인 → 모의 발송함 1건, 세션 없는 요청 차단, 화면 주소 허용과 다른 주소 차단, `/docs`를 확인한다. 키는 필요 없다. 서버에 모델을 넣었다면 첫 사건에서 비용이 들고, 비용 장부가 함께 나온다.
