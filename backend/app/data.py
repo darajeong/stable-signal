@@ -65,6 +65,13 @@ def submissions(user_id: str) -> dict[str, str]:
 
 
 @cache
+def interviews() -> dict[tuple[str, str], dict]:
+    """서류 합격한 지원 건의 면접 일정·형식(예시 데이터). {(user_id, job_id): 줄}. 사건 5가 읽는다."""
+    rows = json.loads((DATA / "interviews.json").read_text(encoding="utf-8"))
+    return {(row["user_id"], row["job_id"]): row for row in rows}
+
+
+@cache
 def career(user_id: str) -> list[dict]:
     """한 사용자의 경력 문단. ref는 "U1/P-03#2" 형식이다."""
     if user_id not in {row["user_id"] for row in applications()}:

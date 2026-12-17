@@ -36,7 +36,7 @@ export interface BackendRun {
 
 export interface BackendState {
   applications: { user_id: string; job_id: string; status: string }[];
-  events: { event_id: string; event_type?: string; job_id: string; version: number; source: string; received_at: string }[];
+  events: { event_id: string; event_type?: string; to?: string; job_id: string; version: number; source: string; received_at: string }[];
   runs: BackendRun[];
   outbox: { run_id: string; recipient: string; subject: string; created_at: string }[];
   runs_used: number;
@@ -154,6 +154,10 @@ export const readState = (userId: string) => api<BackendState>(`state?user_id=${
 
 export const sendEvent = (userId: string, eventId: string) =>
   api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId } });
+
+/** 지원 상태 바꾸기. 사건 5(서류 합격)는 상태를 먼저 바꾼 뒤 사건을 보낸다. */
+export const changeStatus = (userId: string, jobId: string, status: string) =>
+  api<{ ok: boolean }>("applications", { method: "POST", body: { user_id: userId, job_id: jobId, status } });
 
 export const readRun = (runId: string) => api<BackendRun>(`runs/${runId}`);
 

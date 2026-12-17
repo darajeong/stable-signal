@@ -8,6 +8,7 @@ from .steps.compare import compare
 from .steps.consistency import consistency
 from .steps.extract import extract
 from .steps.search import accept, after_search, hold, search
+from .steps.stage import stage
 from .steps.write import write
 
 
@@ -18,9 +19,13 @@ def unless(key: str, next_step: str):
     return route
 
 
+FIRST_STEP = {"RESUME_SAVED": "consistency", "STAGE_CHANGED": "stage"}
+
+
 def entry(state: State) -> str:
-    """사건 종류로 첫 단계를 고른다. 지원서 저장(사건 6)은 공고 흐름을 거치지 않고 비교부터 한다."""
-    return "consistency" if state.get("event_type") == "RESUME_SAVED" else "compare"
+    """사건 종류로 첫 단계를 고른다. 지원서 저장(사건 6)은 비교부터, 서류 합격(사건 5)은 면접 준비 판단부터 한다.
+    공고 버전 비교(compare)는 공고 사건만 거친다."""
+    return FIRST_STEP.get(state.get("event_type"), "compare")
 
 
 def after_consistency(state: State) -> str:
@@ -30,10 +35,11 @@ def after_consistency(state: State) -> str:
 
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Deps)
-    for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency):
+    for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency, stage):
         graph.add_node(step.__name__, step)
-    graph.add_conditional_edges(START, entry, ["compare", "consistency"])
+    graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage"])
     graph.add_conditional_edges("consistency", after_consistency, ["approve", END])
+    graph.add_conditional_edges("stage", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("compare", unless("decision", "extract"), ["extract", END])
     graph.add_conditional_edges("extract", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("search", after_search, ["search", "hold", "accept"])

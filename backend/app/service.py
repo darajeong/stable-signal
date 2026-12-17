@@ -118,7 +118,7 @@ class Service:
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.event_text(event), "history": history,
-                },
+                } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,
             )
@@ -173,6 +173,16 @@ class Service:
             result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
         self.store.finish(run_id, status, result)
         return self.store.run(run_id)
+
+    def _stage_inputs(self, run: dict) -> dict:
+        """사건 5(서류 합격)에 필요한 값: 면접 일정·형식, 이 지원 건의 면접 패키지를 이미 만들었는지."""
+        made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 패키지가 있으면 다시 만들지 않는다
+        prepared = any(
+            other["id"] != run["id"] and other["job_id"] == run["job_id"] and other["status"] in made
+            and data.events()[other["event_id"]].get("event_type") == "STAGE_CHANGED"
+            for other in self.store.runs(run["session_id"], run["user_id"])
+        )
+        return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "prepared": prepared}
 
     def set_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
         before = self.store.application_status(session_id, user_id, job_id)

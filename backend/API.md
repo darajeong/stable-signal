@@ -56,6 +56,12 @@
 같으면 `CONSISTENCY_OK`(완료), 원본에서도 못 찾으면 `CONSISTENCY_SOURCE_MISSING`(완료, `missing`에 다른 값)이다.
 승인하면 모의 발송함에 `[일관성 경보] … 지원서 수치 수정안` 1건이 남는다. 실제 지원서 파일은 고치지 않는다.
 
+사건 5 서류 합격은 먼저 `POST /applications`로 상태를 `서류 합격`으로 바꾼 뒤 `{"user_id": "U1", "event_id": "U1-JOB-001-docpass"}`를 보낸다.
+`GET /state`의 `events`에 `event_type: "STAGE_CHANGED"`, `to: "서류 합격"`으로 보인다. 면접 일정·형식(`data/interviews.json`)이 있으면
+면접 패키지(`draft.kind: "interview_package"`, 기업 요약 + 예상 질문 10개 + 역질문 3개, 승인 대기), 이미 만든 패키지가 있으면
+`INTERVIEW_PACKAGE_READY`(완료), 일정이나 형식이 비어 있으면 `INTERVIEW_INFO_MISSING`(완료, `missing`에 빠진 항목)이다.
+상태가 아직 `서류 합격`이 아니면 `NO_ACTION_NEEDED`. 승인하면 본인 주소로 `[면접 준비] … 면접 패키지` 1건이 모의 발송함에 남는다.
+
 ## 2. 실행 읽기 `GET /runs/{run_id}`
 
 ```json
@@ -106,7 +112,7 @@
 | `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이 와서 무효), 오류면 `실패` |
 | `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
 | `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
-| `result.event_type` | `NEW_POSTING`(공고) 또는 `RESUME_SAVED`(사건 6 일관성 경보). `STAGE_CHANGED`, `DISCLOSURE`는 사건을 붙일 때 |
+| `result.event_type` | `NEW_POSTING`(공고), `STAGE_CHANGED`(사건 5 서류 합격), `RESUME_SAVED`(사건 6 일관성 경보). `DISCLOSURE`는 사건을 붙일 때 |
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.matching` | 적합도와 앞에 둘 프로젝트(검색 단계까지 간 실행만, 아니면 `null`). 모델 없이 계산해서 배포 서버에서도 나온다. `fit.score`(0~100, 필수 요건을 우대의 두 배로 침), `fit.required`·`fit.preferred`(`[근거 있는 수, 전체]`), `requirements`(요건마다 `requirement`, `kind`(`필수`/`우대`), `refs`(근거 출처, 없으면 빈 목록)), `top_projects`(최대 5개, 앞에 둘 순서: `project`(예 `U1/P-03`), `title`, `requirements`(이 프로젝트가 뒷받침하는 요건), `refs`, `points`, `score`) |
 | `result.draft.kind` | `resume_revision`(경력기술서 수정안) / `interview_questions`(지원 완료 뒤 면접 준비) |

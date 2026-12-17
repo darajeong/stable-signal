@@ -10,10 +10,12 @@ from typing import Literal, TypedDict
 from langchain_core.language_models import BaseChatModel
 
 DRAFTING, SUBMITTED, WITHDRAWN = "작성 중", "지원 완료", "지원 포기"
+DOC_PASSED = "서류 합격"  # 사건 5: 이 상태로 바뀌면 면접 패키지를 준비한다
 MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 
 # 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
-# 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING)과 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보)이다.
+# 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING), 지원 상태 변경(STAGE_CHANGED, 사건 5 서류 합격),
+# 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보)이다.
 # 새 공고와 공고의 새 버전은 모두 NEW_POSTING에 든다.
 EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "DISCLOSURE")
 
@@ -31,6 +33,10 @@ REASON_CODES = {
     "CONSISTENCY_CONFLICT": "ACTION",  # 같은 프로젝트를 지원서마다 다르게 적었고 원본에서 맞는 값을 찾음
     "CONSISTENCY_OK": "SILENT",  # 같은 프로젝트의 수치가 모두 같음
     "CONSISTENCY_SOURCE_MISSING": "HOLD",  # 수치가 다른데 원본에서도 어느 값이 맞는지 못 찾음
+    # 사건 5 서류 합격 (화면 src/features/agent/engine.ts의 REASONS와 같은 이름)
+    "STAGE_DOC_PASSED": "ACTION",  # 서류 합격이고 면접 일정·형식이 있음 → 면접 패키지
+    "INTERVIEW_PACKAGE_READY": "SILENT",  # 이 지원 건의 면접 패키지를 이미 만들었음
+    "INTERVIEW_INFO_MISSING": "HOLD",  # 면접 일정이나 형식이 비어 있음
 }
 
 
@@ -71,7 +77,7 @@ class Decision(TypedDict):
 
 
 class Draft(TypedDict):
-    kind: Literal["resume_revision", "interview_questions"]
+    kind: Literal["resume_revision", "interview_questions", "interview_package"]
     made_by: Literal["template", "agent"]
     recipient: str
     subject: str
@@ -106,6 +112,8 @@ class State(TypedDict, total=False):
     application_status: str
     posting: str
     history: list[Seen]
+    interview: dict | None  # 사건 5: 면접 일정·형식 (data/interviews.json)
+    prepared: bool  # 사건 5: 이 지원 건의 면접 패키지를 이미 만들었는지
     # 단계마다 채우는 값
     facts: Facts
     evidence: dict[str, list[Evidence]]  # 요건 문장 -> 근거

@@ -101,5 +101,29 @@
     "received_at": "2026-12-17T15:05:00+09:00",
     "file": "submissions/U1_JOB-001.md",
     "content_hash": "a78926999890c8fc080e49aa7f63ffccfa771007d7a5e0b247d38b269dba0efc"
+  },
+  {
+    "event_id": "U1-JOB-001-docpass",
+    "event_type": "STAGE_CHANGED",
+    "to": "서류 합격",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 2,
+    "received_at": "2026-12-18T10:00:00+09:00",
+    "file": "jobs/JOB-001/v2.md",
+    "content_hash": "3e0ffb0229986cd6d22eb4d30e0ab292c690d81e24554afd5cde0e122e9732c9"
+  },
+  {
+    "event_id": "U1-JOB-003-docpass",
+    "event_type": "STAGE_CHANGED",
+    "to": "서류 합격",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-003",
+    "version": 1,
+    "received_at": "2026-12-18T10:05:00+09:00",
+    "file": "jobs/JOB-003/v1.md",
+    "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
   }
 ]
