@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 # 모델 키와 LANGSMITH_* 값은 라이브러리가 os.environ에서 직접 읽으므로 먼저 올려 둔다.
@@ -26,3 +27,9 @@ class Settings(BaseSettings):
     slack_timeout_sec: float = 3.0
     # 팀 시연 키. 승인 요청의 X-Demo-Key가 이 값과 같을 때만 슬랙을 보낸다. 비어 있으면 아무에게도 보내지 않는다.
     demo_key: str = ""
+
+    @field_validator("slack_webhook_url", "demo_key")
+    @classmethod
+    def _strip(cls, value: str) -> str:
+        # 대시보드에 붙여넣을 때 끝에 줄바꿈·공백이 딸려 오면 주소가 깨지고 키가 안 맞는다(12/17 실제로 겪음).
+        return value.strip()

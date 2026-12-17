@@ -161,7 +161,11 @@ class Service:
         fresh = run_id in self._fresh
         self._fresh.discard(run_id)
         if status == st.SENT and fresh and demo and notify.slack_ready(self.settings):
-            error = self.notifier(self.settings, notify.build_message(run))
+            try:
+                error = self.notifier(self.settings, notify.build_message(run))
+            except Exception as failure:  # 알림이 어떻게 실패해도 승인 결과는 끝까지 기록한다
+                log.warning("슬랙 알림 실패: %s", type(failure).__name__)
+                error = type(failure).__name__
             result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
         self.store.finish(run_id, status, result)
         return self.store.run(run_id)
