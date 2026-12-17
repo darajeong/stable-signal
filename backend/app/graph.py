@@ -35,6 +35,11 @@ def after_consistency(state: State) -> str:
     return "approve" if state["decision"]["action"] == "ACTION" else END
 
 
+def after_write(state: State) -> str:
+    """출처 검사에서 보류(HOLD)됐으면 승인 요청 없이 끝낸다."""
+    return END if state["decision"]["action"] == "HOLD" else "approve"
+
+
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Deps)
     for step in (compare, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market, eve):
@@ -49,7 +54,7 @@ def build_graph(checkpointer: BaseCheckpointSaver):
     graph.add_conditional_edges("search", after_search, ["search", "hold", "accept"])
     graph.add_edge("hold", END)
     graph.add_edge("accept", "write")
-    graph.add_edge("write", "approve")
+    graph.add_conditional_edges("write", after_write, ["approve", END])
     graph.add_conditional_edges("approve", unless("outcome", "recheck"), ["recheck", END])
     graph.add_conditional_edges("recheck", unless("outcome", "send"), ["send", END])
     graph.add_edge("send", END)
