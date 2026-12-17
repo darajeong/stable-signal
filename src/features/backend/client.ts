@@ -21,6 +21,8 @@ export interface BackendRun {
   status: "처리 중" | "완료" | "승인 대기" | "발송됨" | "거절" | "무효" | "실패" | string;
   created_at: string;
   result: {
+    /** 사건 종류. 공고 사건은 NEW_POSTING (backend/app/service.py가 결과에 남김) */
+    event_type?: string;
     decision?: { action: BackendAction; rule: number; reason: string; reason_code: string };
     evidence?: Record<string, BackendEvidence[]>;
     missing?: string[];
