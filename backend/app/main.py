@@ -21,7 +21,7 @@ class RunEvent(BaseModel):
 class ChangeStatus(BaseModel):
     user_id: str
     job_id: str
-    status: Literal["작성 중", "지원 완료", "지원 포기"]
+    status: Literal["작성 중", "지원 완료", "서류 합격", "지원 포기"]
 
 
 class Decide(BaseModel):
@@ -98,7 +98,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             "applications": applications,
             "events": [
                 {**{key: event[key] for key in ("event_id", "job_id", "version", "source", "received_at")},
-                 "event_type": event.get("event_type", "NEW_POSTING")}
+                 "event_type": event.get("event_type", "NEW_POSTING"), **({"to": event["to"]} if "to" in event else {})}
                 for event in data.events().values()
                 if event["job_id"] in jobs and event.get("user_id", user_id) == user_id
             ],

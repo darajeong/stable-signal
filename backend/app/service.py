@@ -118,7 +118,9 @@ class Service:
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.event_text(event), "history": history,
-                },
+                } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
+                  | (self._market_inputs(run) if event.get("event_type") == "MARKET_TREND" else {})
+                  | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,
             )
@@ -135,7 +137,8 @@ class Service:
         decision = state["decision"]
         result = {
             key: state.get(key)
-            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "draft", "usage")
+            for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "draft",
+                        "usage")
         }
         if claimed:
             material = decision["action"] != "SILENT"
@@ -173,6 +176,37 @@ class Service:
             result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
         self.store.finish(run_id, status, result)
         return self.store.run(run_id)
+
+    def _stage_inputs(self, run: dict) -> dict:
+        """사건 5(서류 합격)에 필요한 값: 면접 일정·형식, 이 지원 건의 면접 패키지를 이미 만들었는지."""
+        made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 패키지가 있으면 다시 만들지 않는다
+        prepared = any(
+            other["id"] != run["id"] and other["job_id"] == run["job_id"] and other["status"] in made
+            and data.events()[other["event_id"]].get("event_type") == "STAGE_CHANGED"
+            for other in self.store.runs(run["session_id"], run["user_id"])
+        )
+        return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "prepared": prepared}
+
+    def _eve_inputs(self, run: dict) -> dict:
+        """사건 8(면접 전날)에 필요한 값: 면접 일정·장소, 이 면접의 브리핑을 이미 만들었는지."""
+        made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 브리핑이 있으면 다시 만들지 않는다
+        briefed = any(
+            other["id"] != run["id"] and other["job_id"] == run["job_id"] and other["status"] in made
+            and data.events()[other["event_id"]].get("event_type") == "INTERVIEW_EVE"
+            for other in self.store.runs(run["session_id"], run["user_id"])
+        )
+        return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "briefed": briefed}
+
+    def _market_inputs(self, run: dict) -> dict:
+        """사건 3(숨은 강점)에 필요한 값: 같은 사건의 제안이 승인 대기 중인지, 승인해서 앞으로 올린 프로젝트."""
+        others = [
+            other for other in self.store.runs(run["session_id"], run["user_id"])
+            if other["id"] != run["id"] and data.events()[other["event_id"]].get("event_type") == "MARKET_TREND"
+        ]
+        pending = any(o["event_id"] == run["event_id"] and o["status"] in (st.PENDING, st.DECIDING) for o in others)
+        sent = sorted((o for o in others if o["status"] == st.SENT and (o.get("result") or {}).get("market")),
+                      key=lambda o: o["created_at"])
+        return {"market_prior": {"pending": pending, "moved": [o["result"]["market"]["project"]["title"] for o in sent]}}
 
     def set_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
         before = self.store.application_status(session_id, user_id, job_id)

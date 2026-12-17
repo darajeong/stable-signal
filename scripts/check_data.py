@@ -76,6 +76,12 @@ def main():
         check(digest == event["content_hash"], f"{event['event_id']}: 해시가 다름")
     same = [pair for pair in hashes if list(hashes.values()).count(hashes[pair]) > 1]
     check(sorted(same) == [("JOB-001", 2), ("JOB-001", 3)], f"같은 내용이어야 하는 공고는 v2와 v3뿐: {same}")
+    for event in events.values():  # 사건 3: 최근 공고 흐름 사건은 공고 이벤트 5건을 가리킨다
+        window = event.get("window", [])
+        check(len(window) == (5 if event.get("event_type") == "MARKET_TREND" else 0), f"{event['event_id']}: window는 공고 5건")
+        for event_id in window:
+            check(events.get(event_id, {}).get("event_type", "NEW_POSTING") == "NEW_POSTING" and event_id in events,
+                  f"{event['event_id']}: window에 없는 공고 {event_id}")
 
     # 행동 사례
     for case in cases:
@@ -113,7 +119,8 @@ def main():
     check(len(ids) == len(set(ids)), "중복된 사례 ID")
 
     per_user = Counter(key.split("/")[0] for key in career)
-    print(f"공고 버전 {len(postings)}개, 지원서 저장 사건 {len(events) - len(postings)}개, 경력 문단 {len(career)}개 {dict(per_user)}")
+    others = Counter(e["event_type"] for e in events.values() if e.get("event_type", "NEW_POSTING") != "NEW_POSTING")
+    print(f"공고 버전 {len(postings)}개, 다른 사건 {dict(others)}, 경력 문단 {len(career)}개 {dict(per_user)}")
     print(f"행동 사례 {len(cases)}개 {dict(counts)}, 검색 질문 {len(questions)}개, 시나리오 {len(scenarios)}개")
     if errors:
         print("\n".join(f"실패: {e}" for e in errors))

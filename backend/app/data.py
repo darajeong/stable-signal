@@ -65,6 +65,32 @@ def submissions(user_id: str) -> dict[str, str]:
 
 
 @cache
+def interviews() -> dict[tuple[str, str], dict]:
+    """서류 합격한 지원 건의 면접 일정·형식(예시 데이터). {(user_id, job_id): 줄}. 사건 5가 읽는다."""
+    rows = json.loads((DATA / "interviews.json").read_text(encoding="utf-8"))
+    return {(row["user_id"], row["job_id"]): row for row in rows}
+
+
+@cache
+def projects(user_id: str) -> list[dict]:
+    """한 사용자의 프로젝트 기록. [{"id": "P-04", "title", "role", "text"}]. 사건 3이 역할과 성과 수치를 본다."""
+    career(user_id)  # 없는 사용자면 KeyError
+    rows = []
+    for path in sorted((DATA / "users" / user_id / "projects").glob("*.md")):
+        raw = path.read_text(encoding="utf-8")
+        meta = dict(re.findall(r"^(\w+): ?(.*)$", raw.split("---")[1], flags=re.M))
+        rows.append({"id": path.stem, "title": meta["title"].strip(), "role": meta.get("role", "").strip(),
+                     "text": "\n\n".join(paragraphs(raw))})
+    return rows
+
+
+def resume(user_id: str) -> str:
+    """경력기술서 원문. 사건 3이 '주요 업무' 순서를 읽는다."""
+    career(user_id)
+    return (DATA / "users" / user_id / "resume.md").read_text(encoding="utf-8")
+
+
+@cache
 def career(user_id: str) -> list[dict]:
     """한 사용자의 경력 문단. ref는 "U1/P-03#2" 형식이다."""
     if user_id not in {row["user_id"] for row in applications()}:
