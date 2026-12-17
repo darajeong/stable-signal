@@ -3,12 +3,12 @@
  * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
  * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
  * - outbox: 백엔드 모의 발송함 (GET /state의 outbox)
- * - activity: 실행 기록. 열면 /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
+ * - activity: 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
  * 아래 목업 목록은 그대로 둔다. 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
  */
 import * as React from "react";
 import Link from "next/link";
-import { CheckCircle2, ChevronDown, ExternalLink, Loader2, Server, XCircle } from "lucide-react";
+import { ArrowRight, CheckCircle2, ChevronDown, Circle, CircleDot, ExternalLink, Loader2, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -133,6 +133,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
   const files = run.result.draft?.files ?? {};
   const requirements = files["/work/requirements.md"];
   const agentMatching = files["/work/matching.json"];
+  const plan = readPlan(files["/plan.json"]);
   const matching = run.result.matching;
   const trace = traceUrl(state, run);
   return (
@@ -149,6 +150,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
               ? <a href={trace} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">LangSmith Trace 열기 <ExternalLink className="size-3" /></a>
               : <span className="text-muted">LangSmith에서 실행 이름 <code>{run.event_id} {run.user_id}</code>로 찾을 수 있어요 (backend/.env의 LANGSMITH_PROJECT_URL을 넣으면 바로 열려요)</span>}
           </div>
+          {plan && <PlanBlock plan={plan} />}
           {matching && (
             <div>
               <div className="mb-1 font-semibold">적합도 {matching.fit.score}점 · 필수 {matching.fit.required[0]}/{matching.fit.required[1]} · 우대 {matching.fit.preferred[0]}/{matching.fit.preferred[1]}</div>
@@ -161,6 +163,62 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
         </div>
       )}
     </li>
+  );
+}
+
+interface Plan {
+  todos: { content: string; status: string }[];
+  plan_updates: number;
+  delegations: { to: string; task: string }[];
+}
+
+function readPlan(text?: string): Plan | null {
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as Plan;
+  } catch {
+    return null;
+  }
+}
+
+const ROLE_NAME: Record<string, string> = {
+  "posting-analyst": "공고 분석가",
+  "career-matcher": "경력 대조가",
+  writer: "작성자",
+};
+
+/** 팀장이 write_todos로 세운 계획과 task로 맡긴 순서. LangSmith를 열지 않아도 Deep Agents 흐름이 보인다 */
+function PlanBlock({ plan }: { plan: Plan }) {
+  const done = plan.todos.filter((t) => t.status === "completed").length;
+  return (
+    <div className="rounded-[8px] border border-border bg-surface-2 p-2.5">
+      <div className="mb-1.5 font-semibold">
+        팀장의 계획 <span className="font-normal text-muted">· write_todos {plan.plan_updates}번 갱신 · {done}/{plan.todos.length} 완료</span>
+      </div>
+      {plan.todos.length > 0 ? (
+        <ol className="space-y-1">
+          {plan.todos.map((t, i) => (
+            <li key={i} className="flex items-start gap-1.5">
+              {t.status === "completed" ? <CheckCircle2 className="mt-px size-3.5 shrink-0 text-success" /> : t.status === "in_progress" ? <CircleDot className="mt-px size-3.5 shrink-0 text-primary" /> : <Circle className="mt-px size-3.5 shrink-0 text-muted" />}
+              <span className={cn(t.status === "completed" && "text-fg-2")}>{t.content}</span>
+            </li>
+          ))}
+        </ol>
+      ) : <div className="text-muted">이 실행은 계획 도구를 쓰기 전에 만들어졌어요.</div>}
+      {plan.delegations.length > 0 && (
+        <div className="mt-2">
+          <div className="mb-1 font-semibold">팀원에게 맡긴 순서 (task)</div>
+          <div className="flex flex-wrap items-center gap-1">
+            {plan.delegations.map((d, i) => (
+              <React.Fragment key={i}>
+                {i > 0 && <ArrowRight className="size-3 text-muted" />}
+                <Badge title={d.task}>{ROLE_NAME[d.to] ?? d.to}</Badge>
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
