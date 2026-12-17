@@ -36,15 +36,6 @@
     "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
   },
   {
-    "event_id": "JOB-001-v5",
-    "source": "replay",
-    "job_id": "JOB-001",
-    "version": 5,
-    "received_at": "2026-12-29T09:00:00+09:00",
-    "file": "jobs/JOB-001/v5.md",
-    "content_hash": "aca2ebac5eb304ed01433000b0f911bba7dcb854e587e45bec206f44fc8153a6"
-  },
-  {
     "event_id": "JOB-002-v1",
     "source": "replay",
     "job_id": "JOB-002",
@@ -94,8 +85,35 @@
     "source": "replay",
     "job_id": "JOB-007",
     "version": 1,
-    "received_at": "2026-12-16T13:00:00+09:00",
+    "received_at": "2026-12-18T09:00:00+09:00",
     "file": "jobs/JOB-007/v1.md",
+    "content_hash": "aeb2e74241e05f14ed22c15d2ed655aaf1c2e5f55ab209594d2f7c7c6ccaf69f"
+  },
+  {
+    "event_id": "JOB-008-v1",
+    "source": "replay",
+    "job_id": "JOB-008",
+    "version": 1,
+    "received_at": "2026-12-18T09:30:00+09:00",
+    "file": "jobs/JOB-008/v1.md",
+    "content_hash": "2a11e54b4b8560c3d24a009154ccc9f1eea379dcdd03594057b7da0c61905870"
+  },
+  {
+    "event_id": "JOB-001-v5",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 5,
+    "received_at": "2026-12-29T09:00:00+09:00",
+    "file": "jobs/JOB-001/v5.md",
+    "content_hash": "aca2ebac5eb304ed01433000b0f911bba7dcb854e587e45bec206f44fc8153a6"
+  },
+  {
+    "event_id": "JOB-009-v1",
+    "source": "replay",
+    "job_id": "JOB-009",
+    "version": 1,
+    "received_at": "2026-12-16T13:00:00+09:00",
+    "file": "jobs/JOB-009/v1.md",
     "content_hash": "816adbb944d0cd86c4d236f57a590dbf095a52902bee18c227712e01a8b11e45"
   },
   {
@@ -119,5 +137,68 @@
     "received_at": "2026-12-17T15:05:00+09:00",
     "file": "submissions/U1_JOB-001.md",
     "content_hash": "a78926999890c8fc080e49aa7f63ffccfa771007d7a5e0b247d38b269dba0efc"
+  },
+  {
+    "event_id": "U1-JOB-001-docpass",
+    "event_type": "STAGE_CHANGED",
+    "to": "서류 합격",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 2,
+    "received_at": "2026-12-18T10:00:00+09:00",
+    "file": "jobs/JOB-001/v2.md",
+    "content_hash": "3e0ffb0229986cd6d22eb4d30e0ab292c690d81e24554afd5cde0e122e9732c9"
+  },
+  {
+    "event_id": "U1-JOB-003-docpass",
+    "event_type": "STAGE_CHANGED",
+    "to": "서류 합격",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-003",
+    "version": 1,
+    "received_at": "2026-12-18T10:05:00+09:00",
+    "file": "jobs/JOB-003/v1.md",
+    "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
+  },
+  {
+    "event_id": "MARKET-001",
+    "event_type": "MARKET_TREND",
+    "source": "replay",
+    "window": [
+      "JOB-001-v4",
+      "JOB-003-v1",
+      "JOB-004-v1",
+      "JOB-007-v1",
+      "JOB-008-v1"
+    ],
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-18T11:00:00+09:00",
+    "file": "jobs/JOB-001/v4.md",
+    "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
+  },
+  {
+    "event_id": "U1-JOB-001-eve",
+    "event_type": "INTERVIEW_EVE",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 2,
+    "received_at": "2026-12-22T11:00:00+09:00",
+    "file": "jobs/JOB-001/v2.md",
+    "content_hash": "3e0ffb0229986cd6d22eb4d30e0ab292c690d81e24554afd5cde0e122e9732c9"
+  },
+  {
+    "event_id": "U1-JOB-003-eve",
+    "event_type": "INTERVIEW_EVE",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-003",
+    "version": 1,
+    "received_at": "2026-12-22T11:05:00+09:00",
+    "file": "jobs/JOB-003/v1.md",
+    "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
   }
 ]

@@ -76,6 +76,12 @@ def main():
         check(digest == event["content_hash"], f"{event['event_id']}: 해시가 다름")
     same = [pair for pair in hashes if list(hashes.values()).count(hashes[pair]) > 1]
     check(sorted(same) == [("JOB-001", 2), ("JOB-001", 3)], f"같은 내용이어야 하는 공고는 v2와 v3뿐: {same}")
+    for event in events.values():  # 사건 3: 최근 공고 흐름 사건은 공고 이벤트 5건을 가리킨다
+        window = event.get("window", [])
+        check(len(window) == (5 if event.get("event_type") == "MARKET_TREND" else 0), f"{event['event_id']}: window는 공고 5건")
+        for event_id in window:
+            check(events.get(event_id, {}).get("event_type", "NEW_POSTING") == "NEW_POSTING" and event_id in events,
+                  f"{event['event_id']}: window에 없는 공고 {event_id}")
 
     # 행동 사례
     for case in cases:
@@ -83,8 +89,10 @@ def main():
         event = events.get(case["event_id"])
         check(event is not None, f"{name}: 없는 이벤트")
         check(case["expected_action"] in ACTIONS, f"{name}: 알 수 없는 행동")
-        check(applications.get((case["user_id"], event["job_id"]), "미등록") == case["application_status"],
-              f"{name}: applications.json과 지원 상태가 다름")
+        # 사건 5·8은 카드를 '서류 합격'으로 옮긴 뒤의 사건이라 그 상태로 시작한다. 관심 공고로 등록하지 않은 공고는 '미등록'(규칙 8). 나머지는 applications.json 그대로
+        status = event.get("to") or ("서류 합격" if event.get("event_type") == "INTERVIEW_EVE" else None)
+        check((status or applications.get((case["user_id"], event["job_id"]), "미등록")) == case["application_status"],
+              f"{name}: 시작 지원 상태가 다름")
         for cite in case.get("job_citations", []):
             check_job(name, cite)
         for cite in case.get("career_citations", []) + case.get("misleading", []):
@@ -92,7 +100,7 @@ def main():
         if case["expected_action"] == "ACTION":
             check(bool(case.get("career_citations")), f"{name}: ACTION에는 경력 근거가 필요함")
     counts = Counter(case["expected_action"] for case in cases)
-    check(counts == {"ACTION": 4, "SILENT": 6, "HOLD": 4}, f"행동 사례 수가 다름: {dict(counts)}")
+    check(counts == {"ACTION": 8, "SILENT": 7, "HOLD": 7}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 + 사건 3·5·6·8 8개 + 규칙 8·9 2개
     check({case["expected_rule"] for case in cases} == set(range(1, 10)), "판단 규칙 1~9 중 빠진 것이 있음")
 
     # 검색 질문
@@ -113,7 +121,8 @@ def main():
     check(len(ids) == len(set(ids)), "중복된 사례 ID")
 
     per_user = Counter(key.split("/")[0] for key in career)
-    print(f"공고 버전 {len(postings)}개, 지원서 저장 사건 {len(events) - len(postings)}개, 경력 문단 {len(career)}개 {dict(per_user)}")
+    others = Counter(e["event_type"] for e in events.values() if e.get("event_type", "NEW_POSTING") != "NEW_POSTING")
+    print(f"공고 버전 {len(postings)}개, 다른 사건 {dict(others)}, 경력 문단 {len(career)}개 {dict(per_user)}")
     print(f"행동 사례 {len(cases)}개 {dict(counts)}, 검색 질문 {len(questions)}개, 시나리오 {len(scenarios)}개")
     if errors:
         print("\n".join(f"실패: {e}" for e in errors))

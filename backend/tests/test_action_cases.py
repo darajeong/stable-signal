@@ -1,4 +1,4 @@
-"""행동 사례 12개. 아직 구현하지 않은 사례는 xfail로 둔다.
+"""행동 사례 20개(A01~A12 공고 도착, A13~A20 사건 3·5·6·8). 아직 구현하지 않은 사례는 xfail로 둔다.
 
 strict=True라서 구현이 끝나 통과하면 오히려 실패로 알려 준다. 그때 아래 목록에서 지우면 된다.
 """
@@ -44,4 +44,4 @@ def test_evidence(service, case):
     result = run_case(service, case)
     refs = {row["ref"] for found in result["evidence"].values() for row in found}
     assert {cite["ref"] for cite in case["career_citations"]} <= refs
-    assert result["gaps"] == case.get("expected_gaps", [])
+    assert (result.get("gaps") or []) == case.get("expected_gaps", [])  # 사건 3·6은 요건 빈칸(gaps)을 따로 세지 않는다

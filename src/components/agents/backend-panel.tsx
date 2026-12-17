@@ -13,7 +13,7 @@ import { ALL_REASONS } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
 import { uid } from "@/lib/utils";
 import {
-  BackendError, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
+  BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
   type BackendRun, type BackendState,
 } from "@/features/backend/client";
 
@@ -82,6 +82,9 @@ export function BackendPanel() {
   const send = async (id: string) => {
     setBusy(true);
     try {
+      // 사건 5(서류 합격)는 지원 상태를 먼저 바꾼다. 이미 그 상태면 서버가 그대로 둔다.
+      const ev = state?.events.find((e) => e.event_id === id);
+      if (ev?.event_type === "STAGE_CHANGED" && ev.to) await changeStatus(userId, ev.job_id, ev.to);
       const started = await sendEvent(userId, id);
       setRun(started);
       const done = await waitRun(started.id, setRun);
@@ -103,7 +106,7 @@ export function BackendPanel() {
         }
         return;
       }
-      const msg = e instanceof BackendError && e.status === 429 ? "체험 횟수를 다 썼어요. '초기화'로 다시 시작할 수 있어요." : e instanceof Error ? e.message : String(e);
+      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
@@ -142,7 +145,7 @@ export function BackendPanel() {
       await resetSession();
       setRun(null);
       await refresh(userId);
-      toast("이 게스트 세션을 처음 상태로 돌렸어요.");
+      toast("이 게스트 세션을 처음 상태로 돌렸어요.", { description: "기록만 지웠어요. 체험 횟수는 그대로예요." });
     } catch (e) {
       toast.error("초기화하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -182,6 +185,9 @@ export function BackendPanel() {
               <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send("JOB-001-v1")} title="새 공고 JOB-001 v1을 보낸다">S01 새 공고</Button>
               <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send(run?.event_id ?? "JOB-001-v1")} title="방금 보낸 사건을 한 번 더 보낸다">S02 다시 보내기</Button>
             </div>
+            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-docpass")} title="U1의 JOB-001을 서류 합격으로 바꾸고 면접 패키지를 만든다. 한 번 더 누르면 SILENT, JOB-003은 면접 일정이 없어 HOLD">사건 5 서류 합격 (U1 · JOB-001)</Button>
+            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("MARKET-001")} title="최근 공고 5건의 필수 요건을 세어 자주 나온 경험이 경력기술서 뒤쪽에 있는지 본다. U1 ACTION, U2 HOLD(성과 수치 없음), U3·U4 SILENT, U1 승인 뒤 다시 누르면 SILENT">사건 3 숨은 강점 확인 (최근 공고 5건)</Button>
+            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-eve")} title="면접 하루 전(12/22 11시)으로 시간을 옮겨 1페이지 브리핑을 만든다. 사건 5 서류 합격 다음에 누른다. 한 번 더 누르면 SILENT, JOB-003은 면접 시간·장소가 없어 HOLD">사건 8 면접 전날로 시간 이동 (U1 · JOB-001)</Button>
             <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />이 세션 초기화</Button>
             {state && <p className="text-[12px] text-muted">모의 발송함 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건</p>}
           </div>
@@ -232,7 +238,7 @@ export function BackendPanel() {
                 )}
                 {run.result.draft && (
                   <div>
-                    <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">결과물 <Badge tone="outline" size="sm">{run.result.draft.kind === "interview_questions" ? "면접 준비 자료" : "경력기술서 수정안"}</Badge><Badge tone="outline" size="sm">{run.result.draft.made_by === "agent" ? "Deep Agents" : "임시 초안"}</Badge></div>
+                    <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">결과물 <Badge tone="outline" size="sm">{run.result.draft.kind === "interview_briefing" ? "면접 전날 브리핑" : run.result.draft.kind === "interview_package" ? "면접 패키지" : run.result.draft.kind === "interview_questions" ? "면접 준비 자료" : "경력기술서 수정안"}</Badge><Badge tone="outline" size="sm">{run.result.draft.made_by === "agent" ? "Deep Agents" : "임시 초안"}</Badge></div>
                     <div className="text-[12px] text-muted">받는 곳 {run.result.draft.recipient} · 제목 {run.result.draft.subject}</div>
                     <pre className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-mono text-[12px] whitespace-pre-wrap scroll-thin">{run.result.draft.body}</pre>
                   </div>

@@ -33,6 +33,7 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 .venv\Scripts\python -m evals.scenarios S01 S02 S04 S05  # 시나리오 터미널 시험(모델 없음), SCENARIOS: PASS
 .venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
 .venv\Scripts\python -m evals.scenarios S01 --trace      # 모델 없이 LangSmith에만 기록(비용 없음). 평가 시트 실행 ID용
+.venv\Scripts\python -m evals.judgment --repetitions 3  # 판단·효율 측정: 행동 사례를 기본/개선으로 LangSmith 실험(모델 없음, 비용 없음) → data/eval/judgment_efficiency.md
 .venv\Scripts\python scripts\check_deploy.py <배포 주소>  # 배포한 서버 확인, CHECK-DEPLOY: PASS
 $env:POSTGRES_TESTS=1; .venv\Scripts\python -m pytest tests/test_postgres.py -v  # .env의 DATABASE_URL이 Postgres일 때만. 임시 스키마를 만들었다 지운다
 ```
@@ -57,6 +58,9 @@ $env:POSTGRES_TESTS=1; .venv\Scripts\python -m pytest tests/test_postgres.py -v 
 | `backend/app/search.py` | 경력·공고·공시 근거 검색의 공통 입구 `search_evidence`. `method`(또는 `SEARCH_METHOD`)로 keyword·vector를 고른다 | 함께 |
 | `backend/app/vector_search.py` | 벡터 검색: InMemoryVectorStore + OpenAI 임베딩, 본인+공개 조각만. 공고·공시 조각은 `public_chunks()`에 더한다 | 함께 |
 | `backend/app/try_search.py` | 터미널 검색 시험 (`python -m app.try_search "질문" --user U1`) | 함께 |
+| `backend/app/steps/eve.py` | 사건 8 면접 전날: 1페이지 브리핑을 만들지(ACTION), 이미 있는지(SILENT), 면접 시간·장소가 빠졌는지(HOLD). 브리핑 글과 면접 날 운세 | 형준 |
+| `backend/app/steps/market.py` | 사건 3 숨은 강점: 최근 공고 5건에서 자주 나온 경험이 경력기술서 뒤쪽에 묻혔는지(ACTION), 이미 앞쪽·경력에 없음(SILENT), 성과 수치 없음(HOLD) | 형준 |
+| `backend/app/steps/stage.py` | 사건 5 서류 합격: 면접 패키지를 만들지(ACTION), 이미 있는지(SILENT), 면접 정보가 빠졌는지(HOLD) | 형준 |
 | `backend/app/steps/write.py` | Deep Agents로 결과물 작성. 역할별 모델(상위·작업자)과 상위 모델 재실행(승격) | B, 공고 분석 역할은 A |
 | `backend/app/usage.py` | 실행 하나의 토큰을 모델별로 세는 비용 장부와 토큰 상한 | 형준 |
 | `backend/evals/scenarios.py` | 필수 시나리오 S01~S07을 터미널에서 돌려 정답과 비교. `--live`면 실제 모델과 비용 장부, `--trace`면 모델 없이 LangSmith 기록 | 형준 |
@@ -106,6 +110,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 | 임베딩 (`SEARCH_METHOD=vector`) | `OPENAI_EMBEDDING_MODEL` | 본인 OpenAI 키 |
 
 - 승격: 작업자 모델을 쓴 결과가 출처 확인(`check_refs`)을 통과하지 못하면 상위 모델만으로 한 번 다시 실행하고, 그 이유를 `result.usage.escalated`에 남긴다.
+- 출처 검사: 다시 실행해도(작업자 모델이 없으면 처음부터) 경력 자료에 없는 출처가 남거나 출처가 하나도 없으면, 실패가 아니라 **HOLD**(`INSUFFICIENT_EVIDENCE`, 규칙 6)로 끝난다. 승인 요청과 모의 발송은 만들지 않고, 쓴 토큰은 `result.usage`에 남는다.
 - 토큰 상한: `RUN_TOKEN_LIMIT`(기본 200000, 재실행 포함). 넘으면 그 자리에서 멈추고 실패로 기록한다.
 - 비용 장부: 실행 결과의 `result.usage`에 역할별 모델, 모델별 토큰, 추정 비용(`usage.py`의 가격표)이 남는다. 실패한 실행에도 남는다.
 - 12/22 비교: `MODEL_LIGHT`를 비운 실행(전부 상위)과 채운 실행(나눠 쓰기)의 `result.usage`를 같은 사건으로 비교한다.

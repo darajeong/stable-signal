@@ -94,11 +94,39 @@ def test_no_escalation_without_light_model(settings):
         top=[said(TOP, 100, name="write_file", file_path="/result.md", content="없는 경험 [U2/P-01#2]"), said(TOP, 100, "완료")],
         light=None,
     )
-    assert run["status"] == "실패"
+    # 출처 검사(노션 12/16): 없는 출처가 남으면 실패가 아니라 HOLD로 끝나고 승인 요청을 만들지 않는다
+    assert run["status"] == "완료"
+    assert run["result"]["decision"]["action"] == "HOLD"
+    assert run["result"]["decision"]["reason_code"] == "INSUFFICIENT_EVIDENCE"
+    assert "U2/P-01#2" in run["result"]["decision"]["reason"]
+    assert not run["result"].get("draft")
     assert run["result"]["usage"]["escalated"] is None
     assert run["result"]["usage"]["roles"]["career-matcher"] == TOP
     assert run["result"]["usage"]["total_tokens"] == 200
 
+
+
+def test_hold_when_sources_still_fail_after_escalation(settings):
+    """작업자 모델 결과도, 상위 모델로 다시 쓴 결과도 없는 출처를 쓰면 HOLD(승인 요청 없음, 모의 발송 없음)."""
+    run, top, light = run_with(
+        settings,
+        top=[
+            said(TOP, 100, name="task", subagent_type="career-matcher", description="근거표"),
+            said(TOP, 100, name="write_file", file_path="/result.md", content="없는 경험 [U2/P-01#2]"),
+            said(TOP, 100, "완료"),
+            said(TOP, 100, name="write_file", file_path="/result.md", content="출처 없는 문장"),
+            said(TOP, 100, "완료"),
+        ],
+        light=[said(LIGHT, 50, "근거표 끝")],
+    )
+    assert run["status"] == "완료"
+    decision = run["result"]["decision"]
+    assert decision["action"] == "HOLD" and decision["reason_code"] == "INSUFFICIENT_EVIDENCE"
+    assert "경력 출처가 없습니다" in decision["reason"]  # 상위 모델로 다시 쓴 결과의 문제
+    assert not run["result"].get("draft")
+    usage = run["result"]["usage"]
+    assert "U2/P-01#2" in usage["escalated"] and usage["total_tokens"] == 550
+    assert leftover(top) == [] and leftover(light) == []
 
 def test_token_limit_stops_the_run(tmp_path):
     settings = Settings(database_url=f"sqlite:///{(tmp_path / 'test.db').as_posix()}", model="", run_token_limit=1500)

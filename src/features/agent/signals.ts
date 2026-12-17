@@ -36,6 +36,9 @@ export const SIGNAL_REASONS: Record<string, { decision: Decision; text: string }
   MARKET_NOT_IN_CAREER: { decision: "SILENT", text: "자주 나오는 요건이 등록된 경력에 없어요. (숨은 강점이 아니라 보완할 역량이에요)" },
   MARKET_NO_TREND: { decision: "SILENT", text: "최근 공고에서 두드러지게 반복되는 요건이 아직 없어요." },
   MARKET_PROOF_MISSING: { decision: "HOLD", text: "자주 찾는 경험은 있지만 성과 수치·역할이 비어 있어 확인이 필요해요." },
+  INTERVIEW_EVE_BRIEFING: { decision: "ACTION", text: "내일 면접이 있어 1페이지 브리핑(기업 요약, 예상 질문 5개, 내 경력 근거, 오늘의 면접 운세)을 준비했어요." },
+  INTERVIEW_BRIEFING_READY: { decision: "SILENT", text: "이 면접의 전날 브리핑을 이미 만들었어요." },
+  INTERVIEW_TIME_PLACE_MISSING: { decision: "HOLD", text: "내일 면접인데 시간이나 장소가 비어 있어 확인이 필요해요." },
 };
 
 const CLOSED: Application["stage"][] = ["불합격", "지원 철회"];

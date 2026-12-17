@@ -83,7 +83,7 @@ def check(client: httpx.Client, origin: str, run_seconds: float = 300) -> list[t
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("url", help="배포 주소. 예: https://stable-signal-api.onrender.com")
+    parser.add_argument("url", help="배포 주소. 예: https://stable-signal-api-9id9.onrender.com")
     parser.add_argument("--origin", default="https://stable-signal.vercel.app", help="허용돼야 하는 화면 주소")
     args = parser.parse_args(argv)
 

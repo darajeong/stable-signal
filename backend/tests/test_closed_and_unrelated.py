@@ -44,7 +44,7 @@ def test_relevant_ignores_spacing():
 
 def test_unrelated_unregistered_posting_is_silent(service):
     session = service.store.create_session()
-    run = play(service, session, "U1", "JOB-007-v1")
+    run = play(service, session, "U1", "JOB-009-v1")
     assert run["application_status"] == UNREGISTERED
     assert run["status"] == "완료"
     decision = run["result"]["decision"]
@@ -99,7 +99,7 @@ def test_state_lists_unregistered_postings(settings):
     with TestClient(create_app(settings)) as client:
         me = {"Authorization": f"Bearer {client.post('/sessions').json()['session_id']}"}
         events = {row["event_id"] for row in client.get("/state", params={"user_id": "U1"}, headers=me).json()["events"]}
-        assert {"JOB-007-v1", "JOB-001-v5", "U1-JOB-001-resume"} <= events
+        assert {"JOB-009-v1", "JOB-001-v5", "U1-JOB-001-resume"} <= events
         others = {row["event_id"] for row in client.get("/state", params={"user_id": "U2"}, headers=me).json()["events"]}
-        assert "JOB-007-v1" in others
+        assert "JOB-009-v1" in others
         assert not any(event.endswith("-resume") for event in others)  # 다른 사람의 지원서 저장 사건은 보이지 않는다

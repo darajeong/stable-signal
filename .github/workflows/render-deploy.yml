@@ -1,0 +1,40 @@
+# main에 백엔드(backend/)나 예시 데이터(data/)가 바뀌어 머지되면 Render 배포를 부른다.
+# 저장소는 다라 계정, Render 서비스는 형준 계정이라 GitHub가 머지 소식을 Render에 직접 알려 주지 못한다.
+# 그래서 Render 배포 훅을 쓴다. 훅 주소는 비밀값(RENDER_DEPLOY_HOOK_URL)으로만 두고 이 파일·로그·슬랙에 적지 않는다.
+# 백엔드 이미지는 backend/requirements.txt, backend/app, data만 쓰므로 화면만 바뀐 머지는 다시 배포하지 않는다.
+name: Render 배포
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "data/**"
+      - "!backend/**/*.md" # 문서만 바뀐 머지는 다시 배포하지 않는다
+  workflow_dispatch: # Actions 탭 → Render 배포 → Run workflow 로 직접 배포
+
+concurrency:
+  group: render-deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Render 배포 훅 부르기
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL 비밀값이 없어요. 저장소 Settings → Secrets and variables → Actions에서 추가해 주세요."
+            exit 1
+          fi
+          status=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$HOOK")
+          echo "Render 응답: HTTP $status"
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "::error::Render 배포 요청이 실패했어요(HTTP $status). 훅 주소가 바뀌었는지 확인해 주세요."
+            exit 1
+          fi
