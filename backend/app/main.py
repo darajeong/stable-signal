@@ -1,4 +1,5 @@
 """공개 API. 요청마다 게스트 세션을 확인하고, 다른 세션의 자료는 찾을 수 없는 것으로 답한다."""
+import os
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
@@ -104,6 +105,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             "runs_used": service.store.session(session_id)["runs_used"],
             "run_limit": settings.run_limit,
             "has_model": service.model is not None,
+            # LangSmith 프로젝트 주소(브라우저 주소창에서 복사). 있으면 화면이 실행마다 Trace 링크를 만든다: {주소}/r/{실행 ID}
+            "langsmith_url": os.environ.get("LANGSMITH_PROJECT_URL", "").rstrip("/") or None,
         }
 
     @app.get("/runs/{run_id}")

@@ -1,0 +1,174 @@
+"use client";
+/**
+ * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
+ * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
+ * - outbox: 백엔드 모의 발송함 (GET /state의 outbox)
+ * - activity: 실행 기록. 열면 /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
+ * 아래 목업 목록은 그대로 둔다. 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
+ */
+import * as React from "react";
+import Link from "next/link";
+import { CheckCircle2, ChevronDown, ExternalLink, Loader2, Server, XCircle } from "lucide-react";
+import { toast } from "sonner";
+import { Badge, Card } from "@/components/ui/primitives";
+import { Button } from "@/components/ui/button";
+import { REASONS } from "@/features/agent/engine";
+import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
+import { traceUrl, useBackendState } from "@/features/backend/use-backend";
+import { cn, fromNow } from "@/lib/utils";
+
+type Tab = "approvals" | "outbox" | "activity";
+
+const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
+
+function statusTone(status: string) {
+  if (status === "발송됨" || status === "완료") return "success" as const;
+  if (status === "승인 대기") return "primary" as const;
+  if (status === "실패" || status === "거절" || status === "무효") return "error" as const;
+  return "outline" as const;
+}
+
+export function BackendInbox({ tab }: { tab: Tab }) {
+  const { userId, state, error, waking, loading, decide } = useBackendState();
+  const [busy, setBusy] = React.useState<string | null>(null);
+
+  const onDecide = async (run: BackendRun, approved: boolean) => {
+    setBusy(run.id);
+    try {
+      const next = await decide(run.id, approved);
+      if (next.status === "발송됨") toast.success("승인했어요. 모의 발송함에 1건 남겼어요(실제 발송 없음).");
+      else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
+      else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
+    } catch (e) {
+      toast.error("처리하지 못했어요.", { description: e instanceof BackendError ? e.message : String(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const header = (count?: number) => (
+    <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
+      <Server className="size-4 text-primary" />실제 백엔드 (LangGraph)
+      <Badge tone="outline" size="sm">가상 사용자 {userId}</Badge>
+      {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
+      <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">사건 보내기 →</Link>
+    </div>
+  );
+
+  if (loading || waking) {
+    return <Card className="mb-5 p-4">{header()}<p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
+  }
+  if (error || !state) {
+    return <Card className="mb-5 p-4">{header()}<p className="mt-2 text-[12px] text-muted">백엔드에 연결하지 못했어요. 아래는 목업 기록이에요. ({error})</p></Card>;
+  }
+
+  if (tab === "approvals") {
+    const pending = state.runs.filter((run) => run.status === "승인 대기");
+    return (
+      <Card className="mb-5 p-4">
+        {header(pending.length)}
+        {pending.length === 0 ? <p className="mt-2 text-[12px] text-muted">승인 대기 중인 실제 실행이 없어요.</p> : (
+          <ul className="mt-3 space-y-2">
+            {pending.map((run) => (
+              <li key={run.id} className="rounded-[10px] border border-border p-3">
+                <RunLine run={run} />
+                {run.result.draft && <div className="mt-1 text-[12px] text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
+                <div className="mt-2 flex gap-2">
+                  <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하고 모의 발송</Button>
+                  <Button size="xs" variant="secondary" onClick={() => onDecide(run, false)} disabled={!!busy}><XCircle />거절</Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  if (tab === "outbox") {
+    return (
+      <Card className="mb-5 p-4">
+        {header(state.outbox.length)}
+        {state.outbox.length === 0 ? <p className="mt-2 text-[12px] text-muted">모의 발송함이 비어 있어요. 승인하면 여기에 1건씩 남아요.</p> : (
+          <ul className="mt-3 divide-y divide-border text-[13px]">
+            {state.outbox.map((row) => (
+              <li key={row.run_id} className="flex flex-wrap items-center gap-2 py-2">
+                <Badge tone="success" size="sm">모의 발송</Badge>
+                <span className="font-medium">{row.subject}</span>
+                <span className="text-[12px] text-muted">→ {row.recipient || "받는 곳 없음"} · {fromNow(row.created_at)}</span>
+                <span className="ml-auto font-mono text-[11px] text-muted">{row.run_id.slice(0, 8)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="mb-5 p-4">
+      {header(state.runs.length)}
+      {state.runs.length === 0 ? <p className="mt-2 text-[12px] text-muted">아직 실제 실행 기록이 없어요.</p> : (
+        <ul className="mt-3 space-y-2">{state.runs.map((run) => <ActivityRow key={run.id} run={run} state={state} />)}</ul>
+      )}
+    </Card>
+  );
+}
+
+function RunLine({ run }: { run: BackendRun }) {
+  const d = run.result.decision;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="font-mono font-semibold">{run.event_id}</span>
+      <Badge tone={statusTone(run.status)} size="sm">{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
+      {d && <Badge tone={ACTION_TONE[d.action]} size="sm">{d.action}</Badge>}
+      {d && <span className="text-[12px] text-muted">{REASONS[d.reason_code]?.text ?? d.reason}</span>}
+      <span className="ml-auto text-[12px] text-muted">{fromNow(run.created_at)}</span>
+    </div>
+  );
+}
+
+function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
+  const [open, setOpen] = React.useState(false);
+  const files = run.result.draft?.files ?? {};
+  const requirements = files["/work/requirements.md"];
+  const agentMatching = files["/work/matching.json"];
+  const matching = run.result.matching;
+  const trace = traceUrl(state, run);
+  return (
+    <li className="rounded-[10px] border border-border">
+      <button className="flex w-full items-center gap-2 p-3 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <div className="min-w-0 flex-1"><RunLine run={run} /></div>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="space-y-3 border-t border-border p-3 text-[12px]">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-mono text-muted">실행 ID {run.id}</span>
+            {trace
+              ? <a href={trace} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">LangSmith Trace 열기 <ExternalLink className="size-3" /></a>
+              : <span className="text-muted">LangSmith에서 실행 이름 <code>{run.event_id} {run.user_id}</code>로 찾을 수 있어요 (backend/.env의 LANGSMITH_PROJECT_URL을 넣으면 바로 열려요)</span>}
+          </div>
+          {matching && (
+            <div>
+              <div className="mb-1 font-semibold">적합도 {matching.fit.score}점 · 필수 {matching.fit.required[0]}/{matching.fit.required[1]} · 우대 {matching.fit.preferred[0]}/{matching.fit.preferred[1]}</div>
+              {matching.top_projects.length > 0 && <div className="text-fg-2">앞에 둘 프로젝트: {matching.top_projects.map((p) => `${p.title} (${p.project})`).join(" · ")}</div>}
+            </div>
+          )}
+          <FileBlock name="job_requirements.md (posting-analyst)" text={requirements} empty={run.result.draft?.made_by === "template" ? "모델 없이 만든 임시 초안이라 팀원 파일이 없어요." : "이 실행에는 파일이 없어요."} />
+          <FileBlock name="matching.json (career-matcher)" text={agentMatching ?? (matching ? JSON.stringify(matching, null, 2) : undefined)} note={agentMatching ? undefined : "모델 없이 계산한 적합도"} />
+          {run.result.error && <div className="text-error">{run.result.error}</div>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function FileBlock({ name, text, empty, note }: { name: string; text?: string; empty?: string; note?: string }) {
+  return (
+    <div>
+      <div className="mb-1 font-semibold">{name}{note && <span className="ml-1 font-normal text-muted">· {note}</span>}</div>
+      {text ? <pre className="max-h-[220px] overflow-auto rounded-[8px] border border-border bg-surface-2 p-2 font-mono text-[11px] whitespace-pre-wrap scroll-thin">{text}</pre> : <div className="text-muted">{empty ?? "없음"}</div>}
+    </div>
+  );
+}

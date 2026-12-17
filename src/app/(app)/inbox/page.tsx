@@ -9,6 +9,7 @@ import { NotificationsPanel } from "@/components/inbox/notifications-panel";
 import { ApprovalsPanel } from "@/components/inbox/approvals-panel";
 import { OutboxPanel } from "@/components/inbox/outbox-panel";
 import { ActivityPanel } from "@/components/inbox/activity-panel";
+import { BackendInbox } from "@/components/inbox/backend-inbox";
 
 const TABS = ["notifications", "approvals", "outbox", "activity"] as const;
 type Tab = (typeof TABS)[number];
@@ -45,9 +46,9 @@ function Inner() {
         <div className="pt-6">
           {/* 탭을 바꿀 때마다 새로 그려 URL의 focus·run 값을 다시 읽는다 */}
           <TabsContent value="notifications">{tab === "notifications" && <NotificationsPanel onGo={go} />}</TabsContent>
-          <TabsContent value="approvals">{tab === "approvals" && <ApprovalsPanel key={sp.get("focus") ?? ""} />}</TabsContent>
-          <TabsContent value="outbox">{tab === "outbox" && <OutboxPanel />}</TabsContent>
-          <TabsContent value="activity">{tab === "activity" && <ActivityPanel key={sp.get("run") ?? ""} />}</TabsContent>
+          <TabsContent value="approvals">{tab === "approvals" && <><BackendInbox tab="approvals" /><ApprovalsPanel key={sp.get("focus") ?? ""} /></>}</TabsContent>
+          <TabsContent value="outbox">{tab === "outbox" && <><BackendInbox tab="outbox" /><OutboxPanel /></>}</TabsContent>
+          <TabsContent value="activity">{tab === "activity" && <><BackendInbox tab="activity" /><ActivityPanel key={sp.get("run") ?? ""} /></>}</TabsContent>
         </div>
       </Tabs>
     </div>
