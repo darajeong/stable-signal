@@ -67,7 +67,8 @@ def main():
 
     # 이벤트: 파일과 해시
     job_files = {p.relative_to(DATA).as_posix() for p in (DATA / "jobs").rglob("*.md")}
-    check(job_files == {e["file"] for e in events.values()}, "공고 파일과 이벤트 목록이 다름")
+    postings = {e["file"] for e in events.values() if e.get("event_type", "NEW_POSTING") == "NEW_POSTING"}
+    check(job_files == postings, "공고 파일과 이벤트 목록이 다름")
     hashes = {}
     for event in events.values():
         digest = content_hash(read(DATA / event["file"]))
@@ -112,7 +113,7 @@ def main():
     check(len(ids) == len(set(ids)), "중복된 사례 ID")
 
     per_user = Counter(key.split("/")[0] for key in career)
-    print(f"공고 버전 {len(events)}개, 경력 문단 {len(career)}개 {dict(per_user)}")
+    print(f"공고 버전 {len(postings)}개, 지원서 저장 사건 {len(events) - len(postings)}개, 경력 문단 {len(career)}개 {dict(per_user)}")
     print(f"행동 사례 {len(cases)}개 {dict(counts)}, 검색 질문 {len(questions)}개, 시나리오 {len(scenarios)}개")
     if errors:
         print("\n".join(f"실패: {e}" for e in errors))

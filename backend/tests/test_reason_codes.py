@@ -1,4 +1,4 @@
-"""판단 사유 코드가 화면(src/features/agent/engine.ts의 REASONS)과 같은 이름, 같은 판단인지 확인한다."""
+"""판단 사유 코드가 화면(engine.ts의 REASONS, signals.ts의 SIGNAL_REASONS)과 같은 이름, 같은 판단인지 확인한다."""
 import re
 from pathlib import Path
 
@@ -8,12 +8,16 @@ from app.contracts import EVENT_TYPES, REASON_CODES, decide
 from tests.conftest import load_cases
 from tests.test_action_cases import TODO_ACTION, run_case
 
-ENGINE = Path(__file__).resolve().parents[2] / "src" / "features" / "agent" / "engine.ts"
+AGENT = Path(__file__).resolve().parents[2] / "src" / "features" / "agent"
+SCREEN = {"engine.ts": "export const REASONS", "signals.ts": "export const SIGNAL_REASONS"}
 
 
 def screen_reasons() -> dict[str, str]:
-    block = ENGINE.read_text(encoding="utf-8").split("export const REASONS", 1)[1].split("};", 1)[0]
-    return dict(re.findall(r'^\s*([A-Z_]+): \{ decision: "(ACTION|SILENT|HOLD)"', block, re.M))
+    found = {}
+    for name, start in SCREEN.items():
+        block = (AGENT / name).read_text(encoding="utf-8").split(start, 1)[1].split("};", 1)[0]
+        found.update(re.findall(r'^\s*([A-Z_]+): \{ decision: "(ACTION|SILENT|HOLD)"', block, re.M))
+    return found
 
 
 def test_codes_match_screen():

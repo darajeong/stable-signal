@@ -9,7 +9,7 @@ import { CheckCircle2, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-
 import { toast } from "sonner";
 import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { REASONS } from "@/features/agent/engine";
+import { ALL_REASONS } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
 import { uid } from "@/lib/utils";
 import {
@@ -210,7 +210,7 @@ export function BackendPanel() {
                 {decision && (
                   <div className="rounded-[10px] bg-surface-2 px-4 py-3 text-[13px]">
                     <div>{decision.reason}</div>
-                    {REASONS[decision.reason_code] && <div className="mt-1 text-[12px] text-muted">화면 문구: {REASONS[decision.reason_code].text}</div>}
+                    {ALL_REASONS[decision.reason_code] && <div className="mt-1 text-[12px] text-muted">화면 문구: {ALL_REASONS[decision.reason_code].text}</div>}
                   </div>
                 )}
                 {run.result.missing && run.result.missing.length > 0 && <Callout tone="warning" title="부족한 정보">{run.result.missing.join(", ")}</Callout>}

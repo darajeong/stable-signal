@@ -34,7 +34,7 @@ export interface BackendRun {
 
 export interface BackendState {
   applications: { user_id: string; job_id: string; status: string }[];
-  events: { event_id: string; job_id: string; version: number; source: string; received_at: string }[];
+  events: { event_id: string; event_type?: string; job_id: string; version: number; source: string; received_at: string }[];
   runs: BackendRun[];
   outbox: { run_id: string; recipient: string; subject: string; created_at: string }[];
   runs_used: number;
