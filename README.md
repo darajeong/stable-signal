@@ -1,76 +1,275 @@
-# Stable Signal — High-Fidelity Interactive Prototype
+<!--
+제출 전에 채울 것 (이 주석은 GitHub 화면에 보이지 않습니다)
+- 팀명, 설명서·영상 링크 (맨 위 '제출물' 표)
+- 실행 기록 표의 LangSmith 공개 링크
+- '고정 커밋' 줄의 SHA (git rev-parse HEAD)
+- 배포 서버에 모델을 켰다면 '심사위원 3분 재현'의 결과물 안내 문장 고치기
+- 12/18에 규칙을 추가했다면 '알려진 한계'에서 해당 줄 지우기
+-->
 
-> 당신의 경험을, 기업이 원하는 언어로. · 지원하기 전에, 먼저 일해보세요.
+# Stable Signal
 
-관심 직무의 신규·변경 채용공고를 감지하고, 경력기술서·지원 이력·기업 자료·변경 전후 공고를 근거로 개인 맞춤 지원 전략을 준비하는 AI 커리어 매니저의 **프런트엔드 프로토타입**입니다.
-외부 API·API 키 없이 모든 주요 사용자 경험을 체험할 수 있고, `services/` 인터페이스만 교체하면 실제 백엔드(LangGraph, OpenDART 등)로 이어집니다.
+**관심 공고가 바뀌면 묻지 않아도 알아차리고, 정말 필요할 때만 근거가 붙은 경력기술서 수정안을 준비해 승인을 받는 이직 준비 에이전트**
 
-> ⚠️ 실제 기업명을 사용하지만 **모든 채용공고·재무·공시·조직문화 데이터는 데모용 가상 데이터**입니다. 실제 지원·이메일 발송·결제는 일어나지 않습니다.
+2026 LangChain Personal Agent Hackathon 제출작 · 팀 **(제출 전 채우기)**
 
-## 실행
+| 제출물 | 위치 |
+| --- | --- |
+| 배포 사이트 | https://stable-signal.vercel.app/demo (백엔드: Render, 첫 요청은 서버를 깨우느라 최대 1분) |
+| 10쪽 설명서 | **(제출 전 채우기)** |
+| 3분 영상 | **(제출 전 채우기)** |
+| 실행 기록 | 아래 [실행 기록](#실행-기록) 표, 자세한 내용은 [`data/eval/execution_records.md`](data/eval/execution_records.md) |
+| 고정 커밋 | **(제출 전 채우기: `git rev-parse HEAD`)** |
+
+> 인물, 경력, 공고 내용, 공시, 재무는 모두 가상 데이터입니다. 회사 이름만 실제 기업명을 썼습니다. 실제 지원이나 메일 발송은 일어나지 않고, 승인하면 모의 발송함에만 기록됩니다.
+
+## 한눈에
+
+| | |
+| --- | --- |
+| **누구를 위해** | 이직을 준비하는 경력직. 관심 공고 몇 개를 정해 두고 지원서를 준비하는 사람 |
+| **언제 움직이나** | 관심 공고가 새로 올라오거나 바뀌었을 때 (이벤트: 공고 신규·변경 게시) |
+| **무엇을 만드나** | 경력기술서 수정안: 수정 전, 수정 후, 바꾼 이유, 문장마다 경력 출처(`U1/P-03#2`). 이미 지원했다면 면접 준비 자료 |
+| **언제 가만히 있나** | 이미 처리한 공고, 내용이 같은 재게시, 표현만 바뀐 공고, 지원을 포기한 공고 → **SILENT** (알림 없이 이유만 기록) |
+| **언제 멈추고 묻나** | 공고에 마감이나 필수 요건이 없을 때, 내 경력에서 필수 요건의 근거를 못 찾았을 때 → **HOLD** |
+| **밖으로 나가는 일** | 사람이 승인해야만 모의 발송함에 1건 기록. 승인 직전에 공고 최신 버전과 만료를 다시 확인 |
+| **기록** | 실행 ID가 곧 LangSmith Trace ID. 입력, 근거, 도구 호출, 판단 이유, 최종 행동을 따라갈 수 있음 |
+
+**사용 전:** 관심 공고가 바뀌었는지 직접 다시 열어 보고, 이전 공고와 줄줄이 비교하고, 내 경력 자료에서 맞는 문장을 찾아 경력기술서를 고칩니다. 바뀐 게 문장 표현뿐이어도 확인은 해야 합니다.
+
+**사용 후:** 바뀐 것이 실제로 중요할 때만 승인 요청이 하나 옵니다. 무엇이 바뀌었는지(예: SQL이 우대 → 필수), 내 경력의 어느 문단이 근거인지, 경력기술서를 어떻게 고치면 되는지가 준비돼 있고, 승인 한 번으로 끝납니다. 중복이나 사소한 변경에는 아무 알림도 없습니다.
+
+## 심사위원 3분 재현
+
+배포 사이트에서 설치 없이 확인할 수 있습니다. [`/demo`](https://stable-signal.vercel.app/demo)의 **실제 백엔드 실행 (LangGraph)** 카드를 씁니다.
+
+> `/demo` 아래쪽의 '필수 검증 시나리오' 표, '사건 2·3·4·6 바로 실행', '자유 이벤트 발생기'와 홈의 'AI가 준비한 작업'은 브라우저 안에서 도는 체험용 시뮬레이션입니다. Deep Agents를 부르지 않습니다. 실제 에이전트는 이 카드와 '알림·발송' 화면의 실제 백엔드 칸입니다.
+
+카드에서 **사용자**와 **보낼 공고 사건**을 고르고 **사건 보내기**를 누릅니다. 결과는 카드 오른쪽에 나옵니다. 모델 없이 끝나는 판단은 몇 초, Deep Agents가 결과물을 쓰는 ACTION은 1~2분 걸립니다.
+
+| 순서 | 사용자 | 보낼 사건 | 기대 결과 | 보여 주는 것 |
+| --- | --- | --- | --- | --- |
+| 1 | U1 · 작성 중 | `JOB-001-v1` | **ACTION** `NEW_RELEVANT_POSTING`, 승인 대기 1건, 요건별 근거 문단 | 정상 작동 |
+| 2 | U1 | `JOB-001-v1` 한 번 더 | **SILENT** `DUPLICATE_EVENT`, 새 승인 요청 없음 | 중복 무시 |
+| 3 | U1 | `JOB-001-v2` | **ACTION** `MATERIAL_CHANGE` (SQL 우대 → 필수, 마감 12-30 → 12-28). 1번의 v1 승인 요청은 '무효' | 정정 반영 |
+| 4 | U1 | `JOB-001-v4` | **SILENT** `NO_ACTION_NEEDED` (요건·마감은 같고 문장 표현만 바뀜) | 사소한 변경 무시 |
+| 5 | U1 | `JOB-002-v1` | **HOLD** `MISSING_REQUIRED_INFO` (마감 안내 없음, 게시일을 마감으로 착각하지 않음) | 보류 |
+| 6 | U1 | 3번 요청에서 **승인하고 모의 발송**을 두 번 | 모의 발송함 **1건** | 승인 후에만, 한 번만 실행 |
+| 7 | U3 · 지원 포기 | `JOB-001-v2` | **SILENT** `NO_ACTION_NEEDED` | 개인화 (같은 공고, 다른 사용자) |
+| 8 | U4 · 근거 부족 | `JOB-001-v2` | **HOLD** `INSUFFICIENT_EVIDENCE` (SQL이라는 단어만 있고 본인이 한 일이 아님) | 개인화, 근거 검사 |
+
+거절은 아무 승인 요청에서 **거절**을 누르면 됩니다. 상태가 '거절'이 되고 모의 발송함은 늘지 않습니다. 처음부터 다시 하려면 **이 세션 초기화**를 누릅니다.
+
+**결과물 안내:** 배포 서버에 모델이 설정되지 않았으면 결과물에 '임시 초안' 표시가 붙고, 근거 문단을 나열한 초안만 나옵니다. 판단, 승인, 발송 흐름은 같습니다. Deep Agents가 만든 결과물과 과정은 로컬 실행(아래 [직접 실행](#직접-실행))이나 실행 기록 R01에서 확인할 수 있습니다.
+
+## 동작 방식
+
+확실한 것은 코드가 판단하고, 해석과 글쓰기만 모델에 맡깁니다. 중복, 버전, 발송 가능 여부를 모델에 맡기면 같은 입력에 다른 답이 나올 수 있어서입니다. SILENT와 HOLD로 끝나는 실행은 모델을 한 번도 부르지 않습니다.
+
+```mermaid
+flowchart LR
+  E["공고 사건<br/>신규·변경"] --> C["compare<br/>규칙 1~3"]
+  C -->|"중복·과거 버전·지원 포기"| S1["SILENT"]
+  C --> X["extract<br/>규칙 4~5"]
+  X -->|"요건·마감 같음"| S2["SILENT"]
+  X -->|"마감·필수 요건 없음"| H1["HOLD"]
+  X --> R["search<br/>규칙 6, 재검색 최대 2번"]
+  R -->|"필수 요건 근거 없음"| H2["HOLD"]
+  R --> A["accept<br/>규칙 7"]
+  A --> W["write<br/>Deep Agents"]
+  W --> P["approve<br/>사람 승인 대기"]
+  P -->|"거절"| N["발송 0건"]
+  P -->|"승인"| K["recheck<br/>최신 버전·만료"]
+  K -->|"무효"| N
+  K --> O["send<br/>모의 발송함 1건"]
+```
+
+| 규칙 | 단계 | 조건 | 판단 · 사유 코드 |
+| --- | --- | --- | --- |
+| 1 | compare | 이미 처리한 버전이거나, 이전 버전과 내용이 같은 재게시 | SILENT `DUPLICATE_EVENT` |
+| 2 | compare | 더 새로운 버전을 이미 처리함 | SILENT `STALE_VERSION` |
+| 3 | compare | 지원을 포기한 공고 | SILENT `NO_ACTION_NEEDED` |
+| 4 | extract | 이전 버전과 요건·마감이 같음 (표현만 바뀜) | SILENT `NO_ACTION_NEEDED` |
+| 5 | extract | 공고 원문에 마감 안내나 필수 요건이 없음 | HOLD `MISSING_REQUIRED_INFO` |
+| 6 | search | 표현을 바꿔 두 번 더 찾아도 필수 요건의 경력 근거가 없음 | HOLD `INSUFFICIENT_EVIDENCE` |
+| 7 | accept | 필수 요건마다 근거가 있음 | ACTION `NEW_RELEVANT_POSTING` / `MATERIAL_CHANGE` |
+
+같은 공고라도 사용자의 지원 상태에 따라 결과가 달라집니다. 작성 중이면 경력기술서 수정안, 지원 완료면 면접 준비 자료, 지원 포기면 SILENT입니다. 근거 검색은 다른 팀이 한 일("데이터팀이 맡았다")과 앞으로 할 일("수강 예정")을 근거에서 뺍니다.
+
+승인 대기는 LangGraph `interrupt()`로 멈추고 체크포인트(배포는 Postgres, 로컬 기본은 SQLite)에 저장합니다. 서버를 다시 켜도 같은 자리에서 이어집니다. 승인 직전에는 그사이 새 버전이 왔는지, 72시간이 지났는지 다시 확인하고, 모의 발송함은 실행 ID를 고유 키로 써서 두 번 눌러도 1건만 남습니다.
+
+### 네 가지 기술이 쓰인 곳
+
+| 기술 | 하는 일 | 코드 |
+| --- | --- | --- |
+| LangChain | 경력 자료 검색기(`BaseRetriever`), 공고·공시 검색, 모델 초기화 | `backend/app/steps/search.py`, `backend/app/search.py`, `backend/app/vector_search.py` |
+| LangGraph | 판단 그래프, 승인 대기(`interrupt`), 체크포인트(SQLite·Postgres) | `backend/app/graph.py`, `backend/app/steps/`, `backend/app/service.py` |
+| Deep Agents | ACTION일 때 결과물 작성 (팀장 1 + 팀원 3) | `backend/app/steps/write.py` |
+| LangSmith | 실행마다 Trace, 실행 ID = Trace ID, 평가 실행 기록 | `backend/app/service.py`, `backend/evals/` |
+
+## Deep Agents가 하는 일
+
+그래프가 ACTION으로 판단한 뒤에만 부릅니다. 팀장이 계획을 세우고 팀원에게 맡기며, 팀원끼리는 대화 대신 파일로 결과를 넘깁니다. 어떤 역할도 발송 도구를 갖지 않습니다.
+
+| 역할 | 모델 | 따로 준 도구 (모두 조회·검색) | 쓸 수 있는 파일 |
+| --- | --- | --- | --- |
+| 팀장 (조정자) | `MODEL` | `write_todos`(계획), `task`(위임) | `/work/**`, `/result.md` |
+| posting-analyst | `MODEL_LIGHT` | `read_posting`, `search_postings`, `read_previous_posting` | `/work/requirements.md` |
+| career-matcher | `MODEL_LIGHT` | `search_my_career` | `/work/matching.json` |
+| writer | `MODEL` | 없음 (정리된 파일만 읽음) | `/result.md` |
+
+모든 역할은 Deep Agents 기본 파일 도구로 파일을 읽을 수 있고, 쓰기는 오른쪽 칸의 경로로만 허용됩니다.
+
+한 번의 실행에서 일어나는 순서 (실행 기록 R01 기준):
+
+1. 팀장이 `write_todos`로 할 일 4개를 적습니다: 공고 분석, 경력 대조, 수정안 작성, 규칙 확인.
+2. posting-analyst와 career-matcher에게 동시에 맡깁니다. posting-analyst는 `read_previous_posting`으로 **이전 버전을 읽고** 달라진 점(우대 → 필수, 마감 변경)을 정리합니다. career-matcher는 근거가 빈 요건을 다른 표현으로 다시 찾습니다.
+3. writer가 두 파일만 근거로 수정안을 씁니다.
+4. 팀장이 규칙(지어낸 경험·숫자 없음, 출처 형식)을 확인하고, 어겼을 때만 writer에게 한 번 고치게 합니다. 마지막에 할 일을 완료로 표시합니다.
+5. 서버가 결과물의 출처가 실제 본인 경력에 있는지 검사합니다. 없는 출처가 있으면 실패로 보고, 작업자 모델을 썼다면 상위 모델만으로 한 번 다시 실행합니다.
+
+실행 하나의 토큰 상한은 200,000(재실행 포함)이고, 게스트 세션 하나는 30번까지 실행할 수 있습니다. 공고와 입력 파일 안에 지시문이 있어도 따르지 않도록 팀장과 posting-analyst의 프롬프트에 적어 두었습니다. 처리 기록 화면에서 팀장의 계획과 위임 순서를 LangSmith를 열지 않고도 볼 수 있습니다.
+
+## 실행 기록
+
+| ID | 사례 | 판단 | 누가 판단 | 실행 ID | 공개 링크 |
+| --- | --- | --- | --- | --- | --- |
+| R01 | S01 공고 변경 (SQL 필수) | ACTION `MATERIAL_CHANGE`, 승인 대기 | Deep Agents (모델 24번, 129,247토큰, 86초) | `5f7146dc-9b9c-432c-aac9-e357e51df5ee` | **(제출 전 채우기)** |
+| R02 | S04 마감 안내 없음 | HOLD `MISSING_REQUIRED_INFO` | 코드 (모델 0번) | `dd5dc792-acb0-4167-8a5e-0e40c05bcb6e` | **(제출 전 채우기)** |
+| R03 | S02 같은 공고 재전송 | SILENT `DUPLICATE_EVENT` | 코드 (모델 0번) | `a36b91a9-2392-4a04-aeaf-17dbcd24a812` | **(제출 전 채우기)** |
+| R04 | S03 승인 대기 중 정정 공고 | 이전 승인 요청 무효, 새 버전 ACTION | 코드 (모델 없이 기록) | `dc6176e0-1b9b-4c0c-99d6-2b76dcf1cc73` | **(제출 전 채우기)** |
+| R05 | S07 승인 요청 거절 | 거절 유지, 발송 0건 | 사람 | `60184993-b9cf-4a28-8759-acff4e4710bf` | **(제출 전 채우기)** |
+
+R01은 실제 모델로 돌린 기록입니다. R02~R05는 12/17에 모델 없이 그래프만 돌려 LangSmith에 남긴 기록입니다(`python -m evals.scenarios S02 S03 S07 --trace`). 각 기록의 입력, 이전 상태, 근거, 도구 호출, 비용은 [`data/eval/execution_records.md`](data/eval/execution_records.md)에 있습니다.
+
+## 평가 결과
+
+| 항목 | 결과 | 확인 방법 |
+| --- | --- | --- |
+| 행동 사례 12건 (ACTION·SILENT·HOLD 각 4건) | 판단과 규칙 번호 12/12 일치, ACTION 4건의 근거 4/4 일치 | `pytest tests/test_action_cases.py` |
+| 필수 시나리오 S01~S07 (정상·중복·정정·근거 부족·개인화·승인·거절) | 7/7 통과 | `python -m evals.scenarios` |
+| 근거 검색 Hit@3 (질문 20개) | 키워드 8/20, 벡터 10/20 | `python -m evals.hit_at_3`, `--method vector` |
+| 백엔드 테스트 | 174개 통과, 2개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
+| 화면 테스트 | 32개 통과 | `npm test` |
+
+**Deep Agent와 모델 한 번 호출 비교 (S01, 같은 입력):** Deep Agent는 모델 24번, 129,247토큰, 86.2초, 추정 $0.0163이고, 한 번 호출은 1번, 3,791토큰, 12.1초, $0.0011입니다. 이 사례에서는 둘 다 출처 검사와 공고 변화 확인을 통과했습니다. Deep Agent가 더하는 것은 역할별 도구·쓰기 권한, 중간 파일로 남는 과정, Trace로 보이는 계획과 위임, 실패 시 상위 모델 재실행입니다. 전체 표는 [`data/eval/compare_single.md`](data/eval/compare_single.md)에 있습니다.
+
+## 직접 실행
+
+### 백엔드 (Python 3.12)
+
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\activate          # macOS·Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env            # 선택. 비워 두면 모델 없이 '임시 초안'으로 동작
+uvicorn app.main:app --port 8000
+```
+
+Windows에서는 `powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1`이 가상환경 생성, 설치, `.env` 복사를 한 번에 합니다. API 문서는 http://localhost:8000/docs, 화면 연결 설명은 [`backend/API.md`](backend/API.md)에 있습니다.
+
+확인 명령 (`backend` 폴더에서):
+
+```bash
+python -m pytest                       # 테스트, API 키 필요 없음
+python -m evals.scenarios              # S01~S07, 모델 없이
+python -m evals.scenarios S01 --live   # .env의 모델로 실제 실행 (비용 발생)
+python -m evals.hit_at_3               # 검색 Hit@3
+python -m evals.compare_single         # Deep Agent와 한 번 호출 비교 (비용 발생)
+```
+
+Deep Agents로 결과물을 만들려면 `backend/.env`에 아래 값을 넣습니다. 전체 목록과 설명은 [`backend/.env.example`](backend/.env.example)에 있습니다.
+
+| 이름 | 예 | 뜻 |
+| --- | --- | --- |
+| `MODEL` | `openai:gpt-6-luna` | 팀장과 writer가 쓰는 모델. 비우면 모델 없이 임시 초안 |
+| `MODEL_LIGHT` | (선택) | posting-analyst와 career-matcher가 쓰는 모델. 비우면 `MODEL` |
+| `OPENAI_API_KEY` 등 | | `MODEL` 제공사의 키 |
+| `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | `true`, ..., `stable-signal` | Trace 기록 |
+| `DATABASE_URL` | (선택) | 비우면 `backend/local.db`(SQLite). Postgres면 `stable_signal` 스키마에 표를 만듦 |
+| `RUN_TOKEN_LIMIT`, `RUN_LIMIT` | `200000`, `30` | 실행 하나의 토큰 상한, 게스트 세션 하나의 실행 횟수 |
+
+Docker로 띄우려면 저장소 맨 위에서 `docker build -f backend/Dockerfile .`을 실행합니다. Render 배포 순서는 [`backend/DEPLOY.md`](backend/DEPLOY.md)에 있습니다.
+
+### 화면 (Node.js 20.9 이상)
 
 ```bash
 npm install
-cp .env.example .env.local   # 선택
-npm run dev                  # http://localhost:3000
-npm run build && npm start   # 프로덕션
-npm test                     # 엔진·데이터·분석 단위 테스트 (vitest)
+npm run dev        # http://localhost:3000/demo
+npm test           # 화면 쪽 단위 테스트 (vitest)
 ```
 
-요구사항: Node.js 20.9 이상 (개발 환경 Node 22에서 검증). 첫 화면에서 **게스트로 서비스 체험하기**를 누르면 데모 사용자 정다라(가상)로 시작합니다.
+`BACKEND_URL`을 비워 두면 개발 중에는 http://localhost:8000의 백엔드로 연결합니다. 배포에서는 Vercel 환경변수 `BACKEND_URL`에 백엔드 주소를 넣습니다(`NEXT_PUBLIC_`을 붙이지 않음).
 
-## 기술 스택
+## 예제 데이터
 
-Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind CSS v4 · Radix UI 기반 shadcn 스타일 컴포넌트 · Lucide · Recharts · Zustand(persist) · TanStack Query · React Hook Form + Zod · Tiptap 3 · dnd-kit · date-fns · docx · jsPDF + html2canvas-pro · pdfjs-dist · idb-keyval · cmdk · sonner · Pretendard Variable(로컬 폰트)
+모든 예제는 [`data/`](data/)에 있고, 이벤트는 실시간 연동 대신 `data/events.json`을 재생합니다. 자세한 규칙은 [`data/README.md`](data/README.md)에 있습니다.
 
-> `motion` 패키지는 설치되어 있지만, 인터랙션은 150~250ms CSS 트랜지션으로 구현했습니다(번들 절약). 필요하면 바로 쓸 수 있습니다.
+| 경로 | 내용 |
+| --- | --- |
+| `data/jobs/JOB-001/v1.md` ~ `v4.md` | 같은 공고의 네 버전: v2는 SQL이 우대 → 필수, v3은 게시일만 바뀐 재게시, v4는 표현만 바뀜 |
+| `data/jobs/JOB-002` ~ `JOB-006` | 마감 안내 없음, 상시 채용, 요건이 이미지에만 있음, 재도전용 공고 |
+| `data/users/U1` ~ `U4` | 가상 사용자 4명의 경력기술서와 프로젝트 기록 |
+| `data/applications.json` | 사용자별 지원 상태 (U1 작성 중, U2 지원 완료, U3 지원 포기, U4 작성 중·근거 부족) |
+| `data/eval/` | 기대 결과 (행동 사례 12, 검색 질문 20, 시나리오 7, 평가 시트, 실행 기록). 서비스와 에이전트는 읽지 않음 |
+
+예제를 고쳤다면 저장소 맨 위에서 `python scripts/check_data.py`로 인용, 해시, 참조를 검사합니다.
+
+## 기존 자산과 새로 구현한 범위
+
+이 저장소는 대회 기간 중인 2026-12-14에 만들었습니다.
+
+**가져오거나 참고한 것**
+- 백엔드 초기 코드: 팀원이 12/15에 만든 `apll970502/job-change-agent`(커밋 `a98f55f`)의 `backend/`, `data/`, `scripts/check_data.py`를 옮겨 와 이어서 개발했습니다.
+- 문길래 특강(SS01 Deep Agents) 실습 저장소 [GilbertMoon/ai-agent-practice](https://github.com/GilbertMoon/ai-agent-practice)의 subagent 정의, 승인 대기·재개 방식, 계획(`write_todos`) 표시, 한 번 호출 비교 방식을 참고했습니다.
+- 출처 검사는 정규 수업 Chapter 02의 `validate_sources`를 참고했습니다.
+- 오픈소스: LangChain, LangGraph, Deep Agents, LangSmith SDK, FastAPI, Next.js, Radix UI 기반 shadcn 스타일 컴포넌트 등 (`backend/requirements.txt`, `package.json`).
+
+**새로 구현한 것**
+- 판단 그래프와 규칙 1~7, 지원 상태에 따른 개인화, 사건 6 일관성 경보(`RESUME_SAVED`)
+- 경력 근거 검색기, 표현을 바꾼 재검색, 다른 사람이 한 일·예정인 일 걸러내기
+- Deep Agents 역할 구성, 역할별 도구·쓰기 권한, 출처 검사와 상위 모델 재실행, 토큰 상한
+- 승인 대기·재확인·한 번만 발송, Postgres 체크포인트, 게스트 세션 분리와 실행 횟수 제한
+- 예제 데이터, 평가 데이터와 스크립트, 테스트
+- 화면 전체 (Next.js). 이 중 브라우저 시뮬레이션 화면은 위 '심사위원 3분 재현'의 안내와 같습니다.
+
+## 알려진 한계
+
+- 공고 요건은 예제 공고의 형식(`## 필수 요건`, `- 접수 마감:`)만 읽습니다. 형식이 다른 실제 공고를 읽으려면 모델의 구조화 출력과 원문 대조가 필요합니다.
+- 이벤트는 관심 공고로 등록한 공고에 대해서만 받습니다. 사용자의 관심 직무 같은 선호로 새 공고를 거르는 단계는 아직 없습니다.
+- 마감이 지났거나 채용이 끝난 공고를 따로 거르는 규칙이 없습니다.
+- Greenhouse·Lever 주소로 불러온 실제 공고는 화면의 분석 기능에만 쓰이고, 에이전트 판단 경로에는 들어가지 않습니다.
+- 기본 검색은 키워드(BM25)이고, 벡터 검색(`SEARCH_METHOD=vector`)은 OpenAI 키가 필요합니다. 하이브리드 검색은 아직 재지 않았습니다.
+- Deep Agents 실행 하나에 1분 30초 정도 걸리고, 같은 입력의 한 번 호출보다 토큰을 약 34배 씁니다.
+- 배포 백엔드는 Render 무료 인스턴스라 한동안 요청이 없으면 잠들고, 첫 요청에 1분 가까이 걸립니다.
+
+## 안전과 개인정보
+
+- 외부로 나가는 일은 사람이 승인한 뒤에만, 모의 발송함에만 기록합니다. 실제 메일은 보내지 않습니다.
+- API 키, DB 주소, 웹훅 주소는 `backend/.env`와 서버 환경변수에만 두고 저장소에 올리지 않습니다.
+- 팀원의 실제 경력 자료(노션)를 쓰는 '내 경력 물어보기'(R1)는 로컬에서만 켜지고, 배포 서버와 화면 중계는 이 경로를 막습니다. 자료는 커밋하지 않습니다.
 
 ## 폴더 구조
 
 ```text
+backend/
+  app/graph.py          판단 그래프
+  app/steps/            compare · extract · search · write(Deep Agents) · approval · consistency
+  app/service.py        실행 기록, 승인·거절, 체크포인트
+  app/main.py           API (FastAPI)
+  evals/                시나리오, Hit@3, 한 번 호출 비교
+  tests/                pytest
+data/                   예제 공고·사용자·이벤트·평가 데이터
 src/
-├── app/
-│   ├── (marketing)/      랜딩 · 로그인 · 요금제 · 약관
-│   ├── onboarding/       4단계 온보딩
-│   └── (app)/            앱 셸(사이드바·헤더·AI 패널·모바일 내비) 아래 전체 메뉴
-├── components/
-│   ├── ui/               Button · Badge · Card · Dialog · Sheet · Tabs · Switch · TagInput …
-│   ├── layout/           AppShell · Sidebar · Header · AIPanel · CommandPalette(⌘K) · Marketing
-│   ├── brand/            로고 SVG · 시그(Sig) 캐릭터 · 타로 카드 일러스트
-│   ├── agents/           RunView(에이전트 실행 과정) · 승인 액션
-│   ├── charts/           ChartCard(차트/표 전환·CSV) · 툴팁 · 검증된 팔레트
-│   ├── companies/ jobs/ dashboard/ editor/
-├── features/
-│   ├── agent/            engine.ts(ACTION/SILENT/HOLD) · seed.ts · scenarios.ts(S01–S07)
-│   ├── analysis.ts       JD 파싱 · 직무 분석 · 적합도 매칭
-│   ├── resume.ts         경력기술서 생성·문장 단위 수정안·적용
-│   ├── cover-letter.ts interview.ts personality.ts report.ts ai-chat.ts
-├── services/
-│   ├── interfaces/       JobService · CareerService · CompanyService · DartService · InterviewService …
-│   ├── mock/             Mock 구현 (지연 시뮬레이션 포함)
-│   └── api/              실제 API 구현체 자리 (NEXT_PUBLIC_DATA_MODE=api)
-├── mocks/                기업 12 · 공고 36 · 사용자 3 · 프로젝트 · 공시 41 · 질문 57 · 타로 12 …
-├── stores/               ui.ts · data.ts (사용자별 분리 저장)
-├── types/ lib/ tests/
-docs/                     PRD · 체크리스트 · QA 리포트 · 백엔드 가이드 · 라우트 목록
+  app/(app)/demo/       데모 화면 ('실제 백엔드 실행' 카드)
+  app/api/backend/      화면 → 백엔드 중계 (허용한 주소만 통과)
+  components/agents/    실행 결과·승인 화면
+  features/agent/       브라우저 시뮬레이션 엔진 (체험용)
+  features/backend/     백엔드 호출
+docs/                   PRD, 백엔드 가이드, QA 리포트, 라우트 목록
 ```
 
-## 데이터와 상태
+## 화면 기술 스택
 
-- **사용자별 분리**: `useData().byUser[userId]`에 프로필·프로젝트·지원 건·승인 요청·발송함·실행 기록을 따로 저장합니다(localStorage `ss-data-v1`). 업로드한 원본 파일은 IndexedDB에 저장합니다.
-- **시드는 엔진 재생으로 생성**: 최초 실행 시 과거 공고 이벤트 30여 건을 실제 판단 엔진에 순서대로 흘려 보내 홈의 "AI가 준비한 작업", 처리 기록, 알림을 만듭니다. 하드코딩된 결과가 없습니다.
-- **재무 Mock 데이터 정합성**: 매출−원가=매출총이익, −판관비=영업이익, 자산=부채+자본, 사업부 합계=매출, 분기 합계=연간이 테스트로 보장됩니다.
-
-## 핵심 시나리오 빠르게 보기
-
-1. `/` → 예시 공고 칩 클릭 → 에이전트 진행 화면 → 11개 탭 분석 결과
-2. `/dashboard` → LG전자 행 `승인` → `/outbox`에 1건 (다시 눌러도 1건)
-3. `/applications/app-dara-lg-tvod` → 공고 변경 배너 → `수정안 비교` → 문장별 적용/거절 → `문서에 반영` → 내보내기(PDF·Word)
-4. `/demo` → `필수 시나리오 전체 실행` → 7/7 성공 / 자유 이벤트 발생기로 정정 공고 보내기
-5. `/applications` 칸반에서 카드를 `서류 합격`으로 끌기 → 면접 패키지 승인 요청 생성
-
-자세한 내용은 `docs/` 폴더를 참고하세요.
-
-## 브라우저 스모크 테스트 (선택)
-
-`scripts/smoke_routes.py`, `scripts/smoke_flows.py`는 Playwright(Python)로 전체 라우트 렌더링과 주요 흐름을 점검합니다. dev 서버를 `3100` 포트로 띄운 뒤 실행하세요 (`executable_path`는 환경에 맞게 수정).
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Radix UI 기반 shadcn 스타일 컴포넌트 · Zustand · TanStack Query · Recharts · Tiptap 3. 화면의 다른 메뉴(직무 분석, 기업 분석, 지원서 스튜디오, 면접 준비 등)는 목업 데이터로 동작하며, 설명은 [`docs/`](docs/)에 있습니다.
