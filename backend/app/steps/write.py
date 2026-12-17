@@ -66,7 +66,7 @@ def template(state: State, interview: bool) -> str:
 # 아래부터 Deep Agents
 
 COORDINATOR = """너는 이직 준비생의 지원 자료를 준비하는 조정자다.
-1. 먼저 write_todos로 할 일(공고 분석, 경력 대조, {goal} 작성, 규칙 확인)을 적는다. 하나를 끝낼 때마다 write_todos로 완료 표시를 한다.
+1. 먼저 write_todos로 할 일(공고 분석, 경력 대조, {goal} 작성, 규칙 확인)을 한 번 적는다. 중간에는 고치지 않고, 모두 끝난 뒤 마지막에 한 번만 write_todos로 완료 표시를 한다(호출마다 토큰이 든다).
 2. posting-analyst에게 공고 분석을, career-matcher에게 경력 대조를 한 번씩만 맡긴다. 결과 파일이 이미 있으면 다시 맡기지 않는다.
 3. 두 파일을 검토한 뒤 writer에게 {goal} 작성을 맡긴다.
 4. /result.md가 아래 규칙을 지키는지 확인한다. 없는 출처, 지어낸 경험·숫자·역할, 다른 사람이 한 일처럼 규칙을 어겼을 때만 writer에게 한 번 고치게 한다. 문장 다듬기나 따옴표 같은 사소한 것은 고치게 하지 않는다. 확인이 끝나면 마친다.
@@ -229,9 +229,26 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
         {"recursion_limit": 100},  # 토큰 상한은 run_with_roles의 track이 건다
     )
     files = {path: file["content"] for path, file in result["files"].items() if not path.startswith("/input/")}
+    files[PLAN] = json.dumps(plan_record(result), ensure_ascii=False, indent=2)
     body = files.pop(RESULT, "").strip()
     check_refs(body, {row["ref"] for row in career})
     return body, files
+
+
+PLAN = "/plan.json"  # 팀장의 계획과 위임 기록. 에이전트가 쓴 파일이 아니라 실행이 끝난 뒤 서버가 남긴다(화면의 '계획' 칸)
+
+
+def plan_record(result: dict) -> dict:
+    """write_todos 최종 상태와 task로 맡긴 순서. 팀원 이름과 지시 앞부분만 남긴다"""
+    calls = [c for m in result.get("messages", []) for c in (getattr(m, "tool_calls", None) or [])]
+    return {
+        "todos": [{"content": t.get("content", ""), "status": t.get("status", "")} for t in result.get("todos") or []],
+        "plan_updates": sum(c["name"] == "write_todos" for c in calls),
+        "delegations": [
+            {"to": c["args"].get("subagent_type", ""), "task": str(c["args"].get("description", ""))[:200]}
+            for c in calls if c["name"] == "task"
+        ],
+    }
 
 
 def check_refs(body: str, allowed: set[str]) -> None:

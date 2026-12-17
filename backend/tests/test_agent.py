@@ -1,4 +1,6 @@
 """Deep Agents 연결 확인. 정해진 답을 내는 가짜 모델을 쓰므로 글의 품질은 확인하지 않는다."""
+import json
+
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
@@ -38,6 +40,8 @@ def test_agent_delegates_and_leaves_files(settings):
     assert run["status"] == "승인 대기"
     assert draft["made_by"] == "agent"
     assert draft["body"] == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
+    plan = json.loads(draft["files"].pop("/plan.json"))
+    assert [d["to"] for d in plan["delegations"]] == ["career-matcher"]
     assert draft["files"] == {"/work/matching.json": '{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'}
 
 
@@ -105,3 +109,28 @@ def test_coordinator_plans_with_write_todos():
 
     assert "write_todos" in COORDINATOR
     assert "{goal}" in COORDINATOR
+
+
+def test_plan_record_keeps_todos_and_delegations():
+    """화면의 '계획' 칸: 최종 할 일, 계획 갱신 횟수, 팀원에게 맡긴 순서"""
+    from langchain_core.messages import AIMessage
+
+    from app.steps.write import plan_record
+
+    result = {
+        "todos": [{"content": "공고 분석", "status": "completed"}, {"content": "작성", "status": "in_progress"}],
+        "messages": [
+            AIMessage(content="", tool_calls=[{"name": "write_todos", "args": {"todos": []}, "id": "1"}]),
+            AIMessage(content="", tool_calls=[
+                {"name": "task", "args": {"subagent_type": "posting-analyst", "description": "공고를 정리해 줘"}, "id": "2"},
+                {"name": "task", "args": {"subagent_type": "writer", "description": "x" * 500}, "id": "3"},
+            ]),
+            AIMessage(content="", tool_calls=[{"name": "write_todos", "args": {"todos": []}, "id": "4"}]),
+        ],
+    }
+    plan = plan_record(result)
+    assert plan["todos"] == result["todos"]
+    assert plan["plan_updates"] == 2
+    assert [d["to"] for d in plan["delegations"]] == ["posting-analyst", "writer"]
+    assert len(plan["delegations"][1]["task"]) == 200
+    assert plan_record({"messages": []}) == {"todos": [], "plan_updates": 0, "delegations": []}
