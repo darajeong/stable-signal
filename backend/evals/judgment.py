@@ -56,21 +56,28 @@ def variant(name: str):
         search.rewrite, search.supports = saved
 
 
+INPUT_KEYS = ("case_id", "user_id", "event_id", "application_status", "processed_versions")
+
+
 def sync_dataset(client, cases: list[dict]):
-    """LangSmith 데이터셋을 행동 사례와 맞춘다. 없는 사례만 더한다(지우지 않는다)."""
+    """LangSmith 데이터셋을 행동 사례와 맞춘다. 없는 사례는 더하고, 바뀐 사례는 고친다(지우지 않는다)."""
     if client.has_dataset(dataset_name=DATASET):
         dataset = client.read_dataset(dataset_name=DATASET)
     else:
         dataset = client.create_dataset(DATASET, description="Stable Signal 행동 사례 (data/eval/action_cases.jsonl). 합성 데이터")
-    have = {(ex.inputs or {}).get("case_id") for ex in client.list_examples(dataset_id=dataset.id)}
-    new = [case for case in cases if case["case_id"] not in have]
-    if new:
-        client.create_examples(
-            inputs=[{key: case[key] for key in ("case_id", "user_id", "event_id", "application_status", "processed_versions")} for case in new],
-            outputs=[{"action": case["expected_action"], "rule": case["expected_rule"]} for case in new],
-            dataset_id=dataset.id,
-        )
-    return dataset, len(new)
+    have = {(ex.inputs or {}).get("case_id"): ex for ex in client.list_examples(dataset_id=dataset.id)}
+    added = changed = 0
+    for case in cases:
+        inputs = {key: case[key] for key in INPUT_KEYS}
+        outputs = {"action": case["expected_action"], "rule": case["expected_rule"]}
+        example = have.get(case["case_id"])
+        if example is None:
+            client.create_example(inputs=inputs, outputs=outputs, dataset_id=dataset.id)
+            added += 1
+        elif example.inputs != inputs or example.outputs != outputs:
+            client.update_example(example.id, inputs=inputs, outputs=outputs)
+            changed += 1
+    return dataset, added, changed
 
 
 def action_match(run, example) -> dict:
@@ -204,8 +211,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     client = Client()
     cases = load_cases()
-    _, added = sync_dataset(client, cases)
-    print(f"데이터셋 {DATASET}: 사례 {len(cases)}개 (이번에 더한 것 {added}개)")
+    _, added, changed = sync_dataset(client, cases)
+    print(f"데이터셋 {DATASET}: 사례 {len(cases)}개 (이번에 더한 것 {added}개, 고친 것 {changed}개)")
     detail = {name: run_variant(name, args.model, args.repetitions, client) for name in VARIANTS}
     summary = {name: summarize(detail[name], len(cases), args.repetitions) for name in VARIANTS}
     print(write_report(summary, detail, len(cases), args.repetitions, args.model, model))

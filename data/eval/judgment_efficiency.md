@@ -1,16 +1,16 @@
 # 판단·효율 측정 (행동 사례, 기본 vs 개선)
 
-- 실행: 2026-12-17 16:19, 모델 없음(결과물은 임시 초안, 비용 0), 사례 12개 × 3번, `python -m evals.judgment --repetitions 3`
-- LangSmith 실험: 기본 `judgment-base-ad81d29d`, 개선 `judgment-improved-8d9b809a` (데이터셋 `stable-signal-action-cases`)
+- 실행: 2026-12-17 16:43, 모델 없음(결과물은 임시 초안, 비용 0), 사례 20개 × 3번, `python -m evals.judgment --repetitions 3`
+- LangSmith 실험: 기본 `judgment-base-e015bc88`, 개선 `judgment-improved-b9f351fe` (데이터셋 `stable-signal-action-cases`)
 - 기본: 12/16 첫 판단 그래프(PR #18 이전). 다시 찾을 때 흔한 낱말만 빼고, 검색에 걸린 문단은 모두 근거로 본다.
 - 개선: 지금 main. 다시 찾을수록 다른 표현을 더하고, 다른 팀이 한 일·앞으로 할 일은 근거에서 뺀다(PR #18).
 - 판단 규칙과 데이터는 두 방식이 같다. 바뀌는 것은 근거 검색 단계뿐이다.
 
 | 항목 | 기본 | 개선 | 분모 | 실행 횟수 |
 | --- | --- | --- | --- | --- |
-| 행동 일치율 (행동·규칙 번호가 정답과 같음) | 10/12 = 0.83 | 12/12 = 1.00 | 사례 12개 | 사례마다 3번 |
-| 응답 시간 중앙값 (LangSmith Latency) | 0.02초 | 0.02초 | 실행 36건 | 사례마다 3번 |
-| 토큰 사용량 (사례당) | 0 | 0 | 실행 36건 | 사례마다 3번 |
+| 행동 일치율 (행동·규칙 번호가 정답과 같음) | 18/20 = 0.90 | 20/20 = 1.00 | 사례 20개 | 사례마다 3번 |
+| 응답 시간 중앙값 (LangSmith Latency) | 0.03초 | 0.03초 | 실행 60건 | 사례마다 3번 |
+| 토큰 사용량 (사례당) | 0 | 0 | 실행 60건 | 사례마다 3번 |
 
 ## 사례별 결과
 
@@ -28,6 +28,14 @@
 | A10 | HOLD 5 | HOLD 5 MISSING_REQUIRED_INFO ✅ | HOLD 5 MISSING_REQUIRED_INFO ✅ |
 | A11 | HOLD 6 | ACTION 7 MATERIAL_CHANGE ❌ | HOLD 6 INSUFFICIENT_EVIDENCE ✅ |
 | A12 | HOLD 6 | ACTION 7 NEW_RELEVANT_POSTING ❌ | HOLD 6 INSUFFICIENT_EVIDENCE ✅ |
+| A13 | ACTION 7 | ACTION 7 MARKET_BURIED ✅ | ACTION 7 MARKET_BURIED ✅ |
+| A14 | HOLD 6 | HOLD 6 MARKET_PROOF_MISSING ✅ | HOLD 6 MARKET_PROOF_MISSING ✅ |
+| A15 | SILENT 4 | SILENT 4 MARKET_NOT_IN_CAREER ✅ | SILENT 4 MARKET_NOT_IN_CAREER ✅ |
+| A16 | ACTION 7 | ACTION 7 STAGE_DOC_PASSED ✅ | ACTION 7 STAGE_DOC_PASSED ✅ |
+| A17 | HOLD 5 | HOLD 5 INTERVIEW_INFO_MISSING ✅ | HOLD 5 INTERVIEW_INFO_MISSING ✅ |
+| A18 | ACTION 7 | ACTION 7 CONSISTENCY_CONFLICT ✅ | ACTION 7 CONSISTENCY_CONFLICT ✅ |
+| A19 | ACTION 7 | ACTION 7 INTERVIEW_EVE_BRIEFING ✅ | ACTION 7 INTERVIEW_EVE_BRIEFING ✅ |
+| A20 | HOLD 5 | HOLD 5 INTERVIEW_TIME_PLACE_MISSING ✅ | HOLD 5 INTERVIEW_TIME_PLACE_MISSING ✅ |
 
 ## 읽는 법
 
