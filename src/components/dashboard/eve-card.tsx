@@ -44,7 +44,7 @@ export function EveCard() {
       else if (done.status === "실패") toast.error("브리핑을 만들지 못했어요.", { description: done.result.error });
       await refresh();
     } catch (e) {
-      const msg = e instanceof BackendError && e.status === 429 ? "체험 횟수를 다 썼어요. /demo에서 '이 세션 초기화'로 다시 시작할 수 있어요."
+      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 한 번 더 눌러 주세요."
         : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
