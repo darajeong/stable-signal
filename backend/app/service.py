@@ -86,6 +86,8 @@ class Service:
     def start(self, session_id: str, user_id: str, event_id: str) -> dict:
         """실행을 만든다. 실제 처리는 execute가 한다."""
         event = data.events()[event_id]
+        if event.get("user_id", user_id) != user_id:
+            raise KeyError(f"{event_id}는 {event['user_id']}의 지원서 사건입니다.")
         status = self.store.application_status(session_id, user_id, event["job_id"])
         if status is None:
             raise KeyError(f"{user_id}은 {event['job_id']}에 관심 공고로 등록하지 않았습니다.")
@@ -99,11 +101,13 @@ class Service:
     def execute(self, run_id: str) -> dict:
         run = self.store.run(run_id)
         event = data.events()[run["event_id"]]
-        claimed = self.store.claim_seen(run, event["content_hash"])
+        posting = event.get("event_type", "NEW_POSTING") == "NEW_POSTING"
+        # 공고 버전 기록(중복·이전 버전 판단)은 공고 사건만 쓴다. 지원서 저장은 저장할 때마다 다시 비교한다.
+        claimed = posting and self.store.claim_seen(run, event["content_hash"])
         if claimed:
             self.store.finish(run_id, st.RUNNING, {"claimed": True})
         history = [
-            row for row in self.store.history(run["session_id"], run["user_id"], run["job_id"])
+            row for row in (self.store.history(run["session_id"], run["user_id"], run["job_id"]) if posting else [])
             if not (claimed and row["version"] == run["version"]
                     and row["application_status"] == run["application_status"])
         ]
@@ -113,7 +117,7 @@ class Service:
                     "run_id": run_id, "event_id": run["event_id"], "event_type": event.get("event_type", "NEW_POSTING"),
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
-                    "posting": data.posting(run["job_id"], run["version"]), "history": history,
+                    "posting": data.event_text(event), "history": history,
                 },
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]}, context=self.deps,

@@ -97,8 +97,10 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {
             "applications": applications,
             "events": [
-                {key: event[key] for key in ("event_id", "job_id", "version", "source", "received_at")}
-                for event in data.events().values() if event["job_id"] in jobs
+                {**{key: event[key] for key in ("event_id", "job_id", "version", "source", "received_at")},
+                 "event_type": event.get("event_type", "NEW_POSTING")}
+                for event in data.events().values()
+                if event["job_id"] in jobs and event.get("user_id", user_id) == user_id
             ],
             "runs": service.store.runs(session_id, user_id),
             "outbox": service.store.outbox(session_id, user_id),
@@ -164,7 +166,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         event = data.events().get(event_id)
         if not event:
             raise HTTPException(404, "없는 공고입니다.")
-        return {"event_id": event_id, "text": data.posting(event["job_id"], event["version"])}
+        return {"event_id": event_id, "text": data.event_text(event)}
 
     # 내 노션 실제 자료(R1). 로컬에서 PRIVATE_NOTES=true일 때만 열린다. 배포 서버는 항상 404.
     def require_notes() -> None:

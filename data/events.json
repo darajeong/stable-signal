@@ -79,5 +79,27 @@
     "received_at": "2026-12-19T10:00:00+09:00",
     "file": "jobs/JOB-005/v1.md",
     "content_hash": "5c6b523c47112be6dd6e003fd2d9264c924b8b608fae1b5bc037842f20f7b170"
+  },
+  {
+    "event_id": "U1-JOB-003-resume",
+    "event_type": "RESUME_SAVED",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-003",
+    "version": 1,
+    "received_at": "2026-12-17T15:00:00+09:00",
+    "file": "submissions/U1_JOB-003.md",
+    "content_hash": "bbe5de14c7f87bace09ac0635a9af945487724c76ce06c23542ae82c52b6c9fb"
+  },
+  {
+    "event_id": "U1-JOB-001-resume",
+    "event_type": "RESUME_SAVED",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 1,
+    "received_at": "2026-12-17T15:05:00+09:00",
+    "file": "submissions/U1_JOB-001.md",
+    "content_hash": "a78926999890c8fc080e49aa7f63ffccfa771007d7a5e0b247d38b269dba0efc"
   }
 ]

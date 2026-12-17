@@ -47,6 +47,23 @@ def posting(job_id: str, version: int) -> str:
     return (DATA / events()[f"{job_id}-v{version}"]["file"]).read_text(encoding="utf-8")
 
 
+def is_posting(event_id: str) -> bool:
+    """공고 사건인지. 지원서 저장 사건은 공고 버전 기록·무효 처리를 쓰지 않는다."""
+    return events()[event_id].get("event_type", "NEW_POSTING") == "NEW_POSTING"
+
+
+def event_text(event: dict) -> str:
+    """사건이 가리키는 원문. 공고 사건은 공고, 지원서 저장 사건은 그 지원서."""
+    return (DATA / event["file"]).read_text(encoding="utf-8")
+
+
+@cache
+def submissions(user_id: str) -> dict[str, str]:
+    """한 사용자가 이미 낸 지원서. {"JOB-003": 원문}. 일관성 경보(사건 6)가 서로 비교한다."""
+    folder = DATA / "submissions"
+    return {path.stem.split("_", 1)[1]: path.read_text(encoding="utf-8") for path in sorted(folder.glob(f"{user_id}_*.md"))}
+
+
 @cache
 def career(user_id: str) -> list[dict]:
     """한 사용자의 경력 문단. ref는 "U1/P-03#2" 형식이다."""

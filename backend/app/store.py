@@ -236,11 +236,15 @@ class Store:
             .where(runs.c.id != run.get("id", ""))
         )
         for row in pending:
+            if not data.is_posting(row["event_id"]):
+                continue  # 지원서 수정안(사건 6)은 공고가 바뀌어도 그대로 둔다
             if self.transition(row["id"], PENDING, INVALID):
                 self.finish(row["id"], INVALID, {**row["result"], "outcome_reason": reason})
 
     def checking_newer(self, run: dict) -> bool:
-        """같은 공고의 더 새로운 버전을 지금 처리하고 있는지"""
+        """같은 공고의 더 새로운 버전을 지금 처리하고 있는지. 지원서 저장 사건에는 해당 없음."""
+        if not data.is_posting(run["event_id"]):
+            return False
         return bool(self._all(
             select(runs.c.id)
             .filter_by(session_id=run["session_id"], user_id=run["user_id"], job_id=run["job_id"], status=RUNNING)
@@ -250,6 +254,8 @@ class Store:
     def invalid_reason(self, run_id: str) -> str | None:
         """승인 뒤 발송 직전에 다시 확인한다."""
         run = self.run(run_id)
+        if not data.is_posting(run["event_id"]):
+            return None  # 지원서 수정안은 공고 버전·지원 상태와 상관없이 보낼 수 있다
         if self.checking_newer(run):
             return "공고의 새 버전을 확인하고 있습니다."
         newer = self._all(

@@ -13,7 +13,8 @@ DRAFTING, SUBMITTED, WITHDRAWN = "작성 중", "지원 완료", "지원 포기"
 MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 
 # 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
-# 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING)뿐이다. 새 공고와 공고의 새 버전 모두 여기에 든다.
+# 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING)과 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보)이다.
+# 새 공고와 공고의 새 버전은 모두 NEW_POSTING에 든다.
 EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "DISCLOSURE")
 
 # 판단 사유 코드. 화면 src/features/agent/engine.ts의 REASONS와 같은 이름을 써서 화면 문구를 그대로 쓴다.
@@ -26,6 +27,10 @@ REASON_CODES = {
     "NO_ACTION_NEEDED": "SILENT",  # 규칙 3 지원 포기, 규칙 4 요건과 마감이 같음
     "MISSING_REQUIRED_INFO": "HOLD",  # 규칙 5: 공고에 마감이나 필수 요건이 없음
     "INSUFFICIENT_EVIDENCE": "HOLD",  # 규칙 6: 경력 자료에 근거가 없음
+    # 사건 6 일관성 경보 (화면 src/features/agent/signals.ts의 SIGNAL_REASONS와 같은 이름)
+    "CONSISTENCY_CONFLICT": "ACTION",  # 같은 프로젝트를 지원서마다 다르게 적었고 원본에서 맞는 값을 찾음
+    "CONSISTENCY_OK": "SILENT",  # 같은 프로젝트의 수치가 모두 같음
+    "CONSISTENCY_SOURCE_MISSING": "HOLD",  # 수치가 다른데 원본에서도 어느 값이 맞는지 못 찾음
 }
 
 
