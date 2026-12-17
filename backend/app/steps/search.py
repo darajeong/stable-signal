@@ -128,8 +128,8 @@ def after_search(state: State) -> str:
     """필수든 우대든 근거가 빈 요건이 있으면 표현을 바꿔 다시 찾는다. 그래도 필수가 비면 HOLD(규칙 6)."""
     if (state["missing"] or state["gaps"]) and state["searches"] <= MAX_RESEARCH:
         return "search"
-    if state.get("event_type") == "STAGE_CHANGED":
-        return "accept"  # 사건 5: 근거가 빈 요건은 면접 패키지에 '근거 없음'으로 적고 보류하지 않는다
+    if state.get("event_type") in ("STAGE_CHANGED", "INTERVIEW_EVE"):
+        return "accept"  # 사건 5·8: 근거가 빈 요건은 면접 자료에 '근거 없음'으로 적고 보류하지 않는다
     return "hold" if state["missing"] else "accept"
 
 
@@ -140,6 +140,8 @@ def hold(state: State) -> dict:
 def accept(state: State) -> dict:
     if state.get("event_type") == "STAGE_CHANGED":
         return decide("ACTION", 7, "서류 합격이고 면접 일정·형식이 있어 면접 패키지를 준비합니다.", "STAGE_DOC_PASSED")
+    if state.get("event_type") == "INTERVIEW_EVE":
+        return decide("ACTION", 7, "내일 면접이 있고 시간·장소가 정해져 있어 1페이지 브리핑을 준비합니다.", "INTERVIEW_EVE_BRIEFING")
     seen = any(row["application_status"] == state["application_status"] for row in state["history"])
     code = "MATERIAL_CHANGE" if seen else "NEW_RELEVANT_POSTING"
     return decide("ACTION", 7, "모든 필수 요건에 경력 근거가 있습니다.", code)

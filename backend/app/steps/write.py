@@ -15,6 +15,7 @@ from .. import data
 from ..search import search_evidence
 from ..contracts import SUBMITTED, Deps, Draft, Evidence, State
 from ..usage import TokenLimitExceeded, label, track
+from .eve import briefing_template
 from .search import supports
 
 RESULT = "/result.md"
@@ -30,6 +31,8 @@ class DraftError(RuntimeError):
 
 def write(state: State, runtime: Runtime[Deps]) -> dict:
     deps = runtime.context
+    if state.get("event_type") == "INTERVIEW_EVE":
+        return {"draft": briefing(state)}  # 사건 8: 1페이지 브리핑은 모델 없이 규칙으로 쓴다(비용 0)
     package = is_package(state)
     interview = package or state["application_status"] == SUBMITTED
     title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
@@ -53,6 +56,15 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
         "made_by": made_by, "recipient": recipient, "subject": subject, "body": body, "files": files,
     }
     return {"draft": draft} if usage is None else {"draft": draft, "usage": usage}
+
+
+def briefing(state: State) -> Draft:
+    """사건 8 면접 전날 브리핑. 본인에게 보낸다."""
+    title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
+    return {
+        "kind": "interview_briefing", "made_by": "template", "recipient": f"{state['user_id'].lower()}@example.com",
+        "subject": f"[면접 전날] {title} 브리핑", "body": briefing_template(state, GENERAL_QUESTIONS), "files": {},
+    }
 
 
 def is_package(state: State) -> bool:
