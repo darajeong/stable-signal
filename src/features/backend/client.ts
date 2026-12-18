@@ -81,6 +81,12 @@ function storedSession(): string | null {
   return typeof window === "undefined" ? null : window.localStorage.getItem(SESSION_KEY);
 }
 
+/** 지금 세션을 붙인 헤더(진행 기록 스트림처럼 api()를 못 쓰는 곳용). 세션이 없으면 빈 값. */
+export function authHeader(): Record<string, string> {
+  const session = storedSession();
+  return session ? { authorization: `Bearer ${session}` } : {};
+}
+
 async function newSession(): Promise<string> {
   const res = await fetch("/api/backend/sessions", { method: "POST" });
   if (!res.ok) throw new BackendError(res.status, await detail(res));
