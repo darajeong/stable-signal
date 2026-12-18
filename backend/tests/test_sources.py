@@ -79,3 +79,10 @@ def test_disclosure_points_cite_disclosure_paragraphs(service):
     run = play(service, service.store.create_session(), "U1", "DIS-D-001")
     sources = section(run["result"]["draft"]["body"])
     assert "- [인용] disclosures/D-001_related#" in sources and " · 공시 문단" in sources
+
+
+def test_strip_stops_at_same_level_heading():
+    """형준 #70 리뷰: 질문마다 '### 출처'를 달아도 다음 질문은 지워지지 않는다."""
+    body = "## 예상 질문\n### 질문 1\n답 [U1/P-03#2]\n### 출처\n- U1/P-03#2\n### 질문 2\n답 [U1/P-05#2]"
+    assert strip_sources(body) == "## 예상 질문\n### 질문 1\n답 [U1/P-03#2]\n### 질문 2\n답 [U1/P-05#2]"
+    assert strip_sources("본문\n## 출처\n- a\n### 하위\n- b\n## 다음\n내용") == "본문\n## 다음\n내용"  # 작은 제목은 출처 절과 함께 지운다
