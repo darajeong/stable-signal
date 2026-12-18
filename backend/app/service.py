@@ -80,6 +80,7 @@ class Service:
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
             approved_hash=self.log.approved_hash,
+            judge=(self.model_light or self.model) if settings.evidence_judge else None,
         )
 
     def _send(self, run_id: str, draft: dict) -> None:
