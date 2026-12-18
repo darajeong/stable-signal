@@ -38,5 +38,6 @@ describe("사건 7 마감 D-3 체크리스트", () => {
     expect(deadlineEvents(state).map((e) => e.event_id)).toEqual(["U1-JOB-001-deadline"]);
     expect(deadlineRun(state)?.id).toBe("r1");
     expect(deadlineRun(null)).toBeUndefined();
+    expect(deadlineRun(state, "nothing")).toBeUndefined(); // 다른 지원 건을 고르면 그 실행만 본다
   });
 });

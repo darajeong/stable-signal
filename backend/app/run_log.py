@@ -46,7 +46,7 @@ STEP_LABELS = {
     "compare": "이전 버전과 비교", "retry": "지난 지원 기록 확인", "extract": "요건 추출", "search": "근거 검색",
     "hold": "보류 판단", "accept": "대응 판단", "write": "결과물 작성", "approve": "승인 확인",
     "recheck": "발송 직전 재확인", "send": "모의 발송", "consistency": "지원서 수치 비교", "stage": "서류 합격 확인",
-    "market": "숨은 강점 확인", "eve": "면접 전날 확인", "disclosure": "공시 확인",
+    "market": "숨은 강점 확인", "eve": "면접 전날 확인", "disclosure": "공시 확인", "deadline": "마감 확인",
 }
 
 _lock = threading.Lock()  # 팀원 두 명이 동시에 일해도 seq가 겹치지 않게 한다(서버 프로세스 하나 기준)

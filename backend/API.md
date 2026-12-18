@@ -87,6 +87,12 @@
 공시 핵심 요약 + 지원 직무와의 연결 + 포인트 3개, 승인 대기)를 만든다. 결과물은 이번 공시 문단 출처(`[disclosures/D-001_related#5]`)가 1개 이상 있어야 하고, 판단에 쓴 점수와 문단은 `result.disclosure`에 있다.
 같은 공시를 다시 보내면 `SIGNAL_DUPLICATE`.
 
+사건 7 마감 D-3은 `{"user_id": "U1", "event_id": "U1-JOB-001-deadline"}`처럼 보낸다(`U2-JOB-001-deadline` 지원 완료, `U3-JOB-001-deadline` 지원 포기,
+`U1-JOB-003-deadline` 상시 채용, `U4-JOB-004-deadline` 11일 남음). 모두 `received_at`이 2026-12-25 09:00(한국)인 '마감 3일 전으로 시간 이동' 사건이고 `event_type: "DEADLINE_CHECK"`다.
+'오늘'은 `received_at`의 한국 날짜다. 작성 중이고 D-0~D-3이면 `DEADLINE_SOON`(ACTION)으로 남은 할 일 체크리스트(`draft.kind: "deadline_checklist"`, 제출 서류·승인하지 않은 수정안·제출 방법, 승인 대기)를 모델 없이 만들고 값은 `result.deadline_check`에 있다.
+지원 완료·서류 합격은 `DEADLINE_SUBMITTED`, 지원 포기·미등록은 `NO_ACTION_NEEDED`, D-4 이상은 `DEADLINE_NOT_YET`, 마감 지남은 `DEADLINE_PASSED`(모두 SILENT), 마감일이 없으면 `DEADLINE_UNCLEAR`(HOLD, `missing: ["접수 마감일"]`).
+같은 마감 사건이 승인 대기·발송됨이면 `SIGNAL_DUPLICATE`. 승인 직전에 지원 상태가 '작성 중'이 아니거나 실제 오늘(한국)이 마감을 넘겼으면 보내지 않고 `무효`가 된다.
+
 ## 2. 실행 읽기 `GET /runs/{run_id}`
 
 ```json
@@ -137,7 +143,7 @@
 | `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이나 접수가 끝난 공고가 와서 무효), 오류면 `실패` |
 | `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
 | `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
-| `result.event_type` | `NEW_POSTING`(공고), `MARKET_TREND`(사건 3 숨은 강점), `STAGE_CHANGED`(사건 5 서류 합격), `INTERVIEW_EVE`(사건 8 면접 전날), `RESUME_SAVED`(사건 6 일관성 경보), `DISCLOSURE`(사건 4 새 공시) |
+| `result.event_type` | `NEW_POSTING`(공고), `MARKET_TREND`(사건 3 숨은 강점), `STAGE_CHANGED`(사건 5 서류 합격), `INTERVIEW_EVE`(사건 8 면접 전날), `RESUME_SAVED`(사건 6 일관성 경보), `DISCLOSURE`(사건 4 새 공시), `DEADLINE_CHECK`(사건 7 마감 D-3) |
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.matching` | 적합도와 앞에 둘 프로젝트(검색 단계까지 간 실행만, 아니면 `null`). 모델 없이 계산해서 배포 서버에서도 나온다. `fit.score`(0~100, 필수 요건을 우대의 두 배로 침), `fit.required`·`fit.preferred`(`[근거 있는 수, 전체]`), `requirements`(요건마다 `requirement`, `kind`(`필수`/`우대`), `refs`(근거 출처, 없으면 빈 목록)), `top_projects`(최대 5개, 앞에 둘 순서: `project`(예 `U1/P-03`), `title`, `requirements`(이 프로젝트가 뒷받침하는 요건), `refs`, `points`, `score`) |
 | `result.draft.kind` | `resume_revision`(경력기술서 수정안) / `interview_questions`(지원 완료 뒤 면접 준비) |

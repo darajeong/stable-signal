@@ -9,12 +9,12 @@
 - 마감 3일 안 + 작성 중 → ACTION DEADLINE_SOON: 남은 할 일 체크리스트(승인 대기)
   체크리스트 = 공고 '지원 방법'의 제출 서류 중 아직 없는 것 + 승인하지 않은 수정안 + 제출 방법
 
-'오늘'은 실제 날짜가 아니라 사건이 도착한 날(received_at)이다. 그래서 /demo의 '마감 3일 전으로 시간 이동'처럼
+'오늘'은 실제 날짜가 아니라 사건이 도착한 날(received_at)을 한국 날짜로 센 것이다(D-0~D-3 알림, D-4부터 조용히). 그래서 /demo의 '마감 3일 전으로 시간 이동'처럼
 사건을 마감 3일 전 날짜로 보내면 언제 재생해도 같은 결과가 나온다(사건 8 면접 전날과 같은 방식).
 체크리스트는 모델 없이 규칙으로 쓴다(비용 0, 모델 없는 배포 서버에서도 같다).
 """
 import re
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 from ..contracts import DOC_PASSED, SUBMITTED, UNREGISTERED, WITHDRAWN, Draft, State, decide
 from .extract import read_facts
@@ -23,10 +23,13 @@ SOON_DAYS = 3
 DOCUMENTS = ("경력기술서", "이력서", "자기소개서", "포트폴리오")
 DONE = (SUBMITTED, DOC_PASSED)
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+KST = timezone(timedelta(hours=9))
 
 
 def today(received_at: str) -> date:
-    return date.fromisoformat(received_at[:10])
+    """사건이 도착한 시각의 한국 날짜. 시간대가 없으면 한국 시각으로 본다(UTC 15시 이후는 한국에선 다음 날)."""
+    at = datetime.fromisoformat(received_at)
+    return (at if at.tzinfo is None else at.astimezone(KST)).date()
 
 
 def deadline_date(posting: str) -> date | None:

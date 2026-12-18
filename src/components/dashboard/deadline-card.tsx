@@ -27,14 +27,17 @@ export function DeadlineCard() {
   const [full, setFull] = React.useState(false);
   const events = deadlineEvents(state);
   const [picked, setPicked] = React.useState<string | null>(null);
-  const next = events.find((e) => e.event_id === picked) ?? events.find((e) => !state?.runs.some((r) => r.event_id === e.event_id)) ?? events[0];
+  // 고른 지원 건 → 마지막으로 실행한 지원 건 → 아직 안 보낸 지원 건 순서로 보여 준다
+  const next = events.find((e) => e.event_id === picked) ?? events.find((e) => e.event_id === deadlineRun(state)?.event_id)
+    ?? events.find((e) => !state?.runs.some((r) => r.event_id === e.event_id)) ?? events[0];
 
-  const run = deadlineRun(state);
+  const run = deadlineRun(state, next?.event_id);
   const draft = run?.result.draft?.kind === "deadline_checklist" ? run.result.draft : undefined;
   const summary = draft ? summarizeChecklist(draft.body) : null;
   const decision = run?.result.decision;
 
   const send = async (eventId: string) => {
+    setPicked(eventId);
     setBusy(true);
     try {
       const done = await waitRun((await sendEvent(userId, eventId)).id);

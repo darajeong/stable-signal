@@ -36,10 +36,11 @@ export function deadlineEvents(state: BackendState | null) {
 /**
  * 카드에 보여 줄 마감 확인 실행. 가장 최근 실행을 보되, 그게 SILENT이고 그전에 만든 체크리스트가 있으면
  * 체크리스트를 보여 준다(다시 눌러도 카드가 비지 않게). 사건 8 eveRun과 같은 방식.
+ * eventId를 주면 그 예제 사건의 실행만 본다(카드에서 다른 지원 건을 고른 경우).
  */
-export function deadlineRun(state: BackendState | null): BackendRun | undefined {
+export function deadlineRun(state: BackendState | null, eventId?: string): BackendRun | undefined {
   if (!state) return undefined;
-  const ids = new Set(deadlineEvents(state).map((e) => e.event_id));
+  const ids = new Set(deadlineEvents(state).map((e) => e.event_id).filter((id) => !eventId || id === eventId));
   const runs = state.runs.filter((r) => ids.has(r.event_id)); // /state는 최신 실행이 앞
   const latest = runs[0];
   if (latest?.result.decision?.action === "SILENT") return runs.find((r) => r.result.draft?.kind === "deadline_checklist") ?? latest;
