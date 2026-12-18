@@ -24,6 +24,8 @@ pytestmark = pytest.mark.skipif(
 OURS = {"sessions", "applications", "seen", "runs", "outbox", "careers",
         "checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 
+OURS |= {"run_events", "approvals"}  # 진행 기록(SSE)과 승인 지문 (app/run_log.py)
+
 
 def tables(schema: str) -> set[str]:
     with psycopg.connect(libpq_url(URL)) as db:

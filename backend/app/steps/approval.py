@@ -3,6 +3,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from ..contracts import Deps, State
+from ..run_log import payload_hash
 
 
 def approve(state: State) -> dict:
@@ -14,7 +15,13 @@ def approve(state: State) -> dict:
 
 def recheck(state: State, runtime: Runtime[Deps]) -> dict:
     reason = runtime.context.invalid_reason(state["run_id"])
-    return {"outcome": "invalid", "outcome_reason": reason} if reason else {}
+    if reason:
+        return {"outcome": "invalid", "outcome_reason": reason}
+    # 승인한 내용과 보낼 내용이 같은지 지문으로 확인한다(강의 S4-3 payload_hash). 다르면 보내지 않는다.
+    lookup = runtime.context.approved_hash
+    if lookup is not None and lookup(state["run_id"]) != payload_hash(state["draft"]):
+        return {"outcome": "mismatch", "outcome_reason": "승인한 내용과 보낼 내용이 달라 보내지 않았습니다."}
+    return {}
 
 
 def send(state: State, runtime: Runtime[Deps]) -> dict:

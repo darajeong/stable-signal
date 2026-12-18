@@ -163,6 +163,7 @@ class Deps:
     model: BaseChatModel | None = None  # 상위 모델: 조정자와 writer
     model_light: BaseChatModel | None = None  # 작업자 모델: posting-analyst, career-matcher. 없으면 model을 쓴다.
     token_limit: int = 0  # 실행 하나의 토큰 상한. 0이면 상한 없음.
+    approved_hash: Callable[[str], str | None] | None = None  # run_id -> 승인할 때 저장한 결과물 지문. None이면 검사하지 않는다.
 
 
 def decide(action: str, rule: int, reason: str, code: str) -> dict:
