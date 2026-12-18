@@ -1,0 +1,136 @@
+{"id": "E01", "split": "dev", "user_id": "U1", "has": false, "query": "Airflow로 데이터 파이프라인을 운영한 경험", "gold": []}
+{"id": "E02", "split": "dev", "user_id": "U1", "has": false, "query": "추천 시스템을 구축한 경험", "gold": []}
+{"id": "E03", "split": "dev", "user_id": "U1", "has": false, "query": "R로 통계 모델링을 한 경험", "gold": []}
+{"id": "E04", "split": "dev", "user_id": "U1", "has": false, "query": "Spark로 대용량 데이터를 처리한 경험", "gold": []}
+{"id": "E05", "split": "dev", "user_id": "U1", "has": false, "query": "머신러닝 모델을 배포한 경험", "gold": []}
+{"id": "E06", "split": "dev", "user_id": "U1", "has": false, "query": "SQL 쿼리 성능을 튜닝한 경험", "gold": []}
+{"id": "E07", "split": "dev", "user_id": "U1", "has": false, "query": "Power BI 보고서를 만든 경험", "gold": []}
+{"id": "E08", "split": "dev", "user_id": "U1", "has": false, "query": "데이터 엔지니어링 팀을 이끈 경험", "gold": []}
+{"id": "E09", "split": "dev", "user_id": "U2", "has": false, "query": "Airflow로 데이터 파이프라인을 운영한 경험", "gold": []}
+{"id": "E10", "split": "dev", "user_id": "U2", "has": false, "query": "추천 시스템을 구축한 경험", "gold": []}
+{"id": "E11", "split": "dev", "user_id": "U2", "has": false, "query": "R로 통계 모델링을 한 경험", "gold": []}
+{"id": "E12", "split": "dev", "user_id": "U2", "has": false, "query": "Spark로 대용량 데이터를 처리한 경험", "gold": []}
+{"id": "E13", "split": "dev", "user_id": "U2", "has": false, "query": "머신러닝 모델을 배포한 경험", "gold": []}
+{"id": "E14", "split": "dev", "user_id": "U2", "has": false, "query": "SQL 쿼리 성능을 튜닝한 경험", "gold": []}
+{"id": "E15", "split": "dev", "user_id": "U2", "has": false, "query": "Power BI 보고서를 만든 경험", "gold": []}
+{"id": "E16", "split": "dev", "user_id": "U2", "has": false, "query": "데이터 엔지니어링 팀을 이끈 경험", "gold": []}
+{"id": "E17", "split": "dev", "user_id": "U4", "has": false, "query": "Airflow로 데이터 파이프라인을 운영한 경험", "gold": []}
+{"id": "E18", "split": "dev", "user_id": "U4", "has": false, "query": "추천 시스템을 구축한 경험", "gold": []}
+{"id": "E19", "split": "dev", "user_id": "U4", "has": false, "query": "R로 통계 모델링을 한 경험", "gold": []}
+{"id": "E20", "split": "dev", "user_id": "U4", "has": false, "query": "Spark로 대용량 데이터를 처리한 경험", "gold": []}
+{"id": "E21", "split": "dev", "user_id": "U4", "has": false, "query": "머신러닝 모델을 배포한 경험", "gold": []}
+{"id": "E22", "split": "dev", "user_id": "U4", "has": false, "query": "SQL 쿼리 성능을 튜닝한 경험", "gold": []}
+{"id": "E23", "split": "dev", "user_id": "U4", "has": false, "query": "Power BI 보고서를 만든 경험", "gold": []}
+{"id": "E24", "split": "dev", "user_id": "U4", "has": false, "query": "데이터 엔지니어링 팀을 이끈 경험", "gold": []}
+{"id": "E25", "split": "dev", "user_id": "U1", "has": false, "query": "Kubernetes 운영 경험", "gold": []}
+{"id": "E26", "split": "dev", "user_id": "U1", "has": false, "query": "iOS 앱 개발 경험", "gold": []}
+{"id": "E27", "split": "dev", "user_id": "U1", "has": false, "query": "딥러닝 모델을 학습시킨 경험", "gold": []}
+{"id": "E28", "split": "dev", "user_id": "U1", "has": false, "query": "회계 결산 업무 경험", "gold": []}
+{"id": "E29", "split": "dev", "user_id": "U1", "has": false, "query": "법률 계약서 검토 경험", "gold": []}
+{"id": "E30", "split": "dev", "user_id": "U1", "has": false, "query": "영상 편집 경험", "gold": []}
+{"id": "E31", "split": "dev", "user_id": "U1", "has": false, "query": "채용 면접관 경험", "gold": []}
+{"id": "E32", "split": "dev", "user_id": "U1", "has": false, "query": "해외 법인 설립 경험", "gold": []}
+{"id": "E33", "split": "dev", "user_id": "U2", "has": false, "query": "Kubernetes 운영 경험", "gold": []}
+{"id": "E34", "split": "dev", "user_id": "U2", "has": false, "query": "iOS 앱 개발 경험", "gold": []}
+{"id": "E35", "split": "dev", "user_id": "U2", "has": false, "query": "딥러닝 모델을 학습시킨 경험", "gold": []}
+{"id": "E36", "split": "dev", "user_id": "U2", "has": false, "query": "회계 결산 업무 경험", "gold": []}
+{"id": "E37", "split": "dev", "user_id": "U2", "has": false, "query": "법률 계약서 검토 경험", "gold": []}
+{"id": "E38", "split": "dev", "user_id": "U2", "has": false, "query": "영상 편집 경험", "gold": []}
+{"id": "E39", "split": "dev", "user_id": "U2", "has": false, "query": "채용 면접관 경험", "gold": []}
+{"id": "E40", "split": "dev", "user_id": "U2", "has": false, "query": "해외 법인 설립 경험", "gold": []}
+{"id": "E41", "split": "dev", "user_id": "U3", "has": false, "query": "Kubernetes 운영 경험", "gold": []}
+{"id": "E42", "split": "dev", "user_id": "U3", "has": false, "query": "iOS 앱 개발 경험", "gold": []}
+{"id": "E43", "split": "dev", "user_id": "U3", "has": false, "query": "딥러닝 모델을 학습시킨 경험", "gold": []}
+{"id": "E44", "split": "dev", "user_id": "U3", "has": false, "query": "회계 결산 업무 경험", "gold": []}
+{"id": "E45", "split": "dev", "user_id": "U3", "has": false, "query": "법률 계약서 검토 경험", "gold": []}
+{"id": "E46", "split": "dev", "user_id": "U3", "has": false, "query": "영상 편집 경험", "gold": []}
+{"id": "E47", "split": "dev", "user_id": "U3", "has": false, "query": "채용 면접관 경험", "gold": []}
+{"id": "E48", "split": "dev", "user_id": "U3", "has": false, "query": "해외 법인 설립 경험", "gold": []}
+{"id": "E49", "split": "dev", "user_id": "U4", "has": false, "query": "Kubernetes 운영 경험", "gold": []}
+{"id": "E50", "split": "dev", "user_id": "U4", "has": false, "query": "iOS 앱 개발 경험", "gold": []}
+{"id": "E51", "split": "dev", "user_id": "U4", "has": false, "query": "딥러닝 모델을 학습시킨 경험", "gold": []}
+{"id": "E52", "split": "dev", "user_id": "U4", "has": false, "query": "회계 결산 업무 경험", "gold": []}
+{"id": "E53", "split": "dev", "user_id": "U4", "has": false, "query": "법률 계약서 검토 경험", "gold": []}
+{"id": "E54", "split": "dev", "user_id": "U4", "has": false, "query": "영상 편집 경험", "gold": []}
+{"id": "E55", "split": "dev", "user_id": "U4", "has": false, "query": "채용 면접관 경험", "gold": []}
+{"id": "E56", "split": "dev", "user_id": "U4", "has": false, "query": "해외 법인 설립 경험", "gold": []}
+{"id": "E57", "split": "confirm", "user_id": "U1", "has": false, "query": "Tableau 대시보드 구축 경험", "gold": []}
+{"id": "E58", "split": "confirm", "user_id": "U1", "has": false, "query": "BigQuery 사용 경험", "gold": []}
+{"id": "E59", "split": "confirm", "user_id": "U1", "has": false, "query": "수요 예측 모델 개발 경험", "gold": []}
+{"id": "E60", "split": "confirm", "user_id": "U1", "has": false, "query": "고객 생애 가치(LTV)를 산출한 경험", "gold": []}
+{"id": "E61", "split": "confirm", "user_id": "U1", "has": false, "query": "SAS로 통계 분석을 한 경험", "gold": []}
+{"id": "E62", "split": "confirm", "user_id": "U1", "has": false, "query": "물류 재고 최적화 경험", "gold": []}
+{"id": "E63", "split": "confirm", "user_id": "U2", "has": false, "query": "Looker Studio 대시보드 제작 경험", "gold": []}
+{"id": "E64", "split": "confirm", "user_id": "U2", "has": false, "query": "설문 조사를 설계하고 분석한 경험", "gold": []}
+{"id": "E65", "split": "confirm", "user_id": "U2", "has": false, "query": "엑셀 VBA 매크로로 업무를 자동화한 경험", "gold": []}
+{"id": "E66", "split": "confirm", "user_id": "U2", "has": false, "query": "자연어 처리로 리뷰를 분류한 경험", "gold": []}
+{"id": "E67", "split": "confirm", "user_id": "U2", "has": false, "query": "마케팅 캠페인 성과 분석 경험", "gold": []}
+{"id": "E68", "split": "confirm", "user_id": "U2", "has": false, "query": "사내 교육을 진행한 경험", "gold": []}
+{"id": "E69", "split": "confirm", "user_id": "U3", "has": false, "query": "Python 데이터 분석 경험", "gold": []}
+{"id": "E70", "split": "confirm", "user_id": "U3", "has": false, "query": "대시보드 구축 경험", "gold": []}
+{"id": "E71", "split": "confirm", "user_id": "U3", "has": false, "query": "A/B 테스트 설계 경험", "gold": []}
+{"id": "E72", "split": "confirm", "user_id": "U3", "has": false, "query": "고객 이탈 분석 경험", "gold": []}
+{"id": "E73", "split": "confirm", "user_id": "U3", "has": false, "query": "GA4 이벤트 설계 경험", "gold": []}
+{"id": "E74", "split": "confirm", "user_id": "U3", "has": false, "query": "통계적 가설 검정 경험", "gold": []}
+{"id": "E75", "split": "confirm", "user_id": "U4", "has": false, "query": "Python으로 데이터 처리를 자동화한 경험", "gold": []}
+{"id": "E76", "split": "confirm", "user_id": "U4", "has": false, "query": "Tableau 대시보드 구축 경험", "gold": []}
+{"id": "E77", "split": "confirm", "user_id": "U4", "has": false, "query": "웹 로그 분석 경험", "gold": []}
+{"id": "E78", "split": "confirm", "user_id": "U4", "has": false, "query": "머신러닝 분류 모델을 만든 경험", "gold": []}
+{"id": "E79", "split": "confirm", "user_id": "U4", "has": false, "query": "BigQuery 사용 경험", "gold": []}
+{"id": "E80", "split": "confirm", "user_id": "U4", "has": false, "query": "고객 이탈 분석 경험", "gold": []}
+{"id": "E81", "split": "confirm", "user_id": "U1", "has": true, "query": "엑셀 반복 업무를 프로그래밍으로 자동화한 경험", "gold": ["U1/P-01#2"]}
+{"id": "E82", "split": "confirm", "user_id": "U1", "has": true, "query": "고객 의견(VOC)을 주제별로 분류한 경험", "gold": ["U1/P-02#2"]}
+{"id": "E83", "split": "confirm", "user_id": "U1", "has": true, "query": "온라인몰 구매 퍼널 이탈 분석 경험", "gold": ["U1/P-06#2", "U1/P-06#3"]}
+{"id": "E84", "split": "confirm", "user_id": "U1", "has": true, "query": "구매 이력 기반 고객 세분화 경험", "gold": ["U1/P-03#4"]}
+{"id": "E85", "split": "confirm", "user_id": "U1", "has": true, "query": "사내 구성원 대상 교육 진행 경험", "gold": ["U1/P-08#2"]}
+{"id": "E86", "split": "confirm", "user_id": "U1", "has": true, "query": "Looker Studio 대시보드 제작 경험", "gold": ["U1/P-05#2"]}
+{"id": "E87", "split": "confirm", "user_id": "U2", "has": true, "query": "BigQuery에서 SQL로 데이터를 추출한 경험", "gold": ["U2/P-01#2"]}
+{"id": "E88", "split": "confirm", "user_id": "U2", "has": true, "query": "Tableau 운영 대시보드 개편 경험", "gold": ["U2/P-05#2"]}
+{"id": "E89", "split": "confirm", "user_id": "U2", "has": true, "query": "여러 부서와 지표 정의를 합의한 경험", "gold": ["U2/P-04#2"]}
+{"id": "E90", "split": "confirm", "user_id": "U2", "has": true, "query": "앱 이벤트 로그로 리텐션을 분석한 경험", "gold": ["U2/P-02#2"]}
+{"id": "E91", "split": "confirm", "user_id": "U3", "has": true, "query": "SQL로 반품 데이터를 분석한 경험", "gold": ["U3/P-01#2"]}
+{"id": "E92", "split": "confirm", "user_id": "U3", "has": true, "query": "보고 양식을 표준화한 경험", "gold": ["U3/P-02#2"]}
+{"id": "E93", "split": "confirm", "user_id": "U4", "has": true, "query": "SPSS로 설문 데이터를 분석한 경험", "gold": ["U4/P-02#2"]}
+{"id": "E94", "split": "confirm", "user_id": "U4", "has": true, "query": "엑셀 피벗 테이블로 캠페인 성과를 비교한 경험", "gold": ["U4/P-01#2"]}
+{"id": "E95", "split": "confirm", "user_id": "U4", "has": true, "query": "Google Sheets로 경쟁사 가격을 모니터링한 경험", "gold": ["U4/P-05#2"]}
+{"id": "E96", "split": "confirm", "user_id": "U4", "has": true, "query": "문자 마케팅 발송 시간을 분석한 경험", "gold": ["U4/P-04#2"]}
+{"id": "E97", "split": "confirm2", "user_id": "U1", "has": false, "query": "광고 집행 성과 분석 경험", "gold": []}
+{"id": "E98", "split": "confirm2", "user_id": "U1", "has": false, "query": "가격 정책 수립 경험", "gold": []}
+{"id": "E99", "split": "confirm2", "user_id": "U1", "has": false, "query": "데이터 거버넌스 체계 수립 경험", "gold": []}
+{"id": "E100", "split": "confirm2", "user_id": "U1", "has": false, "query": "Figma로 화면을 설계한 경험", "gold": []}
+{"id": "E101", "split": "confirm2", "user_id": "U1", "has": false, "query": "앱 푸시 알림 효과 분석 경험", "gold": []}
+{"id": "E102", "split": "confirm2", "user_id": "U1", "has": false, "query": "Redshift 같은 클라우드 DW 사용 경험", "gold": []}
+{"id": "E103", "split": "confirm2", "user_id": "U2", "has": false, "query": "Python으로 머신러닝 모델을 만든 경험", "gold": []}
+{"id": "E104", "split": "confirm2", "user_id": "U2", "has": false, "query": "상품 후기 텍스트 분석 경험", "gold": []}
+{"id": "E105", "split": "confirm2", "user_id": "U2", "has": false, "query": "재고 데이터 분석 경험", "gold": []}
+{"id": "E106", "split": "confirm2", "user_id": "U2", "has": false, "query": "엑셀 교육 진행 경험", "gold": []}
+{"id": "E107", "split": "confirm2", "user_id": "U2", "has": false, "query": "경쟁사 가격 조사 경험", "gold": []}
+{"id": "E108", "split": "confirm2", "user_id": "U2", "has": false, "query": "GA4 이벤트 설계 경험", "gold": []}
+{"id": "E109", "split": "confirm2", "user_id": "U3", "has": false, "query": "Tableau 대시보드 운영 경험", "gold": []}
+{"id": "E110", "split": "confirm2", "user_id": "U3", "has": false, "query": "Python 자동화 경험", "gold": []}
+{"id": "E111", "split": "confirm2", "user_id": "U3", "has": false, "query": "고객 세분화 경험", "gold": []}
+{"id": "E112", "split": "confirm2", "user_id": "U3", "has": false, "query": "마케팅 캠페인 분석 경험", "gold": []}
+{"id": "E113", "split": "confirm2", "user_id": "U3", "has": false, "query": "SQL 쿼리 최적화 경험", "gold": []}
+{"id": "E114", "split": "confirm2", "user_id": "U3", "has": false, "query": "물류 비용 예측 모델 개발 경험", "gold": []}
+{"id": "E115", "split": "confirm2", "user_id": "U4", "has": false, "query": "SQL로 데이터를 직접 추출한 경험", "gold": []}
+{"id": "E116", "split": "confirm2", "user_id": "U4", "has": false, "query": "Looker Studio 대시보드 경험", "gold": []}
+{"id": "E117", "split": "confirm2", "user_id": "U4", "has": false, "query": "A/B 테스트 설계 경험", "gold": []}
+{"id": "E118", "split": "confirm2", "user_id": "U4", "has": false, "query": "R을 활용한 통계 분석 경험", "gold": []}
+{"id": "E119", "split": "confirm2", "user_id": "U4", "has": false, "query": "웹사이트 방문 로그 분석 경험", "gold": []}
+{"id": "E120", "split": "confirm2", "user_id": "U4", "has": false, "query": "고객 리뷰 분류 경험", "gold": []}
+{"id": "E121", "split": "confirm2", "user_id": "U1", "has": true, "query": "데이터 정합성 검증을 자동화한 경험", "gold": ["U1/P-07#2"]}
+{"id": "E122", "split": "confirm2", "user_id": "U1", "has": true, "query": "주문·고객 테이블을 결합해 분석한 경험", "gold": ["U1/P-03#2"]}
+{"id": "E123", "split": "confirm2", "user_id": "U1", "has": true, "query": "실험 결과의 통계적 유의성을 검토한 경험", "gold": ["U1/P-04#3"]}
+{"id": "E124", "split": "confirm2", "user_id": "U1", "has": true, "query": "보고서 작성 시간을 단축한 경험", "gold": ["U1/P-01#2", "U1/P-01#3"]}
+{"id": "E125", "split": "confirm2", "user_id": "U1", "has": true, "query": "GA4 이벤트 설계 경험", "gold": ["U1/P-06#2"]}
+{"id": "E126", "split": "confirm2", "user_id": "U2", "has": true, "query": "운영 데이터로 서비스 개선을 제안한 경험", "gold": ["U2/P-01#3"]}
+{"id": "E127", "split": "confirm2", "user_id": "U2", "has": true, "query": "신규 고객 리텐션 분석 경험", "gold": ["U2/P-02#2", "U2/P-02#3"]}
+{"id": "E128", "split": "confirm2", "user_id": "U2", "has": true, "query": "지표 정의서 작성 경험", "gold": ["U2/P-04#2"]}
+{"id": "E129", "split": "confirm2", "user_id": "U2", "has": true, "query": "Tableau 활용 경험", "gold": ["U2/P-05#2"]}
+{"id": "E130", "split": "confirm2", "user_id": "U3", "has": true, "query": "반품 데이터 분석 경험", "gold": ["U3/P-01#2"]}
+{"id": "E131", "split": "confirm2", "user_id": "U3", "has": true, "query": "엑셀 보고서 양식 통일 경험", "gold": ["U3/P-02#2"]}
+{"id": "E132", "split": "confirm2", "user_id": "U3", "has": true, "query": "출고 프로세스 개선 제안 경험", "gold": ["U3/P-01#3"]}
+{"id": "E133", "split": "confirm2", "user_id": "U4", "has": true, "query": "설문 응답 데이터 분석 경험", "gold": ["U4/P-02#2"]}
+{"id": "E134", "split": "confirm2", "user_id": "U4", "has": true, "query": "캠페인 성과 비교 분석 경험", "gold": ["U4/P-01#2"]}
+{"id": "E135", "split": "confirm2", "user_id": "U4", "has": true, "query": "엑셀로 마케팅 성과를 분석한 경험", "gold": ["U4/P-01#2", "U4/P-04#2"]}
+{"id": "E136", "split": "confirm2", "user_id": "U4", "has": true, "query": "데이터 요청 절차를 정리한 경험", "gold": ["U4/P-03#2"]}

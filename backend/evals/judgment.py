@@ -49,7 +49,7 @@ def variant(name: str):
     def old_rewrite(requirement: str, attempt: int) -> str:  # PR #18 이전: 흔한 낱말만 뺀다
         return requirement if attempt == 0 else (search.GENERIC.sub(" ", requirement).strip() or requirement)
 
-    search.rewrite, search.supports = old_rewrite, (lambda query, passage: True)  # 검색에 걸리면 모두 근거
+    search.rewrite, search.supports = old_rewrite, (lambda query, passage, requirement=None: True)  # 검색에 걸리면 모두 근거
     try:
         yield
     finally:
