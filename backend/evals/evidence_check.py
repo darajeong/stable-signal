@@ -5,6 +5,7 @@
 실행: backend 폴더에서
     python -m evals.evidence_check                 # dev(규칙을 만들 때 보는 묶음)
     python -m evals.evidence_check --split confirm2 # 규칙을 정한 뒤 한 번만 재는 묶음(confirm은 1차에서 이미 봄)
+    python -m evals.evidence_check --split indep    # 규칙·시험지를 안 본 다른 모델이 쓴 48문항(3차). 규칙을 고치는 데 쓰지 않는다
     python -m evals.evidence_check --split all --show
 """
 import argparse
@@ -39,10 +40,10 @@ def questions(split: str) -> list[dict]:
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--split", choices=["dev", "confirm", "confirm2", "all"], default="dev")
+    parser.add_argument("--split", choices=["dev", "confirm", "confirm2", "indep", "all"], default="dev")
     parser.add_argument("--show", action="store_true", help="틀린 문항과 붙은 근거를 보여 준다")
     args = parser.parse_args()
-    for split in (["dev", "confirm", "confirm2"] if args.split == "all" else [args.split]):
+    for split in (["dev", "confirm", "confirm2", "indep"] if args.split == "all" else [args.split]):
         rows = questions(split)
         absent = [r for r in rows if not r["has"]]
         present = [r for r in rows if r["has"]]
