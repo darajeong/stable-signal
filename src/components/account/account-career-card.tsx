@@ -142,7 +142,7 @@ function Signed({ accountId }: { accountId: string }) {
       <section>
         <div className="text-[14px] font-semibold">실행 기록 저장 (LangSmith)</div>
         <p className="mt-1 text-[12px] text-muted">
-          {consent ? "동의함: 입력한 경력과 결과물까지 개발용 기록 도구(LangSmith, 미국 서버)에 남아요." : "동의 안 함: 내용은 가리고 단계·걸린 시간·토큰 수만 남아요."}
+          {consent ? "동의함: 입력한 경력과 결과물까지 개발용 기록 도구(LangSmith, 미국 서버)에 남고, 팀원과 발표·시연 화면에서 보일 수 있어요." : "동의 안 함(기본): 입력·결과·오류 문장은 가리고 계정 id와 실행 단계·걸린 시간·토큰 수만 남아요."}
         </p>
         <Button size="sm" variant="secondary" className="mt-2" disabled={busy || consent === null}
           onClick={() => run(() => setTraceConsent(!consent), consent ? "이제 내용은 가리고 남겨요." : "이제 실행 내용까지 남겨요.")}>

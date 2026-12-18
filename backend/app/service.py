@@ -1,5 +1,6 @@
 """API와 그래프 사이. 실행을 기록하고, 승인과 거절을 그래프에 전달한다."""
 import logging
+import re
 import sqlite3
 from contextlib import contextmanager
 from functools import cache
@@ -292,8 +293,8 @@ class Service:
     def _masked_tracer(self, run_id: str) -> list:
         """로그인 계정이 LangSmith 기록 동의를 안 했으면 입력·출력을 가린 추적기를 붙인다(다라 12/18 결정).
 
-        이 추적기가 콜백에 있으면 LangChain은 기본 추적기를 더하지 않는다. 그래서 단계 이름·시간·토큰·오류는 남고
-        경력 문장과 결과물 본문은 LangSmith로 가지 않는다. 동의한 계정, 게스트·예제 사용자는 지금처럼 다 남긴다.
+        이 추적기가 콜백에 있으면 LangChain은 기본 추적기를 더하지 않는다. 그래서 단계 이름·시간·토큰·오류 종류와
+        태그(사건 id, 계정 id)는 남고 경력 문장·결과물 본문·오류 문장은 LangSmith로 가지 않는다. 동의 기본값은 '안 함'. 동의한 계정, 게스트·예제 사용자는 지금처럼 다 남긴다.
         LANGSMITH_TRACING이 꺼져 있으면 아무것도 붙이지 않는다(추적기를 붙이면 꺼져 있어도 보내기 때문).
         """
         run = self.store.run(run_id) or {}
@@ -319,9 +320,26 @@ def tracing_on() -> bool:
     return bool(tracing_is_enabled())
 
 
+ERROR_KIND = re.compile(r"\s*([A-Za-z_][\w.]*)")
+
+
+def error_kind(data: dict) -> dict:
+    """가린 추적기의 오류 칸: 예외 문자열에 경력 문장이 섞일 수 있어 예외 종류 이름(예: ValueError)만 남긴다.
+
+    LangSmith는 오류를 {"error": 문자열}로 이 함수에 넘긴다. 같은 함수가 메타데이터에도 불리므로 그건 그대로 둔다.
+    """
+    if set(data) != {"error"}:
+        return data
+    found = ERROR_KIND.match(str(data["error"] or ""))
+    return {"error": found.group(1) if found else "Error"}
+
+
+# 동의 안 한 로그인 계정용: 입력·출력은 빈 값, 오류는 종류만. 이름·태그(사건 id, 계정 id)·단계·시간·토큰은 남는다.
+MASKED = {"hide_inputs": True, "hide_outputs": True, "anonymizer": error_kind}
+
+
 @cache
 def masked_client():
-    """입력·출력을 빈 값으로 바꿔 보내는 LangSmith 클라이언트(동의 안 한 로그인 계정용)."""
     from langsmith import Client
 
-    return Client(hide_inputs=True, hide_outputs=True)
+    return Client(**MASKED)

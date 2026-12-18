@@ -82,15 +82,15 @@ export default function AuthCallbackPage() {
             에이전트가 일하는 과정을 개선하려고 개발용 기록 도구 <b className="font-semibold text-fg">LangSmith(미국 서버)</b>에 실행 기록을 남겨요.
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-fg-2">
-            <li><b className="font-medium text-fg">동의하면</b> 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)만 볼 수 있어요.</li>
-            <li><b className="font-medium text-fg">동의하지 않으면</b> 내용은 가리고 단계·걸린 시간·토큰 수만 남겨요. 서비스는 똑같이 쓸 수 있어요.</li>
+            <li><b className="font-medium text-fg">동의하면</b> 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)이 보고, 발표·시연 화면에 나올 수 있어요.</li>
+            <li><b className="font-medium text-fg">동의하지 않으면</b> 입력·결과·오류 문장은 가리고 계정 id와 실행 단계·걸린 시간·토큰 수만 남겨요. 서비스는 똑같이 쓸 수 있어요.</li>
             <li>내 경력과 지원 기록은 우리 서버 DB에 내 계정으로만 저장되고, 다른 사람은 볼 수 없어요.</li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-2">
             <Button onClick={() => consent(true)} loading={busy}>동의하고 시작</Button>
             <Button variant="secondary" onClick={() => consent(false)} disabled={busy}>동의하지 않고 시작</Button>
           </div>
-          <p className="mt-3 text-[12px] text-muted">나중에 MY &gt; 프로필에서 바꿀 수 있어요.</p>
+          <p className="mt-3 text-[12px] text-muted">고르지 않고 나가면 &lsquo;동의 안 함&rsquo;으로 돌아요. 언제든 MY &gt; 프로필 &gt; 실행 기록 저장에서 철회하거나 동의할 수 있어요(그 뒤 실행부터 적용).</p>
         </Card>
       )}
     </div>
