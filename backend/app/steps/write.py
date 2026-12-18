@@ -19,7 +19,8 @@ from .eve import briefing_template
 from .search import supports
 
 RESULT = "/result.md"
-REF = re.compile(r"\[(U\d+/[\w-]+#\d+)\]")
+# 출처 이름: 예제 사용자 "U1/P-03#2" 또는 로그인 계정 "<uuid>/resume#3". 지원서 조각(submissions/…)은 출처로 받지 않는다.
+REF = re.compile(r"\[((?:U\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[\w.-]+#\d+)\]")
 WORKERS = ("posting-analyst", "career-matcher")  # 작업자 모델(MODEL_LIGHT)을 쓰는 역할
 
 

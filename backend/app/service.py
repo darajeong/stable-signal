@@ -61,6 +61,7 @@ class Service:
         self.settings = settings
         self.store = st.Store(settings.database_url, settings.approval_ttl_hours, settings.database_schema)
         self.store.recover()
+        data.use_account_careers(self.store.account_careers)  # 로그인 계정 경력은 DB에서 읽는다
         self._context = open_checkpointer(settings.database_url, settings.database_schema)
         self.checkpointer = self._context.__enter__()
         self.graph = build_graph(self.checkpointer)

@@ -17,7 +17,7 @@ import math
 import os
 from functools import cache
 
-from . import index_postings
+from . import data, index_postings
 from .contracts import Evidence
 from .steps.search import KeywordRetriever, tokens
 
@@ -44,6 +44,8 @@ def search_evidence(
     method = method or os.environ.get("SEARCH_METHOD") or "keyword"
     if method not in METHODS:
         raise ValueError(f"method는 {METHODS} 중에서 골라야 합니다: {method}")
+    if method == "vector" and not data.is_example_user(user_id):
+        method = "keyword"  # 벡터 색인은 서버를 켤 때 예제 사용자로만 만든다. 로그인 계정은 매번 DB에서 읽어 키워드로 찾는다
     if method == "vector":
         from .vector_search import vector_search
 

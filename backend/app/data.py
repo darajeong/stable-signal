@@ -89,35 +89,81 @@ def interviews() -> dict[tuple[str, str], dict]:
     return {(row["user_id"], row["job_id"]): row for row in rows}
 
 
-@cache
 def projects(user_id: str) -> list[dict]:
     """한 사용자의 프로젝트 기록. [{"id": "P-04", "title", "role", "text"}]. 사건 3이 역할과 성과 수치를 본다."""
-    career(user_id)  # 없는 사용자면 KeyError
-    rows = []
-    for path in sorted((DATA / "users" / user_id / "projects").glob("*.md")):
-        raw = path.read_text(encoding="utf-8")
-        meta = dict(re.findall(r"^(\w+): ?(.*)$", raw.split("---")[1], flags=re.M))
-        rows.append({"id": path.stem, "title": meta["title"].strip(), "role": meta.get("role", "").strip(),
-                     "text": "\n\n".join(paragraphs(raw))})
-    return rows
+    return [
+        {"id": doc_id, "title": _meta(raw).get("title", doc_id).strip(), "role": _meta(raw).get("role", "").strip(),
+         "text": "\n\n".join(paragraphs(raw))}
+        for doc_id, raw in _documents(user_id) if doc_id != "resume"
+    ]
 
 
 def resume(user_id: str) -> str:
     """경력기술서 원문. 사건 3이 '주요 업무' 순서를 읽는다."""
-    career(user_id)
-    return (DATA / "users" / user_id / "resume.md").read_text(encoding="utf-8")
+    found = [raw for doc_id, raw in _documents(user_id) if doc_id == "resume"]
+    if not found:
+        raise KeyError(user_id)
+    return found[0]
+
+
+def career(user_id: str) -> list[dict]:
+    """한 사용자의 경력 문단. ref는 "U1/P-03#2"(예제 사용자) 또는 "<계정 id>/resume#3"(로그인 계정) 형식이다."""
+    rows = []
+    for doc_id, raw in _documents(user_id):
+        title = _meta(raw).get("title", doc_id).strip()
+        for number, text in enumerate(paragraphs(raw), start=1):
+            rows.append({"ref": f"{user_id}/{doc_id}#{number}", "title": title, "text": text})
+    if not rows:
+        raise KeyError(user_id)
+    return rows
+
+
+# 로그인 계정의 경력 (다라 12/18 계획 3번)
+# 예제 사용자(U1~U4)는 data/users/ 파일을 읽고, 로그인 계정은 DB의 careers 표를 읽는다.
+# DB는 이 파일이 직접 열지 않는다(표준 라이브러리만 쓰기 때문). Service가 읽는 함수를 끼워 준다.
+ACCOUNT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")  # Supabase 로그인 계정 id
+DOC_ID = re.compile(r"[A-Za-z0-9_.-]{1,80}")  # 출처 이름에 들어가므로 글자를 제한한다
+_account_documents = None  # user_id -> [{"doc_id", "title", "body"}]
+
+
+def use_account_careers(source) -> None:
+    """로그인 계정의 경력 문서를 읽는 함수를 끼운다. None이면 예제 사용자만 쓴다."""
+    global _account_documents
+    _account_documents = source
+
+
+def is_example_user(user_id: str) -> bool:
+    return user_id in {row["user_id"] for row in applications()}
+
+
+def _documents(user_id: str) -> list[tuple[str, str]]:
+    """(문서 id, 원문) 목록. 경력기술서는 "resume", 프로젝트는 "P-03" 같은 id다."""
+    if is_example_user(user_id):
+        return _example_documents(user_id)
+    if _account_documents is None or not ACCOUNT_ID.fullmatch(user_id):
+        raise KeyError(user_id)
+    docs = []
+    for row in _account_documents(user_id):
+        if not DOC_ID.fullmatch(row["doc_id"]):
+            raise ValueError(f"문서 id에는 영문, 숫자, _ . - 만 쓸 수 있습니다: {row['doc_id']!r}")
+        raw = row["body"]
+        if row.get("title") and "title" not in _meta(raw):
+            # 표의 title을 머리말에 넣는다. 머리말이 이미 있으면 그 안에 한 줄 더한다.
+            head = re.match(r"\A---\r?\n", raw)
+            raw = (f"---\ntitle: {row['title']}\n{raw[head.end():]}" if head
+                   else f"---\ntitle: {row['title']}\n---\n{raw}")
+        docs.append((row["doc_id"], raw))
+    return docs
 
 
 @cache
-def career(user_id: str) -> list[dict]:
-    """한 사용자의 경력 문단. ref는 "U1/P-03#2" 형식이다."""
-    if user_id not in {row["user_id"] for row in applications()}:
-        raise KeyError(user_id)
+def _example_documents(user_id: str) -> tuple[tuple[str, str], ...]:
     folder = DATA / "users" / user_id
-    rows = []
-    for path in [folder / "resume.md", *sorted((folder / "projects").glob("*.md"))]:
-        raw = path.read_text(encoding="utf-8")
-        title = re.search(r"^title: (.+)$", raw, flags=re.M).group(1).strip()
-        for number, text in enumerate(paragraphs(raw), start=1):
-            rows.append({"ref": f"{user_id}/{path.stem}#{number}", "title": title, "text": text})
-    return rows
+    paths = [folder / "resume.md", *sorted((folder / "projects").glob("*.md"))]
+    return tuple((path.stem, path.read_text(encoding="utf-8")) for path in paths)
+
+
+def _meta(raw: str) -> dict[str, str]:
+    """머리말(--- 사이)의 "이름: 값" 줄."""
+    head = re.match(r"\A---\r?\n(.*?)\r?\n---", raw, flags=re.S)
+    return dict(re.findall(r"^(\w+): ?(.*)$", head.group(1), flags=re.M)) if head else {}
