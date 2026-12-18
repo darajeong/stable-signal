@@ -2,6 +2,7 @@
 import logging
 import sqlite3
 from contextlib import contextmanager
+from pathlib import Path
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
@@ -130,6 +131,7 @@ class Service:
                 } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
                   | (self._market_inputs(run) if event.get("event_type") == "MARKET_TREND" else {})
                   | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {})
+                  | (self._disclosure_inputs(run, event) if event.get("event_type") == "DISCLOSURE" else {})
                   | (self._retry_inputs(run, event) if posting else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
                 {**self._config(run), "run_id": run["id"]},
@@ -149,7 +151,7 @@ class Service:
         result = {
             key: state.get(key)
             for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "retry",
-                        "draft", "usage")
+                        "disclosure", "draft", "usage")
         }
         if claimed:
             # 접수가 끝난 공고(규칙 9)는 SILENT지만, 이전 버전의 승인 대기 수정안을 보내면 안 되므로 실질 변경으로 기록한다.
@@ -226,6 +228,16 @@ class Service:
             for other in self.store.runs(run["session_id"], run["user_id"])
         )
         return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "briefed": briefed}
+
+    def _disclosure_inputs(self, run: dict, event: dict) -> dict:
+        """사건 4(새 공시)에 필요한 값: 공시 파일 이름, 비교할 지원 공고 원문, 이 공시로 만든 면접 포인트가 이미 있는지."""
+        made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 포인트가 있으면 다시 만들지 않는다
+        done = any(
+            other["id"] != run["id"] and other["event_id"] == run["event_id"] and other["status"] in made
+            for other in self.store.runs(run["session_id"], run["user_id"])
+        )
+        return {"disclosure_id": Path(event["file"]).stem, "job_posting": data.posting(run["job_id"], run["version"]),
+                "disclosure_done": done}
 
     @staticmethod
     def _retry_inputs(run: dict, event: dict) -> dict:

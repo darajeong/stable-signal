@@ -17,7 +17,7 @@ MAX_RESEARCH = 2  # 첫 검색 뒤 다시 검색하는 최대 횟수
 # 사건 종류. 노션 state 초안의 이름을 쓴다. 사건 8개를 정하면 여기에 더한다.
 # 지금 그래프가 처리하는 것은 공고 도착(NEW_POSTING), 지원 상태 변경(STAGE_CHANGED, 사건 5 서류 합격),
 # 지원서 저장(RESUME_SAVED, 사건 6 일관성 경보), 최근 공고 흐름(MARKET_TREND, 사건 3 숨은 강점),
-# 면접 전날(INTERVIEW_EVE, 사건 8 면접 전날 브리핑)이다. 재도전(사건 2)은 공고 도착(NEW_POSTING) 안에서 지난 지원 기록으로 가른다.
+# 면접 전날(INTERVIEW_EVE, 사건 8 면접 전날 브리핑), 새 공시(DISCLOSURE, 사건 4 공시 면접 포인트)다. 재도전(사건 2)은 공고 도착(NEW_POSTING) 안에서 지난 지원 기록으로 가른다.
 # 새 공고와 공고의 새 버전은 모두 NEW_POSTING에 든다.
 EVENT_TYPES = ("NEW_POSTING", "RESUME_SAVED", "STAGE_CHANGED", "MARKET_TREND", "INTERVIEW_EVE", "DISCLOSURE")
 
@@ -56,6 +56,11 @@ REASON_CODES = {
     "RETRY_NEW_ROLE": "ACTION",  # 지난번 불합격·철회한 회사에 다른 유형의 직무가 열림 → 재도전 전략서
     "RETRY_SAME_ROLE": "SILENT",  # 지난번과 같은 유형의 직무
     "RETRY_REASON_MISSING": "HOLD",  # 지난 지원의 탈락·철회 사유 기록이 없음
+    # 사건 4 새 공시 (화면 signals.ts의 SIGNAL_REASONS)
+    "DISCLOSURE_RELEVANT": "ACTION",  # 지원 중인 회사의 공시가 지원 직무 키워드와 관련 있음 → 면접 포인트
+    "DISCLOSURE_UNRELATED": "SILENT",  # 지원 직무 키워드로 찾은 공시 점수가 기준보다 낮음
+    "DISCLOSURE_NOT_APPLIED": "SILENT",  # 진행 중인 지원 건이 없는 회사의 공시
+    "DISCLOSURE_CONFLICT": "HOLD",  # 정정 공시이고 앞 공시와 숫자가 다름
 }
 
 
@@ -96,7 +101,7 @@ class Decision(TypedDict):
 
 
 class Draft(TypedDict):
-    kind: Literal["resume_revision", "interview_questions", "interview_package", "interview_briefing", "retry_strategy"]
+    kind: Literal["resume_revision", "interview_questions", "interview_package", "interview_briefing", "retry_strategy", "disclosure_points"]
     made_by: Literal["template", "agent"]
     recipient: str
     subject: str
@@ -138,6 +143,9 @@ class State(TypedDict, total=False):
     briefed: bool  # 사건 8: 이 면접의 전날 브리핑을 이미 만들었는지 (면접 일정·장소는 interview)
     role_key: str  # 사건 2: 이 공고의 직무 유형(data/events.json). 지난 지원과 같은 유형인지 볼 때 쓴다.
     past_applications: list[dict]  # 사건 2: 이 사용자의 지난 지원 결과와 사유(data/past_applications.json)
+    disclosure_id: str  # 사건 4: 공시 파일 이름(data/disclosures/<이름>.md, 예 "D-001_related")
+    job_posting: str  # 사건 4: 공시와 비교할 지원 공고 원문 (posting에는 공시 원문이 들어간다)
+    disclosure_done: bool  # 사건 4: 이 공시로 만든 면접 포인트가 이미 승인 대기 중이거나 보냈는지
     market_prior: dict  # 사건 3: 앞서 만든 제안 {"pending": 승인 대기 중인지, "moved": 승인해서 앞으로 올린 프로젝트 이름}
     # 단계마다 채우는 값
     facts: Facts
@@ -147,6 +155,7 @@ class State(TypedDict, total=False):
     gaps: list[str]  # 근거가 없는 우대 요건
     matching: Matching  # 적합도와 프로젝트 순위 (search 단계)
     retry: dict  # 사건 2: 재도전으로 판단한 지난 지원 기록 (steps/retry.py)
+    disclosure: dict  # 사건 4: 관련 있다고 본 공시 {"id", "title", "company", "score", "matched"} (steps/disclosure.py)
     market: dict  # 사건 3: 최근 공고 5건 집계, 자주 나온 경험, 경력기술서 위치 (steps/market.py)
     decision: Decision
     draft: Draft

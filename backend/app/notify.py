@@ -33,6 +33,7 @@ KINDS = {
     "interview_package": "면접 패키지를",
     "interview_briefing": "면접 전날 브리핑을",
     "retry_strategy": "재도전 전략서를",
+    "disclosure_points": "공시 면접 포인트를",
 }
 
 
