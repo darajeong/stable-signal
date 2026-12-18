@@ -214,3 +214,20 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 - 한 연결은 최대 50초(화면 중계 한도 60초). 그 뒤 닫히면 다시 연결한다.
 - 기록에는 이름·개수·출처 이름만 넣는다. 결과물 본문이나 경력 문장은 넣지 않는다.
 - 화면 중계(`/api/backend/runs/{id}/stream`)는 받는 대로 흘려보낸다.
+
+## 7. 로그인 계정 (Supabase Auth)
+
+`SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`가 둘 다 있어야 켜진다(`GET /health`의 `login`). 꺼져 있어도 게스트·예제 체험은 그대로다.
+
+| 주소 | 하는 일 |
+| --- | --- |
+| `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 계정 고정 세션을 돌려준다 `{"session_id", "user_id", "email", "trace_consent"}`. 꺼져 있으면 503, 토큰이 틀리면 401 |
+| `GET /account` | `{"user_id", "trace_consent"}` |
+| `POST /account/consent` `{"trace": true}` | LangSmith 기록 동의. false면 입력·출력은 가리고 단계·시간·토큰만 남긴다 |
+| `GET /careers` | 내 경력 문서 `[{"doc_id", "title", "body"}]` |
+| `PUT /careers/{doc_id}` `{"title", "body"}` | 저장(있으면 바꿈). doc_id는 영문·숫자·`_ . -` 80자, 본문 20,000자, 문서 30개까지 |
+| `DELETE /careers/{doc_id}` | 삭제 |
+| `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
+
+쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
+계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력은 남긴다.

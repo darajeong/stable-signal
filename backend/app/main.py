@@ -1,4 +1,7 @@
-"""공개 API. 요청마다 게스트 세션을 확인하고, 다른 세션의 자료는 찾을 수 없는 것으로 답한다."""
+"""공개 API. 요청마다 세션(게스트 또는 로그인 계정)을 확인하고, 다른 세션의 자료는 찾을 수 없는 것으로 답한다.
+
+쓸 수 있는 사용자 id는 Access 하나로 정한다(형준 12/18): 게스트는 예제 사용자(U1~U4)만, 로그인 계정 세션은 자기 계정 id만.
+"""
 import json
 import os
 import time
@@ -10,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import data, notify, private_notes, store as st
+from . import auth, data, notify, private_notes, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -25,6 +28,28 @@ class ChangeStatus(BaseModel):
     user_id: str
     job_id: str
     status: Literal["작성 중", "지원 완료", "서류 합격", "지원 포기"]
+
+
+class AddApplication(BaseModel):
+    job_id: str = Field(max_length=40)
+    status: Literal["작성 중", "지원 완료", "서류 합격", "지원 포기"] = "작성 중"
+
+
+class AccountLogin(BaseModel):
+    access_token: str = Field(min_length=1, max_length=4096)
+
+
+class Consent(BaseModel):
+    trace: bool
+
+
+MAX_CAREER_DOCS = 30
+MAX_CAREER_CHARS = 20_000
+
+
+class Career(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=MAX_CAREER_CHARS)
 
 
 class Decide(BaseModel):
@@ -57,6 +82,37 @@ def get_session(service: ServiceDep, authorization: Annotated[str, Header()] = "
 
 SessionDep = Annotated[str, Depends(get_session)]
 
+
+class Access:
+    """이 세션이 쓸 수 있는 사용자 id. 엔드포인트마다 따로 막지 않고 여기 한 곳에서 정한다."""
+
+    def __init__(self, session_id: str, session: dict):
+        self.session_id = session_id
+        self.account_id: str | None = session.get("account_id")
+        self.trace_consent = bool(session.get("trace_consent"))
+
+    def user(self, requested: str | None = None) -> str:
+        """요청한 사용자 id를 확인해 돌려준다. 계정 세션은 토큰으로 정한 자기 id만, 게스트는 예제 사용자만."""
+        if self.account_id:
+            if requested and requested != self.account_id:
+                raise HTTPException(403, "다른 계정의 자료는 볼 수 없습니다.")
+            return self.account_id
+        if not requested or not data.is_example_user(requested):
+            raise HTTPException(403, "게스트는 예제 사용자(U1~U4)만 쓸 수 있습니다. 내 자료는 로그인해서 써 주세요.")
+        return requested
+
+    def account(self) -> str:
+        if not self.account_id:
+            raise HTTPException(403, "로그인한 계정만 쓸 수 있습니다.")
+        return self.account_id
+
+
+def get_access(service: ServiceDep, session_id: SessionDep) -> Access:
+    return Access(session_id, service.store.session(session_id))
+
+
+AccessDep = Annotated[Access, Depends(get_access)]
+
 STREAM_SECONDS = 50  # 화면 중계(Vercel) 한 번 요청 한도 60초보다 짧게
 STREAM_POLL = 0.5
 
@@ -73,16 +129,73 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins.split(","),
-        allow_methods=["GET", "POST"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "Last-Event-ID"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "Last-Event-ID"],
     )
 
     @app.get("/health")
     def health():
-        return {"ok": True}
+        return {"ok": True, "login": auth.login_ready(settings)}
 
     @app.post("/sessions")
     def create_session(service: ServiceDep):
         return {"session_id": service.store.create_session()}
+
+    # 로그인 계정 (다라 12/18). 로그인이 꺼져 있어도(SUPABASE_URL 없음) 게스트·예제 체험은 그대로 된다.
+    @app.post("/sessions/account")
+    def account_session(body: AccountLogin, service: ServiceDep):
+        """Supabase access token을 확인하고 그 계정의 고정 세션을 돌려준다. 계정 id는 토큰으로만 정한다."""
+        try:
+            user = auth.verify(settings, body.access_token)
+        except auth.LoginOff:
+            raise HTTPException(503, "로그인이 아직 켜져 있지 않습니다. 게스트로 체험해 주세요.") from None
+        except auth.BadToken:
+            raise HTTPException(401, "로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.") from None
+        session_id = service.store.account_session(user["id"])
+        session = service.store.session(session_id)
+        return {"session_id": session_id, "user_id": user["id"], "email": user["email"],
+                "trace_consent": session.get("trace_consent")}
+
+    @app.get("/account")
+    def read_account(access: AccessDep):
+        return {"user_id": access.account(), "trace_consent": access.trace_consent}
+
+    @app.post("/account/consent")
+    def set_consent(body: Consent, service: ServiceDep, access: AccessDep):
+        """LangSmith에 실행 내용까지 남길지. false면 단계·시간·토큰만 남기고 입력·출력은 가린다."""
+        access.account()
+        service.store.set_trace_consent(access.session_id, body.trace)
+        return {"trace_consent": body.trace}
+
+    @app.get("/careers")
+    def list_careers(service: ServiceDep, access: AccessDep):
+        return service.store.account_careers(access.account())
+
+    @app.put("/careers/{doc_id}")
+    def save_career(doc_id: str, body: Career, service: ServiceDep, access: AccessDep):
+        """경력 문서 하나 저장. doc_id는 출처 이름에 들어가서 data.DOC_ID 규칙(영문·숫자·_ . -)만 받는다."""
+        user_id = access.account()
+        if not data.DOC_ID.fullmatch(doc_id):
+            raise HTTPException(422, "문서 id에는 영문, 숫자, _ . - 만 쓸 수 있습니다(80자까지).")
+        docs = {row["doc_id"] for row in service.store.account_careers(user_id)}
+        if doc_id not in docs and len(docs) >= MAX_CAREER_DOCS:
+            raise HTTPException(422, f"경력 문서는 {MAX_CAREER_DOCS}개까지 저장할 수 있습니다.")
+        service.store.save_career(user_id, doc_id, body.title, body.body)
+        return {"ok": True, "doc_id": doc_id}
+
+    @app.delete("/careers/{doc_id}")
+    def delete_career(doc_id: str, service: ServiceDep, access: AccessDep):
+        if not service.store.delete_career(access.account(), doc_id):
+            raise HTTPException(404, "없는 경력 문서입니다.")
+        return {"ok": True}
+
+    @app.post("/applications/add")
+    def add_application(body: AddApplication, service: ServiceDep, access: AccessDep):
+        """로그인 계정의 관심 공고 등록. 예제 공고(data/jobs)에 있는 공고만 받는다."""
+        user_id = access.account()
+        if body.job_id not in {event["job_id"] for event in data.events().values()}:
+            raise HTTPException(404, "없는 공고입니다.")
+        added = service.store.add_application(access.session_id, user_id, body.job_id, body.status)
+        return {"ok": True, "added": added}
 
     @app.post("/fortune")
     def fortune(body: FortuneInput, service: ServiceDep, session_id: SessionDep):
@@ -95,9 +208,10 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "운세를 완성하지 못했어요. 다시 시도해 주세요.") from None
 
     @app.get("/state")
-    def read_state(user_id: str, service: ServiceDep, session_id: SessionDep):
+    def read_state(user_id: str, service: ServiceDep, access: AccessDep):
+        user_id, session_id = access.user(user_id), access.session_id
         applications = service.store.applications(session_id, user_id)
-        if not applications:
+        if not applications and not access.account_id:  # 로그인 계정은 처음엔 지원 건이 없다
             raise HTTPException(404, "없는 사용자입니다.")
         return {
             "applications": applications,
@@ -164,14 +278,14 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
                                  headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.get("/outbox")
-    def read_outbox(user_id: str, service: ServiceDep, session_id: SessionDep):
-        return service.store.outbox(session_id, user_id)
+    def read_outbox(user_id: str, service: ServiceDep, access: AccessDep):
+        return service.store.outbox(access.session_id, access.user(user_id))
 
     @app.post("/events", status_code=202)
-    def run_event(body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, session_id: SessionDep):
+    def run_event(body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep):
         """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다."""
         try:
-            run = service.start(session_id, body.user_id, body.event_id)
+            run = service.start(access.session_id, access.user(body.user_id), body.event_id)
         except KeyError:
             raise HTTPException(404, "없는 공고이거나 관심 공고가 아닙니다.") from None
         except LimitReached:
@@ -180,9 +294,9 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return run
 
     @app.post("/applications")
-    def change_status(body: ChangeStatus, service: ServiceDep, session_id: SessionDep):
+    def change_status(body: ChangeStatus, service: ServiceDep, access: AccessDep):
         try:
-            service.set_status(session_id, body.user_id, body.job_id, body.status)
+            service.set_status(access.session_id, access.user(body.user_id), body.job_id, body.status)
         except KeyError:
             raise HTTPException(404, "관심 공고가 아닙니다.") from None
         return {"ok": True}

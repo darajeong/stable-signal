@@ -23,6 +23,12 @@ export const maxDuration = 60;
 const ALLOWED = [
   /^health$/,
   /^sessions$/,
+  /^sessions\/account$/, // 로그인: Supabase 토큰 → 계정 고정 세션 (다라 12/18)
+  /^account$/,
+  /^account\/consent$/,
+  /^careers$/,
+  /^careers\/[\w.-]{1,80}$/,
+  /^applications\/add$/,
   /^fortune$/,
   /^state$/,
   /^events$/,
@@ -71,7 +77,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     const response = await fetch(`${base}/${joined}${request.nextUrl.search}`, {
       method: request.method,
       headers,
-      body: request.method === "GET" ? undefined : await request.text(),
+      body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
       signal: AbortSignal.timeout(joined === "fortune" || stream ? 55_000 : 25_000),
     });
@@ -100,5 +106,13 @@ export async function GET(request: NextRequest, { params }: Ctx) {
 }
 
 export async function POST(request: NextRequest, { params }: Ctx) {
+  return forward(request, (await params).path);
+}
+
+export async function PUT(request: NextRequest, { params }: Ctx) {
+  return forward(request, (await params).path);
+}
+
+export async function DELETE(request: NextRequest, { params }: Ctx) {
   return forward(request, (await params).path);
 }

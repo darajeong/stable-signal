@@ -60,7 +60,7 @@ export function MarketingFooter() {
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/terms" className="hover:text-fg">이용약관</Link></li><li><Link href="/legal/privacy" className="hover:text-fg">개인정보 처리방침</Link></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/terms" className="hover:text-fg">이용약관</Link></li><li><Link href="/privacy" className="hover:text-fg">개인정보 처리방침</Link></li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">문의</div>

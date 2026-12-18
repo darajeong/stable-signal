@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { TagInput } from "@/components/ui/tag-input";
 import { COMPANIES } from "@/mocks/companies";
 import { toast } from "sonner";
+import { AccountCareerCard } from "@/components/account/account-career-card";
 
 const schema = z.object({
   headline: z.string().min(2, "한 줄 소개를 입력해 주세요.").max(80),
@@ -38,6 +39,7 @@ export default function ProfilePage() {
   const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} id={String(name)} />} />;
   const onSubmit = (v: F) => { setProfile(v); reset(v); toast.success("프로필을 저장했어요.", { description: "공고 관련성 판단과 추천에 바로 반영돼요." }); };
   return (
+    <>
     <form onSubmit={handleSubmit(onSubmit)}>
       <PageHeader title="내 프로필" desc="AI가 공고 관련성과 적합도를 판단하는 기준이에요. 언제든 수정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(p as unknown as F)} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
@@ -71,5 +73,8 @@ export default function ProfilePage() {
       </div>
       <div className="sticky bottom-20 mt-6 flex justify-end lg:bottom-6">{isDirty && <Button type="submit" className="shadow-pop"><Save />변경사항 저장</Button>}</div>
     </form>
+    {/* 로그인 계정: 내 경력·관심 공고·기록 동의 (폼 안에 두면 form이 겹쳐서 밖에 둔다) */}
+    <div className="mt-6"><AccountCareerCard /></div>
+    </>
   );
 }

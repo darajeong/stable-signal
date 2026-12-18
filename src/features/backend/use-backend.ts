@@ -7,13 +7,31 @@
 import * as React from "react";
 import { useData } from "@/stores/data";
 import { uid } from "@/lib/utils";
-import { decideRun, readState, wakeBackend, type BackendRun, type BackendState } from "./client";
+import { ACCOUNT_EVENT, ACCOUNT_KEY, decideRun, readState, wakeBackend, type BackendRun, type BackendState } from "./client";
 
 export const SCREEN_TO_BACKEND: Record<string, string> = { dara: "U1", hyungjun: "U2", seoyun: "U4" };
 
+const subscribe = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(ACCOUNT_EVENT, onChange);
+  return () => { window.removeEventListener("storage", onChange); window.removeEventListener(ACCOUNT_EVENT, onChange); };
+};
+
+/** 로그인 계정 id. 로그인하지 않았으면 null (서버 렌더링에서도 null). */
+export function useAccountId(): string | null {
+  const raw = React.useSyncExternalStore(subscribe, () => window.localStorage.getItem(ACCOUNT_KEY), () => null);
+  try {
+    return raw ? (JSON.parse(raw).userId as string) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useBackendState() {
   const screenUserId = useData((s) => s.currentUserId);
-  const userId = SCREEN_TO_BACKEND[screenUserId] ?? "U1";
+  const accountId = useAccountId();
+  // 로그인했으면 내 계정, 아니면 화면 사용자와 같은 상황의 예제 사용자
+  const userId = accountId ?? SCREEN_TO_BACKEND[screenUserId] ?? "U1";
   const [state, setState] = React.useState<BackendState | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);

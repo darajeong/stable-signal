@@ -5,6 +5,17 @@
  */
 
 const SESSION_KEY = "ss-backend-session";
+/** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 그 계정의 고정 세션이다(src/features/backend/account.ts). */
+export const ACCOUNT_KEY = "ss-backend-account";
+/** 같은 탭에서 로그인·로그아웃했을 때 화면에 알리는 이벤트(storage 이벤트는 다른 탭에만 온다). */
+export const ACCOUNT_EVENT = "ss-account";
+export const announceAccount = () => window.dispatchEvent(new Event(ACCOUNT_EVENT));
+
+/** 로그인 계정 세션으로 바꾼다. 게스트 세션은 버린다(게스트 기록은 그 세션에 남는다). */
+export function setSessionId(sessionId: string | null) {
+  if (sessionId) window.localStorage.setItem(SESSION_KEY, sessionId);
+  else window.localStorage.removeItem(SESSION_KEY);
+}
 const DEMO_KEY = "ss-demo-key";
 
 export type BackendAction = "ACTION" | "SILENT" | "HOLD";
@@ -107,7 +118,7 @@ async function detail(res: Response): Promise<string> {
 
 /** 세션을 붙여 백엔드를 부른다. 401(세션 만료·초기화)이면 세션을 새로 만들어 한 번 다시 부른다. */
 export async function api<T>(
-  path: string, init?: { method?: "GET" | "POST"; body?: unknown; headers?: Record<string, string> },
+  path: string, init?: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; headers?: Record<string, string> },
 ): Promise<T> {
   const call = async (session: string) => fetch(`/api/backend/${path}`, {
     method: init?.method ?? "GET",
@@ -116,7 +127,14 @@ export async function api<T>(
     cache: "no-store",
   });
   let res = await call(storedSession() ?? (await newSession()));
-  if (res.status === 401) res = await call(await newSession());
+  if (res.status === 401) {
+    // 세션이 없어졌다. 로그인 계정이었으면 로그아웃 상태로 돌리고 게스트 세션으로 다시 부른다.
+    if (window.localStorage.getItem(ACCOUNT_KEY)) {
+      window.localStorage.removeItem(ACCOUNT_KEY);
+      announceAccount();
+    }
+    res = await call(await newSession());
+  }
   if (!res.ok) throw new BackendError(res.status, await detail(res));
   return res.json() as Promise<T>;
 }
