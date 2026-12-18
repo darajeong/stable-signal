@@ -1,5 +1,6 @@
 """담당 B. 요건마다 내 경력에서 근거를 찾고, 부족하면 다시 검색한다(규칙 6~7)."""
 import math
+import os
 import re
 from functools import cache
 
@@ -51,9 +52,96 @@ class KeywordRetriever(BaseRetriever):
         ]
 
 
+RRF_K = 60  # 순위 합치기(RRF)의 보통 값
+
+
+class HybridRetriever(BaseRetriever):
+    """키워드로 후보를 고르고, 키워드 순위와 벡터 순위를 RRF로 합쳐 다시 줄 세운다(SEARCH_METHOD=hybrid).
+
+    벡터만으로 후보를 더하지 않는다. 키워드가 하나도 겹치지 않으면 비어 있게 두어
+    다시 찾기(rewrite)와 HOLD(규칙 6)가 키워드 검색과 똑같이 돈다. 벡터 색인은 예제 사용자만 있다.
+    """
+
+    user_id: str
+    k: int = 3
+    expand: bool = False  # SEARCH_EXPAND=1: 이력서 줄 → 프로젝트 상세 문단 보강
+
+    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
+        total = len(data.career(self.user_id))
+        candidates = KeywordRetriever(user_id=self.user_id, k=total).invoke(query)
+        if not candidates:
+            return []
+        from ..vector_search import vector_search
+
+        vector_rank = {row["ref"]: rank for rank, row in
+                       enumerate(vector_search().search(self.user_id, query, ["career"], k=total))}
+        scored = []
+        for rank, doc in enumerate(candidates):
+            ref = doc.metadata["ref"]
+            score = 1 / (RRF_K + rank + 1) + (1 / (RRF_K + vector_rank[ref] + 1) if ref in vector_rank else 0)
+            scored.append(Document(doc.page_content, metadata={**doc.metadata, "score": score * 100}))
+        ranked = sorted(scored, key=lambda d: -d.metadata["score"])
+        return (self._expand(ranked, vector_rank) if self.expand else ranked)[:self.k]
+
+    def _expand(self, ranked: list[Document], vector_rank: dict[str, int]) -> list[Document]:
+        """보강(부모-자식): 이력서 요약 줄이 잡히면 그 줄이 가리키는 프로젝트의 상세 문단을 바로 뒤에 붙인다.
+
+        이력서 줄은 그대로 둔다(그 줄 자체가 근거일 수 있다, 예: 재직 기간). 상세 문단은 이 검색의 후보 순위,
+        후보가 아니면 벡터 순위가 가장 높은 문단을 고른다. 이력서 줄이 키워드 후보를 통과했으므로 근거 사슬은 끊기지 않는다.
+        """
+        rows = {row["ref"]: row for row in data.career(self.user_id)}
+        position = {doc.metadata["ref"]: i for i, doc in enumerate(ranked)}
+        order = lambda ref: position.get(ref, len(ranked) + vector_rank.get(ref, len(rows)))
+        out, seen = [], set()
+        for doc in ranked:
+            for item in (doc, self._child(doc, rows, order)):
+                if item is not None and item.metadata["ref"] not in seen:
+                    seen.add(item.metadata["ref"])
+                    out.append(item)
+        return out
+
+    def _child(self, doc: Document, rows: dict, order) -> Document | None:
+        project = resume_links(self.user_id).get(doc.metadata["ref"])
+        if project is None:
+            return None
+        ref = min((r for r in rows if r.startswith(project + "#")), key=order)
+        row = rows[ref]
+        return Document(row["text"], metadata={"ref": ref, "title": row["title"], "score": doc.metadata["score"], "via": doc.metadata["ref"]})
+
+
+LINK_MIN = 0.5  # 이력서 줄의 낱말 조각 중 이만큼은 프로젝트 문서에 있어야 잇는다(회사·기간 줄은 잇지 않는다)
+
+
 @cache
+def resume_links(user_id: str) -> dict[str, str]:
+    """이력서 요약 줄 → 같은 일을 적은 프로젝트 문서(예: 'U1/resume#3' → 'U1/P-01'). 모델 없이 낱말 조각 겹침으로 정한다."""
+    projects: dict[str, set[str]] = {}
+    lines = []
+    for row in data.career(user_id):
+        doc = row["ref"].rsplit("#", 1)[0]
+        if doc.endswith("/resume"):
+            lines.append(row)
+        else:
+            projects.setdefault(doc, set()).update(tokens(f'{row["title"]} {row["text"]}'))
+    links = {}
+    for line in lines:
+        terms = set(tokens(line["text"]))
+        if not terms or not projects:
+            continue
+        doc, words = max(projects.items(), key=lambda item: len(terms & item[1]))
+        if len(terms & words) / len(terms) >= LINK_MIN:
+            links[line["ref"]] = doc
+    return links
+
+
 def retriever(user_id: str) -> BaseRetriever:
-    return KeywordRetriever(user_id=user_id)
+    hybrid = os.environ.get("SEARCH_METHOD") == "hybrid" and data.is_example_user(user_id)
+    return _retriever(user_id, hybrid, os.environ.get("SEARCH_EXPAND") == "1")
+
+
+@cache
+def _retriever(user_id: str, hybrid: bool, expand: bool) -> BaseRetriever:
+    return HybridRetriever(user_id=user_id, expand=expand) if hybrid else KeywordRetriever(user_id=user_id)
 
 
 def search_career(user_id: str, query: str) -> list[Evidence]:
