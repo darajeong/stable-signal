@@ -45,6 +45,15 @@ class KeywordRetriever(BaseRetriever):
             for i, doc in enumerate(docs):
                 count = doc.count(term)
                 scores[i] += weight * count * 2.5 / (count + 1.5 * (0.25 + 0.75 * len(doc) / average))
+        # 프로젝트 제목에 있는 낱말도 낱말 하나만큼 더한다. 본문이 이미 걸린 문단에만 더해서,
+        # 제목만 겹치는 같은 문서의 다른 문단(배경 설명, 남이 한 일)이 상위 3개를 채우지 않게 한다.
+        heads = [set(tokens(_title(row))) for row in rows]
+        for term in set(tokens(query)):
+            matched = sum(term in head for head in heads)
+            weight = math.log(1 + (len(docs) - matched + 0.5) / (matched + 0.5))
+            for i, head in enumerate(heads):
+                if scores[i] > 0 and term in head:
+                    scores[i] += weight
         best = sorted(range(len(docs)), key=lambda i: -scores[i])[:self.k]
         return [
             Document(rows[i]["text"], metadata={"ref": rows[i]["ref"], "title": rows[i]["title"], "score": scores[i]})
@@ -232,6 +241,16 @@ def _parts(query: str) -> tuple[list[str], list[str]]:
     return tools, words
 
 
+def _title(passage: Evidence) -> str:
+    """프로젝트 문서 제목의 핵심어. 흔한 낱말(데이터·분석·고객 등)은 뺀다: '주문 데이터 점검 규칙' → '주문 점검 규칙'.
+    경력기술서(resume)의 제목은 '경력기술서'라 핵심어가 아니다."""
+    doc = passage["ref"].rsplit("/", 1)[-1].split("#", 1)[0]
+    if doc == "resume":
+        return ""
+    words = re.findall(r"[a-z0-9+#]+|[가-힣]+", (passage.get("title") or "").lower())
+    return " ".join(w for w in words if not COMMON.fullmatch(w) and not GENERIC.fullmatch(w))
+
+
 def _company_line(passage: Evidence) -> bool:
     doc = passage["ref"].rsplit("/", 1)[-1].split("#", 1)[0]  # "U1/resume#1" -> "resume"
     return doc == "resume" and bool(HEADER.search(passage["text"].strip()))
@@ -243,7 +262,7 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
     1. 다른 팀이 맡은 문장과 앞으로 할 일을 적은 문장은 뺀다(A03, A11, A12).
     2. 회사·기간 줄은 '경력 N년' 요건에만 근거가 된다.
     3. 요건에 도구 이름(SQL, Airflow 등)이 있으면 근거에도 그 도구(또는 다른 이름)가 있어야 한다.
-    4. 흔한 낱말을 뺀 핵심어(설계·튜닝·추천 등)가 하나는 겹쳐야 한다.
+    4. 흔한 낱말을 뺀 핵심어(설계·튜닝·추천 등)가 하나는 겹쳐야 한다. 3을 통과했으면 프로젝트 제목의 낱말도 센다.
     2~4는 '없는 경험에 근거가 붙는' 문제를 막는다(data/eval/evidence_rules.md).
     2~4는 공고 요건 원문(requirement)으로 본다. 다시 검색할 때 더한 다른 표현(대시보드 → Looker Studio Tableau)이
     'Tableau 대시보드' 요건의 도구 목록을 넓히지 않게 하려는 것이다. 요건이 없으면(에이전트 도구 검색) 검색어로 본다.
@@ -262,6 +281,10 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
     tools, words = _parts(requirement)
     if tools and not any(_has_tool(t, text, found) or any(alt in text for alt in _alts(t)) for t in tools):
         return False
+    if tools:
+        # 도구가 본문에 있으면 주제 낱말은 프로젝트 제목에 있어도 된다: 'SPSS로 설문 분석' ← 제목 '고객 설문 분석' + 본문 'SPSS로 분석'
+        text = f"{text} {_title(passage)}"
+        found = set(tokens(text))
     if words and not (any(set(tokens(w)) & found for w in words)
                       or any(alt in text for alt in _alts(requirement, skip=tuple(tools)))):
         return False
