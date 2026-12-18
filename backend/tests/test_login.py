@@ -81,7 +81,8 @@ def test_account_session_is_fixed_and_uses_token_id(client):
 
 def test_bad_token_and_login_off(client, settings):
     assert client.post("/sessions/account", json={"access_token": "nope"}).status_code == 401
-    with TestClient(create_app(settings)) as off:  # SUPABASE_URL 없음
+    off_settings = settings.model_copy(update={"supabase_url": "", "supabase_publishable_key": ""})  # .env에 값이 있어도 꺼진 상태로
+    with TestClient(create_app(off_settings)) as off:
         assert off.get("/health").json() == {"ok": True, "login": False}
         assert off.post("/sessions/account", json={"access_token": "dara-token"}).status_code == 503
         me = guest(off)
