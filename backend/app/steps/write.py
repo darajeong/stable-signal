@@ -117,15 +117,29 @@ def disclosure_template(state: State) -> str:
     lines += ["", "## 지원 직무와의 연결"]
     lines += [f"- 지원 직무 \"{row['query']}\" ↔ 공시 \"{row['text']}\" [{row['ref']}] (점수 {row['score']})" for row in found["matched"][:3]]
     lines += ["", "## 면접에서 쓸 포인트 3개"]
-    requirements = state["facts"]["required"] + state["facts"]["preferred"]
     picked = list(dict.fromkeys([row["ref"] for row in found["matched"]] + [ref for ref, _ in body]))[:3]
+    used: set[str] = set()
     for number, ref in enumerate(picked, 1):
-        requirement = requirements[(number - 1) % len(requirements)] if requirements else ""
+        requirement = pair_requirement(state, ref, used)
+        used.add(requirement)
         mine = (evidence.get(requirement) or [None])[0] if requirement else None
         basis = f"{mine['text']} [{mine['ref']}]" if mine else "근거 없음 (경험이 있다면 미리 정리해 두기)"
         lines += [f"{number}. 공시의 \"{paragraphs[ref]}\" [{ref}] 내용을 들어, 입사 후 이 일에 어떻게 기여할지 말한다.",
                   f"   - 연결할 내 경력 (\"{requirement}\"): {basis}"]
     return "\n".join(lines).strip()
+
+
+def pair_requirement(state: State, ref: str, used: set[str]) -> str:
+    """공시 문단에 붙일 지원 요건: 그 문단을 찾은 키워드(matched의 query) 중 내 경력 근거가 있는 요건을 먼저 쓴다.
+    없으면(공고 제목으로만 찾았거나 근거가 없으면) 아직 안 쓴 요건 중 근거가 있는 것을 쓴다."""
+    requirements = state["facts"]["required"] + state["facts"]["preferred"]
+    evidence = state["evidence"]
+    found = [row["query"] for row in state["disclosure"]["matched"] if row["ref"] == ref and row["query"] in requirements]
+    for choices in (found, requirements):
+        for requirement in choices:
+            if requirement not in used and evidence.get(requirement):
+                return requirement
+    return next((r for r in found + requirements if r not in used), "")
 
 
 def package_template(state: State) -> str:

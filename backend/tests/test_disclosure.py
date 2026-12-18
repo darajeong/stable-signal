@@ -121,3 +121,19 @@ def test_source_check_rejects_paragraph_not_in_this_disclosure():
 
 def service_state(result: dict) -> dict:
     return {"disclosure_id": result["disclosure"]["id"], "posting": state("D-001")["posting"]}
+
+
+def test_relevance_uses_keyword_even_if_server_uses_vector(monkeypatch):
+    """기준 3.0은 BM25 점수라 서버가 vector(점수 0~1)로 바뀌어도 관련 공시를 놓치지 않는다."""
+    monkeypatch.setenv("SEARCH_METHOD", "vector")
+    assert disclosure(state("D-001"))["disclosure"]["score"] >= RELEVANT_SCORE  # ACTION 경로(결정 없이 다음 단계로)
+    assert code(disclosure(state("D-002"))) == "DISCLOSURE_UNRELATED"
+
+
+def test_points_pair_career_with_the_keyword_that_found_the_paragraph():
+    from app.steps.write import pair_requirement
+    s = {"facts": {"required": ["A 경력"], "preferred": ["B 경험", "C 경험"]},
+         "evidence": {"A 경력": [{"ref": "U1/P-01#1"}], "B 경험": [{"ref": "U1/P-02#1"}], "C 경험": [{"ref": "U1/P-03#1"}]},
+         "disclosure": {"matched": [{"query": "C 경험", "ref": "disclosures/D-001_related#5"}, {"query": "공고 제목", "ref": "disclosures/D-001_related#8"}]}}
+    assert pair_requirement(s, "disclosures/D-001_related#5", set()) == "C 경험"  # 이 문단을 찾은 키워드
+    assert pair_requirement(s, "disclosures/D-001_related#8", {"C 경험"}) == "A 경력"  # 제목으로 찾은 문단은 남은 요건

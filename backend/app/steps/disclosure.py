@@ -61,12 +61,13 @@ def job_query(job_posting: str) -> list[str]:
 
 
 def relevance(state: State) -> list[dict]:
-    """지원 직무 키워드마다 이 공시에서 가장 점수가 높은 문단. 점수 높은 순."""
+    """지원 직무 키워드마다 이 공시에서 가장 점수가 높은 문단. 점수 높은 순.
+    RELEVANT_SCORE는 BM25 점수 기준이라 서버 검색 설정(SEARCH_METHOD=vector, 점수 0~1)과 상관없이 키워드 검색으로 고정한다."""
     prefix = f"disclosures/{state['disclosure_id']}#"
     skip = header_count(state["posting"])
     best = []
     for query in job_query(state["job_posting"]):
-        hits = [hit for hit in finder.search_evidence(state["user_id"], query, ["disclosure"], k=50)
+        hits = [hit for hit in finder.search_evidence(state["user_id"], query, ["disclosure"], k=50, method="keyword")
                 if hit["ref"].startswith(prefix) and int(hit["ref"].rsplit("#", 1)[1]) > skip]
         if hits:
             top = max(hits, key=lambda hit: hit["score"])
