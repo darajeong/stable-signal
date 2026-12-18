@@ -78,6 +78,16 @@ def test_company_line_counts_only_for_years():
     assert not supports("데이터 분석 경험", line)
 
 
+def test_dates_in_project_text_are_not_company_lines():
+    # 로그인 계정은 본문에 기간을 같이 쓸 수 있다. 쉼표 뒤 기간으로 끝나는 줄만 회사·기간 줄로 본다(다라 #67 리뷰).
+    body = {"ref": "X/P-01#1", "title": "", "score": 1.0,
+            "text": "2024-03 ~ 2024-06 SQL로 주문 데이터를 추출해 월별 매출 표를 만들었다."}
+    assert supports("SQL 실무 경험", body)
+    pasted = {"ref": "X/resume#1", "title": "", "score": 1.0, "text": "예시회사, 데이터 분석가, 2023.01 ~ 2024.06"}
+    assert not supports("데이터 분석 경험", pasted)
+    assert supports("데이터 분석 경력 1년 이상", pasted)
+
+
 @pytest.mark.parametrize("ref, query", [
     ("U1/P-01#2", "Python 활용 경험"),
     ("U1/P-01#1", "Excel 파일 취합 경험"),  # 엑셀 = Excel

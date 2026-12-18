@@ -190,7 +190,8 @@ FUTURE = re.compile(r"예정|할 계획")
 
 
 # 이력서의 회사·기간 줄("예시리테일, 데이터 분석 담당, 2024-03 ~ 재직 중"). '경력 2년 이상' 같은 요건에만 근거가 된다.
-HEADER = re.compile(r"\d{4}-\d{2}\s*~")
+# 쉼표 뒤 기간으로 끝나는 줄만 본다. "2024-03 ~ 2024-06 SQL로 추출했다"처럼 본문에 날짜를 쓴 문단은 거르지 않는다(다라 #67 리뷰).
+HEADER = re.compile(r",\s*\d{4}[-.]\d{2}\s*~\s*(\d{4}[-.]\d{2}|재직\s*중|현재)?\s*$")
 YEARS = re.compile(r"\d+\s*년")
 # 같은 도구의 영문·한글 이름
 TOOL_NAMES = [{"sql", "쿼리"}, {"excel", "엑셀"}, {"python", "파이썬"}, {"tableau", "태블로"}]
@@ -250,7 +251,7 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
         if not terms & found:
             return False
     requirement = requirement or query
-    if not own or (HEADER.search(text) and not YEARS.search(requirement)):
+    if not own or (HEADER.search(passage["text"].strip()) and not YEARS.search(requirement)):
         return False
     tools, words = _parts(requirement)
     if tools and not any(_has_tool(t, text, found) or any(alt in text for alt in _alts(t)) for t in tools):
