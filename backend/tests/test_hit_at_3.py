@@ -15,8 +15,8 @@ def test_posting_questions_point_at_real_paragraphs():
 
 
 def test_improved_is_not_worse_and_never_mixed():
-    results = run_local(load_questions(), "keyword")
-    base, improved = results["기본"]["rows"], results["개선"]["rows"]
+    results = run_local(load_questions(), ["키워드", "키워드+필터"])  # 벡터는 OpenAI 키가 필요해서 테스트에서는 키워드만
+    base, improved = results["키워드"]["rows"], results["키워드+필터"]["rows"]
     assert sum(r["hit"] for r in improved) >= sum(r["hit"] for r in base)
     assert not any(r["mixed"] for r in improved)  # 개선은 질문한 종류·버전만 찾는다
     assert all(b["hit"] <= i["hit"] for b, i in zip(base, improved))  # 개선에서 새로 놓친 질문이 없다
