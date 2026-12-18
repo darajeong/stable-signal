@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
-    JSON, Boolean, Column, Integer, MetaData, String, Table, Text, create_engine, delete, insert, select, text, update,
+    JSON, Boolean, Column, Integer, MetaData, String, Table, Text, cast, create_engine, delete, insert, select, text, update,
 )
 from sqlalchemy.exc import IntegrityError
 
@@ -67,6 +67,17 @@ outbox = Table(
 RUNNING, DONE, PENDING, DECIDING = "처리 중", "완료", "승인 대기", "승인 처리 중"
 SENT, REJECTED, INVALID, FAILED = "발송됨", "거절", "무효", "실패"
 
+# 로그인 계정의 경력 문서 (다라 12/18 계획 2·3번). 화면이 본인 계정으로 쓰고(Supabase RLS로 본인만),
+# 백엔드는 로그인으로 확인된 계정 id의 줄만 읽는다. 예제 사용자(U1~U4)는 여기에 없다.
+careers = Table(
+    "careers", meta,
+    Column("user_id", String(36), primary_key=True),  # Supabase 로그인 계정 id
+    Column("doc_id", String(80), primary_key=True),   # "resume" 또는 "P-01" 같은 문서 id
+    Column("title", Text, nullable=False),
+    Column("body", Text, nullable=False),             # 마크다운. 빈 줄로 나눈 문단마다 출처 이름이 붙는다
+    Column("updated_at", String(40)),
+)
+
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
@@ -114,6 +125,13 @@ class Store:
     def _all(self, query) -> list[dict]:
         with self.engine.connect() as db:
             return [dict(row) for row in db.execute(query).mappings()]
+
+    # 로그인 계정의 경력
+    def account_careers(self, user_id: str) -> list[dict]:
+        """한 계정의 경력 문서. 표의 user_id가 uuid 형식이어도 읽히도록 글자로 바꿔 비교한다."""
+        query = (select(careers.c.doc_id, careers.c.title, careers.c.body)
+                 .where(cast(careers.c.user_id, String) == user_id).order_by(careers.c.doc_id))
+        return self._all(query)
 
     # 게스트 세션
     def create_session(self) -> str:
