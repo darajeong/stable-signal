@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { CalendarWidget } from "@/components/dashboard/calendar";
 import { RunView } from "@/components/agents/run-view";
+import { StageBackendCard } from "@/components/agents/stage-backend-card";
+import { DOC_PASSED, KANBAN_DOC_PASSED_EVENT } from "@/features/backend/stage";
 import type { AgentRun } from "@/types";
 import { co, job } from "@/lib/lookup";
 import { JOBS } from "@/mocks/jobs";
@@ -70,6 +72,7 @@ function Inner() {
   const doMove = (id: string, stage: AppStage) => {
     const r = move(id, stage);
     if (!r) return;
+    if (stage === DOC_PASSED) window.dispatchEvent(new Event(KANBAN_DOC_PASSED_EVENT)); // 같은 사건을 실제 백엔드에도 보낸다 (StageBackendCard)
     if (r.decision === "ACTION") { toast.success(`${stage} 단계로 이동했어요.`, { description: `${r.run.reason} 승인 요청에서 확인하세요.` }); setRun(r.run); }
     else toast(`${stage} 단계로 이동했어요.`, { description: "추가로 필요한 작업이 없어요." });
   };
@@ -79,6 +82,7 @@ function Inner() {
     <div>
       <PageHeader title="지원 현황" desc="카드를 끌어 단계를 바꾸면 서류 합격 → 면접 패키지, 처우 협의 → 오퍼 비교처럼 관련 AI 작업이 실제로 시뮬레이션돼요."
         actions={<><Segmented value={view} onChange={setView} options={[{ value: "kanban", label: <><KanbanSquare />칸반</> }, { value: "list", label: <><List />리스트</> }, { value: "calendar", label: <><CalendarDays />캘린더</> }]} /><Button size="sm" onClick={() => setAddOpen(true)}><Plus />지원 건 추가</Button></>} />
+      <StageBackendCard className="mb-4" />
       {view === "kanban" && (
         <DndContext sensors={sensors} onDragStart={(e: DragStartEvent) => setActive(String(e.active.id))} onDragEnd={onEnd} onDragCancel={() => setActive(null)}>
           <div className="-mx-4 flex gap-3 overflow-x-auto px-4 pb-4 scroll-thin md:-mx-8 md:px-8">
