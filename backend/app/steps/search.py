@@ -167,7 +167,7 @@ GENERIC = re.compile(r"(경험|경력|활용|사용|실무|직접|이상)\S*")
 # 예: 공고는 '대시보드'라고 쓰지만 경력에는 'Looker Studio로 한 화면에 모았다'고 적혀 있다(A01).
 SYNONYMS = {
     "대시보드": "Looker Studio Tableau 화면",
-    "A/B": "실험 그룹",
+    "A/B": "실험 그룹 무작위",  # 12/18 4차: A/B 실험 문단은 "무작위로 두 그룹"이라고 쓴다(A04, AI 재확인에서 본 원인)
     "SQL": "쿼리",
     "로그": "방문 이벤트",
     # 12/18: 근거 판정 규칙을 넣으며 더함(data/eval/evidence_rules.md, dev 문항 Q12·Q16·Q20)
@@ -292,6 +292,8 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
 
 
 def search(state: State, runtime: Runtime[Deps]) -> dict:
+    from .verify import confirm  # verify가 이 모듈의 YEARS를 쓴다
+
     attempt = state.get("searches", 0)
     evidence = dict(state.get("evidence", {}))
     facts = state["facts"]
@@ -299,7 +301,8 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
         if not evidence.get(requirement):
             query = rewrite(requirement, attempt)
             found = runtime.context.search(state["user_id"], query)
-            evidence[requirement] = [row for row in found if supports(query, row, requirement)]
+            passed = [row for row in found if supports(query, row, requirement)]
+            evidence[requirement] = confirm(runtime.context.judge, requirement, passed)  # EVIDENCE_JUDGE=1일 때만 묻는다
     return {
         "evidence": evidence,
         "searches": attempt + 1,

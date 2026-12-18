@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # 상위 모델(MODEL)은 조정과 최종 작성, 작업자 모델(MODEL_LIGHT)은 공고 분석과 경력 대조를 맡는다.
     # 비우거나 MODEL과 같으면 MODEL 하나로 모든 역할을 한다.
     model_light: str = ""
+    # AI 재확인(steps/verify.py): 규칙을 통과한 근거를 작업자 모델(없으면 MODEL)에게 한 번 더 묻는다. 모델이 있어야 켜진다.
+    evidence_judge: bool = False
     run_token_limit: int = 200_000  # 실행 하나가 쓸 수 있는 토큰(재시도 포함). 0이면 상한 없음.
     run_limit: int = 30  # 게스트 세션 하나가 실행할 수 있는 횟수
     approval_ttl_hours: int = 72

@@ -168,6 +168,7 @@ R01은 실제 모델로 돌린 기록입니다. R02~R05는 12/17에 모델 없�
 | 근거 검색 Hit@3 (질문 20개) | 키워드 8/20, 벡터 10/20 | `python -m evals.hit_at_3`, `--method vector` |
 | 근거 판정: 없는 경험에 근거가 붙지 않나 (새 문항 40개, 미리 정한 기준으로 한 번만 잼) | 가짜 근거 17/24 → 5/24, 있는 경험이 HOLD로 바뀐 것 1/16 ([기록](data/eval/evidence_rules.md)) | `python -m evals.evidence_check --split all` |
 | 근거 판정, 남이 만든 문항 48개 (규칙을 안 본 다른 모델이 씀, 한 번만 잼) | 가짜 근거 17/24 → 9/24(기준 8 이하에 1개 미달), 있는 경험 정답 문단 16/24 → 제목 낱말 뒤 18/24 ([기록](data/eval/evidence_rules.md) 3차) | `python -m evals.evidence_check --split indep` |
+| 근거 판정 + AI 재확인(`EVIDENCE_JUDGE=1`, luna), 또 다른 독립 문항 48개 (한 번만 잼) | 가짜 근거 8/23 → 0/23, 정답 문단 18/24 → 20/24, 근거 없음 3 → 4. 켠 상태 행동 사례 30/30·근거 8/9라 기본은 꺼 둠 ([기록](data/eval/evidence_rules.md) 4차) | `python -m evals.evidence_check --split indep2 --judge` |
 | 백엔드 테스트 | 240개 통과, 2개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
 | 화면 테스트 | 32개 통과 | `npm test` |
 
