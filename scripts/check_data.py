@@ -97,10 +97,10 @@ def main():
             check_job(name, cite)
         for cite in case.get("career_citations", []) + case.get("misleading", []):
             check_career(name, cite["ref"], case["user_id"], cite["quote"])
-        if case["expected_action"] == "ACTION":
+        if case["expected_action"] == "ACTION" and case.get("expected_output") != "deadline_checklist":  # 사건 7 체크리스트는 경력을 인용하지 않는다
             check(bool(case.get("career_citations")), f"{name}: ACTION에는 경력 근거가 필요함")
     counts = Counter(case["expected_action"] for case in cases)
-    check(counts == {"ACTION": 9, "SILENT": 8, "HOLD": 8}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 + 사건 3·5·6·8 8개 + 규칙 8·9 2개 + 사건 2 3개
+    check(counts == {"ACTION": 10, "SILENT": 11, "HOLD": 9}, f"행동 사례 수가 다름: {dict(counts)}")  # A01~A12 + 사건 3·5·6·8 8개 + 규칙 8·9 2개 + 사건 2 3개 + 사건 7 5개
     check({case["expected_rule"] for case in cases} == set(range(1, 10)), "판단 규칙 1~9 중 빠진 것이 있음")
 
     # 검색 질문

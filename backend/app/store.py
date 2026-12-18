@@ -13,7 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 
 from . import data
-from .contracts import UNREGISTERED
+from .contracts import DRAFTING, UNREGISTERED
 
 log = logging.getLogger(__name__)
 meta = MetaData()
@@ -304,6 +304,8 @@ class Store:
     def invalid_reason(self, run_id: str) -> str | None:
         """승인 뒤 발송 직전에 다시 확인한다."""
         run = self.run(run_id)
+        if data.events()[run["event_id"]].get("event_type") == "DEADLINE_CHECK":
+            return self._deadline_invalid(run)
         if not data.is_posting(run["event_id"]):
             return None  # 지원서 수정안은 공고 버전·지원 상태와 상관없이 보낼 수 있다
         if self.checking_newer(run):
@@ -320,6 +322,18 @@ class Store:
             return "지원 상태가 바뀌었습니다."
         if datetime.now(UTC) - datetime.fromisoformat(run["created_at"]) > self.ttl:
             return "승인 요청이 만료되었습니다."
+        return None
+
+    def _deadline_invalid(self, run: dict) -> str | None:
+        """사건 7: 체크리스트를 승인하기 전에 지원서를 냈거나 마감이 지났으면 보내지 않는다(형준 12/18 리뷰)."""
+        from .steps.deadline import KST, deadline_date  # steps가 store를 읽지 않도록 여기서만 가져온다
+
+        status = self.application_status(run["session_id"], run["user_id"], run["job_id"]) or UNREGISTERED
+        if status != DRAFTING:
+            return f"지원 상태가 '{status}'(으)로 바뀌어 마감 알림이 필요 없습니다."
+        due = deadline_date(data.event_text(data.events()[run["event_id"]]))
+        if due is not None and datetime.now(KST).date() > due:
+            return f"접수 마감({due})이 지났습니다."
         return None
 
     def recover(self) -> None:

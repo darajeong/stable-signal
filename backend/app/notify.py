@@ -34,6 +34,7 @@ KINDS = {
     "interview_briefing": "면접 전날 브리핑을",
     "retry_strategy": "재도전 전략서를",
     "disclosure_points": "공시 면접 포인트를",
+    "deadline_checklist": "마감 D-3 체크리스트를",
 }
 
 

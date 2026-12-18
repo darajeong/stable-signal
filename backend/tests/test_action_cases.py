@@ -1,4 +1,5 @@
-"""행동 사례 20개(A01~A12 공고 도착, A13~A20 사건 3·5·6·8). 아직 구현하지 않은 사례는 xfail로 둔다.
+"""행동 사례(A01~A12 공고 도착, A13~A30 사건 2~8). 아직 구현하지 않은 사례는 xfail로 둔다.
+근거 검사(test_evidence)는 경력 근거를 쓰는 ACTION만 본다. 사건 7 체크리스트(A26)는 경력을 인용하지 않는다.
 
 strict=True라서 구현이 끝나 통과하면 오히려 실패로 알려 준다. 그때 아래 목록에서 지우면 된다.
 """
@@ -17,7 +18,7 @@ def cases(todo: dict[str, str], only_action: bool = False) -> list:
             case, id=case["case_id"],
             marks=[pytest.mark.xfail(reason=todo[case["case_id"]], strict=True)] if case["case_id"] in todo else [],
         )
-        for case in load_cases() if not only_action or case["expected_action"] == "ACTION"
+        for case in load_cases() if not only_action or (case["expected_action"] == "ACTION" and "career_citations" in case)
     ]
 
 

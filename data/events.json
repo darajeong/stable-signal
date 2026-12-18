@@ -231,5 +231,60 @@
     "received_at": "2026-12-18T16:00:00+09:00",
     "file": "disclosures/D-003_correction.md",
     "content_hash": "4ae953accd86693ae9eb02d056e93f5c6ba742495395af7218f43297194ca6a3"
+  },
+  {
+    "event_id": "U1-JOB-001-deadline",
+    "event_type": "DEADLINE_CHECK",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-25T09:00:00+09:00",
+    "file": "jobs/JOB-001/v4.md",
+    "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
+  },
+  {
+    "event_id": "U2-JOB-001-deadline",
+    "event_type": "DEADLINE_CHECK",
+    "user_id": "U2",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-25T09:00:00+09:00",
+    "file": "jobs/JOB-001/v4.md",
+    "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
+  },
+  {
+    "event_id": "U3-JOB-001-deadline",
+    "event_type": "DEADLINE_CHECK",
+    "user_id": "U3",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-25T09:00:00+09:00",
+    "file": "jobs/JOB-001/v4.md",
+    "content_hash": "abab08275894f435e51c80ac874fe28b5c28f9506acab3104406c6c91c4fbcaf"
+  },
+  {
+    "event_id": "U1-JOB-003-deadline",
+    "event_type": "DEADLINE_CHECK",
+    "user_id": "U1",
+    "source": "replay",
+    "job_id": "JOB-003",
+    "version": 1,
+    "received_at": "2026-12-25T09:00:00+09:00",
+    "file": "jobs/JOB-003/v1.md",
+    "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
+  },
+  {
+    "event_id": "U4-JOB-004-deadline",
+    "event_type": "DEADLINE_CHECK",
+    "user_id": "U4",
+    "source": "replay",
+    "job_id": "JOB-004",
+    "version": 1,
+    "received_at": "2026-12-25T09:00:00+09:00",
+    "file": "jobs/JOB-004/v1.md",
+    "content_hash": "92243f0fde11063477044bdfedd63d3aaff3fb0e8efd42eacb1a81b4cf54372a"
   }
 ]
