@@ -6,6 +6,9 @@
 - 출처 이름에는 대괄호를 붙이지 않는다. 대괄호는 '본문에서 인용한 출처'를 세는 표시(REF)라서 [참고]까지 세지 않게 한다.
 - 모델이 스스로 쓴 '## 출처'는 출처 검사 전에 지운다(strip_sources). 그래서 출처 절에만 적은 가짜 출처로 HOLD가 나지 않는다.
   본문 문장에 출처가 하나도 없으면 지금처럼 HOLD다.
+붙이는 곳: write() 끝(에이전트·템플릿), 사건 8 briefing(), 사건 3 market.draft().
+사건 6(일관성)과 사건 7(마감 체크리스트)에는 붙이지 않는다. 경력 문단이 아니라 이미 낸 지원서·공고를 근거로 쓰는 결과물이라
+'경력 출처'([인용]/[참고])가 맞지 않기 때문이다. 화면의 .md 다운로드 버튼은 모든 결과물에 있다.
 출처 절은 승인 요청 전에 본문에 붙는다. 승인 화면에 보이는 본문 = 보내는 본문(payload_hash)이 그대로 지켜진다.
 """
 import re
@@ -21,12 +24,25 @@ DISCLOSURE_REF = re.compile(r"\[(disclosures/[\w.-]+#\d+)\]")
 HEADING = "## 출처"
 NONE = "- 근거로 쓴 경력 자료가 없어요."
 MAX_EXTRA = 10  # [참고]는 많아도 이만큼만
-_SECTION = re.compile(r"^#{1,6}\s*출처[^\n]*$.*?(?=^#{1,2}\s|\Z)", re.M | re.S)
+_HEAD = re.compile(r"^(#{1,6})\s*(.*)$")
 
 
 def strip_sources(body: str) -> str:
-    """모델이 쓴 '출처' 절을 지운다. 본문 문장에 붙은 출처는 그대로 둔다."""
-    return _SECTION.sub("", body).rstrip()
+    """모델이 쓴 '출처' 절을 지운다. 본문 문장에 붙은 출처는 그대로 둔다.
+
+    같은 단계나 더 큰 제목이 나오면 멈춘다(형준 #70 리뷰): 질문마다 '### 출처'를 달아도 '### 질문 2'는 남는다.
+    """
+    out, level = [], 0
+    for line in body.splitlines():
+        head = _HEAD.match(line)
+        if head and level and len(head.group(1)) <= level:
+            level = 0
+        if head and head.group(2).startswith("출처"):
+            level = len(head.group(1))
+            continue
+        if not level:
+            out.append(line)
+    return "\n".join(out).rstrip()
 
 
 def _unique(refs: Iterable[str]) -> list[str]:

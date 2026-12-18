@@ -13,10 +13,10 @@ const EFFECTIVE = "2026년 12월 18일";
 const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
 const PROCESSORS: [string, string, string][] = [
-  ["Supabase, Inc. (미국)", "로그인(구글·카카오·깃허브)과 데이터베이스", "로그인 계정 정보, 경력 문서, 지원 기록, 실행 결과"],
-  ["Render Services, Inc. (미국)", "백엔드 서버 운영", "서버로 보낸 요청 전부(경력 문서, 실행 결과 포함)"],
+  ["Supabase, Inc. (미국 회사, 서버 싱가포르)", "로그인(구글·카카오·깃허브)과 데이터베이스", "로그인 계정 정보, 경력 문서, 지원 기록, 실행 결과"],
+  ["Render Services, Inc. (미국 회사, 서버 싱가포르)", "백엔드 서버 운영", "서버로 보낸 요청 전부(경력 문서, 실행 결과 포함)"],
   ["Vercel Inc. (미국)", "웹 화면 운영", "화면 요청과 백엔드로 넘기는 요청"],
-  ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API, 검색용 임베딩", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태"],
+  ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태, 운세 풀이용 사주 간지"],
   ["Anthropic, PBC (미국)", "발표 시연 때 쓸 수 있는 AI 모델 API", "시연 실행에 필요한 경력 문단, 공고 원문, 지원 상태"],
   ["LangChain, Inc. (미국) · LangSmith", "에이전트 실행 기록(개발·개선용)", "동의하면 실행 입력·출력 전부, 동의하지 않으면 계정 id·단계 이름·걸린 시간·토큰 수·오류 종류만"],
 ];
@@ -45,7 +45,8 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li><b className="font-medium text-fg">로그인할 때</b>(Supabase Auth가 자동으로 저장): 계정 id, 로그인 제공자 이름(구글·카카오·깃허브), 이메일(카카오는 선택 동의), 이름·닉네임, 프로필 사진 주소(카카오는 선택 동의), 가입·마지막 로그인 시각</li>
           <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 모의 발송 기록), 실행 기록 저장 동의 여부</li>
-          <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요.</li>
+          <li><b className="font-medium text-fg">접속 기록</b>: Supabase 로그인 기록과 서버(Render) 로그에 IP 주소와 접속 시각이 남아요.</li>
+          <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요. 생년월일로 계산한 사주 간지(년·월·일·시주)는 풀이를 위해 AI 모델에 보내요.</li>
         </ul>
       </Section>
 
@@ -59,7 +60,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="3. 처리 위탁과 국외 이전">
-        <p>서비스를 운영하려고 아래 회사의 서비스를 써요. 모두 미국 회사이고, 정보가 미국 등 국외 서버로 옮겨져 저장·처리될 수 있어요. 옮기는 때는 로그인하거나 기능을 쓸 때이고, 인터넷(암호화된 연결)으로 보내요.</p>
+        <p>서비스를 운영하려고 아래 회사의 서비스를 써요. 모두 미국 회사이고, 정보가 싱가포르·미국 서버로 옮겨져 저장·처리될 수 있어요. 옮기는 때는 로그인하거나 기능을 쓸 때이고, 인터넷(암호화된 연결)으로 보내요.</p>
         <p><b className="font-medium text-fg">경력 문서 내용은 결과물을 만들 때 AI 모델 API(OpenAI, 발표 시연 때는 Anthropic)로 보내져요.</b> 두 회사 모두 API로 받은 내용을 기본적으로 모델 학습에 쓰지 않는다고 밝히고 있어요.</p>
         <div className="mt-3 overflow-x-auto rounded-[12px] border border-border">
           <table className="w-full min-w-[560px] text-left text-[13px]">
