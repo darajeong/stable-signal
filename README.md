@@ -264,6 +264,29 @@ npm test           # 화면 쪽 단위 테스트 (vitest)
 - Deep Agents 실행 하나에 1분 30초 정도 걸리고, 같은 입력의 한 번 호출보다 토큰을 약 34배 씁니다.
 - 배포 백엔드는 Render 무료 인스턴스라 한동안 요청이 없으면 잠들고, 첫 요청에 1분 가까이 걸립니다.
 
+## 다음 할 일: 경력 검색을 pgvector로
+
+지금 벡터 검색은 서버 메모리(`InMemoryVectorStore`)에 예제 사용자(U1~U4) 경력만 담습니다. 그래서 로그인 계정은 키워드 검색으로 돌아가고, 서버가 다시 켜질 때마다 전부 다시 임베딩합니다.
+제출 전에는 바꾸지 않았습니다. 그래프의 하이브리드 검색은 키워드가 후보를 정하고 벡터는 순서만 바꾸는 '안전판'이라 얻는 것이 작고(그래프 Hit@3 8 → 9, 제목을 붙이면 10/20), Render에 OpenAI 키와 Supabase 확장·표·권한이 더 필요하기 때문입니다.
+
+설계
+
+- 표 `stable_signal.career_chunks` (Supabase Postgres, `vector` 확장)
+
+  | 열 | 형식 | 내용 |
+  | --- | --- | --- |
+  | `user_id` | `varchar(36)` | 계정 id (예제 사용자는 `U1`~`U4`) |
+  | `ref` | `text` | 출처 이름 `U1/P-03#2`, `<계정 id>/resume#3`. `(user_id, ref)`가 기본 키 |
+  | `text` | `text` | 문단 원문 (출처 검사에 그대로 쓴다) |
+  | `embedding` | `vector(1536)` | `text-embedding-3-small`, 제목을 앞에 붙인 문단으로 만든다 |
+  | `updated_at` | `timestamptz` | 다시 임베딩할지 판단 |
+
+- 저장할 때 임베딩: 경력 문서(`stable_signal.careers`)를 저장하면 그 문서의 문단만 지우고 다시 넣는다. 검색할 때는 질문 하나만 임베딩한다.
+- 검색: `where user_id = :user_id order by embedding <=> :query limit k` (코사인 거리). 다른 사용자의 경력은 SQL 단계에서 걸러진다.
+- 권한: 서버만 쓰고 읽는다(RLS는 `careers`와 같게). 화면은 이 표를 직접 읽지 않는다.
+- 그래프는 지금처럼 키워드가 후보를 정하고 벡터는 순서만 바꾼다. 근거가 없으면 HOLD가 되는 규칙은 그대로 둔다.
+- 바뀌는 코드: `backend/app/vector_search.py`(메모리 대신 표), `backend/app/store.py`(표 정의·저장할 때 임베딩), `backend/evals/hit_at_3.py`로 전후 비교.
+
 ## 안전과 개인정보
 
 - 외부로 나가는 일은 사람이 승인한 뒤에만, 모의 발송함에만 기록합니다. 실제 메일은 보내지 않습니다.
