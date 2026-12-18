@@ -1,0 +1,7 @@
+{"question_id": "P01", "user_id": "U1", "job_id": "JOB-001", "version": 1, "query": "SQL 사용 경험 요건", "gold": [{"ref": "JOB-001/v1#11", "quote": "SQL 사용 경험"}]}
+{"question_id": "P02", "user_id": "U1", "job_id": "JOB-001", "version": 2, "query": "SQL 실무 경험 요건", "gold": [{"ref": "JOB-001/v2#11", "quote": "SQL 실무 경험"}]}
+{"question_id": "P03", "user_id": "U1", "job_id": "JOB-001", "version": 2, "query": "대시보드 구축 경험 요건", "gold": [{"ref": "JOB-001/v2#12", "quote": "대시보드 구축 경험"}]}
+{"question_id": "P04", "user_id": "U1", "job_id": "JOB-001", "version": 4, "query": "실무에서 SQL을 사용한 경험", "gold": [{"ref": "JOB-001/v4#11", "quote": "실무에서 SQL을 사용한 경험"}]}
+{"question_id": "P05", "user_id": "U1", "job_id": "JOB-001", "version": 4, "query": "주요 지표를 정리해 관련 부서와 공유", "gold": [{"ref": "JOB-001/v4#8", "quote": "관련 부서와 공유"}]}
+{"question_id": "P06", "user_id": "U1", "job_id": "JOB-001", "version": 5, "query": "모집 상태", "gold": [{"ref": "JOB-001/v5#4", "quote": "모집 상태: 접수 마감"}]}
+{"question_id": "P07", "user_id": "U1", "job_id": "JOB-002", "version": 1, "query": "고객 세분화 분석 경험 요건", "gold": [{"ref": "JOB-002/v1#11", "quote": "고객 세분화 분석 경험"}]}
