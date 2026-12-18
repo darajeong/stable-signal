@@ -42,14 +42,17 @@ def test_resume_lines_link_to_their_project():
     assert future not in steps_search.resume_links("U4")  # 앞으로 할 일은 잇지 않는다
 
 
-def test_expand_keeps_resume_line_and_adds_project_detail(monkeypatch):
-    fake_store(monkeypatch)
-    found = steps_search.HybridRetriever(user_id="U1", k=10, expand=True).invoke("월간 매출 보고 자동화")
-    refs = [d.metadata["ref"] for d in found]
-    assert "U1/resume#3" in refs
-    child = refs[refs.index("U1/resume#3") + 1]
-    assert child.startswith("U1/P-01#")
-    assert found[refs.index(child)].metadata["via"] == "U1/resume#3"
+def test_expand_keeps_resume_line_and_adds_project_detail():
+    from langchain_core.documents import Document
+
+    rows = {row["ref"]: row for row in data.career("U1")}
+    line = Document(rows["U1/resume#3"]["text"], metadata={"ref": "U1/resume#3", "title": "경력기술서", "score": 1.0})
+    other = Document(rows["U1/P-08#1"]["text"], metadata={"ref": "U1/P-08#1", "title": rows["U1/P-08#1"]["title"], "score": 0.5})
+    out = steps_search.HybridRetriever(user_id="U1", expand=True)._expand([line, other], vector_rank={})
+    refs = [d.metadata["ref"] for d in out]
+    assert refs[0] == "U1/resume#3"  # 이력서 줄은 그대로 둔다
+    assert refs[1].startswith("U1/P-01#") and out[1].metadata["via"] == "U1/resume#3"  # 바로 뒤에 프로젝트 상세 문단
+    assert refs[2] == "U1/P-08#1"
     assert len(refs) == len(set(refs))
 
 
@@ -59,3 +62,24 @@ def test_expand_is_off_unless_asked(monkeypatch):
     assert steps_search.retriever("U1").expand is False
     monkeypatch.setenv("SEARCH_EXPAND", "1")
     assert steps_search.retriever("U1").expand is True
+
+
+def test_vector_chunks_carry_title_but_results_do_not():
+    from app import index_careers
+
+    rows = {row["ref"]: row for row in data.career("U1")}
+    for doc in index_careers.career_chunks():
+        if doc.metadata["user_id"] != "U1":
+            continue
+        row = rows[doc.id]
+        assert doc.page_content == f'{row["title"]}\n{row["text"]}'  # 임베딩할 글에는 제목 한 줄
+        assert doc.metadata["body"] == row["text"]
+    store = vector_search.VectorSearch(embeddings=DeterministicFakeEmbedding(size=32))
+    for found in store.search("U1", "SQL", ["career"], k=5):
+        assert found["text"] == rows[found["ref"]]["text"]  # 검색 결과는 제목 없는 원래 문단
+
+
+def test_keyword_search_has_no_title_header():
+    # 키워드 검색에 제목을 붙이면 A12(제품팀이 설계한 A/B 테스트)가 ACTION으로 바뀐다(data/eval/search_comparison.md 1절)
+    found = steps_search.KeywordRetriever(user_id="U1", k=50).invoke("매출 현황 화면 제작")
+    assert all(not d.page_content.startswith(d.metadata["title"]) for d in found)

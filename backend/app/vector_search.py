@@ -54,7 +54,7 @@ class VectorSearch:
         return [
             {"ref": doc.metadata.get("ref") or doc.metadata.get("chunk_id") or doc.id,
              "title": doc.metadata.get("title") or doc.metadata.get("doc_id", ""),
-             "text": doc.page_content, "score": round(float(score), 3)}
+             "text": doc.metadata.get("body", doc.page_content), "score": round(float(score), 3)}
             for doc, score in found
         ]
 
