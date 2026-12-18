@@ -83,6 +83,9 @@ def test_dates_in_project_text_are_not_company_lines():
     body = {"ref": "X/P-01#1", "title": "", "score": 1.0,
             "text": "2024-03 ~ 2024-06 SQL로 주문 데이터를 추출해 월별 매출 표를 만들었다."}
     assert supports("SQL 실무 경험", body)
+    # 프로젝트 문서는 끝에 기간을 붙여 써도 회사·기간 줄이 아니다. 회사·기간 줄은 resume 문서에서만 본다.
+    dated = {"ref": "X/P-02#1", "title": "", "score": 1.0, "text": "SQL로 주문 데이터를 추출해 월별 매출 표를 만듦, 2024-03 ~ 2024-06"}
+    assert supports("SQL 실무 경험", dated)
     pasted = {"ref": "X/resume#1", "title": "", "score": 1.0, "text": "예시회사, 데이터 분석가, 2023.01 ~ 2024.06"}
     assert not supports("데이터 분석 경험", pasted)
     assert supports("데이터 분석 경력 1년 이상", pasted)

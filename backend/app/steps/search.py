@@ -190,7 +190,8 @@ FUTURE = re.compile(r"예정|할 계획")
 
 
 # 이력서의 회사·기간 줄("예시리테일, 데이터 분석 담당, 2024-03 ~ 재직 중"). '경력 2년 이상' 같은 요건에만 근거가 된다.
-# 쉼표 뒤 기간으로 끝나는 줄만 본다. "2024-03 ~ 2024-06 SQL로 추출했다"처럼 본문에 날짜를 쓴 문단은 거르지 않는다(다라 #67 리뷰).
+# 경력기술서(resume 문서)에서 쉼표 뒤 기간으로 끝나는 줄만 본다. "2024-03 ~ 2024-06 SQL로 추출했다"처럼
+# 본문에 날짜를 쓴 문단이나 프로젝트 문서는 거르지 않는다(다라 #67 리뷰).
 HEADER = re.compile(r",\s*\d{4}[-.]\d{2}\s*~\s*(\d{4}[-.]\d{2}|재직\s*중|현재)?\s*$")
 YEARS = re.compile(r"\d+\s*년")
 # 같은 도구의 영문·한글 이름
@@ -231,6 +232,11 @@ def _parts(query: str) -> tuple[list[str], list[str]]:
     return tools, words
 
 
+def _company_line(passage: Evidence) -> bool:
+    doc = passage["ref"].rsplit("/", 1)[-1].split("#", 1)[0]  # "U1/resume#1" -> "resume"
+    return doc == "resume" and bool(HEADER.search(passage["text"].strip()))
+
+
 def supports(query: str, passage: Evidence, requirement: str | None = None) -> bool:
     """본인이 실제로 한 일이고 요건을 정말 뒷받침하는지 문장 단위로 본다(모델 없이 규칙으로).
 
@@ -251,7 +257,7 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
         if not terms & found:
             return False
     requirement = requirement or query
-    if not own or (HEADER.search(passage["text"].strip()) and not YEARS.search(requirement)):
+    if not own or (_company_line(passage) and not YEARS.search(requirement)):
         return False
     tools, words = _parts(requirement)
     if tools and not any(_has_tool(t, text, found) or any(alt in text for alt in _alts(t)) for t in tools):
