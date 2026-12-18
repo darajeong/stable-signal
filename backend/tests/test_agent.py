@@ -39,7 +39,9 @@ def test_agent_delegates_and_leaves_files(settings):
     draft = run["result"]["draft"]
     assert run["status"] == "승인 대기"
     assert draft["made_by"] == "agent"
-    assert draft["body"] == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
+    body, sources = draft["body"].split("\n\n## 출처\n")  # 서버가 출처 절을 붙인다(sources.py)
+    assert body == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
+    assert sources.startswith("- [인용] U1/P-03#2 · ")
     plan = json.loads(draft["files"].pop("/plan.json"))
     assert [d["to"] for d in plan["delegations"]] == ["career-matcher"]
     assert draft["files"] == {"/work/matching.json": '{"requirements": [{"requirement": "SQL 실무 경험", "refs": ["U1/P-03#2"]}]}'}

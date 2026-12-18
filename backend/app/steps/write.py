@@ -18,12 +18,9 @@ from ..usage import TokenLimitExceeded, label, track
 from .disclosure import header_count
 from .eve import briefing_template
 from .search import supports
+from .sources import DISCLOSURE_REF, REF, evidence_refs, strip_sources, with_sources  # noqa: F401 (REF는 다른 곳에서 가져다 쓴다)
 
 RESULT = "/result.md"
-# 출처 이름: 예제 사용자 "U1/P-03#2" 또는 로그인 계정 "<uuid>/resume#3". 지원서 조각(submissions/…)은 출처로 받지 않는다.
-REF = re.compile(r"\[((?:U\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[\w.-]+#\d+)\]")
-# 공시 문단 출처: "disclosures/D-001_related#5" (index_postings.py의 조각 이름). 사건 4 면접 포인트에 붙인다.
-DISCLOSURE_REF = re.compile(r"\[(disclosures/[\w.-]+#\d+)\]")
 WORKERS = ("posting-analyst", "career-matcher")  # 작업자 모델(MODEL_LIGHT)을 쓰는 역할
 
 
@@ -74,6 +71,9 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
             held = decide("HOLD", 6, f"결과물의 경력 출처를 확인하지 못해 보류했습니다. {error}", "INSUFFICIENT_EVIDENCE")
             return held | {"usage": error.usage}
         made_by = "agent"
+    # 서버가 만드는 출처 절: [인용] 본문의 출처 전부, [참고] 찾았지만 안 쓴 것 (sources.py)
+    searched = json.loads(files.get(PLAN, "{}")).get("searched", []) if files else []
+    body = with_sources(body, state["user_id"], [*evidence_refs(state.get("evidence")), *searched])
     draft: Draft = {
         "kind": ("interview_package" if package else "disclosure_points" if disclosing else "retry_strategy" if retrying
                  else "interview_questions" if interview else "resume_revision"),
@@ -87,7 +87,8 @@ def briefing(state: State) -> Draft:
     title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
     return {
         "kind": "interview_briefing", "made_by": "template", "recipient": f"{state['user_id'].lower()}@example.com",
-        "subject": f"[면접 전날] {title} 브리핑", "body": briefing_template(state, GENERAL_QUESTIONS), "files": {},
+        "subject": f"[면접 전날] {title} 브리핑", "files": {},
+        "body": with_sources(briefing_template(state, GENERAL_QUESTIONS), state["user_id"], evidence_refs(state.get("evidence"))),
     }
 
 
@@ -321,7 +322,9 @@ def career_search(deps: Deps, user_id: str, query: str) -> list[Evidence]:
     return [row for row in deps.search(user_id, query) if supports(query, row)]
 
 
-def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
+def build_agent(state: State, deps: Deps, interview: bool, roles: dict, searched: list[str] | None = None):
+    searched = [] if searched is None else searched  # search_my_career가 찾은 출처 이름(출처 절의 [참고])
+
     @tool
     def read_posting() -> str:
         """지금 처리하는 공고의 원문을 읽는다."""
@@ -340,7 +343,9 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
     @tool
     def search_my_career(query: str) -> str:
         """사용자 본인의 경력 자료에서 관련 문단과 출처를 찾는다. 다른 팀이 한 일과 예정인 일은 빠져 있다."""
-        return json.dumps(career_search(deps, state["user_id"], query), ensure_ascii=False)
+        rows = career_search(deps, state["user_id"], query)
+        searched.extend(row["ref"] for row in rows)
+        return json.dumps(rows, ensure_ascii=False)
 
     package = is_package(state)
     retrying = bool(state.get("retry")) and not package
@@ -394,7 +399,8 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
 def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[str, dict[str, str]]:
     career = data.career(state["user_id"])
     resume = "\n".join(f"- {row['text']} [{row['ref']}]" for row in career if "/resume#" in row["ref"])
-    result = build_agent(state, deps, interview, roles).invoke(
+    searched: list[str] = []
+    result = build_agent(state, deps, interview, roles, searched).invoke(
         {
             "messages": [{"role": "user", "content": "자료를 확인하고 결과물을 준비해 줘."}],
             "files": {
@@ -412,8 +418,8 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
         {"recursion_limit": 100},  # 토큰 상한은 run_with_roles의 track이 건다
     )
     files = {path: file["content"] for path, file in result["files"].items() if not path.startswith("/input/")}
-    files[PLAN] = json.dumps(plan_record(result), ensure_ascii=False, indent=2)
-    body = files.pop(RESULT, "").strip()
+    files[PLAN] = json.dumps(plan_record(result) | {"searched": list(dict.fromkeys(searched))}, ensure_ascii=False, indent=2)
+    body = strip_sources(files.pop(RESULT, "").strip())  # 모델이 쓴 출처 절은 검사 전에 지운다(서버가 다시 만든다)
     check_refs(body, {row["ref"] for row in career},
                {ref for ref, _ in disclosure_paragraphs(state)} if is_disclosure(state) else None)
     return body, files

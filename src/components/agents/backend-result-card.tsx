@@ -12,6 +12,7 @@ import Link from "next/link";
 import { ExternalLink, Server } from "lucide-react";
 import { Badge, Card } from "@/components/ui/primitives";
 import { latestWithDraft, traceUrl, useBackendState } from "@/features/backend/use-backend";
+import { DraftText } from "@/components/agents/draft-text";
 
 type View = "match" | "strategy" | "revision";
 
@@ -85,7 +86,7 @@ export function BackendResultCard({ view, className }: { view: View; className?:
             </div>
           )}
           <div className="text-[12px] text-muted">{draft.subject} → {draft.recipient || "받는 곳 없음"}</div>
-          <pre className="max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin">{draft.body}</pre>
+          <DraftText className="max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />
         </div>
       )}
     </Card>
