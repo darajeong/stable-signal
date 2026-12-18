@@ -148,13 +148,13 @@ flowchart LR
 
 | ID | 사례 | 판단 | 누가 판단 | 실행 ID | 공개 링크 |
 | --- | --- | --- | --- | --- | --- |
-| R01 | S01 공고 변경 (SQL 필수) | ACTION `MATERIAL_CHANGE`, 승인 대기 | Deep Agents (모델 24번, 129,247토큰, 86초) | `5f7146dc-9b9c-432c-aac9-e357e51df5ee` | **(제출 전 채우기)** |
-| R02 | S04 마감 안내 없음 | HOLD `MISSING_REQUIRED_INFO` | 코드 (모델 0번) | `dd5dc792-acb0-4167-8a5e-0e40c05bcb6e` | **(제출 전 채우기)** |
-| R03 | S02 같은 공고 재전송 | SILENT `DUPLICATE_EVENT` | 코드 (모델 0번) | `a36b91a9-2392-4a04-aeaf-17dbcd24a812` | **(제출 전 채우기)** |
-| R04 | S03 승인 대기 중 정정 공고 | 이전 승인 요청 무효, 새 버전 ACTION | 코드 (모델 없이 기록) | `dc6176e0-1b9b-4c0c-99d6-2b76dcf1cc73` | **(제출 전 채우기)** |
-| R05 | S07 승인 요청 거절 | 거절 유지, 발송 0건 | 사람 | `60184993-b9cf-4a28-8759-acff4e4710bf` | **(제출 전 채우기)** |
+| R01 | S01 공고 변경 (SQL 필수) | ACTION `MATERIAL_CHANGE`, 승인 대기 | Deep Agents (모델 24번, 129,247토큰, 86초) | `5f7146dc-9b9c-432c-aac9-e357e51df5ee` | [LangSmith 공개 기록](https://smith.langchain.com/public/ce5d14a1-7dc4-4b89-9841-96ee8aeb0e88/r) |
+| R02 | S04 마감 안내 없음 | HOLD `MISSING_REQUIRED_INFO` | 코드 (모델 0번) | `dd5dc792-acb0-4167-8a5e-0e40c05bcb6e` | [LangSmith 공개 기록](https://smith.langchain.com/public/2f8f1c9f-74fc-49fb-9d58-fca7ab56b2aa/r) |
+| R03 | S02 같은 공고 재전송 | SILENT `DUPLICATE_EVENT` | 코드 (모델 0번) | `a36b91a9-2392-4a04-aeaf-17dbcd24a812` | [LangSmith 공개 기록](https://smith.langchain.com/public/875f6b26-a689-4c23-9417-639106eabac2/r) |
+| R04 | S03 승인 대기 중 정정 공고 | 이전 승인 요청 무효, 새 버전 ACTION | 코드 (모델 없이 기록) | `dc6176e0-1b9b-4c0c-99d6-2b76dcf1cc73` | [LangSmith 공개 기록](https://smith.langchain.com/public/02a68b74-153b-43b8-8b28-a7efd8570511/r) |
+| R05 | S07 승인 요청 거절 | 거절 유지, 발송 0건 | 사람 | `60184993-b9cf-4a28-8759-acff4e4710bf` | [LangSmith 공개 기록](https://smith.langchain.com/public/328c93d6-06fd-4d66-be40-21a5160bd9bb/r) |
 
-R01은 실제 모델로 돌린 기록입니다. R02~R05는 12/17에 모델 없이 그래프만 돌려 LangSmith에 남긴 기록입니다(`python -m evals.scenarios S02 S03 S07 --trace`). 각 기록의 입력, 이전 상태, 근거, 도구 호출, 비용은 [`data/eval/execution_records.md`](data/eval/execution_records.md)에 있습니다.
+R01은 실제 모델로 돌린 기록입니다. R02~R05는 12/17에 모델 없이 그래프만 돌려 LangSmith에 남긴 기록입니다(`python -m evals.scenarios S02 S03 S07 --trace`). 공개 링크는 로그인 없이 열리며, 올리기 전에 다섯 기록 모두에 API 키·DB 주소·배포 훅 같은 비밀값이 없는지 확인했습니다. 다루는 사용자는 모두 가상 사용자(U1)입니다. 각 기록의 입력, 이전 상태, 근거, 도구 호출, 비용은 [`data/eval/execution_records.md`](data/eval/execution_records.md)에 있습니다.
 
 ## 평가 결과
 
