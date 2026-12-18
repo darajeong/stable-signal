@@ -64,6 +64,8 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 | --- | --- |
 | `eval/action_cases.jsonl` | 행동 사례 22개(ACTION 8, SILENT 7, HOLD 7). A01~A12는 공고 도착, A13~A20은 사건 3·5·6·8(`event` 칸), A21·A22는 규칙 8(희망 직무와 무관)·9(접수 마감). `expected_rule`은 판단 기준의 순서 번호 1~9. 등록하지 않은 공고의 `application_status`는 `미등록` |
 | `eval/retrieval_questions.jsonl` | 검색 질문 20개와 정답 문단. `gold` 중 하나라도 상위 3개에 있으면 Hit@3 성공 |
+| `eval/posting_questions.jsonl` | 공고 버전 검색 질문 7개(같은 문장이 여러 버전에 있는 JOB-001 등). `job_id`·`version`이 정답 버전 |
+| `eval/hit_at_3.md` | 검색 비교 결과(키워드·벡터·하이브리드 × 필터·제목 붙임, 8가지). `python -m evals.hit_at_3 --langsmith`로 다시 만든다 |
 | `eval/scenarios.json` | S01~S07의 시작 상태, 조작 순서, 기대 결과 |
 | `eval/eval_sheet.md` | 사람이 보는 평가 시트 10줄 (다라 5줄, 형준 5줄) |
 
