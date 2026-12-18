@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { services } from "@/services";
 import { COMPANIES } from "@/mocks/companies";
 import { DISCLOSURES } from "@/mocks/disclosures";
+import { DisclosureBackendCard } from "@/components/agents/disclosure-backend-card";
+import { DISCLOSURE_SENT_EVENT } from "@/features/backend/disclosure";
 import type { DisclosureType } from "@/types";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { Badge, Callout, Card, Chip, Empty, MockBadge, Skeleton } from "@/components/ui/primitives";
@@ -44,6 +46,7 @@ function Inner() {
     <div>
       <CompanyHeader c={c} />
       <Callout tone="info" className="mb-4" title="OpenDART 연동 준비 완료(인터페이스 분리)">현재는 DartService의 Mock 구현이 공시 예시를 제공해요. 실제 접수번호·원문 링크는 생성하지 않아요.</Callout>
+      <DisclosureBackendCard className="mb-4" />
       <div className="mb-4 flex flex-wrap gap-1.5"><Chip active={!type} onClick={() => setType(null)}>전체</Chip>{TYPES.map((t) => <Chip key={t} active={type === t} onClick={() => setType(t)}>{t}</Chip>)}</div>
       <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
         <Card className="h-fit overflow-hidden">
@@ -59,7 +62,7 @@ function Inner() {
               <div><div className="flex items-center gap-2"><Badge size="sm">{cur.type}</Badge><MockBadge label="가상 공시 예시" /></div><h2 className="mt-2 text-[20px] font-semibold tracking-tight">{cur.title}</h2><div className="mt-1 text-[13px] text-muted">공시일 {fmtDate(cur.date)} · 원문 위치: {cur.location}</div></div>
               <div className="flex flex-wrap gap-2">
                 {prev && <Button variant={compare ? "soft" : "secondary"} size="sm" onClick={() => setCompare(!compare)}><GitCompare />이전 공시와 비교</Button>}
-                <Button size="sm" onClick={() => { const r = sendDisclosure(cur.id); setSent((x) => ({ ...x, [cur.id]: { decision: r.decision, reason: r.run.reason, runId: r.run.id } })); (r.decision === "ACTION" ? toast.success : r.decision === "HOLD" ? toast.warning : toast)(DECISION_COPY[r.decision], { description: r.run.reason }); }}><Send />사건으로 보내기</Button>
+                <Button size="sm" onClick={() => { window.dispatchEvent(new Event(DISCLOSURE_SENT_EVENT)); /* 같은 사건을 실제 백엔드에도 보낸다 (DisclosureBackendCard) */ const r = sendDisclosure(cur.id); setSent((x) => ({ ...x, [cur.id]: { decision: r.decision, reason: r.run.reason, runId: r.run.id } })); (r.decision === "ACTION" ? toast.success : r.decision === "HOLD" ? toast.warning : toast)(DECISION_COPY[r.decision], { description: r.run.reason }); }}><Send />사건으로 보내기</Button>
               </div>
             </div>
             {(() => {

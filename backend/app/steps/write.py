@@ -15,12 +15,15 @@ from .. import data
 from ..search import search_evidence
 from ..contracts import SUBMITTED, Deps, Draft, Evidence, State, decide
 from ..usage import TokenLimitExceeded, label, track
+from .disclosure import header_count
 from .eve import briefing_template
 from .search import supports
 
 RESULT = "/result.md"
 # 출처 이름: 예제 사용자 "U1/P-03#2" 또는 로그인 계정 "<uuid>/resume#3". 지원서 조각(submissions/…)은 출처로 받지 않는다.
 REF = re.compile(r"\[((?:U\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/[\w.-]+#\d+)\]")
+# 공시 문단 출처: "disclosures/D-001_related#5" (index_postings.py의 조각 이름). 사건 4 면접 포인트에 붙인다.
+DISCLOSURE_REF = re.compile(r"\[(disclosures/[\w.-]+#\d+)\]")
 WORKERS = ("posting-analyst", "career-matcher")  # 작업자 모델(MODEL_LIGHT)을 쓰는 역할
 
 
@@ -39,10 +42,14 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
     if state.get("event_type") == "INTERVIEW_EVE":
         return {"draft": briefing(state)}  # 사건 8: 1페이지 브리핑은 모델 없이 규칙으로 쓴다(비용 0)
     package = is_package(state)
+    disclosing = is_disclosure(state)
     retrying = bool(state.get("retry")) and not package
-    interview = package or (not retrying and state["application_status"] == SUBMITTED)
+    interview = package or (not retrying and not disclosing and state["application_status"] == SUBMITTED)
     title = re.search(r"^# (.+?)(?: 채용)?\s*$", state["posting"], flags=re.M).group(1)
-    if retrying:
+    if disclosing:
+        recipient = f"{state['user_id'].lower()}@example.com"  # 공시 면접 포인트는 면접 준비 자료라 본인에게 보낸다
+        subject = f"[공시 면접 포인트] {state['disclosure']['company']} {title}"
+    elif retrying:
         recipient = f"{state['user_id'].lower()}@example.com"  # 재도전 전략서는 지원 전에 본인이 읽는 자료라 본인에게 보낸다
         subject = f"[재도전 전략] {title}"
     elif interview:
@@ -56,7 +63,8 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
 
     usage = None
     if deps.model is None:
-        body = package_template(state) if package else retry_template(state) if retrying else template(state, interview)
+        body = (package_template(state) if package else disclosure_template(state) if disclosing
+                else retry_template(state) if retrying else template(state, interview))
         files, made_by = {}, "template"
     else:
         try:
@@ -67,7 +75,8 @@ def write(state: State, runtime: Runtime[Deps]) -> dict:
             return held | {"usage": error.usage}
         made_by = "agent"
     draft: Draft = {
-        "kind": "interview_package" if package else "retry_strategy" if retrying else "interview_questions" if interview else "resume_revision",
+        "kind": ("interview_package" if package else "disclosure_points" if disclosing else "retry_strategy" if retrying
+                 else "interview_questions" if interview else "resume_revision"),
         "made_by": made_by, "recipient": recipient, "subject": subject, "body": body, "files": files,
     }
     return {"draft": draft} if usage is None else {"draft": draft, "usage": usage}
@@ -85,6 +94,52 @@ def briefing(state: State) -> Draft:
 def is_package(state: State) -> bool:
     """사건 5(서류 합격)의 면접 패키지인지"""
     return state.get("event_type") == "STAGE_CHANGED"
+
+
+def is_disclosure(state: State) -> bool:
+    """사건 4(새 공시)의 공시 면접 포인트인지"""
+    return state.get("event_type") == "DISCLOSURE"
+
+
+def disclosure_paragraphs(state: State) -> list[tuple[str, str]]:
+    """이번 공시의 문단과 출처 이름. [("disclosures/D-001_related#5", 문단)] — index_postings.py와 같은 번호 규칙."""
+    return [(f"disclosures/{state['disclosure_id']}#{number}", text)
+            for number, text in enumerate(data.paragraphs(state["posting"]), start=1)]
+
+
+def disclosure_template(state: State) -> str:
+    """모델 없이 만드는 공시 면접 포인트: 공시 핵심 요약, 지원 직무와의 연결, 면접에서 쓸 포인트 3개(공시 문단 출처)."""
+    found, evidence = state["disclosure"], state["evidence"]
+    paragraphs = dict(disclosure_paragraphs(state))
+    body = list(paragraphs.items())[header_count(state["posting"]):]  # 머리말(회사·공시일·관련 공고)은 빼고 본문만 쓴다
+    lines = [f"# 공시 면접 포인트: {found['title']}", "", "## 공시 핵심 요약"]
+    lines += [f"- {text} [{ref}]" for ref, text in body[:3]]
+    lines += ["", "## 지원 직무와의 연결"]
+    lines += [f"- 지원 직무 \"{row['query']}\" ↔ 공시 \"{row['text']}\" [{row['ref']}] (점수 {row['score']})" for row in found["matched"][:3]]
+    lines += ["", "## 면접에서 쓸 포인트 3개"]
+    picked = list(dict.fromkeys([row["ref"] for row in found["matched"]] + [ref for ref, _ in body]))[:3]
+    used: set[str] = set()
+    for number, ref in enumerate(picked, 1):
+        requirement = pair_requirement(state, ref, used)
+        used.add(requirement)
+        mine = (evidence.get(requirement) or [None])[0] if requirement else None
+        basis = f"{mine['text']} [{mine['ref']}]" if mine else "근거 없음 (경험이 있다면 미리 정리해 두기)"
+        lines += [f"{number}. 공시의 \"{paragraphs[ref]}\" [{ref}] 내용을 들어, 입사 후 이 일에 어떻게 기여할지 말한다.",
+                  f"   - 연결할 내 경력 (\"{requirement}\"): {basis}"]
+    return "\n".join(lines).strip()
+
+
+def pair_requirement(state: State, ref: str, used: set[str]) -> str:
+    """공시 문단에 붙일 지원 요건: 그 문단을 찾은 키워드(matched의 query) 중 내 경력 근거가 있는 요건을 먼저 쓴다.
+    없으면(공고 제목으로만 찾았거나 근거가 없으면) 아직 안 쓴 요건 중 근거가 있는 것을 쓴다."""
+    requirements = state["facts"]["required"] + state["facts"]["preferred"]
+    evidence = state["evidence"]
+    found = [row["query"] for row in state["disclosure"]["matched"] if row["ref"] == ref and row["query"] in requirements]
+    for choices in (found, requirements):
+        for requirement in choices:
+            if requirement not in used and evidence.get(requirement):
+                return requirement
+    return next((r for r in found + requirements if r not in used), "")
 
 
 def package_template(state: State) -> str:
@@ -191,6 +246,12 @@ REVISION = "경력기술서 수정안(수정 전, 수정 후, 바꾼 이유, 경
 INTERVIEW = "면접 예상 질문과 답변 근거"
 PACKAGE = "면접 준비 패키지(기업 요약, 예상 질문 10개와 답변 근거, 역질문 3개)"
 RETRY = "재도전 전략서(지난 탈락·철회 사유와 새 직무 요건 비교, 이번에 앞세울 경력, 보완할 점)"
+DISCLOSURE = "공시 면접 포인트(공시 핵심 요약, 지원 직무와의 연결, 면접에서 쓸 포인트 3개)"
+DISCLOSURE_ORDER = (
+    " 공시 면접 포인트는 공시 핵심 요약 → 지원 직무와의 연결 → 면접에서 쓸 포인트 3개 순서로 쓴다. "
+    "공시 내용을 쓴 문장 끝에는 /input/disclosure.md에 있는 [disclosures/…#번호] 출처를 그대로 붙이고, 포인트 3개는 각각 공시 출처를 하나 이상 붙인다. "
+    "포인트마다 연결할 내 경력을 출처와 함께 적고, 근거가 없으면 '근거 없음'으로 적는다. 공시에 없는 숫자나 계획을 지어내지 않는다."
+)
 RETRY_ORDER = (
     " 재도전 전략서는 맨 위에 /input/retry.json의 지난 지원(회사·직무·결과·사유)을 적고, "
     "지난 사유와 이번 공고 요건을 나란히 비교한 뒤 → 이번에 앞세울 경력(출처) → 근거가 없는 요건의 보완할 점 순서로 쓴다. "
@@ -264,7 +325,7 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
     @tool
     def read_posting() -> str:
         """지금 처리하는 공고의 원문을 읽는다."""
-        return state["posting"]
+        return state["job_posting"] if is_disclosure(state) else state["posting"]  # 사건 4는 posting에 공시가 들어 있다
 
     @tool
     def search_postings(query: str) -> str:
@@ -283,8 +344,9 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict):
 
     package = is_package(state)
     retrying = bool(state.get("retry")) and not package
-    goal = PACKAGE if package else RETRY if retrying else INTERVIEW if interview else REVISION
-    order = PACKAGE_ORDER if package else RETRY_ORDER if retrying else ""
+    disclosing = is_disclosure(state)
+    goal = PACKAGE if package else DISCLOSURE if disclosing else RETRY if retrying else INTERVIEW if interview else REVISION
+    order = PACKAGE_ORDER if package else DISCLOSURE_ORDER if disclosing else RETRY_ORDER if retrying else ""
     return create_deep_agent(
         model=roles["coordinator"],
         system_prompt=COORDINATOR.format(goal=goal),
@@ -336,12 +398,14 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
         {
             "messages": [{"role": "user", "content": "자료를 확인하고 결과물을 준비해 줘."}],
             "files": {
-                "/input/posting.md": create_file_data(state["posting"]),
+                "/input/posting.md": create_file_data(state["job_posting"] if is_disclosure(state) else state["posting"]),
                 "/input/resume.md": create_file_data(resume),
                 "/input/evidence.json": create_file_data(json.dumps(state["evidence"], ensure_ascii=False, indent=2)),
                 "/input/matching.json": create_file_data(json.dumps(state.get("matching") or {}, ensure_ascii=False, indent=2)),
             } | ({"/input/interview.json": create_file_data(json.dumps(state.get("interview") or {}, ensure_ascii=False, indent=2))}
                  if is_package(state) else {})
+              | ({"/input/disclosure.md": create_file_data("\n".join(f"[{ref}] {text}" for ref, text in disclosure_paragraphs(state)))}
+                 if is_disclosure(state) else {})
               | ({"/input/retry.json": create_file_data(json.dumps(state["retry"], ensure_ascii=False, indent=2))}
                  if state.get("retry") and not is_package(state) else {}),
         },
@@ -350,7 +414,8 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
     files = {path: file["content"] for path, file in result["files"].items() if not path.startswith("/input/")}
     files[PLAN] = json.dumps(plan_record(result), ensure_ascii=False, indent=2)
     body = files.pop(RESULT, "").strip()
-    check_refs(body, {row["ref"] for row in career})
+    check_refs(body, {row["ref"] for row in career},
+               {ref for ref, _ in disclosure_paragraphs(state)} if is_disclosure(state) else None)
     return body, files
 
 
@@ -370,9 +435,21 @@ def plan_record(result: dict) -> dict:
     }
 
 
-def check_refs(body: str, allowed: set[str]) -> None:
-    """출처가 실제 본인 경력에 있는지 확인한다. TODO(B): 본문이 그 문단으로 뒷받침되는지도 확인한다."""
+def check_refs(body: str, allowed: set[str], disclosure: set[str] | None = None) -> None:
+    """출처가 실제 본인 경력에 있는지 확인한다. TODO(B): 본문이 그 문단으로 뒷받침되는지도 확인한다.
+
+    disclosure를 주면(사건 4) 공시 문단 출처도 확인한다: 하나 이상 있어야 하고, 이번 공시의 문단에 실제로 있어야 한다.
+    """
     refs = set(REF.findall(body))
+    if disclosure is not None:
+        cited = set(DISCLOSURE_REF.findall(body))
+        if not cited:
+            raise SourceError("결과물에 공시 출처가 없습니다.")
+        if cited - disclosure:
+            raise SourceError(f"이번 공시에 없는 문단입니다: {', '.join(sorted(cited - disclosure))}")
+        if refs - allowed:
+            raise SourceError(f"존재하지 않는 출처입니다: {', '.join(sorted(refs - allowed))}")
+        return  # 공시 포인트는 경력 근거가 없을 수 있다('근거 없음'으로 적는다)
     if not refs:
         raise SourceError("결과물에 경력 출처가 없습니다.")
     if refs - allowed:

@@ -6,6 +6,7 @@ from .contracts import Deps, State
 from .steps.approval import approve, recheck, send
 from .steps.compare import compare
 from .steps.consistency import consistency
+from .steps.disclosure import disclosure
 from .steps.eve import eve
 from .steps.extract import extract
 from .steps.market import market
@@ -22,7 +23,7 @@ def unless(key: str, next_step: str):
     return route
 
 
-FIRST_STEP = {"RESUME_SAVED": "consistency", "STAGE_CHANGED": "stage", "MARKET_TREND": "market", "INTERVIEW_EVE": "eve"}
+FIRST_STEP = {"RESUME_SAVED": "consistency", "STAGE_CHANGED": "stage", "MARKET_TREND": "market", "INTERVIEW_EVE": "eve", "DISCLOSURE": "disclosure"}
 
 
 def entry(state: State) -> str:
@@ -43,12 +44,13 @@ def after_write(state: State) -> str:
 
 def build_graph(checkpointer: BaseCheckpointSaver):
     graph = StateGraph(State, context_schema=Deps)
-    for step in (compare, retry, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market, eve):
+    for step in (compare, retry, extract, search, hold, accept, write, approve, recheck, send, consistency, stage, market, eve, disclosure):
         graph.add_node(step.__name__, step)
-    graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage", "market", "eve"])
+    graph.add_conditional_edges(START, entry, ["compare", "consistency", "stage", "market", "eve", "disclosure"])
     graph.add_conditional_edges("consistency", after_consistency, ["approve", END])
     graph.add_conditional_edges("stage", unless("decision", "search"), ["search", END])
     graph.add_conditional_edges("eve", unless("decision", "search"), ["search", END])  # 사건 8도 사건 5처럼 근거를 찾아 쓴다
+    graph.add_conditional_edges("disclosure", unless("decision", "search"), ["search", END])  # 사건 4: 관련 공시면 공고 요건으로 경력 근거를 찾아 쓴다
     graph.add_conditional_edges("market", after_consistency, ["approve", END])  # 사건 3도 수정안이 있을 때만 승인을 기다린다
     graph.add_conditional_edges("compare", unless("decision", "retry"), ["retry", END])
     graph.add_conditional_edges("retry", unless("decision", "extract"), ["extract", END])  # 사건 2: 같은 회사의 지난 불합격·철회 기록을 본다

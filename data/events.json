@@ -201,5 +201,35 @@
     "received_at": "2026-12-22T11:05:00+09:00",
     "file": "jobs/JOB-003/v1.md",
     "content_hash": "695610820554fc947f6468bf12ff4a41d0244c9826d89a3f54b0a79f156d51c6"
+  },
+  {
+    "event_id": "DIS-D-001",
+    "event_type": "DISCLOSURE",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-16T16:00:00+09:00",
+    "file": "disclosures/D-001_related.md",
+    "content_hash": "25ca97e9ddfaef1ad926f838fa060b95b46a6e06853043017cee490f7a14aca5"
+  },
+  {
+    "event_id": "DIS-D-002",
+    "event_type": "DISCLOSURE",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-17T16:00:00+09:00",
+    "file": "disclosures/D-002_unrelated.md",
+    "content_hash": "6a316345963791d014dfd09950ec945e7c44a16c2b6f56ec776b43a5820a4f9c"
+  },
+  {
+    "event_id": "DIS-D-003",
+    "event_type": "DISCLOSURE",
+    "source": "replay",
+    "job_id": "JOB-001",
+    "version": 4,
+    "received_at": "2026-12-18T16:00:00+09:00",
+    "file": "disclosures/D-003_correction.md",
+    "content_hash": "4ae953accd86693ae9eb02d056e93f5c6ba742495395af7218f43297194ca6a3"
   }
 ]
