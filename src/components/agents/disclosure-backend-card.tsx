@@ -17,6 +17,7 @@ import { useData } from "@/stores/data";
 import { BackendError, sendEvent, waitRun } from "@/features/backend/client";
 import { recordSent, useBackendState } from "@/features/backend/use-backend";
 import { DISCLOSURE_LABELS, DISCLOSURE_SENT_EVENT, disclosureEvents, summarizePoints } from "@/features/backend/disclosure";
+import { DraftText } from "@/components/agents/draft-text";
 
 const STATUS_TONE: Record<string, "primary" | "success" | "error" | "neutral"> = { "승인 대기": "primary", 발송됨: "success", 거절: "error", 무효: "error", 실패: "error", 완료: "neutral" };
 
@@ -131,7 +132,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
             ))}</ol>
           </div>
         )}
-        {full && <pre className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin">{draft.body}</pre>}
+        {full && <DraftText className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "포인트 전체 보기"}</Button>
           {run.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""}</span>}

@@ -17,6 +17,7 @@ import { useData } from "@/stores/data";
 import { BackendError, changeStatus, sendEvent, waitRun } from "@/features/backend/client";
 import { recordSent, useBackendState } from "@/features/backend/use-backend";
 import { DOC_PASSED, docPassEvents, KANBAN_DOC_PASSED_EVENT, summarizePackage } from "@/features/backend/stage";
+import { DraftText } from "@/components/agents/draft-text";
 
 const STATUS_TONE: Record<string, "primary" | "success" | "error" | "neutral"> = { "승인 대기": "primary", 발송됨: "success", 거절: "error", 무효: "error", 실패: "error", 완료: "neutral" };
 
@@ -144,7 +145,7 @@ export function StageBackendCard({ className }: { className?: string }) {
             </div>
           )}
         </div>
-        {full && <pre className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin">{draft.body}</pre>}
+        {full && <DraftText className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "패키지 전체 보기"}</Button>
           {run.status === "발송됨" && (

@@ -81,7 +81,9 @@ def test_escalates_to_top_model_when_sources_fail(settings):
         light=[said(LIGHT, 50, "근거표 끝")],
     )
     assert run["status"] == "승인 대기"
-    assert run["result"]["draft"]["body"] == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
+    body, sources = run["result"]["draft"]["body"].split("\n\n## 출처\n")  # 서버가 출처 절을 붙인다(sources.py)
+    assert body == "SQL로 주문 데이터를 추출했다. [U1/P-03#2]"
+    assert sources.startswith("- [인용] U1/P-03#2 · ")
     usage = run["result"]["usage"]
     assert "U2/P-01#2" in usage["escalated"]
     assert usage["total_tokens"] == 550  # 재실행까지 합친 값

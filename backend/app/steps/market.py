@@ -14,6 +14,7 @@
 import json
 import re
 
+from .sources import evidence_refs, with_sources
 from .. import data
 from ..contracts import Draft, Evidence, State, decide
 from .consistency import numbers
@@ -183,6 +184,7 @@ def draft(state: State, found: dict, evidence: dict[str, list[Evidence]], total:
     ]
     return Draft(
         kind="resume_revision", made_by="template", recipient=f"{state['user_id'].lower()}@example.com",
-        subject=f"[숨은 강점] 경력기술서 '{project['title']}' 앞으로 올리기", body="\n".join(lines),
+        subject=f"[숨은 강점] 경력기술서 '{project['title']}' 앞으로 올리기",
+        body=with_sources("\n".join(lines), state["user_id"], evidence_refs(evidence)),  # 서버가 만드는 출처 절
         files={"/work/market.json": json.dumps(found, ensure_ascii=False, indent=2)},
     )
