@@ -98,3 +98,11 @@ def test_example_users_unchanged(service):
     data.use_account_careers(None)
     with pytest.raises(KeyError):
         data.career(DARA)  # 서버가 DB를 끼우지 않으면 계정 경력은 없다
+
+
+def test_user_id_columns_fit_account_ids():
+    """로그인 계정 id(uuid 36글자)가 모든 표의 user_id 칸에 들어간다. SQLite는 길이를 검사하지 않아서 정의로 확인한다."""
+    sizes = {name: table.c.user_id.type.length for name, table in st.meta.tables.items() if "user_id" in table.c}
+    assert set(sizes) >= {"applications", "seen", "runs", "outbox", "careers"}
+    assert all(size >= len(DARA) == 36 for size in sizes.values())
+

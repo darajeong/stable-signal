@@ -2,6 +2,7 @@
 
 Postgres에서는 표를 public이 아닌 우리 스키마(기본 stable_signal)에 만든다.
 """
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -14,7 +15,10 @@ from sqlalchemy.exc import IntegrityError
 from . import data
 from .contracts import UNREGISTERED
 
+log = logging.getLogger(__name__)
 meta = MetaData()
+# 사용자 id 칸 길이. 예제 사용자는 "U1", 로그인 계정은 Supabase uuid(36글자)다.
+USER_ID_LEN = 36
 sessions = Table(
     "sessions", meta,
     Column("id", String(36), primary_key=True),
@@ -24,7 +28,7 @@ sessions = Table(
 applications = Table(
     "applications", meta,
     Column("session_id", String(36), primary_key=True),
-    Column("user_id", String(20), primary_key=True),
+    Column("user_id", String(USER_ID_LEN), primary_key=True),
     Column("job_id", String(40), primary_key=True),
     Column("status", String(20), nullable=False),
 )
@@ -32,7 +36,7 @@ applications = Table(
 seen = Table(
     "seen", meta,
     Column("session_id", String(36), primary_key=True),
-    Column("user_id", String(20), primary_key=True),
+    Column("user_id", String(USER_ID_LEN), primary_key=True),
     Column("job_id", String(40), primary_key=True),
     Column("version", Integer, primary_key=True),
     Column("application_status", String(20), primary_key=True),
@@ -44,7 +48,7 @@ runs = Table(
     "runs", meta,
     Column("id", String(36), primary_key=True),
     Column("session_id", String(36), nullable=False, index=True),
-    Column("user_id", String(20), nullable=False),
+    Column("user_id", String(USER_ID_LEN), nullable=False),
     Column("job_id", String(40), nullable=False),
     Column("version", Integer, nullable=False),
     Column("event_id", String(60), nullable=False),
@@ -57,7 +61,7 @@ outbox = Table(
     "outbox", meta,
     Column("run_id", String(36), primary_key=True),  # 실행 하나에 발송은 최대 한 건
     Column("session_id", String(36), nullable=False, index=True),
-    Column("user_id", String(20), nullable=False),
+    Column("user_id", String(USER_ID_LEN), nullable=False),
     Column("recipient", String(200), nullable=False),
     Column("subject", String(300), nullable=False),
     Column("body", Text, nullable=False),
@@ -109,6 +113,31 @@ def sqlalchemy_url(url: str) -> str:
     return url
 
 
+
+def widen_user_id(engine, schema: str) -> list[str]:
+    """예전에 만든 표의 user_id 칸(20글자)을 36글자로 늘린다. create_all은 이미 있는 표를 바꾸지 않아서 따로 한다.
+
+    varchar 길이를 늘리는 것은 데이터를 다시 쓰지 않는다. 실패해도 서버는 켜지게 두고 기록만 남긴다
+    (예제 사용자 id는 20글자 안이라 그대로 동작한다).
+    """
+    query = text(
+        "select table_name from information_schema.columns "
+        "where table_schema = :schema and column_name = 'user_id' and character_maximum_length < :size"
+    )
+    widened = []
+    try:
+        with engine.begin() as db:
+            for table in db.execute(query, {"schema": schema, "size": USER_ID_LEN}).scalars().all():
+                if table in meta.tables:  # 우리 표만 바꾼다
+                    db.execute(text(f'ALTER TABLE "{schema}"."{table}" ALTER COLUMN user_id TYPE varchar({USER_ID_LEN})'))
+                    widened.append(table)
+    except Exception:
+        log.exception("user_id 칸을 %d글자로 늘리지 못했습니다(스키마 %s). 로그인 계정 실행은 실패할 수 있습니다.", USER_ID_LEN, schema)
+        return []
+    if widened:
+        log.info("user_id 칸을 %d글자로 늘렸습니다: %s", USER_ID_LEN, ", ".join(widened))
+    return widened
+
 class Store:
     def __init__(self, url: str, approval_ttl_hours: int = 72, schema: str = "stable_signal"):
         engine = create_engine(sqlalchemy_url(url), pool_pre_ping=True)
@@ -121,6 +150,8 @@ class Store:
         self.engine = engine
         self.ttl = timedelta(hours=approval_ttl_hours)
         meta.create_all(self.engine)
+        if is_postgres(url):
+            widen_user_id(self.engine, schema)
 
     def _all(self, query) -> list[dict]:
         with self.engine.connect() as db:

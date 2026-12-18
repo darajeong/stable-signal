@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
     not (is_postgres(URL) and os.environ.get("POSTGRES_TESTS") == "1"),
     reason="DATABASE_URL이 Postgres이고 POSTGRES_TESTS=1일 때만 확인한다",
 )
-OURS = {"sessions", "applications", "seen", "runs", "outbox",
+OURS = {"sessions", "applications", "seen", "runs", "outbox", "careers",
         "checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"}
 
 
@@ -65,3 +65,16 @@ def test_pending_approval_survives_restart(schema):
         assert len(second.store.outbox(session, "U1")) == 1
     finally:
         second.close()
+
+
+def test_old_user_id_columns_are_widened(schema):
+    """예전 서버가 만든 20글자 user_id 칸이 다음 시작 때 36글자(로그인 계정 uuid)로 늘어난다."""
+    with psycopg.connect(libpq_url(URL), autocommit=True) as db:
+        db.execute(f'CREATE SCHEMA "{schema}"')
+        db.execute(f'CREATE TABLE "{schema}".applications (session_id varchar(36), user_id varchar(20), '
+                   f'job_id varchar(40), status varchar(20) not null, primary key (session_id, user_id, job_id))')
+    Service(settings(schema)).close()
+    with psycopg.connect(libpq_url(URL)) as db:
+        rows = db.execute("select table_name, character_maximum_length from information_schema.columns "
+                          "where table_schema = %s and column_name = 'user_id'", (schema,)).fetchall()
+    assert rows and all(size >= 36 for _, size in rows)
