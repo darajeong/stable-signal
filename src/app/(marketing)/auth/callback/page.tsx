@@ -90,7 +90,7 @@ export default function AuthCallbackPage() {
             <Button onClick={() => consent(true)} loading={busy}>동의하고 시작</Button>
             <Button variant="secondary" onClick={() => consent(false)} disabled={busy}>동의하지 않고 시작</Button>
           </div>
-          <p className="mt-3 text-[12px] text-muted">고르지 않고 나가면 &lsquo;동의 안 함&rsquo;으로 돌아요. 언제든 MY &gt; 프로필 &gt; 실행 기록 저장에서 철회하거나 동의할 수 있어요(그 뒤 실행부터 적용).</p>
+          <p className="mt-3 text-[12px] text-muted">고르지 않고 나가면 &lsquo;동의 안 함&rsquo;으로 돌아요. 언제든 MY &gt; 프로필 &gt; 실행 기록 저장에서 철회하거나 동의할 수 있어요(그 뒤 실행부터 적용). 자세한 내용은 <Link href="/privacy" className="text-primary hover:underline">개인정보처리방침</Link>에 있어요.</p>
         </Card>
       )}
     </div>

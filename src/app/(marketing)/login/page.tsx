@@ -13,6 +13,7 @@ import { USERS } from "@/mocks/users";
 import { toast } from "sonner";
 import { PROVIDERS, supabase, type Provider } from "@/lib/supabase";
 import { currentAccount, leaveAccount } from "@/features/backend/account";
+import Link from "next/link";
 
 const schema = z.object({ email: z.string().email("이메일 형식을 확인해 주세요."), name: z.string().optional() });
 
@@ -54,7 +55,7 @@ function Inner() {
         <h1 className="mt-5 text-[32px] leading-tight font-bold tracking-[-0.035em]">{mode === "login" ? "다시 만나서 반가워요." : "다음 커리어를\n함께 준비해요."}</h1>
         <p className="mt-3 text-[15px] leading-relaxed text-fg-2">경력과 지원 이력을 기억해 두었다가, 관심 공고가 바뀌면 근거와 함께 먼저 알려드릴게요.</p>
         {real
-          ? <Callout tone="info" className="mt-6" title="로그인 안내">구글·카카오·깃허브 계정으로 로그인하면 내 경력과 지원 기록이 내 계정에만 저장돼요. 비밀번호는 우리가 받지 않아요. 로그인하지 않아도 게스트로 예제를 체험할 수 있어요.</Callout>
+          ? <Callout tone="info" className="mt-6" title="로그인 안내">구글·카카오·깃허브 계정으로 로그인하면 내 경력과 지원 기록이 내 계정에만 저장돼요. 비밀번호는 우리가 받지 않아요. 로그인하지 않아도 게스트로 예제를 체험할 수 있어요. <Link href="/privacy" className="underline">개인정보처리방침</Link></Callout>
           : <Callout tone="warning" className="mt-6" title="데모 환경 안내">지금은 로그인이 시뮬레이션이에요. 실제 소셜 계정에 연결되지 않으며, 비밀번호를 입력받거나 저장하지 않아요.</Callout>}
       </div>
       <Card className="w-full max-w-[440px] p-7">

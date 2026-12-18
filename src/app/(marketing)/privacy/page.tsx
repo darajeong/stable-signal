@@ -1,0 +1,105 @@
+/**
+ * 개인정보처리방침 (다라 12/18 로그인, 형준 리뷰 반영). 구글 로그인 앱 게시에 필요하다.
+ * 받는 정보·저장하는 정보·처리 위탁과 국외 이전·보관 기간·삭제 요청·브라우저 저장소·LangSmith 동의를 적는다.
+ * 코드가 바뀌면(받는 정보, 쓰는 외부 서비스) 이 페이지도 같이 고친다.
+ */
+import type { Metadata } from "next";
+import Link from "next/link";
+
+export const metadata: Metadata = { title: "개인정보처리방침" };
+
+const CONTACT = "dara0994@gmail.com";
+const EFFECTIVE = "2026년 12월 18일";
+const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
+
+const PROCESSORS: [string, string, string][] = [
+  ["Supabase, Inc. (미국)", "로그인(구글·카카오·깃허브)과 데이터베이스", "로그인 계정 정보, 경력 문서, 지원 기록, 실행 결과"],
+  ["Render Services, Inc. (미국)", "백엔드 서버 운영", "서버로 보낸 요청 전부(경력 문서, 실행 결과 포함)"],
+  ["Vercel Inc. (미국)", "웹 화면 운영", "화면 요청과 백엔드로 넘기는 요청"],
+  ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API, 검색용 임베딩", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태"],
+  ["Anthropic, PBC (미국)", "발표 시연 때 쓸 수 있는 AI 모델 API", "시연 실행에 필요한 경력 문단, 공고 원문, 지원 상태"],
+  ["LangChain, Inc. (미국) · LangSmith", "에이전트 실행 기록(개발·개선용)", "동의하면 실행 입력·출력 전부, 동의하지 않으면 계정 id·단계 이름·걸린 시간·토큰 수·오류 종류만"],
+];
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-[19px] font-bold tracking-[-0.02em]">{title}</h2>
+      <div className="mt-3 space-y-2 text-[15px] leading-relaxed text-fg-2">{children}</div>
+    </section>
+  );
+}
+
+export default function PrivacyPage() {
+  return (
+    <div className="mx-auto max-w-[760px] px-5 py-20">
+      <h1 className="text-[32px] font-bold tracking-[-0.03em]">개인정보처리방침</h1>
+      <p className="mt-3 text-[14px] text-muted">시행일: {EFFECTIVE}</p>
+      <p className="mt-6 text-[15px] leading-relaxed text-fg-2">
+        Stable Signal은 STABLE 팀(정다라, 안형준)이 교육 과정 프로젝트로 만든 비상업 시연 서비스예요.
+        이 방침은 로그인해서 쓸 때 어떤 정보를 받고, 어디에 두고, 언제 지우는지 알려 드려요.
+        로그인하지 않은 게스트 체험은 예제 사용자 자료만 쓰고 개인정보를 받지 않아요.
+      </p>
+
+      <Section title="1. 받는 정보">
+        <ul className="list-disc space-y-1 pl-5">
+          <li><b className="font-medium text-fg">로그인할 때</b>(Supabase Auth가 자동으로 저장): 계정 id, 로그인 제공자 이름(구글·카카오·깃허브), 이메일(카카오는 선택 동의), 이름·닉네임, 프로필 사진 주소(카카오는 선택 동의), 가입·마지막 로그인 시각</li>
+          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 모의 발송 기록), 실행 기록 저장 동의 여부</li>
+          <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요.</li>
+        </ul>
+      </Section>
+
+      <Section title="2. 쓰는 목적">
+        <ul className="list-disc space-y-1 pl-5">
+          <li>로그인과 내 자료를 내 계정으로만 구분하기</li>
+          <li>관심 공고가 바뀌었을 때 내 경력을 근거로 판단하고 결과물(지원 전략서, 면접 준비 자료 등)을 만들기</li>
+          <li>동의한 경우에만: 에이전트가 일하는 과정을 개선하고 발표·시연에서 보여 주기</li>
+        </ul>
+        <p>광고, 판매, 다른 사람에게 제공하는 데는 쓰지 않아요.</p>
+      </Section>
+
+      <Section title="3. 처리 위탁과 국외 이전">
+        <p>서비스를 운영하려고 아래 회사의 서비스를 써요. 모두 미국 회사이고, 정보가 미국 등 국외 서버로 옮겨져 저장·처리될 수 있어요. 옮기는 때는 로그인하거나 기능을 쓸 때이고, 인터넷(암호화된 연결)으로 보내요.</p>
+        <p><b className="font-medium text-fg">경력 문서 내용은 결과물을 만들 때 AI 모델 API(OpenAI, 발표 시연 때는 Anthropic)로 보내져요.</b> 두 회사 모두 API로 받은 내용을 기본적으로 모델 학습에 쓰지 않는다고 밝히고 있어요.</p>
+        <div className="mt-3 overflow-x-auto rounded-[12px] border border-border">
+          <table className="w-full min-w-[560px] text-left text-[13px]">
+            <thead className="bg-surface-2 text-fg"><tr><th className="px-3 py-2 font-semibold">회사 (나라)</th><th className="px-3 py-2 font-semibold">맡기는 일</th><th className="px-3 py-2 font-semibold">옮겨지는 정보</th></tr></thead>
+            <tbody>{PROCESSORS.map(([who, job, what]) => (
+              <tr key={who} className="border-t border-border align-top"><td className="px-3 py-2 font-medium text-fg">{who}</td><td className="px-3 py-2">{job}</td><td className="px-3 py-2">{what}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+        <p className="text-[13px] text-muted">팀 시연 키로 승인할 때만 팀 슬랙 채널(Slack Technologies, 미국)에 결과물 제목 알림이 가요. 일반 사용자의 승인은 슬랙으로 보내지 않아요.</p>
+      </Section>
+
+      <Section title="4. 실행 기록 저장 동의 (LangSmith)">
+        <p>처음 로그인할 때 동의를 물어요. 고르지 않으면 &lsquo;동의 안 함&rsquo;이에요.</p>
+        <ul className="list-disc space-y-1 pl-5">
+          <li>동의하면 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)이 보고, 발표·시연 화면에 나올 수 있어요.</li>
+          <li>동의하지 않으면 입력·결과·오류 문장은 가리고 계정 id와 실행 단계·걸린 시간·토큰 수만 남아요.</li>
+          <li>MY &gt; 프로필 &gt; 실행 기록 저장에서 언제든 철회할 수 있어요. 바꾼 뒤 실행부터 적용돼요.</li>
+        </ul>
+      </Section>
+
+      <Section title="5. 보관 기간과 파기">
+        <p>모든 정보(로그인 계정, 경력 문서, 지원 기록, 실행 결과, 실행 기록)는 <b className="font-medium text-fg">{DELETE_BY}</b> 삭제해요. 데이터베이스의 줄을 지우고, Supabase 로그인 계정과 LangSmith 기록도 지워요.</p>
+        <p>그 전에라도 MY &gt; 프로필에서 경력 문서를 직접 지울 수 있고, 계정 전체 삭제는 아래 연락처로 요청하면 7일 안에 지우고 알려 드려요.</p>
+      </Section>
+
+      <Section title="6. 브라우저에 저장하는 것">
+        <p>로그인 상태(Supabase 로그인 정보, 우리 서버 세션 id, 계정 id·이메일)는 쓰는 브라우저의 저장소(localStorage)에 보관해요. 광고·추적 쿠키는 쓰지 않아요. 화면에서 로그아웃하면 이 브라우저의 로그인 정보를 지워요.</p>
+      </Section>
+
+      <Section title="7. 내 권리">
+        <p>내 정보를 보거나, 고치거나, 지우거나, 처리를 멈추게 요청할 수 있어요. 경력 문서는 MY &gt; 프로필에서 바로 보고 고치고 지울 수 있고, 그 밖의 요청은 아래 연락처로 보내 주세요.</p>
+      </Section>
+
+      <Section title="8. 연락처">
+        <p>개인정보 담당: 정다라(STABLE 팀) · <a href={`mailto:${CONTACT}`} className="text-primary hover:underline">{CONTACT}</a></p>
+        <p>방침이 바뀌면 이 페이지에 시행일과 함께 알려 드려요.</p>
+      </Section>
+
+      <p className="mt-12 text-[13px] text-muted"><Link href="/" className="hover:text-fg">← 처음으로</Link></p>
+    </div>
+  );
+}
