@@ -2,10 +2,12 @@
 import logging
 import sqlite3
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
+from langchain_core.tracers.langchain import LangChainTracer
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
@@ -204,7 +206,7 @@ class Service:
 
     def _run_graph(self, run_id: str, graph_input, config: dict) -> dict:
         """그래프를 단계별로 돌리며 진행 기록을 남긴다. 결과는 invoke와 같은 마지막 상태."""
-        config = {**config, "callbacks": [rl.TeamWatcher(self.log, run_id)]}
+        config = {**config, "callbacks": [rl.TeamWatcher(self.log, run_id), *self._masked_tracer(run_id)]}
         for update in self.graph.stream(graph_input, config, context=self.deps, stream_mode="updates"):
             for type_, payload in rl.node_events(update):
                 self.log.add(run_id, type_, **payload)
@@ -287,6 +289,19 @@ class Service:
         for run_id in run_ids:
             self.checkpointer.delete_thread(run_id)
 
+    def _masked_tracer(self, run_id: str) -> list:
+        """로그인 계정이 LangSmith 기록 동의를 안 했으면 입력·출력을 가린 추적기를 붙인다(다라 12/18 결정).
+
+        이 추적기가 콜백에 있으면 LangChain은 기본 추적기를 더하지 않는다. 그래서 단계 이름·시간·토큰·오류는 남고
+        경력 문장과 결과물 본문은 LangSmith로 가지 않는다. 동의한 계정, 게스트·예제 사용자는 지금처럼 다 남긴다.
+        LANGSMITH_TRACING이 꺼져 있으면 아무것도 붙이지 않는다(추적기를 붙이면 꺼져 있어도 보내기 때문).
+        """
+        run = self.store.run(run_id) or {}
+        session = self.store.session(run.get("session_id", "")) or {}
+        if not session.get("account_id") or session.get("trace_consent") or not tracing_on():
+            return []
+        return [LangChainTracer(client=masked_client())]
+
     @staticmethod
     def _config(run: dict) -> dict:
         """LangSmith에서 실행 ID와 사건으로 찾을 수 있게 이름과 값을 붙인다."""
@@ -296,3 +311,17 @@ class Service:
             "tags": [run["event_id"], run["user_id"]],
             "metadata": {"run_id": run["id"], "application_status": run["application_status"]},
         }
+
+
+def tracing_on() -> bool:
+    from langsmith.utils import tracing_is_enabled
+
+    return bool(tracing_is_enabled())
+
+
+@cache
+def masked_client():
+    """입력·출력을 빈 값으로 바꿔 보내는 LangSmith 클라이언트(동의 안 한 로그인 계정용)."""
+    from langsmith import Client
+
+    return Client(hide_inputs=True, hide_outputs=True)

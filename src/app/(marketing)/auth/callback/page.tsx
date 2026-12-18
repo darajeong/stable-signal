@@ -1,0 +1,98 @@
+"use client";
+/**
+ * 로그인 돌아오는 곳 (다라 12/18). 구글·카카오·깃허브 로그인을 마치면 Supabase가 여기로 보낸다.
+ * 1) Supabase 세션(access token)을 받고 2) 백엔드에서 계정 고정 세션을 받고
+ * 3) 처음 로그인한 계정이면 LangSmith 기록 동의를 묻는다(동의: 실행 내용까지 기록, 미동의: 내용은 가리고 단계·시간·토큰만).
+ */
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Loader2, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Callout, Card } from "@/components/ui/primitives";
+import { Sig } from "@/components/brand/sig";
+import { supabase } from "@/lib/supabase";
+import { enterAccount, setTraceConsent } from "@/features/backend/account";
+import { useData } from "@/stores/data";
+
+export default function AuthCallbackPage() {
+  const router = useRouter();
+  const login = useData((s) => s.login);
+  const [step, setStep] = React.useState<"checking" | "consent" | "error">("checking");
+  const [message, setMessage] = React.useState("");
+  const [email, setEmail] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const started = React.useRef(false);
+
+  const finish = React.useCallback(() => {
+    toast.success("로그인했어요.", { description: "MY > 프로필에서 내 경력을 넣으면 내 경력으로 판단해요." });
+    router.replace("/career/profile");
+  }, [router]);
+
+  React.useEffect(() => {
+    if (started.current) return; // 개발 모드에서 두 번 돌지 않게
+    started.current = true;
+    (async () => {
+      const sb = supabase();
+      if (!sb) throw new Error("로그인이 아직 켜져 있지 않아요. 게스트로 체험해 주세요.");
+      const { data, error } = await sb.auth.getSession(); // 주소의 code를 세션으로 바꾸는 것은 Supabase가 먼저 해 둔다
+      if (error) throw error;
+      if (!data.session) throw new Error("로그인 정보를 받지 못했어요. 다시 로그인해 주세요.");
+      const { account, traceConsent } = await enterAccount(data.session.access_token);
+      login("dara", false); // 목업 화면은 다라 화면을 그대로 쓴다. 실제 백엔드 카드는 로그인 계정으로 돈다.
+      setEmail(account.email);
+      if (traceConsent === null) setStep("consent");
+      else finish();
+    })().catch((e) => {
+      setMessage(e instanceof Error ? e.message : String(e));
+      setStep("error");
+    });
+  }, [finish, login]);
+
+  const consent = async (trace: boolean) => {
+    setBusy(true);
+    try {
+      await setTraceConsent(trace);
+      finish();
+    } catch (e) {
+      toast.error("저장하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto flex max-w-[560px] flex-col items-center px-5 py-16">
+      <Sig size={64} mood={step === "error" ? "concerned" : "happy"} animate />
+      {step === "checking" && <p className="mt-6 flex items-center gap-2 text-[15px] text-fg-2"><Loader2 className="size-4 animate-spin" />로그인 확인 중이에요…</p>}
+      {step === "error" && (
+        <Card className="mt-6 w-full p-6">
+          <Callout tone="error" title="로그인하지 못했어요">{message}</Callout>
+          <div className="mt-4 flex gap-2">
+            <Link href="/login"><Button>다시 로그인</Button></Link>
+            <Link href="/dashboard"><Button variant="secondary">게스트로 체험</Button></Link>
+          </div>
+        </Card>
+      )}
+      {step === "consent" && (
+        <Card className="mt-6 w-full p-6">
+          <h1 className="flex items-center gap-2 text-[20px] font-bold"><ShieldCheck className="size-5 text-primary" />실행 기록 저장 동의</h1>
+          {email && <p className="mt-1 text-[13px] text-muted">{email}</p>}
+          <p className="mt-4 text-[14px] leading-relaxed text-fg-2">
+            에이전트가 일하는 과정을 개선하려고 개발용 기록 도구 <b className="font-semibold text-fg">LangSmith(미국 서버)</b>에 실행 기록을 남겨요.
+          </p>
+          <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-fg-2">
+            <li><b className="font-medium text-fg">동의하면</b> 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)만 볼 수 있어요.</li>
+            <li><b className="font-medium text-fg">동의하지 않으면</b> 내용은 가리고 단계·걸린 시간·토큰 수만 남겨요. 서비스는 똑같이 쓸 수 있어요.</li>
+            <li>내 경력과 지원 기록은 우리 서버 DB에 내 계정으로만 저장되고, 다른 사람은 볼 수 없어요.</li>
+          </ul>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button onClick={() => consent(true)} loading={busy}>동의하고 시작</Button>
+            <Button variant="secondary" onClick={() => consent(false)} disabled={busy}>동의하지 않고 시작</Button>
+          </div>
+          <p className="mt-3 text-[12px] text-muted">나중에 MY &gt; 프로필에서 바꿀 수 있어요.</p>
+        </Card>
+      )}
+    </div>
+  );
+}

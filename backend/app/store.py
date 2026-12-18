@@ -24,6 +24,10 @@ sessions = Table(
     Column("id", String(36), primary_key=True),
     Column("runs_used", Integer, nullable=False),
     Column("created_at", String(40), nullable=False),
+    # 로그인 계정 세션이면 Supabase 계정 id. 게스트는 비어 있다. 계정마다 세션 하나(고유 인덱스, add_account_columns).
+    Column("account_id", String(USER_ID_LEN), nullable=True),
+    # LangSmith에 실행 내용(입력·출력)을 남기는 데 동의했는지. 동의 안 하면 내용만 가리고 단계·시간·토큰은 남긴다.
+    Column("trace_consent", Boolean, nullable=True),
 )
 applications = Table(
     "applications", meta,
@@ -138,6 +142,32 @@ def widen_user_id(engine, schema: str) -> list[str]:
         log.info("user_id 칸을 %d글자로 늘렸습니다: %s", USER_ID_LEN, ", ".join(widened))
     return widened
 
+ACCOUNT_COLUMNS = {"account_id": f"varchar({USER_ID_LEN})", "trace_consent": "boolean"}
+
+
+def add_account_columns(engine, schema: str | None) -> None:
+    """예전에 만든 sessions 표에 로그인 칸을 더한다(형준 12/18: create_all은 있는 표에 칸을 더하지 않고, 배포 DB는 초기화하면 안 된다).
+
+    칸을 더하는 것은 기존 줄을 바꾸지 않는다(새 칸은 비어 있음 = 게스트). 실패해도 서버는 켜지고 로그인만 안 된다.
+    schema가 None이면 SQLite(로컬·테스트)다.
+    """
+    table = f'"{schema}".sessions' if schema else "sessions"
+    try:
+        with engine.begin() as db:
+            if schema:
+                query = text("select column_name from information_schema.columns where table_schema = :s and table_name = 'sessions'")
+                have = set(db.execute(query, {"s": schema}).scalars().all())
+            else:
+                have = {row[1] for row in db.execute(text("PRAGMA table_info(sessions)"))}
+            for name, kind in ACCOUNT_COLUMNS.items():
+                if name not in have:
+                    db.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {kind}"))
+                    log.info("sessions 표에 %s 칸을 더했습니다.", name)
+            db.execute(text(f"CREATE UNIQUE INDEX IF NOT EXISTS sessions_account_id ON {table} (account_id)"))
+    except Exception:
+        log.exception("sessions 표에 로그인 칸을 더하지 못했습니다. 로그인은 안 되고 게스트 체험은 그대로 됩니다.")
+
+
 class Store:
     def __init__(self, url: str, approval_ttl_hours: int = 72, schema: str = "stable_signal"):
         engine = create_engine(sqlalchemy_url(url), pool_pre_ping=True)
@@ -152,12 +182,26 @@ class Store:
         meta.create_all(self.engine)
         if is_postgres(url):
             widen_user_id(self.engine, schema)
+        add_account_columns(self.engine, schema if is_postgres(url) else None)
 
     def _all(self, query) -> list[dict]:
         with self.engine.connect() as db:
             return [dict(row) for row in db.execute(query).mappings()]
 
     # 로그인 계정의 경력
+    def save_career(self, user_id: str, doc_id: str, title: str, body: str) -> None:
+        """경력 문서 하나를 저장한다(있으면 바꾼다). doc_id 규칙과 길이는 API가 먼저 거른다."""
+        with self.engine.begin() as db:
+            done = db.execute(update(careers).where(cast(careers.c.user_id, String) == user_id, careers.c.doc_id == doc_id)
+                              .values(title=title, body=body, updated_at=now()))
+            if done.rowcount == 0:
+                db.execute(insert(careers).values(user_id=user_id, doc_id=doc_id, title=title, body=body, updated_at=now()))
+
+    def delete_career(self, user_id: str, doc_id: str) -> bool:
+        with self.engine.begin() as db:
+            done = db.execute(delete(careers).where(cast(careers.c.user_id, String) == user_id, careers.c.doc_id == doc_id))
+        return done.rowcount > 0
+
     def account_careers(self, user_id: str) -> list[dict]:
         """한 계정의 경력 문서. 표의 user_id가 uuid 형식이어도 읽히도록 글자로 바꿔 비교한다."""
         query = (select(careers.c.doc_id, careers.c.title, careers.c.body)
@@ -171,6 +215,23 @@ class Store:
             db.execute(insert(sessions).values(id=session_id, runs_used=0, created_at=now()))
             db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
         return session_id
+
+    def account_session(self, account_id: str) -> str:
+        """로그인 계정의 고정 세션. 없으면 만든다. 예제 지원 현황은 넣지 않는다(계정은 자기 지원 건만)."""
+        found = self._all(select(sessions.c.id).where(sessions.c.account_id == account_id))
+        if found:
+            return found[0]["id"]
+        session_id = str(uuid.uuid4())
+        try:
+            with self.engine.begin() as db:
+                db.execute(insert(sessions).values(id=session_id, runs_used=0, created_at=now(), account_id=account_id))
+        except IntegrityError:  # 같은 계정이 동시에 두 번 로그인함: 먼저 만든 세션을 쓴다
+            return self._all(select(sessions.c.id).where(sessions.c.account_id == account_id))[0]["id"]
+        return session_id
+
+    def set_trace_consent(self, session_id: str, consent: bool) -> None:
+        with self.engine.begin() as db:
+            db.execute(update(sessions).where(sessions.c.id == session_id).values(trace_consent=consent))
 
     def session(self, session_id: str) -> dict | None:
         rows = self._all(select(sessions).where(sessions.c.id == session_id))
@@ -188,10 +249,13 @@ class Store:
     def reset(self, session_id: str) -> list[str]:
         """예제를 처음 상태로 되돌린다. 실행 횟수는 되돌리지 않는다. 지운 실행 ID를 돌려준다."""
         run_ids = [row["id"] for row in self._all(select(runs.c.id).where(runs.c.session_id == session_id))]
+        account = (self.session(session_id) or {}).get("account_id")
         with self.engine.begin() as db:
-            for table in (applications, seen, runs, outbox):
+            # 로그인 계정은 실행 기록만 지운다. 지원 현황은 사용자가 직접 넣은 것이라 그대로 둔다.
+            for table in (seen, runs, outbox) if account else (applications, seen, runs, outbox):
                 db.execute(delete(table).where(table.c.session_id == session_id))
-            db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
+            if not account:
+                db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
         return run_ids
 
     # 지원 상태
@@ -205,6 +269,15 @@ class Store:
     def application_status(self, session_id: str, user_id: str, job_id: str) -> str | None:
         rows = self.applications(session_id, user_id)
         return next((row["status"] for row in rows if row["job_id"] == job_id), None)
+
+    def add_application(self, session_id: str, user_id: str, job_id: str, status: str) -> bool:
+        """관심 공고로 등록한다(로그인 계정). 새로 넣었으면 True, 이미 있으면 False."""
+        try:
+            with self.engine.begin() as db:
+                db.execute(insert(applications).values(session_id=session_id, user_id=user_id, job_id=job_id, status=status))
+        except IntegrityError:
+            return False
+        return True
 
     def set_application_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
         with self.engine.begin() as db:

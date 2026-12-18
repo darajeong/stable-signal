@@ -27,8 +27,12 @@ class Settings(BaseSettings):
     slack_timeout_sec: float = 3.0
     # 팀 시연 키. 승인 요청의 X-Demo-Key가 이 값과 같을 때만 슬랙을 보낸다. 비어 있으면 아무에게도 보내지 않는다.
     demo_key: str = ""
+    # 로그인(Supabase Auth). 둘 다 있어야 로그인이 켜진다. 비어 있으면 게스트·예제 체험만 된다.
+    # publishable 키는 브라우저용 공개 키라 비밀값은 아니지만 .env와 서버 환경변수에만 둔다. secret 키는 쓰지 않는다.
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
 
-    @field_validator("slack_webhook_url", "demo_key")
+    @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key")
     @classmethod
     def _strip(cls, value: str) -> str:
         # 대시보드에 붙여넣을 때 끝에 줄바꿈·공백이 딸려 오면 주소가 깨지고 키가 안 맞는다(12/17 실제로 겪음).
