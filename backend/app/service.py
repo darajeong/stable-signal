@@ -11,7 +11,7 @@ from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from . import data, notify, store as st
+from . import data, notify, run_log as rl, store as st
 from .config import Settings
 from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
@@ -64,6 +64,7 @@ class Service:
         self._context = open_checkpointer(settings.database_url, settings.database_schema)
         self.checkpointer = self._context.__enter__()
         self.graph = build_graph(self.checkpointer)
+        self.log = rl.RunLog(self.store.engine)  # 진행 기록(SSE)과 승인 지문
         self.model = model or (init_chat_model(settings.model) if settings.model else None)
         # 작업자 모델이 상위 모델과 같으면 따로 만들지 않는다(재실행해도 같은 모델이라 의미가 없다).
         light = settings.model_light if settings.model_light != settings.model else ""
@@ -73,6 +74,7 @@ class Service:
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
+            approved_hash=self.log.approved_hash,
         )
 
     def _send(self, run_id: str, draft: dict) -> None:
@@ -114,8 +116,10 @@ class Service:
             if not (claimed and row["version"] == run["version"]
                     and row["application_status"] == run["application_status"])
         ]
+        self.log.add(run_id, rl.STARTED, event_id=run["event_id"], event_type=event.get("event_type", "NEW_POSTING"))
         try:
-            state = self.graph.invoke(
+            state = self._run_graph(
+                run_id,
                 {
                     "run_id": run_id, "event_id": run["event_id"], "event_type": event.get("event_type", "NEW_POSTING"),
                     "user_id": run["user_id"], "job_id": run["job_id"], "version": run["version"],
@@ -127,7 +131,7 @@ class Service:
                   | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {})
                   | (self._retry_inputs(run, event) if posting else {}),
                 # 첫 실행의 LangSmith Trace ID를 실행 ID와 같게 해 화면에서 바로 열 수 있게 한다(승인 뒤 이어서 실행은 별도 Trace).
-                {**self._config(run), "run_id": run["id"]}, context=self.deps,
+                {**self._config(run), "run_id": run["id"]},
             )
         except Exception as error:
             log.exception("실행 실패: %s", run_id)
@@ -137,6 +141,7 @@ class Service:
             if getattr(error, "usage", None):
                 failed["usage"] = error.usage  # 실패해도 쓴 토큰은 남긴다
             self.store.finish(run_id, st.FAILED, failed)
+            self.log.add(run_id, rl.FINISHED, status=st.FAILED)
             return self.store.run(run_id)
 
         decision = state["decision"]
@@ -155,7 +160,9 @@ class Service:
                 self.store.invalidate_pending(run, f"공고 접수가 끝났습니다(v{run['version']}).")
             elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
-        self.store.finish(run_id, st.PENDING if decision["action"] == "ACTION" else st.DONE, result)
+        status = st.PENDING if decision["action"] == "ACTION" else st.DONE
+        self.store.finish(run_id, status, result)
+        self.log.add(run_id, rl.WAITING if status == st.PENDING else rl.FINISHED, status=status)
         return self.store.run(run_id)
 
     def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False) -> dict:
@@ -167,13 +174,16 @@ class Service:
             raise NewerVersionRunning
         if not self.store.transition(run_id, st.PENDING, st.DECIDING):
             return self.store.run(run_id)  # 이미 처리됐거나 무효가 된 요청
+        if approved:  # 사람이 본 결과물의 지문. 발송 직전(recheck)에 보낼 내용과 비교한다
+            self.log.save_approval(run_id, rl.payload_hash((run["result"] or {}).get("draft") or {}))
+        self.log.add(run_id, rl.DECIDED, approved=approved)
         try:
-            state = self.graph.invoke(Command(resume=approved), self._config(run), context=self.deps)
+            state = self._run_graph(run_id, Command(resume=approved), self._config(run))
         except Exception:
             self._fresh.discard(run_id)
             self.store.transition(run_id, st.DECIDING, st.PENDING)
             raise
-        status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID}[state["outcome"]]
+        status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID, "mismatch": st.FAILED}[state["outcome"]]
         result = {**run["result"], "outcome_reason": state["outcome_reason"]}
         fresh = run_id in self._fresh
         self._fresh.discard(run_id)
@@ -185,7 +195,16 @@ class Service:
                 error = type(failure).__name__
             result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
         self.store.finish(run_id, status, result)
+        self.log.add(run_id, rl.FINISHED, status=status, reason=state["outcome_reason"])
         return self.store.run(run_id)
+
+    def _run_graph(self, run_id: str, graph_input, config: dict) -> dict:
+        """그래프를 단계별로 돌리며 진행 기록을 남긴다. 결과는 invoke와 같은 마지막 상태."""
+        config = {**config, "callbacks": [rl.TeamWatcher(self.log, run_id)]}
+        for update in self.graph.stream(graph_input, config, context=self.deps, stream_mode="updates"):
+            for type_, payload in rl.node_events(update):
+                self.log.add(run_id, type_, **payload)
+        return self.graph.get_state(config).values
 
     def _stage_inputs(self, run: dict) -> dict:
         """사건 5(서류 합격)에 필요한 값: 면접 일정·형식, 이 지원 건의 면접 패키지를 이미 만들었는지."""
@@ -234,7 +253,9 @@ class Service:
             )
 
     def reset(self, session_id: str) -> None:
-        for run_id in self.store.reset(session_id):
+        run_ids = self.store.reset(session_id)
+        self.log.forget(run_ids)
+        for run_id in run_ids:
             self.checkpointer.delete_thread(run_id)
 
     @staticmethod

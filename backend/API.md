@@ -20,7 +20,7 @@
 | `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 모의 발송함 |
 | `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
 
-그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /postings/{event_id}`(공고 원문), `GET /health`.
+그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /runs/{run_id}/stream`(진행 기록 SSE, 6번), `GET /postings/{event_id}`(공고 원문), `GET /health`.
 
 아직 없는 것: 실행 단계별 기록과 LangSmith 링크(`trace_url`). 모델과 LangSmith를 연결하는 날 `GET /runs/{run_id}`에 더한다.
 
@@ -147,7 +147,9 @@
 {"approved": true}
 ```
 
-응답: 바뀐 실행. 승인이면 `"status": "발송됨"`, 거절이면 `"거절"`. 같은 승인을 두 번 눌러도 발송함에는 1건만 남는다(S06). 오류: 404 없는 승인 요청, 409 같은 공고의 새 버전을 확인하는 중.
+응답: 바뀐 실행. 승인이면 `"status": "발송됨"`, 거절이면 `"거절"`.
+
+승인 내용 지문(payload_hash): 승인할 때 화면에 보인 결과물(받는 사람·제목·본문)의 sha256을 저장하고, 발송 직전(recheck)에 보낼 결과물의 지문과 다시 비교한다. 다르면 보내지 않고 `"status": "실패"`, `result.outcome_reason`에 "승인한 내용과 보낼 내용이 달라 보내지 않았습니다."를 남긴다(발송 0건). 같은 승인을 두 번 눌러도 발송함에는 1건만 남는다(S06). 오류: 404 없는 승인 요청, 409 같은 공고의 새 버전을 확인하는 중.
 
 슬랙 시연 알림: 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 모의 발송함에 새로 기록될 때 슬랙 시연 채널에 1건을 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 헤더가 없거나 다르면 알림 없이 승인만 된다(DEPLOY.md '슬랙 시연 알림').
 
@@ -171,3 +173,32 @@
 ## 5. 처음부터 다시 `POST /reset`
 
 요청 본문 없음. 응답 `{"ok": true}`. 이 게스트 세션의 지원 상태, 실행, 발송함을 처음 상태로 돌린다. 다른 게스트에는 영향이 없다.
+
+## 6. 진행 기록 `GET /runs/{run_id}/stream` (SSE)
+
+실행 중 일어난 일을 순번(seq)과 함께 흘려 보낸다. 화면은 `EventSource`로 받는다. 다른 게스트의 실행은 404.
+
+```
+id: 6
+event: evidence
+data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-01#2", …], "missing": 0, "seq": 6, "at": "2026-12-18T01:30:29+00:00"}
+```
+
+| event | data | 뜻 |
+| --- | --- | --- |
+| `started` | `event_id`, `event_type` | 실행 시작 |
+| `step` | `node`, `label` | 그래프 단계 하나가 끝남(compare, extract, search, write …) |
+| `evidence` | `requirements`, `found`, `count`, `refs`(최대 5), `missing` | 근거 찾음 |
+| `plan` | `todos` | Deep Agents 조정자가 계획을 세움(write_todos) |
+| `teammate` | `name`, `task` | 팀원에게 맡김(task) |
+| `decision` | `action`, `reason_code` | 판단 |
+| `approval_waiting` | `status` | 승인 대기. 여기서 스트림이 닫힌다 |
+| `decided` | `approved` | 사용자가 승인·거절 |
+| `finished` | `status`, `reason` | 끝(완료·발송됨·거절·무효·실패) |
+| `end` | `status`, `seq` | 더 올 것이 없어 스트림을 닫음(기록이 아님, id 없음) |
+
+- 이어 받기: `?after=마지막 seq` 또는 `Last-Event-ID` 헤더. `EventSource`는 끊기면 `Last-Event-ID`를 붙여 알아서 다시 연결한다.
+- 승인 대기나 끝에 닿으면 `end`를 보내고 닫는다. 승인한 뒤에는 `?after=`로 다시 열면 `decided`부터 이어진다.
+- 한 연결은 최대 50초(화면 중계 한도 60초). 그 뒤 닫히면 다시 연결한다.
+- 기록에는 이름·개수·출처 이름만 넣는다. 결과물 본문이나 경력 문장은 넣지 않는다.
+- 화면 중계(`/api/backend/runs/{id}/stream`)는 받는 대로 흘려보낸다.
