@@ -7,7 +7,7 @@ import pytest
 
 from app import data
 from app.contracts import MAX_RESEARCH
-from app.steps.search import after_search, rewrite, supports
+from app.steps.search import after_search, rewrite, search_career, supports
 
 
 def passage(ref: str) -> dict:
@@ -110,3 +110,18 @@ def test_requirement_tool_is_not_widened_by_synonyms():
 
 def test_abbreviation_in_brackets_is_not_a_tool():
     assert supports("고객 의견(VOC)을 주제별로 분류한 경험", passage("U1/P-02#2"))
+
+
+def test_project_title_counts_when_the_tool_is_in_the_text():
+    # U4/P-02 '고객 설문 분석': 본문은 'SPSS로 분석', '설문'은 제목에만 있다(E93).
+    assert supports("SPSS로 설문 데이터를 분석한 경험", passage("U4/P-02#2"))
+    # 도구가 없는 요건은 제목만으로 통과하지 않는다: 같은 문서의 배경 문단이 줄줄이 근거가 되지 않게
+    assert not supports("설문 조사 기획 경험", {**passage("U4/P-02#2"), "text": "응답 840건을 비교했다."})
+    # 도구는 본문에 있어야 한다. 제목의 낱말이 도구를 대신하지 않는다
+    assert not supports("Tableau로 설문 결과를 시각화한 경험", passage("U4/P-02#2"))
+
+
+def test_common_title_words_do_not_lift_other_projects():
+    # '주문 데이터 점검 규칙'의 '데이터'는 흔한 낱말이라 '데이터 분석 경력' 검색에서 P-07을 끌어올리지 않는다(S01 top_projects)
+    found = [row["ref"] for row in search_career("U1", "데이터 분석 경력 2년 이상")]
+    assert "U1/P-07#2" not in found

@@ -167,6 +167,7 @@ R01은 실제 모델로 돌린 기록입니다. R02~R05는 12/17에 모델 없�
 | 필수 시나리오 S01~S07 (정상·중복·정정·근거 부족·개인화·승인·거절) | 7/7 통과 | `python -m evals.scenarios` |
 | 근거 검색 Hit@3 (질문 20개) | 키워드 8/20, 벡터 10/20 | `python -m evals.hit_at_3`, `--method vector` |
 | 근거 판정: 없는 경험에 근거가 붙지 않나 (새 문항 40개, 미리 정한 기준으로 한 번만 잼) | 가짜 근거 17/24 → 5/24, 있는 경험이 HOLD로 바뀐 것 1/16 ([기록](data/eval/evidence_rules.md)) | `python -m evals.evidence_check --split all` |
+| 근거 판정, 남이 만든 문항 48개 (규칙을 안 본 다른 모델이 씀, 한 번만 잼) | 가짜 근거 17/24 → 9/24(기준 8 이하에 1개 미달), 있는 경험 정답 문단 16/24 → 제목 낱말 뒤 18/24 ([기록](data/eval/evidence_rules.md) 3차) | `python -m evals.evidence_check --split indep` |
 | 백엔드 테스트 | 240개 통과, 2개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
 | 화면 테스트 | 32개 통과 | `npm test` |
 
