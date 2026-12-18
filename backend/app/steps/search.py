@@ -1,5 +1,6 @@
 """담당 B. 요건마다 내 경력에서 근거를 찾고, 부족하면 다시 검색한다(규칙 6~7)."""
 import math
+import os
 import re
 from functools import cache
 
@@ -51,9 +52,96 @@ class KeywordRetriever(BaseRetriever):
         ]
 
 
+RRF_K = 60  # 순위 합치기(RRF)의 보통 값
+
+
+class HybridRetriever(BaseRetriever):
+    """키워드로 후보를 고르고, 키워드 순위와 벡터 순위를 RRF로 합쳐 다시 줄 세운다(SEARCH_METHOD=hybrid).
+
+    벡터만으로 후보를 더하지 않는다. 키워드가 하나도 겹치지 않으면 비어 있게 두어
+    다시 찾기(rewrite)와 HOLD(규칙 6)가 키워드 검색과 똑같이 돈다. 벡터 색인은 예제 사용자만 있다.
+    """
+
+    user_id: str
+    k: int = 3
+    expand: bool = False  # SEARCH_EXPAND=1: 이력서 줄 → 프로젝트 상세 문단 보강
+
+    def _get_relevant_documents(self, query: str, *, run_manager: CallbackManagerForRetrieverRun) -> list[Document]:
+        total = len(data.career(self.user_id))
+        candidates = KeywordRetriever(user_id=self.user_id, k=total).invoke(query)
+        if not candidates:
+            return []
+        from ..vector_search import vector_search
+
+        vector_rank = {row["ref"]: rank for rank, row in
+                       enumerate(vector_search().search(self.user_id, query, ["career"], k=total))}
+        scored = []
+        for rank, doc in enumerate(candidates):
+            ref = doc.metadata["ref"]
+            score = 1 / (RRF_K + rank + 1) + (1 / (RRF_K + vector_rank[ref] + 1) if ref in vector_rank else 0)
+            scored.append(Document(doc.page_content, metadata={**doc.metadata, "score": score * 100}))
+        ranked = sorted(scored, key=lambda d: -d.metadata["score"])
+        return (self._expand(ranked, vector_rank) if self.expand else ranked)[:self.k]
+
+    def _expand(self, ranked: list[Document], vector_rank: dict[str, int]) -> list[Document]:
+        """보강(부모-자식): 이력서 요약 줄이 잡히면 그 줄이 가리키는 프로젝트의 상세 문단을 바로 뒤에 붙인다.
+
+        이력서 줄은 그대로 둔다(그 줄 자체가 근거일 수 있다, 예: 재직 기간). 상세 문단은 이 검색의 후보 순위,
+        후보가 아니면 벡터 순위가 가장 높은 문단을 고른다. 이력서 줄이 키워드 후보를 통과했으므로 근거 사슬은 끊기지 않는다.
+        """
+        rows = {row["ref"]: row for row in data.career(self.user_id)}
+        position = {doc.metadata["ref"]: i for i, doc in enumerate(ranked)}
+        order = lambda ref: position.get(ref, len(ranked) + vector_rank.get(ref, len(rows)))
+        out, seen = [], set()
+        for doc in ranked:
+            for item in (doc, self._child(doc, rows, order)):
+                if item is not None and item.metadata["ref"] not in seen:
+                    seen.add(item.metadata["ref"])
+                    out.append(item)
+        return out
+
+    def _child(self, doc: Document, rows: dict, order) -> Document | None:
+        project = resume_links(self.user_id).get(doc.metadata["ref"])
+        if project is None:
+            return None
+        ref = min((r for r in rows if r.startswith(project + "#")), key=order)
+        row = rows[ref]
+        return Document(row["text"], metadata={"ref": ref, "title": row["title"], "score": doc.metadata["score"], "via": doc.metadata["ref"]})
+
+
+LINK_MIN = 0.5  # 이력서 줄의 낱말 조각 중 이만큼은 프로젝트 문서에 있어야 잇는다(회사·기간 줄은 잇지 않는다)
+
+
 @cache
+def resume_links(user_id: str) -> dict[str, str]:
+    """이력서 요약 줄 → 같은 일을 적은 프로젝트 문서(예: 'U1/resume#3' → 'U1/P-01'). 모델 없이 낱말 조각 겹침으로 정한다."""
+    projects: dict[str, set[str]] = {}
+    lines = []
+    for row in data.career(user_id):
+        doc = row["ref"].rsplit("#", 1)[0]
+        if doc.endswith("/resume"):
+            lines.append(row)
+        else:
+            projects.setdefault(doc, set()).update(tokens(f'{row["title"]} {row["text"]}'))
+    links = {}
+    for line in lines:
+        terms = set(tokens(line["text"]))
+        if not terms or not projects:
+            continue
+        doc, words = max(projects.items(), key=lambda item: len(terms & item[1]))
+        if len(terms & words) / len(terms) >= LINK_MIN:
+            links[line["ref"]] = doc
+    return links
+
+
 def retriever(user_id: str) -> BaseRetriever:
-    return KeywordRetriever(user_id=user_id)
+    hybrid = os.environ.get("SEARCH_METHOD") == "hybrid" and data.is_example_user(user_id)
+    return _retriever(user_id, hybrid, os.environ.get("SEARCH_EXPAND") == "1")
+
+
+@cache
+def _retriever(user_id: str, hybrid: bool, expand: bool) -> BaseRetriever:
+    return HybridRetriever(user_id=user_id, expand=expand) if hybrid else KeywordRetriever(user_id=user_id)
 
 
 def search_career(user_id: str, query: str) -> list[Evidence]:
@@ -73,6 +161,15 @@ SYNONYMS = {
     "A/B": "실험 그룹",
     "SQL": "쿼리",
     "로그": "방문 이벤트",
+    # 12/18: 근거 판정 규칙을 넣으며 더함(data/eval/evidence_rules.md, dev 문항 Q12·Q16·Q20)
+    "코호트": "가입 주별",
+    "잔존": "재방문 남아",
+    "웨어하우스": "BigQuery",
+    "CRM": "문자 발송",
+    "메시지": "문자",
+    # 12/18 2차(confirm에서 본 원인, dev Q06)
+    "추출": "조회",
+    "세분화": "그룹 나눠",
 }
 
 
@@ -92,18 +189,83 @@ OTHERS = re.compile(r"[가-힣A-Za-z]+팀(이|에서)\s.*(맡았|담당했|진�
 FUTURE = re.compile(r"예정|할 계획")
 
 
-def supports(query: str, passage: Evidence) -> bool:
-    """본인이 실제로 한 일인지 문장 단위로 본다(모델 없이 규칙으로).
+# 이력서의 회사·기간 줄("예시리테일, 데이터 분석 담당, 2024-03 ~ 재직 중"). '경력 2년 이상' 같은 요건에만 근거가 된다.
+# 경력기술서(resume 문서)에서 쉼표 뒤 기간으로 끝나는 줄만 본다. "2024-03 ~ 2024-06 SQL로 추출했다"처럼
+# 본문에 날짜를 쓴 문단이나 프로젝트 문서는 거르지 않는다(다라 #67 리뷰).
+HEADER = re.compile(r",\s*\d{4}[-.]\d{2}\s*~\s*(\d{4}[-.]\d{2}|재직\s*중|현재)?\s*$")
+YEARS = re.compile(r"\d+\s*년")
+# 같은 도구의 영문·한글 이름
+TOOL_NAMES = [{"sql", "쿼리"}, {"excel", "엑셀"}, {"python", "파이썬"}, {"tableau", "태블로"}]
+# 직무 글 어디에나 나와서 이 말만 겹쳐서는 근거가 안 되는 낱말
+COMMON = re.compile(r"(데이터|분석|업무|운영|관리|기반|능력|역량|지식|이해|도구|작성|구축|개발|수행|진행|처리|만든|만들|담당"
+                    r"|개선|위한|대한|통한|관련|여러|다양한|고객)")
+PARTICLES = r"(으로|에서|에게|하고|하여|해서|과|와|을|를|이|가|은|는|의|에|로|한|해|된|별)"
+PARTICLE = re.compile(PARTICLES + "$")
 
-    다른 팀이 맡은 문장과 앞으로 할 일을 적은 문장을 빼고, 남은 본인 문장이 검색어와 겹칠 때만 근거로 본다
-    (A03, A11, A12). 뺄 문장이 없는 문단은 검색 결과를 그대로 믿는다.
+
+def _has_tool(word: str, text: str, found: set[str]) -> bool:
+    """도구 이름이 문단에 있는지. 영문은 낱말째로(R이 Report에 걸리지 않게), 한글은 글자로 찾는다."""
+    names = next((group for group in TOOL_NAMES if word in group), {word})
+    return any(name in found if name.isascii() else name in text for name in names)
+
+
+def _alts(text: str, skip: tuple[str, ...] = ()) -> list[str]:
+    """text에 든 SYNONYMS 낱말의 다른 표현들. skip(도구 이름)은 뺀다: 'SQL 성능 튜닝'에서 '쿼리'는 핵심어가 아니다."""
+    return [alt.lower() for key, alts in SYNONYMS.items()
+            if key.lower() in text.lower() and key.lower() not in skip for alt in alts.split()]
+
+
+def _parts(query: str) -> tuple[list[str], list[str]]:
+    """검색어를 도구 이름과 핵심어로 나눈다. 흔한 낱말(경험·활용·데이터·분석 등)과 조사는 뺀다."""
+    query = GENERIC.sub(" ", query.lower()).replace("a/b", " ")
+    query = re.sub(r"\([a-z0-9 /+#.]*\)", " ", query)  # '고객 의견(VOC)'의 괄호 속 약어는 앞말의 다른 이름이지 도구가 아니다
+    tools = re.findall(r"[a-z][a-z0-9+#]*", query)
+    words = []
+    for word in re.findall(r"[가-힣]+", query):
+        if re.fullmatch(PARTICLES, word):
+            continue  # 'Python으로'의 '으로'처럼 영문 뒤에 떨어져 나온 조사
+        word = PARTICLE.sub("", word) if len(word) > 2 else word
+        if any(word in group for group in TOOL_NAMES):
+            tools.append(word)
+        elif len(word) > 1 and not COMMON.fullmatch(word):
+            words.append(word)
+    return tools, words
+
+
+def _company_line(passage: Evidence) -> bool:
+    doc = passage["ref"].rsplit("/", 1)[-1].split("#", 1)[0]  # "U1/resume#1" -> "resume"
+    return doc == "resume" and bool(HEADER.search(passage["text"].strip()))
+
+
+def supports(query: str, passage: Evidence, requirement: str | None = None) -> bool:
+    """본인이 실제로 한 일이고 요건을 정말 뒷받침하는지 문장 단위로 본다(모델 없이 규칙으로).
+
+    1. 다른 팀이 맡은 문장과 앞으로 할 일을 적은 문장은 뺀다(A03, A11, A12).
+    2. 회사·기간 줄은 '경력 N년' 요건에만 근거가 된다.
+    3. 요건에 도구 이름(SQL, Airflow 등)이 있으면 근거에도 그 도구(또는 다른 이름)가 있어야 한다.
+    4. 흔한 낱말을 뺀 핵심어(설계·튜닝·추천 등)가 하나는 겹쳐야 한다.
+    2~4는 '없는 경험에 근거가 붙는' 문제를 막는다(data/eval/evidence_rules.md).
+    2~4는 공고 요건 원문(requirement)으로 본다. 다시 검색할 때 더한 다른 표현(대시보드 → Looker Studio Tableau)이
+    'Tableau 대시보드' 요건의 도구 목록을 넓히지 않게 하려는 것이다. 요건이 없으면(에이전트 도구 검색) 검색어로 본다.
     """
     sentences = [s for s in re.split(r"(?<=[.!?])\s+", passage["text"]) if s.strip()]
     own = [s for s in sentences if not OTHERS.search(s) and not FUTURE.search(s)]
-    if len(own) == len(sentences):
-        return True
-    terms = {t for t in tokens(GENERIC.sub(" ", query)) if len(t) > 1}
-    return any(terms & set(tokens(s)) for s in own)
+    text = " ".join(own).lower()
+    found = set(tokens(text))
+    if len(own) < len(sentences):
+        terms = {t for t in tokens(GENERIC.sub(" ", query)) if len(t) > 1}
+        if not terms & found:
+            return False
+    requirement = requirement or query
+    if not own or (_company_line(passage) and not YEARS.search(requirement)):
+        return False
+    tools, words = _parts(requirement)
+    if tools and not any(_has_tool(t, text, found) or any(alt in text for alt in _alts(t)) for t in tools):
+        return False
+    if words and not (any(set(tokens(w)) & found for w in words)
+                      or any(alt in text for alt in _alts(requirement, skip=tuple(tools)))):
+        return False
+    return True
 
 
 def search(state: State, runtime: Runtime[Deps]) -> dict:
@@ -114,7 +276,7 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
         if not evidence.get(requirement):
             query = rewrite(requirement, attempt)
             found = runtime.context.search(state["user_id"], query)
-            evidence[requirement] = [row for row in found if supports(query, row)]
+            evidence[requirement] = [row for row in found if supports(query, row, requirement)]
     return {
         "evidence": evidence,
         "searches": attempt + 1,

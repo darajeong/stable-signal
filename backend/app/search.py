@@ -7,6 +7,8 @@
   경력과 공고 점수 잣대가 달라 섞어 정렬하면 한쪽이 위로 몰릴 수 있다.
 - vector: 노션 12/16 '검색기 하나로 합치기'의 기본 실험. 경력·공고·공시를 한 저장소에서
   OpenAI 임베딩으로 찾는다(vector_search.py). 점수가 같은 잣대라 섞어서 정렬해도 된다.
+- hybrid: 경력만. 키워드로 후보를 고르고 벡터 순위를 RRF로 합쳐 다시 줄 세운다(steps/search.py의 HybridRetriever).
+  SEARCH_METHOD=hybrid면 그래프의 근거 검색도 이것을 쓴다. 공고·공시는 키워드.
 
 규칙
 - user_id 본인 자료와 모두에게 공개된 자료(공고·공시)만 돌려준다. 다른 사용자의 경력은 섞이지 않는다.
@@ -19,10 +21,10 @@ from functools import cache
 
 from . import data, index_postings
 from .contracts import Evidence
-from .steps.search import KeywordRetriever, tokens
+from .steps.search import HybridRetriever, KeywordRetriever, tokens
 
 DOC_TYPES = ("career", "posting", "disclosure")
-METHODS = ("keyword", "vector")
+METHODS = ("keyword", "vector", "hybrid")
 
 
 def search_evidence(
@@ -44,7 +46,7 @@ def search_evidence(
     method = method or os.environ.get("SEARCH_METHOD") or "keyword"
     if method not in METHODS:
         raise ValueError(f"method는 {METHODS} 중에서 골라야 합니다: {method}")
-    if method == "vector" and not data.is_example_user(user_id):
+    if method in ("vector", "hybrid") and not data.is_example_user(user_id):
         method = "keyword"  # 벡터 색인은 서버를 켤 때 예제 사용자로만 만든다. 로그인 계정은 매번 DB에서 읽어 키워드로 찾는다
     if method == "vector":
         from .vector_search import vector_search
@@ -53,7 +55,7 @@ def search_evidence(
 
     found: list[Evidence] = []
     if "career" in doc_types:
-        found += _search_career(user_id, query, k)
+        found += _search_career(user_id, query, k, hybrid=method == "hybrid")
     if "posting" in doc_types:
         found += _search_postings(query, job_id, version, k)
     if "disclosure" in doc_types:
@@ -61,8 +63,9 @@ def search_evidence(
     return sorted(found, key=lambda row: -row["score"])[:k]
 
 
-def _search_career(user_id: str, query: str, k: int) -> list[Evidence]:
-    docs = KeywordRetriever(user_id=user_id, k=k).invoke(query)
+def _search_career(user_id: str, query: str, k: int, hybrid: bool = False) -> list[Evidence]:
+    expand = hybrid and os.environ.get("SEARCH_EXPAND") == "1"
+    docs = (HybridRetriever(user_id=user_id, k=k, expand=expand) if hybrid else KeywordRetriever(user_id=user_id, k=k)).invoke(query)
     return [
         {"ref": d.metadata["ref"], "title": d.metadata["title"], "text": d.page_content, "score": round(d.metadata["score"], 3)}
         for d in docs

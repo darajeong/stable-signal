@@ -7,7 +7,7 @@
 - career: data/users/<user>/resume.md, projects/*.md   → ID "U1/P-03#2"
 - submission: data/submissions/<user>_<job>.md         → ID "submissions/U1_JOB-001#1"
 
-metadata: chunk_id, ref(= chunk_id), doc_id, doc_type, user_id, page(문단 번호), title, job_id(지원서만)
+metadata: chunk_id, ref(= chunk_id), doc_id, doc_type, user_id, page(문단 번호), title, job_id(지원서만), body(경력만, 제목 없는 문단)
 chunk_id는 f"{doc_id}#{page}"라서 같은 파일을 두 번 넣어도 ID가 같고, 벡터 저장소에서는 덮어쓰기만 된다.
 공고·공시 조각(다라)은 user_id="public"으로 넣는다. user_filter가 본인 것과 public만 통과시킨다.
 
@@ -30,12 +30,18 @@ def users() -> list[str]:
 
 
 def career_chunks() -> list[Document]:
-    """모든 사용자의 경력 문단. 그래프가 지금 쓰는 data.career와 같은 문단, 같은 이름이다."""
+    """모든 사용자의 경력 문단. 그래프가 지금 쓰는 data.career와 같은 문단, 같은 이름이다.
+
+    임베딩할 글 앞에는 문서 제목을 한 줄 붙인다(contextual chunk header, 다라 #63). 문단만으로는 어느 프로젝트인지
+    빠지기 때문이다. 원래 문단은 metadata["body"]에 두어 검색 결과에는 제목 없이 돌려준다.
+    키워드 검색(steps/search.py)에는 붙이지 않는다: 붙이면 A12(남이 설계한 A/B 테스트)가 ACTION으로 바뀐다.
+    """
     docs = []
     for user_id in users():
         for row in data.career(user_id):
             doc_id, page = row["ref"].rsplit("#", 1)
-            docs.append(_chunk(row["text"], doc_id, int(page), "career", user_id, row["title"]))
+            docs.append(_chunk(f'{row["title"]}\n{row["text"]}', doc_id, int(page), "career", user_id, row["title"],
+                               body=row["text"]))
     return docs
 
 
