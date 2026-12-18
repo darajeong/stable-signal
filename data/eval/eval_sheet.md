@@ -16,7 +16,7 @@
 | C01 | 일관성 경보: 같은 프로젝트를 두 지원서에 다른 수치로 적음 (18.2%→19.6% vs 18.2%→21.4%) | U1 | `data/submissions/U1_JOB-001.md`, `U1_JOB-003.md` | ACTION (`CONSISTENCY_CONFLICT`). 원본 기준(19.6%)으로 JOB-003 지원서 수정안 | `users/U1/projects/P-04.md` 3번 문단 (19.6%가 맞음) |
 
 - 문단 번호는 `data/README.md` 규칙(머리말과 제목은 세지 않음)을 따른다.
-- 재도전·새 공시는 데이터는 있고 사건은 아직 없다(12/20·12/21). 사유 코드는 화면 `src/features/agent/signals.ts`의 이름이고, 사건을 만들 때 백엔드 `REASON_CODES`에 더한다.
+- 재도전은 백엔드 사건 `JOB-005-v1`, 새 공시는 `DIS-D-001`~`DIS-D-003`으로 확인한다. 사유 코드는 화면 `src/features/agent/signals.ts`와 백엔드 `REASON_CODES`가 같은 이름을 쓴다.
 - C01은 백엔드 사건 `U1-JOB-003-resume`(JOB-003 지원서 저장)과 `U1-JOB-001-resume`(JOB-001 지원서 저장)으로 확인한다. 어느 쪽을 저장해도 JOB-003 지원서를 19.6%로 고치는 수정안이 나온다(`backend/tests/test_consistency.py`, 12/17 형준).
 
 ## 터미널 실행 기록 (노션 12/17 '터미널 테스트 4개')
