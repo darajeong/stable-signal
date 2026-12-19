@@ -1,7 +1,7 @@
 "use client";
 import { Check, Minus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge, Callout, Card } from "@/components/ui/primitives";
+import { Card } from "@/components/ui/primitives";
 import { useGuestStart } from "@/components/layout/marketing";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -21,11 +21,10 @@ export default function PricingPage() {
   const start = useGuestStart();
   return (
     <div className="mx-auto max-w-[1120px] px-5 py-16 md:py-20">
-      <div className="text-center"><Badge tone="warning">초기 사업 가설 가격</Badge><h1 className="mt-4 text-[36px] font-bold tracking-[-0.04em] md:text-[44px]">필요한 만큼만, 지원하는 만큼만.</h1><p className="mt-3 text-[16px] text-fg-2">공개 게스트 데모에서는 모든 유료 기능을 제한 없이 체험할 수 있어요. 실제 결제는 연결되어 있지 않아요.</p></div>
+      <div className="text-center"><h1 className="text-[36px] font-bold tracking-[-0.04em] md:text-[44px]">필요한 만큼만, 지원하는 만큼만.</h1></div>
       <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {PLANS.map((p) => (
           <Card key={p.name} className={cn("flex flex-col p-6", p.hl && "border-primary ring-2 ring-[var(--ring)]")}>
-            {p.hl && <Badge tone="primary" size="sm" className="mb-3 w-fit">가장 많이 선택할 플랜(가설)</Badge>}
             <div className="text-[15px] font-semibold">{p.name}</div>
             <div className="mt-3 flex items-baseline gap-1"><span className="num text-[30px] font-bold tracking-tight">{p.price}</span><span className="text-[13px] text-muted">{p.per}</span></div>
             <p className="mt-2 flex-1 text-[13px] text-fg-2">{p.desc}</p>
@@ -39,7 +38,6 @@ export default function PricingPage() {
           <tbody>{ROWS.map(([f, a, b]) => <tr key={f} className="border-b border-border last:border-0"><td className="px-6 py-3">{f}</td>{[a, b].map((x, i) => <td key={i} className="px-6 py-3 text-center">{x === "제공" ? <Check className="mx-auto size-4 text-success" aria-label="제공" /> : <span className="inline-flex items-center gap-1 text-[12px] text-muted"><Minus className="size-3.5" />제한</span>}</td>)}</tr>)}</tbody>
         </table>
       </Card>
-      <Callout tone="info" className="mt-6">가격과 제공 범위는 초기 사업 가설이며 확정되지 않았습니다. 허위 할인·가입자 수 표시는 하지 않아요.</Callout>
     </div>
   );
 }
