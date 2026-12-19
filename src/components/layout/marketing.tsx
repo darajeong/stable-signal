@@ -15,11 +15,14 @@ export function useGuestStart() {
 }
 
 const noop = () => () => {};
-/** 서버 그림과 첫 화면을 맞추려고, 로그인 여부는 브라우저에서 그린 뒤에만 본다 */
+/**
+ * 실제로 로그인한 사람인지. 게스트 체험(대시보드를 열면 자동으로 들어가는 상태)은 로그인으로 보지 않는다.
+ * 서버 그림과 첫 화면을 맞추려고, 브라우저에서 그린 뒤에만 본다.
+ */
 function useSignedIn() {
   const mounted = React.useSyncExternalStore(noop, () => true, () => false);
-  const loggedIn = useData((s) => s.loggedIn);
-  return mounted && loggedIn;
+  const signedIn = useData((s) => s.loggedIn && !s.isGuest);
+  return mounted && signedIn;
 }
 
 export function MarketingNav() {
