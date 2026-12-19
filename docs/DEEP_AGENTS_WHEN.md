@@ -62,7 +62,7 @@ SILENT·HOLD로 끝나면 어느 사건이든 모델을 부르지 않는다.
 
 | 항목 | 결과 | 다시 재는 법 |
 | --- | --- | --- |
-| 백엔드 테스트 | 387 통과, 3 건너뜀 | `pytest` |
+| 백엔드 테스트 (12/19) | 407 통과, 3 건너뜀 | `pytest` |
 | 행동 판단 사례 | 30/30 | `pytest tests/test_judgment.py` |
 | 필수 시나리오 | 7/7 | `python -m evals.scenarios` |
 | 근거 판정 (새 시험지 indep2, 규칙만 → +AI 재확인) | 가짜 근거 8/23 → 0/23, 정답 문단 18/24 → 20/24 | `python -m evals.evidence_check --split indep2 --judge` |
