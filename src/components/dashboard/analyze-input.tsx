@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CloudDownload, FileUp, FileText, Link2, Link2Off } from "lucide-react";
+import { ArrowRight, ArrowUp, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SAMPLE_JDS } from "@/mocks/jobs";
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
+import { useSpeechInput } from "@/hooks/use-speech-input";
 
 export const ANALYZE_KEY = "ss-analyze-input";
 
@@ -18,7 +19,8 @@ export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
 export function isUrlOnly(text: string) {
   return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
 }
-export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar"; className?: string }) {
+/** hero: 공고 분석·검색 화면 / landing: 첫 화면(신입·경력, 예시 칩 없음, + 첨부와 마이크) / bar: 대시보드 */
+export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar" | "landing"; className?: string }) {
   const router = useRouter();
   const [value, setValue] = React.useState("");
   const [segment, setSegment] = React.useState<"경력" | "신입">("경력");
@@ -29,6 +31,8 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const urlOnly = isUrlOnly(value);
   const importable = urlOnly && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
+  const landing = variant === "landing";
+  const speech = useSpeechInput((t) => { setValue(t); setSource(null); });
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
@@ -85,7 +89,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           {source
             ? `${source.source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 분석해 주세요.`
             : importable
-              ? "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+              ? landing ? "Greenhouse·Lever 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
               : urlOnly
                 ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
                 : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
@@ -97,12 +101,13 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             if (!e.target.value.trim()) setSource(null);
           }}
           rows={compact ? 2 : 3}
-          placeholder="채용공고 본문을 여기에 붙여넣어 주세요."
+          placeholder={landing ? "채용공고 본문을 붙여넣거나, 마이크를 눌러 말해 주세요." : "채용공고 본문을 여기에 붙여넣어 주세요."}
           className="w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted"
           aria-label="채용공고 본문"
           aria-describedby={hintId}
           aria-invalid={urlOnly && !importable}
           disabled={busy}
+          readOnly={speech.listening}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -111,6 +116,57 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             }
           }}
         />
+        {landing ? (
+          <div className="flex items-center gap-2 border-t border-border pt-3">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy || speech.listening}
+              title="PDF·텍스트 파일 첨부"
+              aria-label="PDF·텍스트 파일 첨부"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg disabled:opacity-50"
+            >
+              <Plus className="size-[18px]" />
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.txt,.md"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                void onFile(file);
+              }}
+            />
+            <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
+              <FileText />예시 공고로 시작
+            </Button>
+            <div className="ml-auto flex items-center gap-1.5">
+              {speech.listening && <span className="mr-1 inline-flex items-center gap-1.5 text-[12px] text-error" aria-live="polite"><span className="size-2 animate-pulse rounded-full bg-error" />듣는 중</span>}
+              <button
+                type="button"
+                onClick={() => (speech.listening ? speech.stop() : speech.start(value))}
+                disabled={busy}
+                aria-pressed={speech.listening}
+                aria-label={speech.listening ? "음성 입력 멈추기" : "음성으로 입력하기"}
+                title={speech.supported ? (speech.listening ? "음성 입력 멈추기" : "음성으로 입력하기 · 브라우저의 음성 인식을 사용해요") : "이 브라우저는 음성 입력을 지원하지 않아요"}
+                className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-full transition disabled:opacity-50", speech.listening ? "bg-error text-white hover:brightness-95" : "text-fg-2 hover:bg-surface-2 hover:text-fg")}
+              >
+                {speech.listening ? <Square className="size-3.5 fill-current" /> : <Mic className="size-[18px]" />}
+              </button>
+              {importable ? (
+                <button type="button" disabled={busy || speech.listening} onClick={() => void onImport()} aria-label="공고 불러오기" title="공고 불러오기" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg transition hover:bg-primary-hover disabled:opacity-40">
+                  <CloudDownload className="size-[18px]" />
+                </button>
+              ) : value.trim() && !urlOnly ? (
+                <button type="button" disabled={busy || speech.listening} onClick={() => submit()} aria-label="분석하기" title="분석하기 (⌘ Enter)" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-fg text-bg transition hover:opacity-90 disabled:opacity-40">
+                  <ArrowUp className="size-[18px]" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
           <Button type="button" variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={busy}>
             {!busy && <FileUp />}{busy ? "읽는 중…" : "PDF 첨부"}
@@ -142,8 +198,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             )}
           </div>
         </div>
+        )}
       </div>
-      {!compact && (
+      {!compact && !landing && (
         <>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {SAMPLE_JDS.map((s) => (

@@ -23,22 +23,22 @@ export function MarketingNav() {
   const links = [["서비스 소개", "/#features"], ["직무 분석", "/#preview"], ["기업 분석", "/#company"], ["이용 방법", "/#how"], ["요금제", "/pricing"]];
   return (
     <header className={cn("sticky top-0 z-50 transition", scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
-      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5">
-        <Link href="/" aria-label="Stable Signal"><Logo /></Link>
-        <nav className="hidden items-center gap-1 md:flex">
-          {links.map(([l, h]) => <Link key={h} href={h} className="rounded-[8px] px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
+      <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
+        <Link href="/" aria-label="Stable Signal" className="justify-self-start"><Logo /></Link>
+        <nav className="hidden items-center gap-1 md:flex" aria-label="서비스 메뉴">
+          {links.map(([l, h]) => <Link key={h} href={h} className="rounded-full px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
         </nav>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
           <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2" aria-label="테마 전환">{theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}</button>
-          <Link href="/login" className="hidden sm:block"><Button variant="ghost" size="sm">로그인</Button></Link>
-          <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm">무료로 시작하기</Button></Link>
+          <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
+          <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">시작하기</Button></Link>
           <button onClick={() => setOpen(!open)} className="rounded-[8px] p-2 md:hidden" aria-label="메뉴">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
         </div>
       </div>
       {open && (
         <div className="border-t border-border bg-surface px-5 py-3 md:hidden">
           {links.map(([l, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="block py-2.5 text-[15px]">{l}</Link>)}
-          <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full">무료로 시작하기</Button></Link></div>
+          <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full rounded-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full rounded-full">시작하기</Button></Link></div>
         </div>
       )}
     </header>

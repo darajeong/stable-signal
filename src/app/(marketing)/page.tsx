@@ -132,11 +132,11 @@ export default function LandingPage() {
             공고가 바뀌면 먼저 알려주는 AI 커리어 매니저
             <ArrowRight className="size-3.5" />
           </Link>
-          <h1 className="mt-7 text-[44px] leading-[1.12] font-bold tracking-[-0.045em] text-fg sm:text-[56px] md:text-[66px]">
-            지원하기 전에,<br />먼저 일해보세요.
+          <h1 className="mt-7 text-[34px] leading-[1.15] font-bold tracking-[-0.045em] text-fg sm:text-[44px] md:-mx-24 md:text-[52px] md:whitespace-nowrap lg:text-[58px]">
+            궁금한 직무, Stable에서 알아보세요.
           </h1>
-          <p className="mx-auto mt-5 max-w-xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">채용공고 하나로 알아보는 나의 다음 커리어.</p>
-          <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput /></div>
+          <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">주요 업무부터 필요한 역량, 내 경험과의 적합도까지 한눈에 확인하세요.</p>
+          <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput variant="landing" /></div>
           <button onClick={() => start()} className="mt-7 inline-flex items-center gap-1.5 text-[15px] font-semibold text-fg underline-offset-4 hover:underline">게스트로 서비스 체험하기 <ArrowRight className="size-4" /></button>
         </div>
       </section>
