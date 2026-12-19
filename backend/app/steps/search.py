@@ -292,7 +292,7 @@ def supports(query: str, passage: Evidence, requirement: str | None = None) -> b
 
 
 def search(state: State, runtime: Runtime[Deps]) -> dict:
-    from .verify import confirm  # verify가 이 모듈의 YEARS를 쓴다
+    from .verify import confirm, find  # verify가 이 모듈의 YEARS를 쓴다
 
     attempt = state.get("searches", 0)
     evidence = dict(state.get("evidence", {}))
@@ -303,6 +303,8 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
             found = runtime.context.search(state["user_id"], query)
             passed = [row for row in found if supports(query, row, requirement)]
             evidence[requirement] = confirm(runtime.context.judge, requirement, passed)  # EVIDENCE_JUDGE=1일 때만 묻는다
+            if not evidence[requirement] and attempt >= MAX_RESEARCH:  # 마지막 검색에도 없으면 AI가 전체 경력에서 찾는다
+                evidence[requirement] = find(runtime.context.finder, requirement, state["user_id"])  # EVIDENCE_FALLBACK=1일 때만
     return {
         "evidence": evidence,
         "searches": attempt + 1,

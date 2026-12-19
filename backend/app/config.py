@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     model_light: str = ""
     # AI 재확인(steps/verify.py): 규칙을 통과한 근거를 작업자 모델(없으면 MODEL)에게 한 번 더 묻는다. 모델이 있어야 켜진다.
     evidence_judge: bool = False
+    evidence_fallback: bool = False  # 규칙이 근거를 못 찾은 요건을 AI가 전체 경력에서 한 번 더 찾는다(5차, 기본 꺼짐)
     run_token_limit: int = 200_000  # 실행 하나가 쓸 수 있는 토큰(재시도 포함). 0이면 상한 없음.
     run_limit: int = 30  # 게스트 세션 하나가 실행할 수 있는 횟수
     approval_ttl_hours: int = 72

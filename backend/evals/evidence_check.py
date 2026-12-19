@@ -18,20 +18,21 @@ from concurrent.futures import ThreadPoolExecutor
 from app import data
 from app.contracts import MAX_RESEARCH
 from app.steps.search import rewrite, search_career, supports
-from app.steps.verify import confirm
+from app.steps.verify import confirm, find
 
-SPLITS = ["dev", "confirm", "confirm2", "indep", "indep2"]
+SPLITS = ["dev", "confirm", "confirm2", "indep", "indep2", "indep3"]
 
 
-def evidence(user_id: str, requirement: str, judge=None) -> list[dict]:
-    """steps/search.py의 search와 같은 순서로 한 요건의 근거를 찾는다. judge가 있으면 AI 재확인까지 한다."""
+def evidence(user_id: str, requirement: str, judge=None, finder=None) -> list[dict]:
+    """steps/search.py의 search와 같은 순서로 한 요건의 근거를 찾는다. judge가 있으면 AI 재확인,
+    finder가 있으면 세 번 다 없을 때 AI 근거 찾기(전체 경력)까지 한다."""
     for attempt in range(MAX_RESEARCH + 1):
         query = rewrite(requirement, attempt)
         found = [row for row in search_career(user_id, query) if supports(query, row, requirement)]
         found = confirm(judge, requirement, found)
         if found:
             return found
-    return []
+    return find(finder, requirement, user_id)
 
 
 def judge_model():
@@ -68,15 +69,17 @@ def main() -> int:
     parser.add_argument("--split", choices=[*SPLITS, "all"], default="dev")
     parser.add_argument("--show", action="store_true", help="틀린 문항과 붙은 근거를 보여 준다")
     parser.add_argument("--judge", action="store_true", help="AI 재확인까지 한다(steps/verify.py). 모델 비용이 든다")
+    parser.add_argument("--fallback", action="store_true", help="규칙이 못 찾은 요건을 AI가 전체 경력에서 찾는다(EVIDENCE_FALLBACK). 모델 비용이 든다")
     args = parser.parse_args()
-    name, judge, usage = judge_model() if args.judge else (None, None, None)
+    name, model, usage = judge_model() if (args.judge or args.fallback) else (None, None, None)
+    judge, finder = (model if args.judge else None), (model if args.fallback else None)
     for split in (SPLITS if args.split == "all" else [args.split]):
         rows = questions(split)
         absent = [r for r in rows if not r["has"]]
         present = [r for r in rows if r["has"]]
         fake, empty, gold = [], [], 0
         with ThreadPoolExecutor(max_workers=8) as pool:  # 재확인은 모델을 부르므로 문항을 나눠 동시에 묻는다
-            results = list(pool.map(lambda r: evidence(r["user_id"], r["query"], judge), rows))
+            results = list(pool.map(lambda r: evidence(r["user_id"], r["query"], judge, finder), rows))
         for row, found in zip(rows, results):
             refs = [f["ref"] for f in found]
             if not row["has"] and found:
@@ -97,7 +100,7 @@ def main() -> int:
         by_model = {m: {"input": u.get("input_tokens", 0), "output": u.get("output_tokens", 0), "total": u.get("total_tokens", 0)}
                     for m, u in usage.usage_metadata.items()}
         total = sum(u["total"] for u in by_model.values())
-        print(f"AI 재확인 {name}: 토큰 {total:,}, 추정 비용 ${cost(by_model)}")
+        print(f"AI {'재확인' if judge else ''}{' + ' if judge and finder else ''}{'근거 찾기' if finder else ''} {name}: 토큰 {total:,}, 추정 비용 ${cost(by_model)}")
     return 0
 
 

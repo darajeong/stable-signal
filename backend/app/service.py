@@ -81,6 +81,7 @@ class Service:
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
             approved_hash=self.log.approved_hash,
             judge=(self.model_light or self.model) if settings.evidence_judge else None,
+            finder=(self.model_light or self.model) if settings.evidence_fallback else None,
         )
 
     def _send(self, run_id: str, draft: dict) -> None:
