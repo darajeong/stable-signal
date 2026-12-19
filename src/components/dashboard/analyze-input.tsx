@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUp, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
+import * as Pop from "@radix-ui/react-popover";
+import { ArrowRight, ArrowUp, Ban, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SAMPLE_JDS } from "@/mocks/jobs";
@@ -10,11 +11,44 @@ import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 import { useSpeechInput } from "@/hooks/use-speech-input";
+import { useData } from "@/stores/data";
+import { AuthDialog } from "@/components/auth/auth-dialog";
 
 export const ANALYZE_KEY = "ss-analyze-input";
 
 /** 불러온 실제 공고의 출처. 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
 export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
+
+/** 첫 화면 입력창 안내: 앞 문구는 고정, 뒤 질문만 2초마다 바뀐다. 화면에 보이는 안내일 뿐 입력값·분석 요청에는 들어가지 않는다. */
+export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요.";
+export const LANDING_QUESTIONS = [
+  "이 직무에선 무슨 일을 할까?",
+  "지원하려면 어떤 역량이 필요할까?",
+  "내 경험 중 어떤 게 이 직무와 맞을까?",
+  "입사하면 어떤 성과를 기대할까?",
+  "이 직무를 미리 체험해 볼 수 있을까?",
+];
+const QUESTION_EVERY_MS = 2000;
+const QUESTION_FADE_MS = 220;
+
+/** 질문 순환: 켜지면 1번부터 바로 보여 주고, 2초마다 질문만 짧게 페이드로 바꾼다. 꺼지면 다음에 다시 1번부터. */
+function useRotatingQuestion(active: boolean) {
+  const [state, setState] = React.useState({ index: 0, shown: true });
+  React.useEffect(() => {
+    if (!active) return;
+    let fade: ReturnType<typeof setTimeout> | undefined;
+    const tick = setInterval(() => {
+      setState((s) => ({ ...s, shown: false }));
+      fade = setTimeout(() => setState((s) => ({ index: (s.index + 1) % LANDING_QUESTIONS.length, shown: true })), QUESTION_FADE_MS);
+    }, QUESTION_EVERY_MS);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(fade);
+      setState({ index: 0, shown: true }); // 포커스가 빠지면 1번부터 다시
+    };
+  }, [active]);
+  return state;
+}
 
 export function isUrlOnly(text: string) {
   return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
@@ -33,6 +67,21 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const compact = variant === "bar";
   const landing = variant === "landing";
   const speech = useSpeechInput((t) => { setValue(t); setSource(null); });
+  const [focused, setFocused] = React.useState(false);
+  const [authOpen, setAuthOpen] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState(false);
+  const signedIn = useData((s) => s.loggedIn && !s.isGuest);
+  const empty = value.length === 0;
+  const question = useRotatingQuestion(landing && empty && !focused && !speech.listening);
+
+  /** 첫 화면에서 Enter·보내기: 로그인 창을 열고, 로그인하면 이 공고로 분석을 이어 간다. 이미 로그인했으면 바로 분석. */
+  const landingSend = () => {
+    if (busy || speech.listening) return;
+    if (importable) { void onImport(); return; }
+    if (urlOnly || !value.trim()) return;
+    if (signedIn) submit();
+    else setAuthOpen(true);
+  };
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
@@ -94,6 +143,15 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
                 ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
                 : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
+        <div className="relative">
+        {landing && empty && (
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 px-2 py-2 text-[16px] leading-relaxed font-[360] text-muted select-none">
+            {LANDING_FIXED_HINT}
+            {!focused && !speech.listening && (
+              <>{" "}<span className={cn("transition-opacity ease-out motion-reduce:transition-none", question.shown ? "opacity-100" : "opacity-0")} style={{ transitionDuration: `${QUESTION_FADE_MS}ms` }}>{LANDING_QUESTIONS[question.index]}</span></>
+            )}
+          </div>
+        )}
         <textarea
           value={value}
           onChange={(e) => {
@@ -101,14 +159,21 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             if (!e.target.value.trim()) setSource(null);
           }}
           rows={compact ? 2 : 3}
-          placeholder={landing ? "채용공고 본문을 붙여넣거나, 마이크를 눌러 말해 주세요." : "채용공고 본문을 여기에 붙여넣어 주세요."}
-          className="w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted"
+          placeholder={landing ? undefined : "채용공고 본문을 여기에 붙여넣어 주세요."}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          className={cn("relative w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing && "font-[360]")}
           aria-label="채용공고 본문"
           aria-describedby={hintId}
           aria-invalid={urlOnly && !importable}
           disabled={busy}
           readOnly={speech.listening}
           onKeyDown={(e) => {
+            if (landing && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault(); // 첫 화면: Enter는 보내기, Shift+Enter는 줄바꿈
+              landingSend();
+              return;
+            }
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) {
               e.preventDefault();
               if (importable) void onImport();
@@ -116,29 +181,28 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             }
           }}
         />
+        </div>
         {landing ? (
           <div className="flex items-center gap-2 border-t border-border pt-3">
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={busy || speech.listening}
-              title="PDF·텍스트 파일 첨부"
-              aria-label="PDF·텍스트 파일 첨부"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg disabled:opacity-50"
-            >
-              <Plus className="size-[18px]" />
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".pdf,.txt,.md"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                void onFile(file);
-              }}
-            />
+            <Pop.Root open={moreOpen} onOpenChange={setMoreOpen}>
+              <Pop.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="더 많은 기능 (계정 필요)"
+                  className="inline-flex size-9 shrink-0 cursor-not-allowed items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg"
+                >
+                  <Plus className="size-[18px]" />
+                </button>
+              </Pop.Trigger>
+              <Pop.Portal>
+                <Pop.Content side="bottom" align="start" sideOffset={10} className="z-[70] w-[300px] rounded-[18px] border border-border bg-surface p-5 shadow-pop outline-none data-[state=open]:animate-slide-up">
+                  <span className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-muted"><Ban className="size-[18px]" aria-hidden /></span>
+                  <p className="mt-3 text-[15px] font-semibold tracking-[-0.01em] text-fg">더 많은 기능 사용하기</p>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">계정을 만들면 이력서·경력기술서를 첨부해 내 경험과의 적합도를 분석하고, 관심 공고가 바뀌면 알림도 받을 수 있어요.</p>
+                  <button type="button" onClick={() => { setMoreOpen(false); setAuthOpen(true); }} className="mt-4 inline-flex h-9 items-center rounded-full bg-fg px-4 text-[13px] font-medium text-bg transition hover:opacity-90">계정 만들기</button>
+                </Pop.Content>
+              </Pop.Portal>
+            </Pop.Root>
             <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
               <FileText />예시 공고로 시작
             </Button>
@@ -160,7 +224,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
                   <CloudDownload className="size-[18px]" />
                 </button>
               ) : value.trim() && !urlOnly ? (
-                <button type="button" disabled={busy || speech.listening} onClick={() => submit()} aria-label="분석하기" title="분석하기 (⌘ Enter)" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-fg text-bg transition hover:opacity-90 disabled:opacity-40">
+                <button type="button" disabled={busy || speech.listening} onClick={landingSend} aria-label="분석하기" title="분석하기 (Enter)" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-fg text-bg transition hover:opacity-90 disabled:opacity-40">
                   <ArrowUp className="size-[18px]" />
                 </button>
               ) : null}
@@ -200,6 +264,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
         </div>
         )}
       </div>
+      {landing && <AuthDialog open={authOpen} onOpenChange={setAuthOpen} pendingText={value} />}
       {!compact && !landing && (
         <>
           <div className="mt-4 flex flex-wrap justify-center gap-2">

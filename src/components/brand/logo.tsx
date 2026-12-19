@@ -17,8 +17,8 @@ export function Logo({ className, size = 28, wordmark = true }: { className?: st
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <LogoMark size={size} />
       {wordmark && (
-        <span className="text-[17px] leading-none font-bold tracking-[-0.04em] text-fg">
-          Stable<span className="text-primary">·</span>Signal
+        <span className="font-[family-name:var(--font-geist-sans)] text-[19px] leading-none font-semibold tracking-[-0.05em] text-fg">
+          Stable Signal
         </span>
       )}
     </span>
