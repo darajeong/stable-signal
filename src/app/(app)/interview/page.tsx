@@ -37,7 +37,7 @@ function Inner() {
   return (
     <div>
       <PageHeader title="면접 준비" desc="서류 합격으로 상태를 바꾸면 이 패키지가 자동으로 준비돼요. 실전 면접 코치 모드." actions={<><Link href="/interview/questions"><Button variant="secondary" size="sm"><MessageCircleQuestion />예상 질문</Button></Link><Link href={`/interview/practice?company=${cid}`}><Button size="sm"><Mic />AI 모의 면접</Button></Link></>} />
-      <div className="mb-5 grid gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
         <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
           <CompanyMark name={c.name} color={c.color} size={48} />
           <div className="flex-1"><div className="text-[12px] text-muted">AI 면접 패키지</div><div className="text-[18px] font-semibold">{c.name} · {job.title}</div><div className="mt-1 flex flex-wrap gap-1.5">{pkgReady ? <Badge tone="success" size="sm">에이전트 준비 완료</Badge> : <Badge tone="outline" size="sm">즉시 생성 (시뮬레이션)</Badge>}{app && <Badge size="sm">{app.stage}</Badge>}</div></div>

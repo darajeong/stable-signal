@@ -41,7 +41,7 @@ export default function FinancePage() {
           <TabsList><TabsTrigger value="charts">차트</TabsTrigger><TabsTrigger value="is">손익계산서</TabsTrigger><TabsTrigger value="bs">재무상태표</TabsTrigger><TabsTrigger value="cf">현금흐름표</TabsTrigger><TabsTrigger value="ratio">주요 재무비율</TabsTrigger></TabsList>
           <div className="pt-6">
             <TabsContent value="charts">
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <MetricBar fs={fs} k="revenue" period={period} years={years} unit={unit} title="매출액 추이" source={src} />
                 <MetricBar fs={fs} k="operatingIncome" period={period} years={years} unit={unit} title="영업이익 추이" color="var(--chart-3)" source={src} />
                 <MarginLine fs={fs} years={years} source={src} />

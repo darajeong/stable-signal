@@ -37,7 +37,7 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader title="환경설정" desc="계정, 알림, AI 동작 범위, 연동, 개인정보를 관리해요." />
-      <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
         <nav className="h-fit space-y-0.5 lg:sticky lg:top-24" aria-label="설정 메뉴">{SECTIONS.map(([k, l, Icon]) => <button key={k} onClick={() => go(k)} className={cn("flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[14px]", active === k ? "bg-surface-2 font-medium text-fg" : "text-fg-2 hover:bg-surface-2")}><Icon className="size-4 text-muted" />{l}</button>)}</nav>
         <div className="space-y-5">
           <Card className="scroll-mt-24 px-6 py-2" ref={(el) => { refs.current.account = el; }}>

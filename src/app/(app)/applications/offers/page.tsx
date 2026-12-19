@@ -56,7 +56,7 @@ function Inner() {
   return (
     <div>
       <PageHeader title="처우 협의" desc="HR 메일이나 오퍼레터를 붙여넣으면 조건을 추출해 확정 보상과 변동 보상을 나눠 비교해요." />
-      <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
         <Card className="h-fit p-5">
           <div className="flex items-center gap-2 text-[14px] font-semibold"><FileInput className="size-4" />오퍼 입력</div>
           <div className="mt-3 space-y-3"><div><Label>이름</Label><Input value={label} onChange={(e) => setLabel(e.target.value)} /></div><Textarea rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 기본 연봉 7,400만원, 성과급 0~20%, 복지포인트 연 300만원…" /><Button className="w-full" onClick={() => { if (!text.trim()) return; const o = parseOffer(text, label); if (!o.base) { toast.error("기본 연봉을 찾지 못했어요.", { description: "'기본 연봉 0,000만원' 형식이 포함되어야 해요." }); return; } update((dd) => ({ offers: [...dd.offers, o] })); toast.success("오퍼 조건을 추출했어요.", { description: `미확인 조건 ${o.unknown.length}개` }); }}><Plus />조건 추출해 비교에 추가</Button></div>
