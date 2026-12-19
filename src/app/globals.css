@@ -134,6 +134,8 @@
   --color-info-surface: var(--info-surface);
   --color-gold: var(--gold);
   --font-sans: var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 한글은 Pretendard로. 없으면 윈도우가 옛 굴림체로 바꿔 보여 준다. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", var(--font-pretendard), "Pretendard Variable", Pretendard, monospace;
   --radius-card: 14px;
   --radius-control: 10px;
   --shadow-soft: var(--shadow-md);
