@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Chip, Empty, Input, Label, NativeSelect, PageHeader, Segmented, Textarea, InferBadge } from "@/components/ui/primitives";
@@ -99,7 +99,12 @@ function ProjectsInner() {
   const [comp, setComp] = React.useState<CompetencyKey | "">("");
   const [sort, setSort] = React.useState<"최신순" | "성과 많은 순" | "이름순">("최신순");
   const [showHidden, setShowHidden] = React.useState(false);
-  const [openId, setOpenId] = React.useState<string>("");
+  const [openId, setOpenId] = React.useState<string>(sp.get("open") ?? "");
+  // 다른 화면(면접 결과 등)에서 특정 프로젝트를 열어 달라고 왔으면 그 카드로 스크롤
+  React.useEffect(() => {
+    const id = sp.get("open");
+    if (id) requestAnimationFrame(() => document.getElementById(`project-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  }, [sp]);
   const [edit, setEdit] = React.useState<Project | null>(null);
   const [ask, setAsk] = React.useState("");
   const [asked, setAsked] = React.useState<{ q: string; hits: ReturnType<typeof searchProjects> } | null>(null);
@@ -247,7 +252,7 @@ function ProjectsInner() {
                       ))}
                       <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1.5 flex flex-wrap gap-1">{p.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{p.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}{!p.quantitative.length && !p.qualitative.length && <span className="text-[13px] text-muted">확인 필요</span>}</div></div>
                       <div><div className="text-[12px] font-semibold text-muted">활용 기술 · 관련 역량</div><div className="mt-1.5 flex flex-wrap gap-1">{p.tools.map((x) => <Badge key={x} tone="outline">{x}</Badge>)}{p.competencies.map((c) => <Badge key={c} tone="primary">{compLabel(c)}</Badge>)}{!p.tools.length && !p.competencies.length && <span className="text-[13px] text-muted">-</span>}</div></div>
-                      <div className="flex flex-wrap gap-2 pt-1"><Button size="sm" onClick={() => setEdit(p)}><PenLine />내용 수정</Button>{p.link && /^https?:/.test(p.link) && <a href={p.link} target="_blank" rel="noreferrer"><Button size="sm" variant="secondary">원본 열기<ExternalLink /></Button></a>}</div>
+                      <div className="flex flex-wrap gap-2 pt-1"><Button size="sm" onClick={() => setEdit(p)}><PenLine />내용 수정</Button>{!p.archived && <Link href={`/interview/practice?mode=projects&projects=${p.id}`}><Button size="sm" variant="secondary"><Mic />이 프로젝트로 면접 연습</Button></Link>}{p.link && /^https?:/.test(p.link) && <a href={p.link} target="_blank" rel="noreferrer"><Button size="sm" variant="secondary">원본 열기<ExternalLink /></Button></a>}</div>
                     </div>
                     <div className="space-y-4">
                       <div><div className="text-[12px] font-semibold text-muted">근거 자료</div>
