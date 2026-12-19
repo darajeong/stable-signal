@@ -236,7 +236,7 @@ export function BackendPanel() {
                   <div>
                     <div className="mb-2 flex items-center gap-2 text-[13px] font-semibold">결과물 <Badge tone="outline" size="sm">{run.result.draft.kind === "retry_strategy" ? "재도전 전략서" : run.result.draft.kind === "interview_briefing" ? "면접 전날 브리핑" : run.result.draft.kind === "interview_package" ? "면접 패키지" : run.result.draft.kind === "interview_questions" ? "면접 준비 자료" : run.result.draft.kind === "disclosure_points" ? "공시 면접 포인트" : run.result.draft.kind === "deadline_checklist" ? "마감 D-3 체크리스트" : "경력기술서 수정안"}</Badge><Badge tone="outline" size="sm">{run.result.draft.made_by === "agent" ? "Deep Agents" : "임시 초안"}</Badge></div>
                     <div className="text-[12px] text-muted">받는 곳 {run.result.draft.recipient} · 제목 {run.result.draft.subject}</div>
-                    <DraftText className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-mono text-[12px] whitespace-pre-wrap scroll-thin" draft={run.result.draft} />
+                    <DraftText className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />
                   </div>
                 )}
                 {run.status === "승인 대기" && (
