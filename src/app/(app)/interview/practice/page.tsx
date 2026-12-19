@@ -102,7 +102,7 @@ function Inner() {
     if (phase === "live") { savedRef.current = false; return; }
     if (phase !== "report" || savedRef.current) return;
     savedRef.current = true;
-    const sess: PracticeSession = { id: uid("prac"), at: new Date().toISOString(), companyId: cfg.company || undefined, type: source === "projects" && !j ? "내 프로젝트" : cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty, items, total: items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0 };
+    const sess: PracticeSession = { id: uid("prac"), at: new Date().toISOString(), companyId: cfg.company || undefined, jobId: j?.job.id, type: source === "projects" && !j ? "내 프로젝트" : cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty, items, total: items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0 };
     update((dd) => ({ practice: [sess, ...dd.practice].slice(0, 30) }));
   }, [phase, items, cfg, source, j, update]);
   const total = items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0;

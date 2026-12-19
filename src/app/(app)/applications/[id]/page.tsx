@@ -24,6 +24,8 @@ import { FINANCIALS, ratios } from "@/mocks/companies";
 import { QUESTIONS } from "@/mocks/interview";
 import { cn, dday, fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
 import { toast } from "sonner";
+import { PrepPanel } from "@/components/applications/prep-panel";
+import { seenKey } from "@/features/apply-prep";
 
 export default function WorkspacePage() {
   return <React.Suspense><Inner /></React.Suspense>;
@@ -39,6 +41,14 @@ function Inner() {
   const app = d.applications.find((a) => a.id === id);
   const [tab, setTab] = React.useState(sp.get("tab") ?? "strategy");
   const [runOpen, setRunOpen] = React.useState<string | null>(null);
+  // 작업 공간의 공고·직무·적합도 탭은 '공고 분석', 기업 분석 탭은 '기업 분석'을 본 것으로 남긴다 (준비 현황)
+  const seenStage = tab === "posting" || tab === "job" || tab === "match" ? "job" : tab === "company" ? "company" : undefined;
+  const seenFor = app && seenStage ? seenKey(seenStage, app.jobId) : undefined;
+  const alreadySeen = !!seenFor && !!(d.prepSeen ?? {})[seenFor];
+  React.useEffect(() => {
+    if (!seenFor || alreadySeen) return;
+    update((dd) => ({ prepSeen: { ...(dd.prepSeen ?? {}), [seenFor]: new Date().toISOString() } }));
+  }, [seenFor, alreadySeen, update]);
   // 다른 사용자의 지원 건 주소(예: 메뉴의 '기업별 작업 공간')로 들어오면
   // 지금 사용자의 같은 공고 지원 건으로, 없으면 대표 지원 건으로 옮긴다.
   const fallback = app ? undefined
@@ -91,6 +101,9 @@ function Inner() {
           </div>
         </div>
       </div>
+
+      {/* STEP 1~4 준비 현황 (지원 관리 ↔ 준비 흐름) */}
+      <PrepPanel appId={app.id} className="mt-5" />
 
       {/* 실제 백엔드 지원 전략서 (노션 12/17 다라) */}
       <BackendResultCard view="strategy" className="mt-5 p-5" />
@@ -194,7 +207,7 @@ function Inner() {
           <TabsContent value="interview">
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
               <Card><CardHeader title="이 지원 건 예상 질문" action={<Link href={`/interview/questions?company=${c.id}`} className="text-[13px] text-primary">전체 보기</Link>} /><ul className="divide-y divide-border border-t border-border">{qs.map((q) => <li key={q.id} className="px-5 py-3"><div className="flex items-center gap-2"><Badge size="sm">{q.type}</Badge><span className="text-[12px] text-muted">{q.interviewer}</span></div><div className="mt-1 text-[14px] font-medium">{q.question}</div></li>)}</ul></Card>
-              <Card className="p-5"><Sig size={44} mood="cheer" /><div className="mt-3 text-[15px] font-semibold">면접 패키지</div><p className="mt-1 text-[13px] text-fg-2">서류 합격으로 상태를 바꾸면 기업 요약, 예상 질문·꼬리 질문, 역질문, 체크리스트, 전날 브리핑이 준비돼요.</p><Link href={`/interview?company=${c.id}`}><Button size="sm" className="mt-4 w-full">면접 홈으로</Button></Link><Link href={`/interview/practice?company=${c.id}`}><Button size="sm" variant="secondary" className="mt-2 w-full">AI 모의 면접</Button></Link></Card>
+              <Card className="p-5"><Sig size={44} mood="cheer" /><div className="mt-3 text-[15px] font-semibold">면접 패키지</div><p className="mt-1 text-[13px] text-fg-2">서류 합격으로 상태를 바꾸면 기업 요약, 예상 질문·꼬리 질문, 역질문, 체크리스트, 전날 브리핑이 준비돼요.</p><Link href={`/interview?company=${c.id}`}><Button size="sm" className="mt-4 w-full">면접 홈으로</Button></Link><Link href={`/interview/practice?company=${c.id}&job=${job.id}`}><Button size="sm" variant="secondary" className="mt-2 w-full">이 공고로 맞춤 모의 면접</Button></Link></Card>
             </div>
           </TabsContent>
           <TabsContent value="hr"><HRTab appId={app.id} companyName={c.name} /></TabsContent>

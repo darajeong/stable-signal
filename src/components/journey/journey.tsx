@@ -5,12 +5,17 @@
  * - JourneyBar: 기업 분석·지원서·면접 화면 위에서 '어떤 공고로 준비 중인지'와 단계 이동
  * - CompanyUsesTable / CompanyNextStep: 기업 분석 → 지원 활용, "지원을 준비해 볼까요?" (STEP 2 → 3·4)
  * - ApplicationKit: 지원서 작성 첫 화면의 "○○ 지원서" 묶음 (STEP 3 → 4)
+ * - ApplyChip: 단계 줄 오른쪽 끝의 지원 관리 상태 (STEP 5 — 준비 단계와 따로, 상태만 보여 준다)
  */
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowRight, Bookmark, BookmarkCheck, Building2, Check, ClipboardList, Compass, FileText, Mic, PenLine, Target, X } from "lucide-react";
-import { useUserData } from "@/stores/data";
+import { ArrowRight, Bookmark, BookmarkCheck, Building2, Check, ClipboardList, Compass, FileText, KanbanSquare, Mic, PenLine, Plus, Target, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { useData, useUserData } from "@/stores/data";
+import { newApplication, prepFor, seenKey, type PrepKey } from "@/features/apply-prep";
+import { STAGE_DOT } from "@/components/applications/stage-dot";
 import { Badge, Card, CompanyMark } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useRecordSave } from "@/components/jobs/job-records";
@@ -26,6 +31,49 @@ export function useJourney(): Journey | undefined {
   const { d } = useUserData();
   const jobId = sp.get("job");
   return React.useMemo(() => journeyFor(d, jobId), [d, jobId]);
+}
+
+/** 준비 흐름에서 이 공고로 이 단계를 열어 봤다는 기록 (처음 한 번만 남긴다) */
+export function useMarkSeen(stage: PrepKey, jobId: string | undefined) {
+  const { d } = useUserData();
+  const update = useData((s) => s.update);
+  const has = !!jobId && !!(d.prepSeen ?? {})[seenKey(stage, jobId)];
+  React.useEffect(() => {
+    if (!jobId || has) return;
+    update((dd) => ({ prepSeen: { ...(dd.prepSeen ?? {}), [seenKey(stage, jobId)]: new Date().toISOString() } }));
+  }, [stage, jobId, has, update]);
+}
+
+/** STEP 5: 단계 줄 끝의 지원 관리 상태. 지원 건이 있으면 단계·마감, 없으면 추가 버튼 */
+export function ApplyChip({ jobId, className }: { jobId: string; className?: string }) {
+  const { d } = useUserData();
+  const update = useData((s) => s.update);
+  const router = useRouter();
+  const prep = React.useMemo(() => prepFor(d, jobId), [d, jobId]);
+  if (!prep) return null;
+  const app = prep.app;
+  if (app) {
+    return (
+      <Link href={`/applications/${app.id}`} title="지원 관리에서 이 지원 건 열기" className={cn("group inline-flex shrink-0 items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-[12.5px] transition hover:border-primary/50 hover:bg-primary-surface/40", className)}>
+        <KanbanSquare className="size-3.5 text-muted group-hover:text-primary" />
+        <span className="text-muted">지원 관리</span>
+        <span className="inline-flex items-center gap-1.5 font-semibold"><span className={cn("size-1.5 rounded-full", STAGE_DOT[app.stage])} aria-hidden />{app.stage}</span>
+        <span className="num text-muted">{dday(app.deadline)}</span>
+        {prep.suggestion && <span className="size-1.5 rounded-full bg-primary" aria-label="확인할 것이 있어요" />}
+      </Link>
+    );
+  }
+  const add = () => {
+    const a = newApplication(d, jobId, "준비 흐름에서 추가");
+    if (!a) return;
+    update((dd) => ({ applications: [a, ...dd.applications] }));
+    toast.success(`지원 관리에 '${a.stage}'로 추가했어요.`, { description: "준비한 내용이 작업 공간에 같이 보여요.", action: { label: "작업 공간 열기", onClick: () => router.push(`/applications/${a.id}`) } });
+  };
+  return (
+    <button type="button" onClick={add} className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1 text-[12.5px] font-medium text-fg-2 transition hover:border-primary hover:text-primary", className)}>
+      <Plus className="size-3.5" />지원 관리에 추가
+    </button>
+  );
 }
 
 function NextBox({ title, desc, children, className }: { title: React.ReactNode; desc: React.ReactNode; children: React.ReactNode; className?: string }) {
@@ -44,6 +92,7 @@ function NextBox({ title, desc, children, className }: { title: React.ReactNode;
 export function JobNextStep({ jobId, companyName, text, recId, className }: { jobId?: string; companyName: string; text?: string; recId?: string; className?: string }) {
   const { d } = useUserData();
   const { isSaved, toggle } = useRecordSave();
+  useMarkSeen("job", jobId && JOBS.some((x) => x.id === jobId) ? jobId : undefined);
   const company = jobId ? COMPANIES.find((c) => c.id === JOBS.find((j) => j.id === jobId)?.companyId) : COMPANIES.find((c) => c.name === companyName);
   const id = recId || recordId({ jobId, text });
   const rec = { kind: (jobId ? "catalog" : "custom") as "catalog" | "custom", jobId, id, saved: (d.jobHistory ?? []).find((r) => r.id === id)?.saved ?? false };
@@ -83,7 +132,10 @@ export function JourneyBar({ j, current }: { j: Journey; current: Stage }) {
   const path = usePathname();
   const sp = useSearchParams();
   const clear = (() => { const q = new URLSearchParams(sp.toString()); q.delete("job"); const s = q.toString(); return s ? `${path}?${s}` : path; })();
-  const idx = STAGES.findIndex((s) => s.key === current);
+  const { d } = useUserData();
+  useMarkSeen(current, j.job.id);
+  const prep = React.useMemo(() => prepFor(d, j.job.id), [d, j.job.id]);
+  const isDone = (k: Stage) => prep?.steps.find((x) => x.key === k)?.state === "done";
   return (
     <div className="mb-6 flex flex-col gap-3 rounded-[14px] border border-border bg-surface px-4 py-3 md:flex-row md:items-center">
       <div className="flex min-w-0 items-center gap-2.5">
@@ -99,14 +151,16 @@ export function JourneyBar({ j, current }: { j: Journey; current: Stage }) {
           const on = s.key === current;
           return (
             <li key={s.key} className="flex shrink-0 items-center gap-1">
-              <Link href={stageHref(j, s.key)} aria-current={on ? "step" : undefined} className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] transition", on ? "bg-fg font-semibold text-bg" : i < idx ? "text-fg hover:bg-surface-2" : "text-muted hover:bg-surface-2 hover:text-fg")}>
-                {i < idx ? <Check className="size-3.5 text-success" /> : <s.icon className="size-3.5" />}{s.t}
+              <Link href={stageHref(j, s.key)} aria-current={on ? "step" : undefined} className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12.5px] transition", on ? "bg-fg font-semibold text-bg" : isDone(s.key) ? "text-fg hover:bg-surface-2" : "text-muted hover:bg-surface-2 hover:text-fg")}>
+                {isDone(s.key) && !on ? <Check className="size-3.5 text-success" /> : <s.icon className="size-3.5" />}{s.t}
               </Link>
               {i < STAGES.length - 1 && <span className="text-muted" aria-hidden>›</span>}
             </li>
           );
         })}
       </ol>
+      <span className="hidden h-5 w-px bg-border md:block" aria-hidden />
+      <ApplyChip jobId={j.job.id} className="self-start md:self-auto" />
     </div>
   );
 }

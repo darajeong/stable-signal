@@ -17,13 +17,18 @@ import type { AgentRun } from "@/types";
 import { co, job } from "@/lib/lookup";
 import { JOBS } from "@/mocks/jobs";
 import { cn, dday, fromNow } from "@/lib/utils";
+import { STAGE_DOT } from "@/components/applications/stage-dot";
+import { PrepMeter } from "@/components/applications/prep-panel";
+import { newApplication, prepFor } from "@/features/apply-prep";
 import { toast } from "sonner";
 
-const STAGE_DOT: Record<AppStage, string> = { "관심 기업": "bg-muted", "지원 준비": "bg-info", "지원 완료": "bg-primary", "서류 합격": "bg-primary", "면접 진행": "bg-warning", "최종 합격": "bg-success", "처우 협의": "bg-success", "입사 확정": "bg-success", 불합격: "bg-error", "지원 철회": "bg-muted" };
 
 function AppCard({ a, overlay }: { a: Application; overlay?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: a.id });
   const c = co(a.companyId); const j = job(a.jobId);
+  const { d } = useUserData();
+  const prep = React.useMemo(() => prepFor(d, a.jobId), [d, a.jobId]);
+  const closed = a.stage === "불합격" || a.stage === "지원 철회";
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} className={cn("cursor-grab touch-none rounded-[12px] border border-border bg-surface p-3 shadow-[var(--shadow-sm)] transition active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 shadow-pop")}>
       <div className="flex items-start gap-2.5">
@@ -35,6 +40,7 @@ function AppCard({ a, overlay }: { a: Application; overlay?: boolean }) {
         {a.aiStatus !== "최신" && <Badge size="sm" tone={a.aiStatus === "확인 필요" ? "warning" : "primary"}><Sparkles />{a.aiStatus}</Badge>}
         <span className="ml-auto text-[11px] text-muted">{fromNow(a.updatedAt)}</span>
       </div>
+      {prep && <div className="mt-2.5 flex items-center gap-2 border-t border-border pt-2"><PrepMeter prep={prep} />{prep.next && !closed && <span className="ml-auto truncate text-[11px] text-fg-2">다음 · {prep.next.title}</span>}</div>}
     </div>
   );
 }
@@ -95,11 +101,12 @@ function Inner() {
         <Card className="overflow-x-auto">
           <div className="flex items-center gap-2 border-b border-border px-4 py-3"><span className="text-[13px] text-muted">단계</span><NativeSelect value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 w-[160px]"><option>전체</option>{filter.includes(",") && <option value={filter}>{filter.split(",").join(" · ")}</option>}{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
           <table className="w-full min-w-[860px] text-[13px]">
-            <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["기업 · 직무", "단계", "공고 버전", "마감", "AI 상태", "최근 업데이트", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["기업 · 직무", "단계", "준비", "공고 버전", "마감", "AI 상태", "최근 업데이트", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
             <tbody>{apps.filter(inFilter).map((a) => { const c = co(a.companyId); return (
               <tr key={a.id} className="border-b border-border last:border-0 hover:bg-surface-2/40">
                 <td className="px-4 py-3"><Link href={`/applications/${a.id}`} className="flex items-center gap-2.5"><CompanyMark name={c.name} color={c.color} size={28} className="rounded-[8px]" /><div><div className="font-semibold hover:text-primary">{c.name}</div><div className="text-[12px] text-muted">{job(a.jobId).title}</div></div></Link></td>
                 <td className="px-4 py-3"><NativeSelect value={a.stage} onChange={(e) => doMove(a.id, e.target.value as AppStage)} className="h-8 w-[130px] text-[12px]" aria-label="단계 변경">{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></td>
+                <td className="px-4 py-3">{(() => { const p = prepFor(d, a.jobId); return p ? <Link href={p.next?.href ?? `/applications/${a.id}`} className="block hover:opacity-80"><PrepMeter prep={p} /><div className="mt-0.5 text-[11px] text-fg-2">{a.stage === "불합격" || a.stage === "지원 철회" ? "지난 지원" : p.next ? `다음 · ${p.next.title}` : "모두 준비함"}</div></Link> : null; })()}</td>
                 <td className="num px-4 py-3">v{a.jobVersion}{(d.knownVersions[a.jobId] ?? 1) > a.jobVersion && <Badge size="sm" tone="warning" className="ml-1.5">최신 v{d.knownVersions[a.jobId]}</Badge>}</td>
                 <td className="px-4 py-3">{dday(a.deadline)}</td>
                 <td className="px-4 py-3"><Badge size="sm" tone={a.aiStatus === "최신" ? "success" : a.aiStatus === "확인 필요" ? "warning" : "primary"}>{a.aiStatus}</Badge></td>
@@ -120,9 +127,10 @@ function Inner() {
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent title="지원 건 추가" desc="같은 기업의 다른 직무는 별도 지원 건으로 관리돼요." size="sm" footer={<Button size="sm" onClick={() => {
           if (d.applications.some((a) => a.jobId === newJob)) { toast.error("이미 등록된 지원 건이에요."); return; }
-          const j = JOBS.find((x) => x.id === newJob)!; const now = new Date().toISOString();
-          update((dd) => ({ applications: [{ id: `app-${dd.userId}-${j.id}`, userId: dd.userId, jobId: j.id, companyId: j.companyId, stage: "관심 기업", jobVersion: j.currentVersion, createdAt: now, updatedAt: now, deadline: j.deadline, starred: false, notes: "", history: [{ at: now, to: "관심 기업" }], aiStatus: "최신", hrMails: [] }, ...dd.applications] }));
-          toast.success("지원 건과 작업 공간을 만들었어요."); setAddOpen(false);
+          const created = newApplication(d, newJob);
+          if (!created) return;
+          update((dd) => ({ applications: [created, ...dd.applications] }));
+          toast.success(`지원 건과 작업 공간을 만들었어요 · ${created.stage}`, { description: created.stage === "지원 준비" ? "이 기업 지원서를 이미 쓰고 있어서 '지원 준비'로 시작했어요." : "작업 공간에서 공고 분석부터 면접까지 준비 현황을 볼 수 있어요." }); setAddOpen(false);
         }}>추가</Button>}>
           <NativeSelect value={newJob} onChange={(e) => setNewJob(e.target.value)} aria-label="공고 선택">{JOBS.map((j) => <option key={j.id} value={j.id}>{co(j.companyId).name} · {j.title}</option>)}</NativeSelect>
         </DialogContent>
