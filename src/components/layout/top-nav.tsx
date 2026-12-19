@@ -2,7 +2,8 @@
 /**
  * 대시보드 상단 메뉴 8개(헤더 둘째 줄)와 그 아래 하위 탭 줄. 메뉴 구성은 lib/nav.ts의 NAV.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
- * - 더보기(hoverMenu)만 마우스를 올리면 하위 항목이 가로로 뜬다(진한 회색, 올린 항목은 검정).
+ * - 더보기(hoverMenu)만 마우스를 올리면 하위 항목이 더보기 가운데 아래에 가로로 뜬다.
+ *   글자는 진한 회색, 마우스를 올린 항목만 검정. 지금 페이지 항목은 굵게(목록 위에 마우스가 있으면 색은 회색으로 양보).
  *   휴대폰에서는 탭으로 열고 닫고, 키보드는 초점이 들어오면 열리고 Esc로 닫는다.
  */
 import * as React from "react";
@@ -73,8 +74,8 @@ function HoverMenu({ item, on }: { item: NavItem; on: boolean }) {
         {item.label}
       </Link>
       {/* PC: 더보기 바로 아래. 휴대폰: 메뉴 줄이 옆으로 밀리는 칸이라 헤더 바로 아래 전체 폭 (헤더의 흐림 효과가 위치 기준이 된다) */}
-      <div id={panelId} className={cn("z-40 pt-1.5 max-lg:fixed max-lg:inset-x-3 max-lg:top-full lg:absolute lg:top-full lg:left-0", !open && "hidden")}>
-        <ul className="flex animate-fade-in flex-wrap items-center gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 shadow-pop lg:flex-nowrap" aria-label={`${item.label} 메뉴`}>
+      <div id={panelId} className={cn("z-40 pt-1.5 max-lg:fixed max-lg:inset-x-3 max-lg:top-full lg:absolute lg:top-full lg:left-1/2 lg:-translate-x-1/2", !open && "hidden")}>
+        <ul className="group/menu flex animate-fade-in flex-wrap items-center gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 shadow-pop lg:flex-nowrap" aria-label={`${item.label} 메뉴`}>
           {item.children!.map((c) => {
             const cur = here === c.href;
             return (
@@ -82,7 +83,11 @@ function HoverMenu({ item, on }: { item: NavItem; on: boolean }) {
                 <Link
                   href={c.href}
                   aria-current={cur ? "page" : undefined}
-                  className={cn("block rounded-[8px] px-3 py-1.5 text-[14px] whitespace-nowrap transition-colors outline-offset-[-2px] hover:text-fg", cur ? "font-semibold text-fg" : "text-fg-2")}
+                  className={cn(
+                    "block rounded-[8px] px-3 py-1.5 text-[14px] whitespace-nowrap transition-colors outline-offset-[-2px]",
+                    "text-fg-2 group-hover/menu:text-fg-2 hover:!text-fg focus-visible:!text-fg",
+                    cur && "font-semibold text-fg",
+                  )}
                 >
                   {c.label}
                 </Link>

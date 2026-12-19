@@ -5,10 +5,12 @@ import { matchJob } from "@/features/analysis";
 import { findHype, rephrase } from "@/features/resume";
 import { QUESTIONS } from "@/mocks/interview";
 import { ROLES } from "@/mocks/roles";
-import { uid } from "@/lib/utils";
+import { dday, fromNow, uid } from "@/lib/utils";
+import { DRAFT_TAG, missingFields } from "@/features/projects-from-docs";
+import { compLabel } from "@/mocks/competencies";
 
 export interface ChatContext {
-  kind: "home" | "company" | "job" | "document" | "workspace" | "interview" | "fortune" | "general";
+  kind: "home" | "company" | "job" | "document" | "workspace" | "interview" | "fortune" | "career" | "jobsearch" | "self" | "general";
   label: string;
   tone: string;
   companyId?: string;
@@ -33,6 +35,20 @@ export function contextFromPath(path: string, data?: UserData): ChatContext {
   if (path.startsWith("/interview")) return { kind: "interview", label: "면접 준비", tone: "면접 코치" };
   if (path.startsWith("/my/fortune")) return { kind: "fortune", label: "오늘의 면접 운세", tone: "유쾌한 친구" };
   if (path.startsWith("/dashboard")) return { kind: "home", label: "홈 브리핑", tone: "커리어 선배" };
+  // 메뉴 개편 뒤 화면들: 화면 이름을 그대로 맥락으로 쓴다
+  if (path.startsWith("/career/projects")) return { kind: "career", label: "프로젝트 보관함", tone: "헤드헌터" };
+  if (path.startsWith("/career/documents")) return { kind: "career", label: "자료 등록", tone: "헤드헌터" };
+  if (path.startsWith("/career")) return { kind: "career", label: "내 프로필", tone: "커리어 선배" };
+  if (path.startsWith("/jobs/history")) return { kind: "jobsearch", label: "분석 기록", tone: "커리어 선배" };
+  if (path.startsWith("/jobs/recommendations")) return { kind: "jobsearch", label: "추천 직무", tone: "커리어 선배" };
+  if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 분석", tone: "커리어 선배" };
+  if (path.startsWith("/jobs")) return { kind: "jobsearch", label: "공고 검색", tone: "커리어 선배" };
+  if (path.startsWith("/my/strengths")) return { kind: "self", label: "강점과 약점 분석", tone: "솔직한 전문가" };
+  if (path.startsWith("/my/values")) return { kind: "self", label: "가치관 탐색", tone: "따뜻한 선배" };
+  if (path.startsWith("/companies")) return { kind: "general", label: "기업 탐색", tone: "애널리스트" };
+  if (path.startsWith("/applications")) return { kind: "home", label: "지원 현황", tone: "커리어 매니저" };
+  if (path.startsWith("/inbox")) return { kind: "home", label: "알림·승인", tone: "커리어 매니저" };
+  if (path.startsWith("/settings")) return { kind: "general", label: "환경설정", tone: "커리어 선배" };
   return { kind: "general", label: "Stable Signal", tone: "커리어 선배" };
 }
 
@@ -45,6 +61,9 @@ export function suggestions(ctx: ChatContext): string[] {
     case "workspace": return ["이 지원 건 다음 할 일은?", "공고 변경 요약해줘", "예상 면접 질문 3개"];
     case "interview": return ["예상 질문 3개 뽑아줘", "1분 자기소개 피드백해줘", "압박 질문 대비법"];
     case "fortune": return ["오늘 면접 잘 볼 수 있을까?", "긴장 풀리는 팁"];
+    case "career": return ["확인 필요한 프로젝트 알려줘", "정량 성과가 없는 프로젝트는?", "어떤 프로젝트를 빼면 좋을까?"];
+    case "jobsearch": return ["최근 분석한 공고 정리해줘", "저장한 공고 마감 알려줘", "내 경험에 맞는 공고 추천해줘"];
+    case "self": return ["내 강점을 면접 답변으로 바꿔줘", "약점은 어떻게 말하면 좋을까?", "내 가치관에 맞는 회사는?"];
     default: return ["무엇을 할 수 있어?", "오늘 해야 할 일 정리해줘"];
   }
 }
@@ -57,6 +76,8 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   const pending = data.approvals.filter((a) => a.status === "대기");
   const holds = data.runs.filter((r) => r.decision === "HOLD").slice(0, 3);
 
+  const special = respondByScreen(t, ctx, data, first);
+  if (special) return special;
   if (/할\s?일|브리핑|오늘/.test(t) && !/운세|면접 잘/.test(t)) {
     return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= new Date().toISOString().slice(0, 10)).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ")}\n\n가장 먼저 LG전자 경력기술서 수정안을 확인해 보시는 걸 추천해요. 마감이 가장 가깝고 필수요건이 바뀌었거든요.`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/inbox?tab=approvals" }, { label: "처리 기록", href: "/inbox?tab=activity" }] });
   }
@@ -118,4 +139,76 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   if (/운세|잘 볼|긴장/.test(t)) return msg("오늘의 별자리는 당신 편이에요 ✦ 재미로 보는 운세지만, 준비한 수치 3개를 외워 두면 운도 따라와요. 4초 들이쉬고 4초 내쉬는 호흡도 잊지 마세요!", { tone: "유쾌한 친구", evidence: [{ label: "오늘의 운세", href: "/my/fortune" }] });
   if (/다음 할 일/.test(t)) return msg("이 지원 건은 ① 수정안 검토 → ② 포트폴리오(선택) 첨부 여부 결정 → ③ 지원서 최종 확인 순서로 진행하면 돼요. 실제 지원은 Stable Signal이 대신 하지 않아요.", { tone: "커리어 매니저" });
   return msg(`${first}님, 저는 공고 변화 감지, 직무·기업 분석, 경력기술서 수정, 면접 준비를 도와드릴 수 있어요. 지금 보고 계신 '${ctx.label}' 맥락에서 아래 추천 질문으로 시작해 보세요.\n\n(현재는 규칙 기반 Mock 응답이며, 실제 LLM 연결 시 LangGraph 에이전트로 교체됩니다.)`, { tone: ctx.tone });
+}
+
+/** 메뉴 개편 뒤 화면별 답: 내 프로젝트·분석 기록·저장한 공고처럼 실제로 저장된 데이터만 읽어서 답한다 */
+function respondByScreen(t: string, ctx: ChatContext, data: UserData, first: string): ChatMessage | null {
+  const applied = data.projects.filter((p) => !p.archived);
+  const toProjects = [{ label: "프로젝트 보관함", href: "/career/projects" }];
+
+  if (ctx.kind === "career" || /프로젝트/.test(t)) {
+    if (/확인 필요|채워/.test(t)) {
+      const list = applied.filter((p) => p.aiTags.includes(DRAFT_TAG) && missingFields(p).length);
+      return msg(list.length
+        ? `자료에서 만든 프로젝트 중 ${list.length}개는 아직 채울 칸이 있어요.\n\n${list.slice(0, 5).map((p) => `• ${p.name} — 빠진 칸: ${missingFields(p).join(", ")}`).join("\n")}\n\n특히 '수행 역할'은 면접에서 가장 먼저 묻는 부분이라, 역할부터 채우는 걸 추천해요.`
+        : "확인이 필요한 프로젝트는 없어요. 자료 등록에서 새 자료를 올리고 '프로젝트 만들기'를 누르면 여기에 초안이 생겨요.", { tone: "헤드헌터", evidence: toProjects });
+    }
+    if (/정량|숫자|수치/.test(t)) {
+      const list = applied.filter((p) => !p.quantitative.length);
+      return msg(list.length
+        ? `적용한 프로젝트 ${applied.length}개 중 ${list.length}개는 숫자로 된 성과가 없어요.\n\n${list.slice(0, 5).map((p) => `• ${p.name}`).join("\n")}\n\n없는 숫자를 만들 필요는 없어요. 기간 단축, 처리 건수, 참여 인원처럼 실제로 셀 수 있는 것부터 적어 보세요.`
+        : `적용한 프로젝트 ${applied.length}개 모두 숫자 성과가 있어요. 좋아요!`, { tone: "헤드헌터", evidence: toProjects });
+    }
+    if (/빼면|제외|적용 안/.test(t)) {
+      const weak = applied.filter((p) => (!p.quantitative.length && !p.evidence.length) || (!p.role && !p.outcome));
+      return msg(weak.length
+        ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n보관함에서 '적용 안 함'으로 빼도 지워지지 않고, 언제든 다시 적용할 수 있어요.`
+        : "지금 적용한 프로젝트는 모두 근거나 성과가 있어요. 굳이 뺄 프로젝트는 없어 보여요.", { tone: "솔직한 전문가", evidence: toProjects });
+    }
+  }
+
+  if (ctx.kind === "jobsearch" || /분석 기록|저장한 공고/.test(t)) {
+    if (/최근|분석한|기록/.test(t)) {
+      const recent = [...(data.jobHistory ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
+      return msg(recent.length
+        ? `최근 분석한 공고예요.\n\n${recent.map((r) => `• ${r.companyName} · ${r.title} — 필수요건 ${r.requiredTotal}개 중 ${r.requiredMet}개 근거 확인 (${fromNow(r.at)})`).join("\n")}\n\n분석 기록에서 카드를 누르면 바로 직무 체험이 열려요.`
+        : "아직 분석한 공고가 없어요. 공고 검색에서 공고를 열거나, 공고 분석에 JD를 붙여넣으면 자동으로 기록돼요.", { tone: "커리어 선배", evidence: [{ label: "분석 기록", href: "/jobs/history" }] });
+    }
+    if (/마감/.test(t)) {
+      const saved = data.favoriteJobs.map((id) => JOBS.find((j) => j.id === id)).filter(Boolean).map((j) => ({ j: j!, v: currentVersion(j!) })).sort((a, b) => a.v.deadline.localeCompare(b.v.deadline));
+      return msg(saved.length
+        ? `저장한 공고의 마감 순서예요.\n\n${saved.map(({ j, v }) => `• ${COMPANIES.find((c) => c.id === j.companyId)?.name} · ${v.title} — ${dday(v.deadline)}`).join("\n")}\n\n마감이 가까운 공고부터 적합도 분석을 확인해 보세요.`
+        : "저장한 공고가 없어요. 공고 카드나 분석 결과에서 '저장하기'를 누르면 마감도 같이 챙겨 드릴게요.", { tone: "커리어 매니저", evidence: [{ label: "분석 기록", href: "/jobs/history" }] });
+    }
+    if (/추천|맞는/.test(t)) {
+      const ranked = JOBS.map((j) => ({ j, m: matchJob({ jobId: j.id, userId: data.userId, roleKey: j.roleKey, version: currentVersion(j), projects: data.projects, profile: data.profile }) }))
+        .filter((x) => x.m.requiredTotal > 0)
+        .sort((a, b) => b.m.requiredMet / b.m.requiredTotal - a.m.requiredMet / a.m.requiredTotal || b.m.requiredMet - a.m.requiredMet)
+        .slice(0, 3);
+      return msg(`적용한 프로젝트 ${applied.length}개로 필수요건 근거가 가장 많이 확인되는 공고예요.\n\n${ranked.map(({ j, m }) => `• ${COMPANIES.find((c) => c.id === j.companyId)?.name} · ${currentVersion(j).title} — ${m.requiredMet}/${m.requiredTotal} (${ROLES[j.roleKey].name})`).join("\n")}\n\n합격 가능성이 아니라 '내 자료로 증명할 수 있는 요건' 기준이에요.`,
+        { tone: "커리어 선배", evidence: ranked.slice(0, 2).map(({ j }) => ({ label: `${COMPANIES.find((c) => c.id === j.companyId)?.name} 적합도`, href: `/jobs/${j.id}/match` })) });
+    }
+  }
+
+  if (ctx.kind === "self") {
+    if (/강점/.test(t)) {
+      const count = new Map<string, number>();
+      applied.forEach((p) => p.competencies.forEach((c) => count.set(c, (count.get(c) ?? 0) + 1)));
+      const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
+      const proof = (k: string) => applied.find((p) => p.competencies.includes(k as never) && p.quantitative.length);
+      if (!top.length) return msg("적용한 프로젝트가 없어서 강점을 근거로 말씀드리기 어려워요. 프로젝트 보관함에서 프로젝트를 적용해 주세요.", { evidence: toProjects });
+      return msg(`프로젝트에서 가장 자주 쓰인 역량은 ${top.map((k) => `'${compLabel(k as never)}'`).join(", ")}이에요. 면접 답변으로 바꾸면:\n\n"제 강점은 ${compLabel(top[0] as never)}입니다. ${proof(top[0])?.name ?? "관련 프로젝트"}에서 ${proof(top[0])?.quantitative[0] ?? "성과"}를 만들었고, 이 경험을 지원 직무에서도 바로 쓸 수 있습니다."\n\n결론 → 근거(숫자) → 직무 연결 순서로 30초 안에 말해 보세요.`, { tone: "솔직한 전문가", evidence: toProjects });
+    }
+    if (/약점/.test(t)) {
+      return msg(`약점은 '사실 → 보완 행동 → 지금의 결과' 세 마디로 말하면 좋아요.\n\n예: "완벽하게 하려다 시간이 오래 걸리는 편이었습니다. 그래서 작업마다 마감 전 중간 점검 시간을 정해 두었고, 최근 프로젝트는 일정 안에 마쳤습니다."\n\n약점을 강점처럼 포장하면 오히려 신뢰가 떨어져요. 강점과 약점 분석에 평소 생각을 적어 주시면 내 말투로 정리해 드려요.`, { tone: "솔직한 전문가", evidence: [{ label: "강점과 약점 분석", href: "/my/strengths" }] });
+    }
+    if (/가치관|회사/.test(t)) {
+      const answered = data.valueAnswers.filter((a) => !a.skipped).length;
+      const favs = data.favoriteCompanies.map((id) => COMPANIES.find((c) => c.id === id)?.name).filter(Boolean);
+      return msg(data.valueKeywords.length
+        ? `${first}님의 핵심 가치관은 ${data.valueKeywords.map((k) => `'${k}'`).join(", ")}이에요. 관심 기업(${favs.join(", ") || "없음"})의 채용 배경과 함께 비교해 보면 판단이 쉬워져요.`
+        : `가치관 질문 30개 중 ${answered}개에 답하셨어요. 답이 쌓이면 핵심 가치관 후보를 뽑아 관심 기업(${favs.join(", ") || "없음"})과 비교해 드릴게요.`, { tone: "따뜻한 선배", evidence: [{ label: "가치관 탐색", href: "/my/values" }] });
+    }
+  }
+  return null;
 }
