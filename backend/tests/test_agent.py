@@ -101,7 +101,10 @@ def test_roles_only_get_read_tools(monkeypatch):
         "writer": [],
     }
     assert "tools" not in captured  # 조정자에게는 직접 도구를 주지 않는다(위임 task는 Deep Agents 기본 도구)
-    assert [type(m).__name__ for m in captured["middleware"]] == ["TodoListMiddleware"]  # 계획 write_todos는 팀장만
+    # 계획 write_todos는 팀장만. 일시적인 모델 오류 재시도는 모든 역할에 붙인다(12/19 하네스)
+    assert [type(m).__name__ for m in captured["middleware"]] == ["TodoListMiddleware", "ModelRetryMiddleware"]
+    assert {spec["name"]: [type(m).__name__ for m in spec["middleware"]] for spec in captured["subagents"]} == dict.fromkeys(
+        ("posting-analyst", "career-matcher", "writer"), ["ModelRetryMiddleware"])
     writable = {spec["name"]: spec["permissions"][0].paths for spec in captured["subagents"]}
     assert writable == {"posting-analyst": ["/work/requirements.md"], "career-matcher": ["/work/matching.json"], "writer": ["/result.md"]}
     every = [t for spec in captured["subagents"] for t in spec["tools"]]

@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     # 상위 모델(MODEL)은 조정과 최종 작성, 작업자 모델(MODEL_LIGHT)은 공고 분석과 경력 대조를 맡는다.
     # 비우거나 MODEL과 같으면 MODEL 하나로 모든 역할을 한다.
     model_light: str = ""
+    # 결과물 검사(steps/draft_check.py): Deep Agents가 쓴 글을 문장마다 출처 문단과 대조하고, 문제가 있으면 writer 모델이 고친다(최대 2번).
+    # 모델이 있을 때만 켜진다. 실행 하나에 모델 호출 2~6번이 늘어난다. 끄려면 DRAFT_CHECK=0
+    draft_check: bool = True
+    # 역할별 추론 강도(OpenAI 추론 모델만). 예: "coordinator=low,posting-analyst=low,career-matcher=low,writer=medium"
+    # 비우면 모델 기본값(권장). 12/19 측정에서 writer=high는 비용 +14%, 시간 +29%에 결과는 같았다. 결과: data/eval/agent_quality.md
+    model_effort: str = ""
     # AI 재확인(steps/verify.py): 규칙을 통과한 근거를 작업자 모델(없으면 MODEL)에게 한 번 더 묻는다. 모델이 있어야 켜진다.
     evidence_judge: bool = False
     run_token_limit: int = 200_000  # 실행 하나가 쓸 수 있는 토큰(재시도 포함). 0이면 상한 없음.

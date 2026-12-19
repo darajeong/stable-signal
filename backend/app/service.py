@@ -79,6 +79,7 @@ class Service:
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
+            draft_check=settings.draft_check, effort=efforts(settings.model_effort),
             approved_hash=self.log.approved_hash,
             judge=(self.model_light or self.model) if settings.evidence_judge else None,
         )
@@ -313,6 +314,12 @@ class Service:
             "tags": [run["event_id"], run["user_id"]],
             "metadata": {"run_id": run["id"], "application_status": run["application_status"]},
         }
+
+
+def efforts(text: str) -> dict[str, str]:
+    """MODEL_EFFORT="coordinator=low,writer=medium" → {"coordinator": "low", "writer": "medium"}"""
+    pairs = (item.split("=", 1) for item in text.split(",") if "=" in item)
+    return {role.strip(): value.strip() for role, value in pairs if role.strip() and value.strip()}
 
 
 def tracing_on() -> bool:
