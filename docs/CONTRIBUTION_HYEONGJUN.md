@@ -35,6 +35,33 @@
 
 행동 판단 30/30과 시나리오 7/7은 이 과정 내내 그대로 유지했습니다.
 
+## 가져온 것 vs 새로 만든 것
+
+| 구분 | 내용 |
+| --- | --- |
+| **가져온 것** (#3, 12/15) | 개발 전에 혼자 만든 시제품 `apll970502/job-change-agent`(커밋 `a98f55f`)의 백엔드를 팀 결정대로 그대로 옮겼습니다. FastAPI + LangGraph 기본 흐름, Deep Agents 작성 단계, 승인 대기, 가상 공고 7버전·가상 사용자 4명, 평가 세트(행동 사례 12, 검색 질문 20, 시나리오 7)가 들어 있었습니다. 당시 테스트는 30개 통과, 5개 미완성(xfail)이었고 Hit@3는 8/20이었습니다. |
+| **새로 만든 것** (#4 ~ #78) | 위 표의 모든 일입니다: 미완성 5개 완성, 규칙 8·9, 사건 3·5·6·8, 역할별 모델과 비용 장부, 출처 HOLD·승인 지문·SSE, 근거 판정 1~5차, 평가 확장, Postgres 스키마, 자동 배포. 화면(Next.js)은 다라가 만들었고, 형준은 화면이 부를 백엔드 API와 결과 카드 연결(#54 #56)만 했습니다. |
+
+## 돌린 테스트 (12/19 main 기준)
+
+| 명령 | 결과 |
+| --- | --- |
+| `pytest` (backend) | 391 통과, 3 건너뜀(Postgres 전용). 처음 옮겼을 때는 30개 |
+| `python -m evals.scenarios` | 필수 시나리오 S01~S07 **7/7** |
+| `python -m evals.judgment` | 행동 판단 **30/30** (기본 방식 28/30), 3번 반복해도 같음 |
+| `python -m evals.evidence_check --split all` | 근거 판정 280문항(숫자는 위 표) |
+| `python -m evals.graph_hit_at_3` | 경력 질문 Hit@3: 키워드 9/20, 하이브리드 + 보강 12/20 |
+| 배포 서버 실행 | Render에서 U1 · `JOB-001-v1` → ACTION, Deep Agents 4역할(luna), 약 2분, $0.019 (12/19) |
+
+## 커밋 링크
+
+- 형준의 PR 전체: https://github.com/darajeong/stable-signal/pulls?q=is%3Apr+author%3Aapll970502
+- 대표 PR:
+  - 근거 판정: [#18](https://github.com/darajeong/stable-signal/pull/18) · [#67](https://github.com/darajeong/stable-signal/pull/67) · [#73](https://github.com/darajeong/stable-signal/pull/73) · [#78](https://github.com/darajeong/stable-signal/pull/78)
+  - 사건 확장: [#43](https://github.com/darajeong/stable-signal/pull/43) · [#48](https://github.com/darajeong/stable-signal/pull/48)
+  - 평가: [#50](https://github.com/darajeong/stable-signal/pull/50)
+  - 배포: [#37](https://github.com/darajeong/stable-signal/pull/37)
+
 ## 배운 것
 
 1. **검색 점수만 보고 고치면 안 됩니다.** '문단에 제목 붙이기'는 Hit@3을 올렸지만 A12를 ACTION으로 바꿔 놓았습니다. 그래서 검색 지표와 판단 사례를 함께 봤습니다.
