@@ -91,8 +91,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
       </div>
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-5 py-5 text-[12px] text-muted">
-          <span>© 2026 Stable Signal. 고도화 프로토타입 — 모든 기업·채용·재무 정보는 데모용 가상 데이터입니다.</span>
-          <span>실제 지원·이메일 발송·결제는 일어나지 않습니다.</span>
+          <span>© 2026 Stable Signal. All rights reserved.</span>
         </div>
       </div>
     </footer>
