@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
 import { NAV } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -142,6 +142,15 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
         )}
       </DropdownTrigger>
       <DropdownContent align={compact ? "end" : "start"} className="w-64">
+        <div className="px-2.5 pt-2 pb-2.5">
+          <div className="truncate text-[13px] font-semibold text-fg">{user.name}{isGuest && <span className="ml-1.5 text-[11px] font-normal text-muted">게스트</span>}</div>
+          <div className="truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</div>
+        </div>
+        <DropdownSeparator />
+        <DropdownItem icon={<FlaskConical className="text-warning" />} onSelect={() => router.push("/demo")}>
+          <span className="flex-1">데모 모드</span><span className="text-[11px] text-muted">이벤트 시뮬레이터</span>
+        </DropdownItem>
+        <DropdownSeparator />
         <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>
         {USERS.map((u) => (
           <DropdownItem key={u.id} onSelect={() => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); }} icon={<Avatar name={u.name} color={u.avatarColor} size={18} />}>

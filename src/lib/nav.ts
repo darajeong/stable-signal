@@ -14,6 +14,8 @@ export interface NavItem {
   children?: NavChild[];
   icon: LucideIcon;
   badgeKey?: "approvals" | "hold";
+  /** true면 PC에서 하위 탭 줄 대신 마우스를 올렸을 때 가로 메뉴로 보인다 (더보기) */
+  hoverMenu?: boolean;
 }
 
 /**
@@ -56,7 +58,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
       { label: "알림·승인", href: "/inbox", match: /^\/inbox(\/|$)/, icon: BellRing },
-      { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, children: [
+      { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, hoverMenu: true, children: [
         { label: "가치관 탐색", href: "/my/values" },
         { label: "강점과 약점 분석", href: "/my/strengths" },
         { label: "오늘의 면접 운세", href: "/my/fortune" },

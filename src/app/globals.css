@@ -180,7 +180,6 @@ body {
 }
 
 :root { --app-header: 101px; }
-@media (min-width: 1024px) { :root { --app-header: 65px; } }
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }

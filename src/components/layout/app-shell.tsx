@@ -63,7 +63,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
   const loggedIn = useData((s) => s.loggedIn);
   const hasData = useData((s) => !!s.byUser[s.currentUserId]);
-  const { aiPanelOpen } = useUI();
   const router = useRouter();
   const path = usePathname();
   const [mounted, setMounted] = React.useState(false);
@@ -91,7 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-bg">
-      <div className={cn("transition-[padding] duration-200", aiPanelOpen && "xl:pr-[400px]")}>
+      <div>
         <Header />
         <SubNav />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-16">{children}</main>

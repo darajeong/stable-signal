@@ -103,20 +103,46 @@ export function AIChat({ compact }: { compact?: boolean }) {
   );
 }
 
+/** AI 매니저: 오른쪽 아래 '?' 버튼을 누르면 채팅 창이 뜬다 (휴대폰은 하단 메뉴의 AI 매니저 버튼, 창은 전체 화면) */
 export function AIPanel() {
   const { aiPanelOpen, setAiPanel } = useUI();
-  if (!aiPanelOpen) return null;
+  React.useEffect(() => {
+    if (!aiPanelOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAiPanel(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [aiPanelOpen, setAiPanel]);
   return (
-    <aside className="fixed top-0 right-0 z-[60] flex h-full w-full flex-col border-l border-border bg-surface shadow-pop sm:w-[400px] xl:top-[var(--app-header)] xl:z-20 xl:h-[calc(100%-var(--app-header))] xl:shadow-none" aria-label="AI 매니저">
-      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <Sig size={30} mood="happy" />
-        <div className="flex-1">
-          <div className="text-[14px] font-semibold">AI 커리어 매니저 시그</div>
-          <div className="text-[11px] text-muted">이전 대화가 유지돼요</div>
-        </div>
-        <button onClick={() => setAiPanel(false)} className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="패널 닫기"><X className="size-4" /></button>
-      </div>
-      <div className="min-h-0 flex-1"><AIChat /></div>
-    </aside>
+    <>
+      <button
+        type="button"
+        onClick={() => setAiPanel(!aiPanelOpen)}
+        aria-expanded={aiPanelOpen}
+        aria-controls="ai-manager"
+        aria-label={aiPanelOpen ? "AI 매니저 닫기" : "AI 매니저에게 물어보기"}
+        title={aiPanelOpen ? "닫기" : "AI 매니저에게 물어보기"}
+        className="fixed right-6 bottom-6 z-[61] hidden size-14 items-center justify-center rounded-full bg-fg text-bg shadow-pop transition hover:scale-105 active:scale-95 lg:inline-flex"
+      >
+        {aiPanelOpen ? <X className="size-6" /> : <span className="text-[24px] leading-none font-bold">?</span>}
+      </button>
+      {aiPanelOpen && (
+        <section
+          id="ai-manager"
+          role="dialog"
+          aria-label="AI 매니저"
+          className="fixed inset-0 z-[60] flex animate-slide-up flex-col overflow-hidden bg-surface shadow-pop sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(640px,calc(100dvh-140px))] sm:w-[400px] sm:rounded-[20px] sm:border sm:border-border max-lg:sm:bottom-[88px]"
+        >
+          <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
+            <Sig size={30} mood="happy" />
+            <div className="flex-1">
+              <div className="text-[14px] font-semibold">AI 커리어 매니저 시그</div>
+              <div className="text-[11px] text-muted">궁금한 걸 물어보세요 · 이전 대화가 유지돼요</div>
+            </div>
+            <button onClick={() => setAiPanel(false)} className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="닫기"><X className="size-4" /></button>
+          </div>
+          <div className="min-h-0 flex-1"><AIChat /></div>
+        </section>
+      )}
+    </>
   );
 }
