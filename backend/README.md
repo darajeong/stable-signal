@@ -27,8 +27,8 @@ http://localhost:8000/docs 에서 API를 볼 수 있다. 화면 연결용 설명
 
 ```powershell
 .venv\Scripts\python -m pytest -rx
-.venv\Scripts\python -m evals.hit_at_3
-.venv\Scripts\python -m evals.hit_at_3 --method vector   # OpenAI 임베딩, OPENAI_API_KEY 필요
+.venv\Scripts\python -m evals.graph_hit_at_3            # 서버가 쓰는 검색기의 Hit@3, API 키 필요 없음
+.venv\Scripts\python -m evals.hit_at_3                  # 검색기 8가지 비교, OPENAI_API_KEY 필요. data/eval/hit_at_3.md를 새로 쓴다
 .venv\Scripts\python -m app.try_search                   # 터미널 검색 시험, TRY-SEARCH: PASS
 .venv\Scripts\python -m evals.scenarios S01 S02 S04 S05  # 시나리오 터미널 시험(모델 없음), SCENARIOS: PASS
 .venv\Scripts\python -m evals.scenarios S01 --live       # .env 모델로 실제 실행(비용 발생) + 비용 장부 출력
@@ -85,7 +85,7 @@ A(공고 담당)·B(경력 담당)는 아직 정하지 않았다 (회의록 '아
 
 ### B 경력 담당
 
-- `KeywordRetriever`: 벡터 검색(기준)과 하이브리드 검색(개선)을 만든다. Hit@3은 키워드 8/20, 벡터 10/20(12/16), 안전판 하이브리드 10/20, 보강까지 12/20(12/18, `HybridRetriever`, 벡터 색인에만 문서 제목을 붙임). 비교는 `data/eval/search_comparison.md`.
+- `KeywordRetriever`: 벡터 검색(기준)과 하이브리드 검색(개선)을 만든다. Hit@3은 키워드 8/20(제목 낱말을 본 뒤 9/20, 12/19), 벡터 10/20(12/16), 안전판 하이브리드 10/20, 보강까지 12/20(12/18, `HybridRetriever`, 벡터 색인에만 문서 제목을 붙임). 비교는 `data/eval/search_comparison.md`.
 - `rewrite` (12/16 처리): 다시 검색할수록 넓게 찾는다. 원문 → 흔한 낱말(경험·활용 등) 빼기 → 다른 표현 더하기(`SYNONYMS` 표, 예: 대시보드 → Looker Studio). 우대 요건이 비어도 다시 찾는다. A01 통과. 남은 것: 표에 없는 표현은 못 찾는다.
 - `supports` (12/16 처리): 다른 팀이 맡은 문장("데이터팀이 맡았다")과 앞으로 할 일("수강 예정")을 빼고, 남은 본인 문장이 검색어와 겹칠 때만 근거로 본다. A03, A11, A12 통과. 남은 것: 규칙에 없는 말투("보조했다", "참여했다")는 거르지 못한다.
 - `career-matcher` (12/18 처리): 검색으로 계산한 적합도·TOP5(`/input/matching.json`)를 받아 요건별 본인이 한 일과 프로젝트 순위 이유를 `/work/matching.json`에 쓴다. 쓰는 검색 도구도 다른 팀이 한 일과 예정인 일을 뺀다. 남은 것: `writer` 결과물 형식 다듬기.
