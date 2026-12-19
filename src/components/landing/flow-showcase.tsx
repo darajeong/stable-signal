@@ -218,11 +218,43 @@ function StepManage() {
   );
 }
 
+const AUTO_MS = 6000;
+const RM = "(prefers-reduced-motion: reduce)";
+/** 움직임 줄이기 설정 (서버에서는 꺼진 것으로 본다) */
+function useReducedMotion() {
+  return React.useSyncExternalStore(
+    (cb) => { const mq = window.matchMedia(RM); mq.addEventListener("change", cb); return () => mq.removeEventListener("change", cb); },
+    () => window.matchMedia(RM).matches,
+    () => false,
+  );
+}
+
 export function FlowShowcase() {
   const [step, setStep] = React.useState<StepKey>("job");
   const idx = STEPS.findIndex((s) => s.key === step);
   const panelRef = React.useRef<HTMLDivElement>(null);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  // 자동 넘김: 섹션이 화면에 보일 때만, 마우스를 올리거나 초점이 들어오면 멈춤, 직접 누르면 그만둔다
+  const [auto, setAuto] = React.useState(true);
+  const [hover, setHover] = React.useState(false);
+  const [inView, setInView] = React.useState(false);
+  const reduce = useReducedMotion();
+  React.useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const running = auto && !hover && inView && !reduce;
+  React.useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setStep(STEPS[(idx + 1) % STEPS.length].key), AUTO_MS);
+    return () => clearTimeout(t);
+  }, [running, idx]);
+
   const go = (k: StepKey) => {
+    setAuto(false);
     setStep(k);
     // 다음 단계 버튼으로 넘어가면 화면 위쪽이 보이게
     requestAnimationFrame(() => {
@@ -232,7 +264,7 @@ export function FlowShowcase() {
   };
   const cur = STEPS[idx];
   return (
-    <section id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
+    <section ref={sectionRef} id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
       <div className="max-w-2xl">
         <Badge tone="primary"><Compass />공고 하나로</Badge>
         <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">채용공고 하나를 넣으면,<br />면접 준비까지 이어져요.</h2>
@@ -247,12 +279,16 @@ export function FlowShowcase() {
             <li key={s.key} className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => setStep(s.key)}
+                onClick={() => go(s.key)}
                 aria-current={on ? "step" : undefined}
-                className={cn("flex items-center gap-2.5 rounded-[12px] border px-3.5 py-2.5 text-left transition", on ? "border-fg bg-fg text-bg" : done ? "border-border bg-surface text-fg" : "border-border bg-surface text-fg-2 hover:border-border-strong")}
+                className={cn("relative flex items-center gap-2.5 overflow-hidden rounded-[12px] border px-3.5 py-2.5 text-left transition", on ? "border-fg bg-fg text-bg" : done ? "border-border bg-surface text-fg" : "border-border bg-surface text-fg-2 hover:border-border-strong")}
               >
                 <span className={cn("num flex size-6 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-bg text-fg" : done ? "bg-success text-white" : "bg-surface-2 text-fg-2")}>{done ? <Check className="size-3.5" /> : i + 1}</span>
                 <span className="text-[14px] font-semibold whitespace-nowrap">{s.t}</span>
+                {/* 다음 단계까지 남은 시간 */}
+                {on && auto && !reduce && (
+                  <span key={`${step}-${inView}`} aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary" style={{ animation: `flow-progress ${AUTO_MS}ms linear forwards`, animationPlayState: running ? "running" : "paused" }} />
+                )}
               </button>
               {i < STEPS.length - 1 && <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />}
             </li>
@@ -260,13 +296,21 @@ export function FlowShowcase() {
         })}
       </ol>
 
-      <div ref={panelRef} className="mt-5 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
+      <div className="mt-2 flex items-center gap-2 text-[12px] text-muted">
+        {auto && !reduce ? (
+          <><span className="relative flex size-1.5"><span className={cn("absolute inline-flex size-full rounded-full bg-primary opacity-60", running && "animate-ping")} /><span className="relative size-1.5 rounded-full bg-primary" /></span>{running ? "6초마다 다음 단계로 넘어가요 · 마우스를 올리면 멈춰요" : "잠시 멈춤"}<button type="button" onClick={() => setAuto(false)} className="ml-1 underline-offset-2 hover:text-fg hover:underline">자동 넘김 끄기</button></>
+        ) : (
+          <button type="button" onClick={() => setAuto(true)} className="underline-offset-2 hover:text-fg hover:underline" disabled={reduce}>{reduce ? "움직임 줄이기 설정이라 자동으로 넘기지 않아요" : "자동 넘김 다시 켜기"}</button>
+        )}
+      </div>
+
+      <div ref={panelRef} onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover(true); }} onPointerLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }} className="mt-4 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
         <div className="flex items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5">
           <div className="flex gap-1.5"><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /></div>
           <div className="flex-1 truncate text-center text-[12px] text-muted">Stable Signal · {cur.where}</div>
           <span className="num text-[12px] text-muted">{idx + 1} / {STEPS.length}</span>
         </div>
-        <div key={step} className="min-h-[440px] animate-fade-in p-5 md:p-6">
+        <div key={step} className="min-h-[560px] animate-fade-in p-5 md:p-6">
           {step === "job" && <StepJob go={go} />}
           {step === "company" && <StepCompany go={go} />}
           {step === "docs" && <StepDocs go={go} />}

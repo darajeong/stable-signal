@@ -30,7 +30,8 @@ export function MarketingNav() {
   const [open, setOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
-  const links = [["서비스 소개", "/#why"], ["직무 분석", "/#flow"], ["기업 분석", "/#company"], ["이용 방법", "/#how"], ["요금제", "/pricing"]];
+  // 랜딩 섹션 순서와 같게: 두 가지 차별점 → 알림·승인 → 공고 하나로 5단계 → 기업 분석
+  const links = [["서비스 소개", "/#why"], ["AI 알림", "/#how"], ["이용 흐름", "/#flow"], ["기업 분석", "/#company"], ["요금제", "/pricing"]];
   return (
     <header className={cn("sticky top-0 z-50 transition", scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
