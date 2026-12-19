@@ -7,6 +7,7 @@ import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
 import { useUserData } from "@/stores/data";
 import { buildReport, reportToText, type RBlock, type RPage } from "@/features/report";
 import { CompanyHeader } from "@/components/companies/company-header";
+import { CompanyNextStepFor } from "@/components/journey/journey";
 import { Badge, Card, Empty, Input, MockBadge, Segmented, InferBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { NotionExport } from "@/components/editor/notion-export";
@@ -141,6 +142,7 @@ export default function ReportPage() {
         </div>
       </div>
       <NotionExport open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} preview={reportToText(c, pages)} />
+      <CompanyNextStepFor companyId={c.id} />
     </div>
   );
 }

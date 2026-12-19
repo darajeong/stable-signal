@@ -10,6 +10,7 @@ import { DayTimeline, LeaderView, LongTerm } from "@/components/jobs/analysis";
 import { Card, Empty, SectionTitle } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
+import { JobNextStep } from "@/components/journey/journey";
 
 export default function PreviewPage() {
   return <React.Suspense><Inner /></React.Suspense>;
@@ -34,6 +35,7 @@ function Inner() {
           <TabsContent value="tasks"><div className="grid gap-3 md:grid-cols-2">{a.responsibilities.map((r) => <Card key={r.text} className="p-5"><div className="text-[15px] font-semibold">{r.text}</div><p className="mt-2 text-[13px] text-fg-2">{r.meaning}</p></Card>)}</div></TabsContent>
         </div>
       </Tabs>
+      <JobNextStep className="mt-10" jobId={job.id} companyName={co(job.companyId).name} />
     </div>
   );
 }

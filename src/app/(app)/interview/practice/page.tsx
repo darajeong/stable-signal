@@ -11,6 +11,8 @@ import { Badge, Callout, Card, Label, NativeSelect, PageHeader, Progress, SimBad
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime, hashString, seeded, uid } from "@/lib/utils";
+import { JourneyBar, useJourney } from "@/components/journey/journey";
+import { tailoredQuestions, type TailoredQuestion } from "@/features/job-journey";
 import { toast } from "sonner";
 
 type Phase = "setup" | "live" | "report";
@@ -34,6 +36,15 @@ function Inner() {
   const [items, setItems] = React.useState<PracticeSession["items"]>([]);
   const [rec, setRec] = React.useState(false);
   const srRef = React.useRef<SR | null>(null);
+  // 공고 하나로 이어져 왔으면(?job=): 공고·기업 전략·내 자소서·프로젝트·경력기술서로 만든 맞춤 질문
+  const j = useJourney();
+  const tailored = React.useMemo(() => (j ? tailoredQuestions(j) : []), [j]);
+  const [custom, setCustom] = React.useState(false);
+  const startTailored = () => {
+    if (!j) return;
+    setCfg((c) => ({ ...c, company: j.company.id, type: "혼합" }));
+    setQs(tailored); setI(0); setItems([]); setAnswer(""); setSecs(0); setFollow(null); setPhase("live");
+  };
   const speechOk = typeof window !== "undefined" && !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition || (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
   React.useEffect(() => { if (phase !== "live" || paused) return; const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, [phase, paused, i]);
 
@@ -72,7 +83,32 @@ function Inner() {
   return (
     <div>
       <PageHeader title="AI 모의 면접" desc="면접관과 난이도를 고르고 실전처럼 답해 보세요. 꼬리 질문과 결과 리포트를 드려요." eyebrow={<SimBadge label={speechOk ? "음성 인식: 브라우저 내장 기능 사용 가능" : "텍스트 기반 시뮬레이션"} />} />
-      {phase === "setup" && (
+      {j && <JourneyBar j={j} current="interview" />}
+      {phase === "setup" && j && (
+        <Card className="mb-6 overflow-hidden">
+          <div className="flex flex-col gap-1 border-b border-border px-6 py-5">
+            <div className="text-[19px] font-bold tracking-[-0.02em]">{j.company.name} {j.version.title} 모의 면접</div>
+            <p className="text-[13px] text-fg-2">채용공고, 기업 분석 결과, 작성한 지원서를 바탕으로 면접을 준비했어요.{!j.hasDocs && " 아직 작성한 지원서가 없어서 자기소개서 질문은 지원 동기 질문으로 대신했어요."}</p>
+          </div>
+          <ol className="divide-y divide-border">
+            {tailored.map((q, k) => (
+              <li key={q.id} className="flex items-start gap-3 px-6 py-3.5">
+                <span className="num mt-0.5 text-[12px] font-semibold text-muted">Q{k + 1}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5"><Badge size="sm" tone={q.source === "경력기술서 꼬리 질문" ? "warning" : "primary"}>{q.source}</Badge><span className="text-[11.5px] text-muted">근거 · {q.basis.map((b) => b.text).join(" / ")}</span></div>
+                  <div className="mt-1 text-[14px] leading-snug font-medium">{q.question}</div>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-col gap-3 border-t border-border bg-surface-2/40 px-6 py-4 sm:flex-row sm:items-center">
+            <p className="flex-1 text-[12.5px] text-fg-2">답변하면 근거·구조·수치 사용을 바로 피드백하고, 꼬리 질문을 이어서 해요.</p>
+            <Button variant="ghost" size="sm" onClick={() => setCustom((v) => !v)} aria-expanded={custom}>다른 조건으로 연습</Button>
+            <Button onClick={startTailored}><Play />AI 모의 면접 시작하기</Button>
+          </div>
+        </Card>
+      )}
+      {phase === "setup" && (!j || custom) && (
         <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
           <Card className="grid gap-4 p-6 sm:grid-cols-2">
             <div><Label>기업</Label><NativeSelect value={cfg.company} onChange={(e) => setCfg({ ...cfg, company: e.target.value })}><option value="">공통 질문</option>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div>
@@ -89,7 +125,7 @@ function Inner() {
         <div className="mx-auto max-w-[820px]">
           <div className="mb-3 flex items-center gap-3 text-[13px] text-muted"><span className="num">질문 {i + 1} / {qs.length}</span><Progress value={((i + (follow ? 0.5 : 0)) / qs.length) * 100} className="flex-1" /><span className={cn("num inline-flex items-center gap-1 font-semibold", secs > 120 ? "text-error" : "text-fg")}><Timer className="size-4" />{mm}</span></div>
           <Card className="p-6">
-            <div className="flex items-start gap-4"><Sig size={52} mood={follow ? "thinking" : "calm"} /><div className="flex-1"><div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">{qs[i].type}</Badge>{cfg.interviewer}{follow && <Badge tone="warning" size="sm">꼬리 질문</Badge>}</div><div className="mt-2 text-[19px] leading-snug font-semibold">{follow ?? qs[i].question}</div></div></div>
+            <div className="flex items-start gap-4"><Sig size={52} mood={follow ? "thinking" : "calm"} /><div className="flex-1"><div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">{qs[i].type}</Badge>{(qs[i] as Partial<TailoredQuestion>).source && <Badge size="sm" tone="primary">{(qs[i] as TailoredQuestion).source}</Badge>}{cfg.interviewer}{follow && <Badge tone="warning" size="sm">꼬리 질문</Badge>}</div><div className="mt-2 text-[19px] leading-snug font-semibold">{follow ?? qs[i].question}</div></div></div>
             <Textarea rows={7} value={answer} onChange={(e) => setAnswer(e.target.value)} className="mt-5 text-[15px]" placeholder="답변을 입력하세요. 결론 → 근거(수치) → 배운 점 순서를 추천해요." aria-label="답변" />
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" size="sm" onClick={toggleMic} disabled={!speechOk} title={speechOk ? "" : "이 브라우저에서는 음성 인식을 지원하지 않아요"}>{rec ? <><MicOff />녹음 중지</> : <><Mic />마이크 입력{!speechOk && " (미지원)"}</>}</Button>

@@ -27,9 +27,15 @@ import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { co } from "@/lib/lookup";
 import { cn, downloadText, fmtDateTime, uid } from "@/lib/utils";
+import { JourneyBar, useJourney } from "@/components/journey/journey";
 import { toast } from "sonner";
 
 type Mode = "chat" | "edit" | "compare";
+
+function JourneyTop() {
+  const j = useJourney();
+  return j ? <JourneyBar j={j} current="docs" /> : null;
+}
 
 export default function ResumeStudioPage() {
   return <React.Suspense><Studio /></React.Suspense>;
@@ -93,6 +99,7 @@ function Studio() {
 
   return (
     <div className="-mx-4 md:-mx-8">
+      <div className="px-4 md:px-8"><JourneyTop /></div>
       {/* 상단 바 */}
       <div className="border-b border-border px-4 pb-4 md:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">

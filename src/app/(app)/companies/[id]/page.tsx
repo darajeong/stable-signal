@@ -8,6 +8,7 @@ import { DISCLOSURES } from "@/mocks/disclosures";
 import { JOBS, currentVersion } from "@/mocks/jobs";
 import { useUserData } from "@/stores/data";
 import { CompanyHeader } from "@/components/companies/company-header";
+import { CompanyNextStepFor, CompanyUsesFor } from "@/components/journey/journey";
 import { MarginLine, MetricBar, RevenueOpCombo, SegmentGrowth, SegmentStack, CashFlowChart } from "@/components/companies/fin-charts";
 import { Badge, Card, CardHeader, CompanyMark, Empty, InferBadge, SourceBadge, Stat } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Dialog, DialogContent } from "@/components/ui/overlay";
@@ -51,6 +52,7 @@ function Inner() {
   return (
     <div>
       <CompanyHeader c={c} />
+      <CompanyUsesFor companyId={c.id} />
       <Tabs defaultValue={sp.get("tab") ?? "overview"}>
         <TabsList>
           {[["overview", "Overview"], ["fin", "Financials"], ["seg", "Business Segments"], ["growth", "Growth"], ["profit", "Profitability"], ["cf", "Cash Flow"], ["dis", "Disclosures"], ["comp", "Competitors"], ["strategy", "Strategy"], ["recruit", "Recruitment Insights"], ["report", "Research Report"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
@@ -126,6 +128,7 @@ function Inner() {
           <TabsContent value="report"><Card className="flex flex-col items-start gap-4 p-8 md:flex-row md:items-center"><Sig size={56} mood="working" /><div className="flex-1"><div className="text-[17px] font-semibold">{c.name} 심층 리서치 리포트</div><p className="mt-1 text-[14px] text-fg-2">3분 요약부터 20페이지 심층 리포트까지. PDF 다운로드와 Notion 내보내기를 지원해요.</p></div><Link href={`/companies/${c.id}/report`}><Button>리포트 열기<ArrowRight /></Button></Link></Card></TabsContent>
         </div>
       </Tabs>
+      <CompanyNextStepFor companyId={c.id} />
     </div>
   );
 }

@@ -15,6 +15,12 @@ import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { HeadlinePanel } from "@/components/studio/headline-panel";
 import { applyHeadline, currentHeadline } from "@/features/headlines";
+import { JourneyBar, useJourney } from "@/components/journey/journey";
+
+function JourneyTop() {
+  const j = useJourney();
+  return j ? <JourneyBar j={j} current="docs" /> : null;
+}
 
 export default function CoverLetterPage() {
   return <React.Suspense><Inner /></React.Suspense>;
@@ -54,6 +60,7 @@ function Inner() {
   const save = () => { update((dd) => ({ coverLetters: dd.coverLetters.some((c) => c.id === id) ? dd.coverLetters.map((c) => (c.id === id ? { ...c, companyId, question, limit, text, updatedAt: new Date().toISOString() } : c)) : [{ id, companyId, question, limit, text, updatedAt: new Date().toISOString() }, ...dd.coverLetters] })); toast.success("저장했어요."); };
   return (
     <div>
+      <JourneyTop />
       <PageHeader title="자기소개서 작성" desc="문항과 글자 수를 정하면 실제 경험으로 초안을 만들고, 중복·논리 비약·과장 표현을 점검해요." actions={<Button size="sm" onClick={save}><Save />저장</Button>} />
       <div className="grid gap-5 xl:grid-cols-[400px_1fr]">
         <Card className="h-fit space-y-4 p-5">

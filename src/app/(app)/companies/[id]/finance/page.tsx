@@ -7,6 +7,7 @@ import { services } from "@/services";
 import { COMPANIES, ratios } from "@/mocks/companies";
 import type { FinancialStatement, FinancialYear } from "@/types";
 import { CompanyHeader } from "@/components/companies/company-header";
+import { CompanyNextStepFor } from "@/components/journey/journey";
 import { BalanceChart, CashFlowChart, MarginLine, MetricBar, RevenueOpCombo, SegmentGrowth, SegmentStack, type Period, type Unit } from "@/components/companies/fin-charts";
 import { Badge, Card, Empty, NativeSelect, Segmented, Skeleton } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
@@ -61,6 +62,7 @@ export default function FinancePage() {
           </div>
         </Tabs>
       )}
+      <CompanyNextStepFor companyId={c.id} />
     </div>
   );
 }

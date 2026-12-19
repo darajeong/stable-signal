@@ -7,6 +7,7 @@ import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
 import { recordId, upsertRecord } from "@/features/job-history";
 import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
+import { JobNextStep } from "@/components/journey/journey";
 import { AnalyzeInput, ANALYZE_KEY, isUrlOnly, type ImportSource } from "@/components/dashboard/analyze-input";
 import { RunView } from "@/components/agents/run-view";
 import { Badge, Card, InferBadge, MockBadge, PageHeader } from "@/components/ui/primitives";
@@ -139,6 +140,8 @@ function AnalyzeInner() {
             <TabsContent value="leader"><LeaderView a={a} companyName={res.companyName} title={res.title} /></TabsContent>
             <TabsContent value="match"><MatchPanel m={match} jobId={res.job?.id} companyId={companyId} /></TabsContent>
           </div>
+          {/* STEP 1 → 2: 분석을 다 보고 나면 기업 분석으로 */}
+          <JobNextStep className="mt-10" jobId={res.job?.id} companyName={res.companyName} recId={recId} />
         </Tabs>
       )}
     </div>
