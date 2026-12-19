@@ -3,7 +3,8 @@ import * as React from "react";
 import { useForm, Controller } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Save, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, FolderKanban, Save, RotateCcw, UploadCloud } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { Avatar, Card, Input, Label, NativeSelect, PageHeader, Textarea, Badge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,28 @@ import { TagInput } from "@/components/ui/tag-input";
 import { COMPANIES } from "@/mocks/companies";
 import { toast } from "sonner";
 import { AccountCareerCard } from "@/components/account/account-career-card";
+import { DRAFT_TAG, missingFields, unusedDocuments } from "@/features/projects-from-docs";
+
+/** 내 경력 자료 요약: 자료 등록 → 프로젝트 보관함으로 가는 길 */
+function CareerMaterials() {
+  const { d } = useUserData();
+  const applied = d.projects.filter((p) => !p.archived);
+  const toCheck = applied.filter((p) => p.aiTags.includes(DRAFT_TAG) && missingFields(p).length).length;
+  const waiting = unusedDocuments(d.documents, d.projects).length;
+  const stats: [string, number, string][] = [["등록한 자료", d.documents.length, "개"], ["적용한 프로젝트", applied.length, "개"], ["확인 필요", toCheck, "개"]];
+  return (
+    <Card className="grid gap-5 p-6 md:grid-cols-[220px_1fr]">
+      <div><div className="text-[15px] font-semibold">내 경력 자료</div><p className="mt-1 text-[12px] text-muted">적합도 분석과 지원서의 근거가 되는 자료와 프로젝트</p></div>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
+        <dl className="grid flex-1 grid-cols-3 gap-3">{stats.map(([k, v, u]) => <div key={k} className="rounded-[10px] bg-surface-2 p-3"><dt className="text-[12px] text-muted">{k}</dt><dd className={`num mt-1 text-[20px] font-bold ${k === "확인 필요" && v ? "text-warning" : ""}`}>{v}<span className="ml-0.5 text-[13px] font-medium text-muted">{u}</span></dd></div>)}</dl>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/career/documents"><Button type="button" variant="secondary" size="sm"><UploadCloud />자료 등록{waiting > 0 && <Badge size="sm" tone="primary">새 자료 {waiting}</Badge>}</Button></Link>
+          <Link href="/career/projects"><Button type="button" size="sm"><FolderKanban />프로젝트 보관함<ArrowRight /></Button></Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 const schema = z.object({
   headline: z.string().min(2, "한 줄 소개를 입력해 주세요.").max(80),
@@ -44,6 +67,7 @@ export default function ProfilePage() {
       <PageHeader title="내 프로필" desc="AI가 공고 관련성과 적합도를 판단하는 기준이에요. 언제든 수정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(p as unknown as F)} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
         <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center"><Avatar name={user.name} color={user.avatarColor} size={64} /><div className="flex-1"><div className="text-[20px] font-bold">{user.name} <Badge size="sm" tone="warning">데모용 가상 프로필</Badge></div><div className="text-[13px] text-muted">{user.email}</div></div><div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div></Card>
+        <CareerMaterials />
         <Section title="기본 정보" desc="신입·경력 여부와 현재 상태">
           <div><Label htmlFor="status">현재 상태</Label><NativeSelect id="status" {...register("status")}>{["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
           <div><Label htmlFor="segment">신입 / 경력</Label><NativeSelect id="segment" {...register("segment")}><option>신입</option><option>경력</option></NativeSelect></div>

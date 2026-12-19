@@ -107,7 +107,7 @@ export function AIPanel() {
   const { aiPanelOpen, setAiPanel } = useUI();
   if (!aiPanelOpen) return null;
   return (
-    <aside className="fixed top-0 right-0 z-[60] flex h-full w-full flex-col border-l border-border bg-surface shadow-pop sm:w-[400px] xl:top-[101px] xl:z-20 xl:h-[calc(100%-101px)] xl:shadow-none" aria-label="AI 매니저">
+    <aside className="fixed top-0 right-0 z-[60] flex h-full w-full flex-col border-l border-border bg-surface shadow-pop sm:w-[400px] xl:top-[var(--app-header)] xl:z-20 xl:h-[calc(100%-var(--app-header))] xl:shadow-none" aria-label="AI 매니저">
       <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
         <Sig size={30} mood="happy" />
         <div className="flex-1">

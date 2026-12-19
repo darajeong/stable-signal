@@ -1,16 +1,20 @@
 "use client";
 import * as React from "react";
-import { Archive, ArchiveRestore, Copy, LayoutGrid, List, MoreHorizontal, PenLine, Plus, Search, Sparkles, Star, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
-import { Badge, Card, Chip, Empty, Input, Label, NativeSelect, PageHeader, Segmented, Textarea, InferBadge } from "@/components/ui/primitives";
+import { Badge, Callout, Card, Chip, Empty, Input, Label, NativeSelect, PageHeader, Segmented, Textarea, InferBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger, Sheet } from "@/components/ui/overlay";
+import { Dialog, DialogContent, Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/overlay";
 import { TagInput } from "@/components/ui/tag-input";
 import { Sig } from "@/components/brand/sig";
 import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
+import { CareerSteps } from "@/components/career/career-steps";
+import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
 const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "2025-01", end: "2025-06" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
 
@@ -50,66 +54,234 @@ function ProjectForm({ value, onSave, onCancel }: { value: Project; onSave: (p: 
   );
 }
 
+const SOURCE_ICON: Record<ProjectSource, React.ReactNode> = {
+  file: <FileText />, github: <GitBranch />, notion: <NotebookPen />, link: <Link2 />, manual: <UserPen />,
+};
+const EXAMPLES = ["SQL을 쓴 경험", "제휴 성과를 숫자로 보여 준 사례", "AI를 활용한 프로젝트", "고객 데이터 분석"];
+const period = (p: Project) => (p.period.start ? `${p.period.start} – ${p.period.end || "진행 중"}` : "기간 확인 필요");
+
+/** 적용 스위치: 노션 자료 화면과 같은 모양. archived = 적용 안 함 (분석·추천·지원서에서 빠짐) */
+function ApplySwitch({ p, onToggle, className }: { p: Project; onToggle: () => void; className?: string }) {
+  const off = !!p.archived;
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!off}
+      aria-label={`${p.name} 적용`}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+      title={off ? "누르면 적용해요 (적합도·추천·지원서에 써요)" : "누르면 적용 안 해요 (적합도·추천·지원서에서 빠져요)"}
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium transition",
+        off ? "border-border text-muted hover:bg-surface-2" : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+        className,
+      )}
+    >
+      {off ? <Minus className="size-3" /> : <Check className="size-3" />}{off ? "적용 안 함" : "적용"}
+    </button>
+  );
+}
+
 export default function ProjectsPage() {
+  return <React.Suspense><ProjectsInner /></React.Suspense>;
+}
+
+function ProjectsInner() {
   const { d } = useUserData();
+  const update = useData((s) => s.update);
   const upsert = useData((s) => s.upsertProject);
   const remove = useData((s) => s.removeProject);
+  const sp = useSearchParams();
+  const fresh = React.useMemo(() => new Set((sp.get("new") ?? "").split(",").filter(Boolean)), [sp]);
   const [view, setView] = React.useState<"card" | "list">("card");
   const [q, setQ] = React.useState("");
+  const [source, setSource] = React.useState<ProjectSource | "all">("all");
   const [comp, setComp] = React.useState<CompetencyKey | "">("");
   const [sort, setSort] = React.useState<"최신순" | "성과 많은 순" | "이름순">("최신순");
-  const [showArchived, setShowArchived] = React.useState(false);
+  const [showHidden, setShowHidden] = React.useState(false);
+  const [openId, setOpenId] = React.useState<string>("");
   const [edit, setEdit] = React.useState<Project | null>(null);
-  const [detail, setDetail] = React.useState<Project | null>(null);
-  let list = d.projects.filter((p) => !!p.archived === showArchived && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
-  list = [...list].sort((a, b) => sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : b.period.end.localeCompare(a.period.end));
+  const [ask, setAsk] = React.useState("");
+  const [asked, setAsked] = React.useState<{ q: string; hits: ReturnType<typeof searchProjects> } | null>(null);
+
+  const src = React.useCallback((p: Project) => projectSource(p, d.documents), [d.documents]);
+  const all = d.projects;
+  const applied = all.filter((p) => !p.archived);
+  const hiddenCount = all.length - applied.length;
+  const counts = applied.reduce<Partial<Record<ProjectSource, number>>>((acc, p) => { const k = src(p); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});
+  const inSource = all.filter((p) => source === "all" || src(p) === source);
+  let list = inSource.filter((p) => (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
+  list = [...list].sort((a, b) => {
+    const nf = Number(fresh.has(b.id)) - Number(fresh.has(a.id));
+    if (nf) return nf;
+    return sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : (b.period.end || b.updatedAt).localeCompare(a.period.end || a.updatedAt);
+  });
+  const drafts = applied.filter((p) => p.aiTags.includes(DRAFT_TAG)).length;
+
+  const setApplied = (ids: string[], on: boolean) => {
+    update((dd) => ({ projects: dd.projects.map((p) => (ids.includes(p.id) ? { ...p, archived: !on } : p)) }));
+    if (!on && ids.includes(openId) && !showHidden) setOpenId("");
+  };
+  const toggle = (p: Project) => { setApplied([p.id], !!p.archived); toast(p.archived ? "적용했어요. 적합도·추천·지원서에 써요." : "적용 안 함으로 뺐어요. 분석에 쓰지 않아요."); };
+  const runAsk = (text: string) => {
+    const t = text.trim();
+    if (!t) return;
+    setAsk(t);
+    setAsked({ q: t, hits: searchProjects(t, applied) });
+  };
+  const openProject = (id: string) => {
+    setOpenId(id);
+    requestAnimationFrame(() => document.getElementById(`project-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+  };
+
   const menu = (p: Project) => (
     <Dropdown><DropdownTrigger asChild><Button size="icon-sm" variant="ghost" aria-label="더 보기" onClick={(e) => e.stopPropagation()}><MoreHorizontal /></Button></DropdownTrigger>
       <DropdownContent>
         <DropdownItem icon={<PenLine />} onSelect={() => setEdit(p)}>수정</DropdownItem>
         <DropdownItem icon={<Copy />} onSelect={() => { upsert({ ...p, id: uid("p"), name: `${p.name} (복제)`, updatedAt: new Date().toISOString() }); toast("프로젝트를 복제했어요."); }}>복제</DropdownItem>
         <DropdownItem icon={<Star />} onSelect={() => upsert({ ...p, starred: !p.starred })}>{p.starred ? "즐겨찾기 해제" : "즐겨찾기"}</DropdownItem>
-        <DropdownItem icon={p.archived ? <ArchiveRestore /> : <Archive />} onSelect={() => { upsert({ ...p, archived: !p.archived }); toast(p.archived ? "보관을 해제했어요." : "보관했어요. 분석에서 제외돼요."); }}>{p.archived ? "보관 해제" : "보관"}</DropdownItem>
         <DropdownSeparator />
-        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 보관을 권장해요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
+        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 분석에서만 빼려면 '적용 안 함'을 권장해요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );
+
   return (
-    <div>
-      <PageHeader title="프로젝트 보관함" desc={`경험을 구조화해 두면 공고마다 가장 적합한 프로젝트를 골라 드려요. 현재 ${d.projects.filter((p) => !p.archived).length}건 활성 · ${d.projects.filter((p) => p.archived).length}건 보관`} actions={<><Segmented value={view} onChange={setView} options={[{ value: "card", label: <><LayoutGrid />카드</> }, { value: "list", label: <><List />리스트</> }]} /><Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />프로젝트 추가</Button></>} />
-      <div className="mb-5 flex flex-col gap-2 md:flex-row">
-        <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트명, 기술, 태그 검색" className="pl-10" /></div>
-        <NativeSelect value={comp} onChange={(e) => setComp(e.target.value as CompetencyKey)} className="md:w-[200px]" aria-label="역량 필터"><option value="">모든 역량</option>{COMPETENCY_KEYS.map((k) => <option key={k} value={k}>{COMPETENCIES[k].label}</option>)}</NativeSelect>
-        <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="md:w-[150px]" aria-label="정렬"><option>최신순</option><option>성과 많은 순</option><option>이름순</option></NativeSelect>
-        <Button variant={showArchived ? "soft" : "secondary"} onClick={() => setShowArchived(!showArchived)}><Archive />보관함</Button>
+    <div className="space-y-6">
+      <div>
+        <CareerSteps current="projects" projectCount={applied.length} />
+        <PageHeader
+          title="프로젝트 보관함"
+          desc="자료에서 만든 프로젝트를 다듬고 골라요. 적용한 프로젝트만 적합도 분석·추천 직무·지원서 작성에 써요."
+          eyebrow={<><Badge tone="primary">적용 {applied.length}</Badge>{hiddenCount > 0 && <Badge tone="outline">적용 안 함 {hiddenCount}</Badge>}{drafts > 0 && <Badge tone="warning">확인 필요 {drafts}</Badge>}</>}
+          actions={<>
+            <Link href="/career/documents"><Button variant="secondary" size="sm"><ArrowLeft />자료 추가</Button></Link>
+            <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
+          </>}
+        />
+        {fresh.size > 0 && <Callout tone="success" title={`자료에서 프로젝트 ${fresh.size}개를 만들었어요`}>맨 앞에 보여 드려요. 역할·성과처럼 <b>확인 필요</b>로 표시된 칸을 채우면 적합도 분석이 정확해져요. 쓰지 않을 프로젝트는 <b>적용 안 함</b>으로 빼 주세요.</Callout>}
       </div>
-      {list.length === 0 ? <Card><Empty icon={<Sig mood="thinking" size={60} />} title={showArchived ? "보관한 프로젝트가 없어요." : "조건에 맞는 프로젝트가 없어요."} action={<Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />프로젝트 추가</Button>} /></Card> : view === "card" ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.map((p) => (
-            <Card key={p.id} className="group flex cursor-pointer flex-col p-5 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]" onClick={() => setDetail(p)}>
-              <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><div className="flex items-center gap-1.5 text-[12px] text-muted">{p.period.start} – {p.period.end}{p.starred && <Star className="size-3 fill-warning text-warning" />}</div><div className="mt-1 text-[15px] leading-snug font-semibold group-hover:text-primary">{p.name}</div><div className="mt-0.5 truncate text-[12px] text-muted">{p.org}</div></div><div onClick={(e) => e.stopPropagation()}>{menu(p)}</div></div>
-              <p className="mt-3 line-clamp-2 text-[13px] text-fg-2">{p.outcome || p.purpose}</p>
-              <div className="mt-3 flex flex-wrap gap-1">{p.quantitative.slice(0, 2).map((x) => <Badge key={x} tone="success" size="sm">{x}</Badge>)}{!p.quantitative.length && <Badge tone="warning" size="sm">정량 성과 없음</Badge>}{!p.role && <Badge tone="warning" size="sm">역할 미기재</Badge>}</div>
-              <div className="mt-auto flex flex-wrap gap-1 pt-4">{p.competencies.slice(0, 4).map((c) => <span key={c} className="rounded-[5px] bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-2">{compLabel(c)}</span>)}</div>
-            </Card>
+
+      <Card className="p-5">
+        <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
+        <p className="mt-1 text-[12px] text-muted">적용한 프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
+        <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); runAsk(ask); }}>
+          <Input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={120} placeholder="예: SQL을 쓴 경험" aria-label="찾을 내용" />
+          <Button type="submit" disabled={!ask.trim()}><Search className="size-4" />찾기</Button>
+        </form>
+        <div className="mt-2 flex flex-wrap gap-1.5">{EXAMPLES.map((x) => <Chip key={x} onClick={() => runAsk(x)}>{x}</Chip>)}</div>
+        {asked && (
+          <div className="mt-4 space-y-2">
+            <p className="text-[13px] text-muted">{asked.hits.length ? <>‘{asked.q}’와 관련된 프로젝트 <b className="text-fg">{asked.hits.length}개</b>를 찾았어요.</> : "적용한 프로젝트에서 찾지 못했어요. 다른 낱말로 찾아보세요."}</p>
+            {asked.hits.map((h) => (
+              <button key={h.project.id} onClick={() => openProject(h.project.id)} className="block w-full rounded-lg border border-border p-3 text-left text-[13px] transition hover:border-primary/40 hover:bg-surface-2">
+                <div className="mb-1 flex items-center gap-2 text-[12px] text-muted">
+                  <Badge tone="info">{h.field}</Badge>
+                  <span className="truncate font-medium text-fg">{h.project.name}</span>
+                  <span className="ml-auto shrink-0 text-primary">열기</span>
+                </div>
+                <div className="line-clamp-2 leading-5 text-fg-2">{h.snippet || "-"}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip active={source === "all"} onClick={() => setSource("all")}>전체 {applied.length}</Chip>
+          {(Object.keys(SOURCE_LABEL) as ProjectSource[]).map((k) => (
+            <Chip key={k} active={source === k} onClick={() => setSource(k)}><span className="inline-flex items-center gap-1 [&_svg]:size-3.5">{SOURCE_ICON[k]}{SOURCE_LABEL[k]} {counts[k] ?? 0}</span></Chip>
           ))}
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Button size="xs" variant="secondary" onClick={() => setShowHidden((v) => !v)} aria-pressed={showHidden}>{showHidden ? <EyeOff /> : <Eye />}{showHidden ? "적용 안 한 프로젝트 감추기" : `적용 안 한 프로젝트 보기 ${hiddenCount}`}</Button>
+            <Button size="xs" variant="secondary" disabled={!inSource.length || inSource.every((p) => p.archived)} onClick={() => { setApplied(inSource.map((p) => p.id), false); toast("이 목록을 모두 적용 안 함으로 뺐어요."); }}><Minus />이 목록 모두 적용 안 함</Button>
+            <Button size="xs" variant="secondary" disabled={!inSource.length || inSource.every((p) => !p.archived)} onClick={() => { setApplied(inSource.map((p) => p.id), true); toast("이 목록을 모두 적용했어요."); }}><Check />이 목록 모두 적용</Button>
+          </div>
+        </div>
+        {hiddenCount > 0 && <p className="text-[12px] text-muted">적용 안 한 프로젝트 {hiddenCount}개는 적합도 분석·추천 직무·지원서 작성·면접 질문에 쓰지 않아요. 지우지 않고 그대로 보관해요.</p>}
+        <div className="flex flex-col gap-2 md:flex-row">
+          <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트명, 기술, 태그 검색" className="pl-10" aria-label="프로젝트 검색" /></div>
+          <NativeSelect value={comp} onChange={(e) => setComp(e.target.value as CompetencyKey)} className="md:w-[200px]" aria-label="역량 필터"><option value="">모든 역량</option>{COMPETENCY_KEYS.map((k) => <option key={k} value={k}>{COMPETENCIES[k].label}</option>)}</NativeSelect>
+          <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="md:w-[150px]" aria-label="정렬"><option>최신순</option><option>성과 많은 순</option><option>이름순</option></NativeSelect>
+          <Segmented value={view} onChange={setView} options={[{ value: "card", label: <><LayoutGrid />카드</> }, { value: "list", label: <><List />리스트</> }]} />
+        </div>
+      </div>
+
+      {list.length === 0 ? (
+        <Card><Empty icon={<Sig mood="thinking" size={60} />}
+          title={inSource.length && !q && !comp ? "모두 적용 안 함으로 두었어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
+          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "자료 등록에서 이력서·경력기술서를 올리고 '프로젝트 만들기'를 눌러 주세요."}
+          action={!all.length ? <Link href="/career/documents"><Button size="sm">자료 등록으로</Button></Link> : undefined} /></Card>
+      ) : view === "card" ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {list.map((p) => {
+            const s = src(p);
+            const open = openId === p.id;
+            const miss = p.aiTags.includes(DRAFT_TAG) ? missingFields(p) : [];
+            const docs = p.evidence.map((id) => d.documents.find((x) => x.id === id)).filter(Boolean) as typeof d.documents;
+            return (
+              <Card key={p.id} id={`project-${p.id}`} className={cn("relative p-4 transition", open && "md:col-span-2", p.archived && "border-dashed opacity-55", fresh.has(p.id) && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
+                <div className="absolute top-3 right-3 flex items-center gap-1"><ApplySwitch p={p} onToggle={() => toggle(p)} />{menu(p)}</div>
+                <button onClick={() => setOpenId(open ? "" : p.id)} className="flex w-full items-start gap-3 pr-36 text-left" aria-expanded={open}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={s === "github" ? "dark" : s === "notion" ? "outline" : s === "manual" ? "neutral" : "info"} className="[&_svg]:size-3">{SOURCE_ICON[s]}{SOURCE_LABEL[s]}</Badge>
+                      {fresh.has(p.id) && <Badge tone="success" size="sm">새로 만듦</Badge>}
+                      {miss.length > 0 && <Badge tone="warning" size="sm">확인 필요 {miss.length}</Badge>}
+                      {p.starred && <Star className="size-3.5 fill-warning text-warning" />}
+                    </div>
+                    <div className="mt-1.5 text-[15px] leading-snug font-semibold">{p.name}</div>
+                    <div className="mt-1 text-[12px] text-muted">{[p.org || null, period(p), p.quantitative.length ? `정량 성과 ${p.quantitative.length}개` : "정량 성과 없음"].filter(Boolean).join(" · ")}</div>
+                    {!open && <p className="mt-2 line-clamp-2 text-[13px] text-fg-2">{p.outcome || p.purpose || "본문에서 내용을 찾지 못했어요. 펼쳐서 직접 채워 주세요."}</p>}
+                    {!open && p.competencies.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{p.competencies.slice(0, 4).map((c) => <span key={c} className="rounded-[5px] bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-2">{compLabel(c)}</span>)}</div>}
+                  </div>
+                  <ChevronDown className={cn("mt-1 size-4 shrink-0 text-muted transition", open && "rotate-180")} aria-hidden />
+                </button>
+                {open && (
+                  <div className="mt-4 grid gap-5 border-t border-border pt-4 text-[14px] lg:grid-cols-[1fr_340px]">
+                    <div className="space-y-4">
+                      {miss.length > 0 && <Callout tone="warning" title="자료에서 찾지 못한 칸">{miss.join(" · ")} — 직접 채우면 적합도 분석과 면접 질문이 정확해져요. <button className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => setEdit(p)}>지금 채우기</button></Callout>}
+                      {([["프로젝트 목적", p.purpose], ["문제 상황", p.problem], ["해결 과정", p.process], ["수행 역할", p.role], ["핵심 성과", p.outcome]] as const).map(([k, v]) => (
+                        <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className={cn("mt-1 leading-relaxed", !v && "text-muted")}>{v || "확인 필요"}</p></div>
+                      ))}
+                      <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1.5 flex flex-wrap gap-1">{p.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{p.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}{!p.quantitative.length && !p.qualitative.length && <span className="text-[13px] text-muted">확인 필요</span>}</div></div>
+                      <div><div className="text-[12px] font-semibold text-muted">활용 기술 · 관련 역량</div><div className="mt-1.5 flex flex-wrap gap-1">{p.tools.map((x) => <Badge key={x} tone="outline">{x}</Badge>)}{p.competencies.map((c) => <Badge key={c} tone="primary">{compLabel(c)}</Badge>)}{!p.tools.length && !p.competencies.length && <span className="text-[13px] text-muted">-</span>}</div></div>
+                      <div className="flex flex-wrap gap-2 pt-1"><Button size="sm" onClick={() => setEdit(p)}><PenLine />내용 수정</Button>{p.link && /^https?:/.test(p.link) && <a href={p.link} target="_blank" rel="noreferrer"><Button size="sm" variant="secondary">원본 열기<ExternalLink /></Button></a>}</div>
+                    </div>
+                    <div className="space-y-4">
+                      <div><div className="text-[12px] font-semibold text-muted">근거 자료</div>
+                        <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><span className="truncate">{doc.name}</span><span className="ml-auto shrink-0 text-muted">{doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
+                      </div>
+                      {p.purpose && p.process && <div><div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">같은 경험, 다른 직무 언어로 <InferBadge /></div><ul className="space-y-2">{perspectives(p).slice(0, 3).map((x) => <li key={x.role} className="rounded-[10px] border border-border p-3"><div className="text-[12px] font-semibold text-primary">{x.role}</div><p className="mt-1 text-[13px] leading-relaxed">{x.text}</p></li>)}</ul></div>}
+                    </div>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
         </div>
       ) : (
-        <Card className="overflow-x-auto"><table className="w-full min-w-[760px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["프로젝트", "기간", "역할", "정량 성과", "역량", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead><tbody>{list.map((p) => <tr key={p.id} className="cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40" onClick={() => setDetail(p)}><td className="px-4 py-3 font-medium">{p.name}</td><td className="num px-4 py-3 text-muted">{p.period.start}~{p.period.end}</td><td className="max-w-[200px] truncate px-4 py-3 text-fg-2">{p.role || "-"}</td><td className="px-4 py-3">{p.quantitative[0] ?? "-"}</td><td className="px-4 py-3">{p.competencies.slice(0, 2).map(compLabel).join(", ")}</td><td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>{menu(p)}</td></tr>)}</tbody></table></Card>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["적용", "프로젝트", "출처", "기간", "역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+          <tbody>{list.map((p) => <tr key={p.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40", p.archived && "opacity-55")} onClick={() => { setView("card"); openProject(p.id); }}>
+            <td className="px-4 py-3"><ApplySwitch p={p} onToggle={() => toggle(p)} /></td>
+            <td className="px-4 py-3 font-medium">{p.name}{p.aiTags.includes(DRAFT_TAG) && missingFields(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
+            <td className="px-4 py-3 text-fg-2">{SOURCE_LABEL[src(p)]}</td>
+            <td className="num px-4 py-3 text-muted">{period(p)}</td>
+            <td className="max-w-[200px] truncate px-4 py-3 text-fg-2">{p.role || "-"}</td>
+            <td className="px-4 py-3">{p.quantitative[0] ?? "-"}</td>
+            <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>{menu(p)}</td>
+          </tr>)}</tbody></table></Card>
       )}
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => { upsert(p); setEdit(null); toast.success("저장했어요."); }} /></DialogContent>}
+        {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => {
+          // 사람이 역할·성과를 채우면 'AI 초안' 표시를 뗀다
+          const done = !missingFields(p).filter((m) => m === "수행 역할" || m === "성과").length;
+          upsert(done ? { ...p, aiTags: p.aiTags.filter((t) => t !== DRAFT_TAG) } : p);
+          setEdit(null); toast.success("저장했어요.");
+        }} /></DialogContent>}
       </Dialog>
-      <Sheet open={!!detail} onOpenChange={(o) => !o && setDetail(null)} title={detail?.name ?? ""} width={560} desc={detail ? `${detail.org} · ${detail.period.start} – ${detail.period.end}` : ""} footer={detail && <div className="flex justify-end gap-2"><Button size="sm" variant="secondary" onClick={() => { setEdit(detail); setDetail(null); }}><PenLine />수정</Button></div>}>
-        {detail && <div className="space-y-5 p-5 text-[14px]">
-          {([["프로젝트 목적", detail.purpose], ["문제 상황", detail.problem], ["해결 과정", detail.process], ["수행 역할", detail.role || "(미기재 — 면접 대비를 위해 꼭 채워 주세요)"], ["핵심 성과", detail.outcome]] as const).map(([k, v]) => <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className="mt-1 leading-relaxed">{v || "-"}</p></div>)}
-          <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1.5 flex flex-wrap gap-1">{detail.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{detail.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}</div></div>
-          <div><div className="text-[12px] font-semibold text-muted">활용 기술 · 근거 자료</div><div className="mt-1.5 flex flex-wrap gap-1">{detail.tools.map((x) => <Badge key={x} tone="outline">{x}</Badge>)}{detail.evidence.map((x) => <Badge key={x} tone="info">{d.documents.find((doc) => doc.id === x)?.name ?? x}</Badge>)}{!detail.evidence.length && <Badge tone="warning">근거 자료 없음</Badge>}</div></div>
-          <div><div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">같은 경험, 다른 직무 언어로 <InferBadge /></div><ul className="space-y-2">{perspectives(detail).map((x) => <li key={x.role} className={cn("rounded-[10px] border border-border p-3")}><div className="text-[12px] font-semibold text-primary">{x.role}</div><p className="mt-1 text-[13px] leading-relaxed">{x.text}</p></li>)}</ul></div>
-        </div>}
-      </Sheet>
     </div>
   );
 }

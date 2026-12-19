@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
 import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
 import { Header } from "./header";
+import { SubNav } from "./top-nav";
 import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
@@ -51,7 +52,7 @@ function MobileDrawer() {
   return (
     <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenu} side="left" width={300} title={<Logo size={24} />}>
       <div className="flex h-full flex-col">
-        <div className="flex-1 p-3"><SidebarNav onNavigate={close} /><div className="mt-6"><RecentAndFavorites onNavigate={close} /></div></div>
+        <div className="flex-1 p-3"><Link href="/dashboard" onClick={close} className="mb-3 flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[14px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"><Home className="size-[18px] text-muted" />홈</Link><SidebarNav onNavigate={close} /><div className="mt-6"><RecentAndFavorites onNavigate={close} /></div></div>
         <div className="border-t border-border p-2"><UserMenu /></div>
       </div>
     </Sheet>
@@ -92,6 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen bg-bg">
       <div className={cn("transition-[padding] duration-200", aiPanelOpen && "xl:pr-[400px]")}>
         <Header />
+        <SubNav />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-16">{children}</main>
       </div>
       <AIPanel />

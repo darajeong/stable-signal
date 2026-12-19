@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Star } from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 import type { Company } from "@/types";
 import { Badge, CompanyMark, MockBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -14,9 +14,10 @@ export function CompanyHeader({ c }: { c: Company }) {
   const update = useData((s) => s.update);
   const path = usePathname();
   const fav = d.favoriteCompanies.includes(c.id);
-  const tabs = [["기업 상세", `/companies/${c.id}`], ["재무 분석", `/companies/${c.id}/finance`], ["공시 분석", `/companies/${c.id}/disclosures`], ["심층 리포트", `/companies/${c.id}/report`]];
+  const tabs = [["개요", `/companies/${c.id}`], ["재무 분석", `/companies/${c.id}/finance`], ["공시 분석", `/companies/${c.id}/disclosures`], ["심층 리포트", `/companies/${c.id}/report`]];
   return (
     <div className="mb-6">
+      <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 탐색</Link>
       <div className="mb-4 rounded-[10px] border border-warning/30 bg-warning-surface px-4 py-2 text-[12px] text-warning">실제 기업명을 사용한 <b>가상 재무 데이터와 공시 예시</b>입니다. 실제 실적·공시·채용 상태가 아니며 투자 판단에 사용할 수 없습니다.</div>
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <CompanyMark name={c.name} color={c.color} size={56} className="rounded-[14px]" />

@@ -97,7 +97,7 @@ function Studio() {
       <div className="border-b border-border px-4 pb-4 md:px-8">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted"><span>지원서 스튜디오 · 경력기술서</span><span>·</span><span className={cn(dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span><span>· 버전 {doc.versions.length}개</span></div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted"><span>지원서 작성 · 경력기술서</span><span>·</span><span className={cn(dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span><span>· 버전 {doc.versions.length}개</span></div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <NativeSelect value={doc.id} onChange={(e) => setDocId(e.target.value)} className="h-9 w-auto min-w-[240px] font-semibold" aria-label="문서 선택">{resumes.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</NativeSelect>
               <span className="text-[13px] text-muted">지원 대상</span>

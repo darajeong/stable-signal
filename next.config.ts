@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
       { source: "/approvals", destination: "/inbox?tab=approvals", permanent: false },
       { source: "/outbox", destination: "/inbox?tab=outbox", permanent: false },
       { source: "/activity", destination: "/inbox?tab=activity", permanent: false },
+      // 2026-12 메뉴 개편: 옮기거나 없앤 화면의 예전 주소
+      { source: "/career/personality", destination: "/my/strengths", permanent: false },
+      { source: "/career/recommendations", destination: "/jobs/recommendations", permanent: false },
+      { source: "/my/compatibility", destination: "/my/values", permanent: false },
     ];
   },
   turbopack: {

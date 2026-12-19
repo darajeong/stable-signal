@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bell, BellOff, Bookmark, BookmarkCheck, Clock, MapPin, Wallet } from "lucide-react";
@@ -10,6 +11,8 @@ import { co } from "@/lib/lookup";
 import { ROLES } from "@/mocks/roles";
 import { cn, dday, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
+import { matchJob } from "@/features/analysis";
+import { recordId, upsertRecord } from "@/features/job-history";
 
 export function JobHeader({ job, v }: { job: JobPosting; v: JobVersion }) {
   const c = co(job.companyId);
@@ -19,6 +22,12 @@ export function JobHeader({ job, v }: { job: JobPosting; v: JobVersion }) {
   const fav = d.favoriteJobs.includes(job.id);
   const mon = d.monitoredJobs.includes(job.id);
   const tabs = [["직무 체험", `/jobs/${job.id}/preview`], ["적합도 분석", `/jobs/${job.id}/match`], ["전체 분석", `/jobs/analyze?job=${job.id}`]];
+  // 공고 검색에서 연 공고도 분석 기록에 남긴다 (공고가 바뀔 때만)
+  React.useEffect(() => {
+    const m = matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: v, projects: d.projects, profile: d.profile });
+    update((dd) => ({ jobHistory: upsertRecord(dd.jobHistory, { id: recordId({ jobId: job.id }), kind: "catalog", jobId: job.id, companyName: c.name, title: v.title, roleKey: job.roleKey, segment: job.segment === "신입" ? "신입" : "경력", at: new Date().toISOString(), requiredMet: m.requiredMet, requiredTotal: m.requiredTotal }) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job.id]);
   return (
     <div className="mb-6">
       <div className="flex flex-col gap-5 md:flex-row md:items-start">
@@ -36,7 +45,7 @@ export function JobHeader({ job, v }: { job: JobPosting; v: JobVersion }) {
         </div>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => { update((dd) => ({ monitoredJobs: mon ? dd.monitoredJobs.filter((x) => x !== job.id) : [...dd.monitoredJobs, job.id] })); toast(mon ? "모니터링을 껐어요." : "이 공고의 변경을 모니터링할게요.", { description: mon ? undefined : "변경이 감지되면 필요한 경우에만 알려드려요." }); }}>{mon ? <><BellOff />모니터링 중</> : <><Bell />변경 모니터링</>}</Button>
-          <Button variant="secondary" size="icon" onClick={() => update((dd) => ({ favoriteJobs: fav ? dd.favoriteJobs.filter((x) => x !== job.id) : [...dd.favoriteJobs, job.id] }))} aria-label="즐겨찾기">{fav ? <BookmarkCheck className="text-primary" /> : <Bookmark />}</Button>
+          <Button variant={fav ? "soft" : "secondary"} size="sm" aria-pressed={fav} onClick={() => { update((dd) => ({ favoriteJobs: fav ? dd.favoriteJobs.filter((x) => x !== job.id) : [...dd.favoriteJobs, job.id] })); toast(fav ? "저장을 해제했어요." : "분석 기록에 저장했어요.", { description: fav ? undefined : "직무 탐색 > 분석 기록에서 다시 열 수 있어요." }); }}>{fav ? <BookmarkCheck /> : <Bookmark />}{fav ? "저장됨" : "저장하기"}</Button>
         </div>
       </div>
       {v.changeNote && <div className="mt-4 rounded-[12px] bg-warning-surface px-4 py-3 text-[13px] text-warning"><b>공고 변경</b> <span className="text-fg-2">· {v.changeNote}</span></div>}

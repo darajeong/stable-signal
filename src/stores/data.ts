@@ -13,6 +13,7 @@ import { CALENDAR, DOCUMENTS, INTERVIEW_RECORDS, OFFERS, USERS } from "@/mocks/u
 import { DEMO_VALUE_ANSWERS } from "@/mocks/personal";
 import { buildBaseResumeHtml } from "@/features/resume";
 import { uid } from "@/lib/utils";
+import type { JobRecord } from "@/features/job-history";
 
 export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[] }
 export interface PracticeSession { id: string; at: string; companyId?: string; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; followUp?: string }[]; total: number }
@@ -51,6 +52,8 @@ export interface UserData extends EngineState {
   checklist90: Record<string, boolean>;
   interviewChecklist: Record<string, boolean>;
   coverLetters: { id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string }[];
+  /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
+  jobHistory?: JobRecord[];
 }
 
 function seedUser(userId: string): UserData {

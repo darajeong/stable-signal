@@ -1,7 +1,9 @@
 "use client";
 import * as React from "react";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
-import { Eye, FileText, GitBranch as Github, Link2, NotebookPen, Trash2, UploadCloud, Image as ImageIcon, FileType2 } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, Eye, FileText, FolderKanban, GitBranch as Github, Link2, Loader2, NotebookPen, Sparkles, Trash2, UploadCloud, Image as ImageIcon, FileType2 } from "lucide-react";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Empty, Input, NativeSelect, PageHeader, SimBadge } from "@/components/ui/primitives";
@@ -11,10 +13,85 @@ import { Sig } from "@/components/brand/sig";
 import { extractTextFromFile } from "@/lib/file-extract";
 import { cn, fmtDateTime, uid } from "@/lib/utils";
 import { toast } from "sonner";
+import { CareerSteps } from "@/components/career/career-steps";
+import { draftProjects, unusedDocuments } from "@/features/projects-from-docs";
 
 const KINDS: DocKind[] = ["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료"];
 const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : "교육 자료";
 const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : b ? `${Math.round(b / 1e3)}KB` : "-");
+
+const DOC_ICON = (doc: CareerDocument) => doc.kind === "GitHub 링크" ? <Github className="size-4 text-muted" /> : doc.kind === "Notion 링크" ? <NotebookPen className="size-4 text-muted" /> : doc.mime.startsWith("image") ? <ImageIcon className="size-4 text-muted" /> : doc.mime.includes("pdf") ? <FileType2 className="size-4 text-error" /> : <FileText className="size-4 text-muted" />;
+const STEPS = ["자료 본문 읽기", "경험 단위로 나누기", "숫자 성과·도구 찾기", "관련 역량 붙이기"];
+
+/** 아직 프로젝트로 만들지 않은 자료를 골라 프로젝트 초안을 만들고, 보관함으로 넘어간다 */
+function MakeProjects() {
+  const { d } = useUserData();
+  const update = useData((s) => s.update);
+  const router = useRouter();
+  const candidates = unusedDocuments(d.documents, d.projects);
+  const [picked, setPicked] = React.useState<Record<string, boolean>>({});
+  const [step, setStep] = React.useState(-1);
+  const isOn = (id: string) => picked[id] ?? true;
+  const chosen = candidates.filter((doc) => isOn(doc.id));
+  const busy = step >= 0;
+  const make = () => {
+    if (!chosen.length || busy) return;
+    const drafts = draftProjects(chosen, d.userId);
+    let i = 0;
+    setStep(0);
+    const tick = setInterval(() => {
+      i += 1;
+      if (i < STEPS.length) { setStep(i); return; }
+      clearInterval(tick);
+      update((dd) => ({ projects: [...drafts, ...dd.projects] }));
+      toast.success(`프로젝트 ${drafts.length}개를 만들었어요.`, { description: "보관함에서 내용을 확인하고, 쓰지 않을 프로젝트는 '적용 안 함'으로 빼 주세요." });
+      router.push(`/career/projects?new=${drafts.map((p) => p.id).join(",")}`);
+    }, 650);
+  };
+  const active = d.projects.filter((p) => !p.archived).length;
+  return (
+    <Card className="mt-6 overflow-hidden">
+      <div className="flex flex-col gap-4 p-6 md:flex-row md:items-start">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-primary-surface text-primary"><FolderKanban className="size-5" /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[16px] font-semibold">자료로 프로젝트 만들기</div>
+          <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
+            올린 자료에서 경험을 프로젝트 단위로 나누고, 본문에 있는 숫자 성과·도구·역량만 옮겨 적어요. 없는 내용은 지어내지 않고 <b className="font-semibold text-fg">확인 필요</b>로 남겨요.
+          </p>
+          {candidates.length ? (
+            <ul className="mt-4 grid gap-1.5 sm:grid-cols-2">
+              {candidates.map((doc) => (
+                <li key={doc.id}>
+                  <label className={cn("flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] transition", isOn(doc.id) ? "border-primary/40 bg-primary-surface/40" : "border-border hover:bg-surface-2")}>
+                    <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={isOn(doc.id)} disabled={busy} onChange={(e) => setPicked((x) => ({ ...x, [doc.id]: e.target.checked }))} />
+                    {DOC_ICON(doc)}
+                    <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                    <span className="shrink-0 text-[11px] text-muted">{doc.extractedText ? `본문 ${doc.extractedText.length.toLocaleString()}자` : doc.status === "링크" ? "링크" : "샘플"}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-4 flex items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px] text-fg-2"><Check className="size-4 text-success" />등록한 자료는 모두 프로젝트로 정리돼 있어요. 새 자료를 올리면 여기서 다시 만들 수 있어요.</p>
+          )}
+          {busy && (
+            <ol className="mt-4 grid gap-1.5 sm:grid-cols-4" aria-live="polite">
+              {STEPS.map((s, i) => (
+                <li key={s} className={cn("flex items-center gap-1.5 rounded-[9px] px-2.5 py-2 text-[12px] transition", i < step ? "text-success" : i === step ? "bg-primary-surface font-medium text-primary" : "text-muted")}>
+                  {i < step ? <Check className="size-3.5" /> : i === step ? <Loader2 className="size-3.5 animate-spin" /> : <span className="num inline-flex size-3.5 items-center justify-center text-[10px]">{i + 1}</span>}{s}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div className="flex shrink-0 flex-col gap-2 md:w-[200px]">
+          {candidates.length > 0 && <Button onClick={make} disabled={!chosen.length || busy} loading={busy}><Sparkles />프로젝트 만들기 {chosen.length > 0 && <span className="num">{chosen.length}</span>}</Button>}
+          <Link href="/career/projects"><Button variant="secondary" className="w-full">프로젝트 보관함 <span className="num text-muted">{active}</span><ArrowRight /></Button></Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 export default function DocumentsPage() {
   const { d } = useUserData();
@@ -52,7 +129,8 @@ export default function DocumentsPage() {
   };
   return (
     <div>
-      <PageHeader title="자료 등록" desc="이력서·경력기술서·포트폴리오를 올리면 지원서 근거로 활용해요." eyebrow={<Badge tone="success">파일은 이 브라우저에만 저장 · 외부 전송 없음</Badge>} />
+      <CareerSteps current="documents" projectCount={d.projects.filter((p) => !p.archived).length} />
+      <PageHeader title="자료 등록" desc="이력서·경력기술서·포트폴리오와 GitHub·Notion 링크를 올리고, 프로젝트로 만들어 지원서 근거로 써요." eyebrow={<Badge tone="success">파일은 이 브라우저에만 저장 · 외부 전송 없음</Badge>} />
       <div onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); handle(e.dataTransfer.files); }} onClick={() => inputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && inputRef.current?.click()}
         className={cn("flex cursor-pointer flex-col items-center justify-center rounded-[16px] border-2 border-dashed px-6 py-12 text-center transition", drag ? "border-primary bg-primary-surface" : "border-border bg-surface hover:border-border-strong")}>
         <UploadCloud className={cn("size-10", drag ? "text-primary" : "text-muted")} />
@@ -68,7 +146,7 @@ export default function DocumentsPage() {
             <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["파일명", "자료 유형", "업로드 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
             <tbody>{d.documents.map((doc) => (
               <tr key={doc.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3"><div className="flex items-center gap-2.5">{doc.kind === "GitHub 링크" ? <Github className="size-4 text-muted" /> : doc.kind === "Notion 링크" ? <NotebookPen className="size-4 text-muted" /> : doc.mime.startsWith("image") ? <ImageIcon className="size-4 text-muted" /> : doc.mime.includes("pdf") ? <FileType2 className="size-4 text-error" /> : <FileText className="size-4 text-muted" />}<span className="max-w-[280px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div></td>
+                <td className="px-4 py-3"><div className="flex items-center gap-2.5">{DOC_ICON(doc)}<span className="max-w-[280px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div></td>
                 <td className="px-4 py-3"><NativeSelect value={doc.kind} onChange={(e) => setDoc(doc.id, { kind: e.target.value as DocKind })} className="h-8 w-[130px] text-[12px]" aria-label="자료 유형">{[...KINDS, "Notion 링크", "GitHub 링크"].map((k) => <option key={k}>{k}</option>)}</NativeSelect></td>
                 <td className="px-4 py-3 text-muted">{fmtDateTime(doc.uploadedAt)}</td>
                 <td className="px-4 py-3"><Badge size="sm" tone={doc.status === "분석 완료" ? "success" : doc.status === "분석 중" ? "primary" : doc.status === "추출 실패" ? "error" : "neutral"}>{doc.status}</Badge>{doc.extractedText && <span className="ml-1.5 text-[11px] text-muted">{doc.extractedText.length.toLocaleString()}자</span>}</td>
@@ -80,6 +158,7 @@ export default function DocumentsPage() {
           </table>
         )}
       </Card>
+      <MakeProjects />
       <Callout tone="info" className="mt-4">‘샘플’ 표시 자료는 데모용으로 미리 등록된 가상 파일이라 원본 미리보기가 없어요. 직접 올린 파일은 IndexedDB에 저장되어 새로고침 후에도 미리볼 수 있어요.</Callout>
 
       <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { if (preview?.url) URL.revokeObjectURL(preview.url); setPreview(null); } }}>

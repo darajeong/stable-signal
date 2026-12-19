@@ -2,14 +2,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Clock, GitCompareArrows, MapPin, Search, SlidersHorizontal, X } from "lucide-react";
+import { Bell, BellRing, Bookmark, BookmarkCheck, Clock, Compass, GitCompareArrows, MapPin, Search, SlidersHorizontal, Target, X } from "lucide-react";
 import { services } from "@/services";
 import type { JobFilters } from "@/services/interfaces";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Card, Chip, CompanyMark, Empty, Input, MockBadge, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
-import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { Sig } from "@/components/brand/sig";
 import { co } from "@/lib/lookup";
 import { ROLES } from "@/mocks/roles";
@@ -29,7 +28,6 @@ export default function JobsPage() {
   const [page, setPage] = React.useState(1);
   const [showFilters, setShowFilters] = React.useState(true);
   const [cmpOpen, setCmpOpen] = React.useState(false);
-  const [direct, setDirect] = React.useState(false);
   React.useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q })); setPage(1); }, 250); return () => clearTimeout(t); }, [q]);
   const { data, isLoading } = useQuery({ queryKey: ["jobs", f], queryFn: () => services.jobs.searchJobs(f) });
   const list = data ?? [];
@@ -47,7 +45,7 @@ export default function JobsPage() {
     <div>
       <PageHeader title="공고 검색" desc="사람인·잡코리아 데이터는 현재 Mock Adapter로 제공돼요. 관심 공고를 모니터링하면 변경 시 AI가 먼저 대응해요."
         eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>}
-        actions={<><Button variant="secondary" size="sm" onClick={() => setDirect(true)}>공고 직접 입력</Button><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
+        actions={<><Link href="/jobs/analyze"><Button variant="secondary" size="sm">JD 직접 입력</Button></Link><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
@@ -75,7 +73,7 @@ export default function JobsPage() {
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Card key={i} className="space-y-3 p-5"><Skeleton className="h-9 w-9" /><Skeleton className="w-2/3" /><Skeleton className="w-1/2" /><Skeleton className="h-12" /></Card>)}</div>
       ) : list.length === 0 ? (
-        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄이거나 공고를 직접 입력해 분석해 보세요." action={<Button size="sm" onClick={() => setDirect(true)}>공고 직접 입력</Button>} /></Card>
+        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄이거나 공고를 직접 입력해 분석해 보세요." action={<Link href="/jobs/analyze"><Button size="sm">JD 직접 입력</Button></Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((j) => {
@@ -89,7 +87,7 @@ export default function JobsPage() {
                 <div className="flex items-start gap-3">
                   <CompanyMark name={c.name} color={c.color} size={40} />
                   <div className="min-w-0 flex-1"><div className="text-[13px] text-muted">{c.name} · {c.industry}</div><Link href={`/jobs/${j.id}/preview`} className="mt-0.5 block text-[16px] leading-snug font-semibold group-hover:text-primary">{v.title}</Link></div>
-                  <button onClick={() => toggle("favoriteJobs", j.id)} className="rounded-[8px] p-1 text-muted hover:bg-surface-2" aria-label="즐겨찾기">{fav ? <BookmarkCheck className="size-[18px] text-primary" /> : <Bookmark className="size-[18px]" />}</button>
+                  <button onClick={() => toggle("favoriteJobs", j.id)} className="rounded-[8px] p-1 text-muted hover:bg-surface-2" aria-pressed={fav} aria-label={fav ? "저장 해제" : "저장하기"} title={fav ? "저장됨 · 분석 기록에서 볼 수 있어요" : "저장하기"}>{fav ? <BookmarkCheck className="size-[18px] text-primary" /> : <Bookmark className="size-[18px]" />}</button>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
                   <Badge size="sm" tone="outline">{j.segment} {j.careerMin ? `${j.careerMin}년+` : ""}</Badge>
@@ -101,8 +99,9 @@ export default function JobsPage() {
                 <p className="mt-3 line-clamp-2 text-[13px] text-fg-2">{j.summary}</p>
                 <div className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">필수요건 {m.requiredTotal}개 중 <b className="num text-primary">{m.requiredMet}개</b> 근거 확인 · {ROLES[j.roleKey].name}</div>
                 <div className="mt-auto flex items-center gap-1.5 pt-4">
-                  <Link href={`/jobs/analyze?job=${j.id}`} className="flex-1"><Button size="xs" className="w-full">분석하기</Button></Link>
-                  <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)}><GitCompareArrows />비교</Button>
+                  <Link href={`/jobs/${j.id}/preview`} className="flex-1"><Button size="xs" className="w-full"><Compass />직무 체험</Button></Link>
+                  <Link href={`/jobs/${j.id}/match`} className="flex-1"><Button size="xs" variant="secondary" className="w-full"><Target />적합도</Button></Link>
+                  <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-label="비교에 담기" title="비교에 담기"><GitCompareArrows /></Button>
                   <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "모니터링을 해제했어요." : "변경을 모니터링할게요."); }} aria-label="모니터링">{mon ? <BellRing /> : <Bell />}</Button>
                 </div>
                 <div className="mt-2 text-[11px] text-muted">출처 · {j.source}</div>
@@ -120,7 +119,6 @@ export default function JobsPage() {
         </div>
       )}
 
-      <Dialog open={direct} onOpenChange={setDirect}><DialogContent title="공고 직접 입력" size="lg"><AnalyzeInput /></DialogContent></Dialog>
       <CompareDialog open={cmpOpen} onOpenChange={setCmpOpen} />
     </div>
   );
