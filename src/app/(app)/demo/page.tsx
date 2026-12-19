@@ -113,7 +113,7 @@ export default function DemoPage() {
 
       <SignalDemo onRun={(r) => { setLiveRun(r); if (typeof window !== "undefined") document.getElementById("live-run")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} />
 
-      <section id="live-run" className="grid scroll-mt-20 gap-5 lg:grid-cols-[380px_1fr]">
+      <section id="live-run" className="grid scroll-mt-32 gap-5 lg:grid-cols-[380px_1fr]">
         <Card className="h-fit p-5">
           <div className="flex items-center gap-2 text-[15px] font-semibold"><Zap className="size-4 text-primary" />자유 이벤트 발생기</div>
           <p className="mt-1 text-[12px] text-muted">현재 사용자({user.name})의 실제 작업 공간에 이벤트를 보내요. 결과는 홈·승인 요청·처리 기록에 반영돼요.</p>

@@ -118,14 +118,18 @@ export function RecentAndFavorites({ onNavigate }: { onNavigate?: () => void }) 
   );
 }
 
-export function UserMenu({ collapsed }: { collapsed?: boolean }) {
+export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?: boolean }) {
   const { user } = useMe();
   const router = useRouter();
   const { switchUser, resetUser, logout, isGuest } = useData();
   const { theme, setTheme } = useUI();
+  const { data } = useMe();
   return (
     <Dropdown>
       <DropdownTrigger asChild>
+        {compact ? (
+          <button className="ml-1 rounded-full" aria-label="사용자 메뉴"><Avatar name={user.name} color={user.avatarColor} src={data?.settings.avatar} size={30} /></button>
+        ) : (
         <button className={cn("flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition hover:bg-surface-2", collapsed && "justify-center")} aria-label="사용자 메뉴">
           <Avatar name={user.name} color={user.avatarColor} size={32} />
           {!collapsed && (
@@ -135,8 +139,9 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
             </div>
           )}
         </button>
+        )}
       </DropdownTrigger>
-      <DropdownContent align="start" className="w-64">
+      <DropdownContent align={compact ? "end" : "start"} className="w-64">
         <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>
         {USERS.map((u) => (
           <DropdownItem key={u.id} onSelect={() => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); }} icon={<Avatar name={u.name} color={u.avatarColor} size={18} />}>

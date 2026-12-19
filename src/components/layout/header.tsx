@@ -1,17 +1,18 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Bell, ChevronRight, FlaskConical, Menu, Moon, Search, Sun, CheckCheck } from "lucide-react";
-import { crumbs } from "@/lib/nav";
+import { useRouter } from "next/navigation";
+import { Bell, FlaskConical, Menu, Moon, Search, Sun, CheckCheck } from "lucide-react";
 import { cn, fromNow } from "@/lib/utils";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
-import { Avatar, Badge, Kbd } from "@/components/ui/primitives";
+import { Badge, Kbd } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger, Tip } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
-import { LogoMark } from "@/components/brand/logo";
+import { Logo, LogoMark } from "@/components/brand/logo";
+import { TopNav } from "./top-nav";
+import { UserMenu } from "./sidebar";
 
 export function NotificationCenter() {
   const { data } = useMe();
@@ -56,44 +57,35 @@ export function NotificationCenter() {
 }
 
 export function Header() {
-  const path = usePathname();
-  const c = crumbs(path);
   const { theme, setTheme, setCmd, setAiPanel, aiPanelOpen, setMobileMenu } = useUI();
-  const { user, data } = useMe();
-  const router = useRouter();
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-bg/85 px-4 backdrop-blur-md md:px-6">
-      <button className="rounded-[8px] p-1.5 text-fg-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴"><Menu className="size-5" /></button>
-      <Link href="/dashboard" className="lg:hidden" aria-label="홈"><LogoMark size={26} /></Link>
-      <nav aria-label="현재 위치" className="hidden min-w-0 items-center gap-1.5 text-[13px] md:flex">
-        {c.map((x, i) => (
-          <React.Fragment key={i}>
-            {i > 0 && <ChevronRight className="size-3.5 text-muted" />}
-            <span className={cn("truncate", i === c.length - 1 ? "font-medium text-fg" : "text-muted")}>{x}</span>
-          </React.Fragment>
-        ))}
-      </nav>
-      <div className="ml-auto flex items-center gap-1.5">
-        <button onClick={() => setCmd(true)} className="hidden h-9 w-[260px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-muted transition hover:border-border-strong md:flex" aria-label="통합 검색">
-          <Search className="size-4" />
-          <span className="flex-1 text-left">기업, 공고, 메뉴 검색</span>
-          <Kbd>⌘</Kbd><Kbd>K</Kbd>
-        </button>
-        <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 md:hidden" aria-label="검색"><Search className="size-[18px]" /></button>
-        <Tip content="모든 데이터는 데모용 Mock 데이터입니다. 실제 발송·지원·결제는 일어나지 않아요.">
-          <Link href="/demo"><Badge tone="warning" className="hidden h-7 cursor-pointer sm:inline-flex"><FlaskConical />데모 모드</Badge></Link>
-        </Tip>
-        <NotificationCenter />
-        <Tip content={theme === "dark" ? "라이트 모드" : "다크 모드"}>
-          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="테마 전환">
-            {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+    <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
+      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
+        <button className="rounded-[8px] p-1.5 text-fg-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴"><Menu className="size-5" /></button>
+        <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
+        <div className="ml-auto flex items-center gap-1.5">
+          <button onClick={() => setCmd(true)} className="hidden h-9 w-[260px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-[13px] text-muted transition hover:border-border-strong md:flex" aria-label="통합 검색">
+            <Search className="size-4" />
+            <span className="flex-1 text-left">기업, 공고, 메뉴 검색</span>
+            <Kbd>⌘</Kbd><Kbd>K</Kbd>
           </button>
-        </Tip>
-        <Button variant={aiPanelOpen ? "soft" : "secondary"} size="sm" onClick={() => setAiPanel(!aiPanelOpen)} className="hidden gap-1.5 pl-1.5 sm:inline-flex" aria-pressed={aiPanelOpen}>
-          <Sig size={24} mood="happy" />AI 매니저
-        </Button>
-        <button onClick={() => router.push("/settings")} className="ml-1 hidden md:block" aria-label="프로필"><Avatar name={user.name} color={user.avatarColor} src={data?.settings.avatar} size={30} /></button>
+          <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 md:hidden" aria-label="검색"><Search className="size-[18px]" /></button>
+          <Tip content="모든 데이터는 데모용 Mock 데이터입니다. 실제 발송·지원·결제는 일어나지 않아요.">
+            <Link href="/demo"><Badge tone="warning" className="hidden h-7 cursor-pointer sm:inline-flex"><FlaskConical />데모 모드</Badge></Link>
+          </Tip>
+          <NotificationCenter />
+          <Tip content={theme === "dark" ? "라이트 모드" : "다크 모드"}>
+            <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="테마 전환">
+              {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+            </button>
+          </Tip>
+          <Button variant={aiPanelOpen ? "soft" : "secondary"} size="sm" onClick={() => setAiPanel(!aiPanelOpen)} className="hidden gap-1.5 pl-1.5 sm:inline-flex" aria-pressed={aiPanelOpen}>
+            <Sig size={24} mood="happy" />AI 매니저
+          </Button>
+          <div className="hidden md:block"><UserMenu compact /></div>
+        </div>
       </div>
+      <div className="px-1 md:px-3"><TopNav /></div>
     </header>
   );
 }

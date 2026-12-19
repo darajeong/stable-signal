@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
-import { Sidebar, SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
+import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
 import { Header } from "./header";
 import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
@@ -62,7 +62,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
   const loggedIn = useData((s) => s.loggedIn);
   const hasData = useData((s) => !!s.byUser[s.currentUserId]);
-  const { sidebarCollapsed, aiPanelOpen } = useUI();
+  const { aiPanelOpen } = useUI();
   const router = useRouter();
   const path = usePathname();
   const [mounted, setMounted] = React.useState(false);
@@ -90,8 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-bg">
-      <Sidebar />
-      <div className={cn("transition-[padding] duration-200", sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[252px]", aiPanelOpen && "xl:pr-[400px]")}>
+      <div className={cn("transition-[padding] duration-200", aiPanelOpen && "xl:pr-[400px]")}>
         <Header />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-16">{children}</main>
       </div>

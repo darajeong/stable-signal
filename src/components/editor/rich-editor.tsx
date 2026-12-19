@@ -62,7 +62,7 @@ export function RichEditor({ html, onChange, editorRef, placeholder = "내용을
   };
   return (
     <div className={cn("flex flex-col", className)}>
-      <div className="sticky top-16 z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-surface/95 px-3 py-1.5 backdrop-blur" role="toolbar" aria-label="서식 도구">
+      <div className="sticky top-[101px] z-10 flex flex-wrap items-center gap-0.5 border-b border-border bg-surface/95 px-3 py-1.5 backdrop-blur" role="toolbar" aria-label="서식 도구">
         <TB label="실행 취소 (⌘Z)" on={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}><Undo2 /></TB>
         <TB label="다시 실행 (⌘⇧Z)" on={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}><Redo2 /></TB>
         <span className="mx-1 h-5 w-px bg-border" />
