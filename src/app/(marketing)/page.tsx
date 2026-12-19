@@ -124,9 +124,9 @@ export default function LandingPage() {
   return (
     <>
       {/* HERO */}
-      <section className="relative overflow-hidden">
+      <section className="relative flex min-h-[calc(100svh-4rem)] flex-col justify-center overflow-hidden">
         <div className="dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,#000_30%,transparent_75%)]" />
-        <div className="relative mx-auto max-w-[920px] px-5 pt-16 pb-14 text-center md:pt-24">
+        <div className="relative mx-auto w-full max-w-[920px] px-5 pt-10 pb-24 text-center md:pb-32">
           <Link href="/demo" onClick={(e) => { e.preventDefault(); start("/demo"); }} className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[13px] text-fg-2 shadow-[var(--shadow-sm)] transition hover:border-border-strong">
             <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative size-2 rounded-full bg-primary" /></span>
             공고가 바뀌면 먼저 알려주는 AI 커리어 매니저

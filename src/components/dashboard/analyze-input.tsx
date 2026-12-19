@@ -2,7 +2,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import * as Pop from "@radix-ui/react-popover";
-import { ArrowRight, ArrowUp, Ban, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
+import { ArrowRight, ArrowUp, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SAMPLE_JDS } from "@/mocks/jobs";
@@ -19,8 +19,8 @@ export const ANALYZE_KEY = "ss-analyze-input";
 /** 불러온 실제 공고의 출처. 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
 export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
 
-/** 첫 화면 입력창 안내: 앞 문구는 고정, 뒤 질문만 2초마다 바뀐다. 화면에 보이는 안내일 뿐 입력값·분석 요청에는 들어가지 않는다. */
-export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요.";
+/** 첫 화면 입력창 안내: 앞 문구는 고정, 뒤 질문만 타자 치듯 바뀐다. 화면에 보이는 안내일 뿐 입력값·분석 요청에는 들어가지 않는다. */
+export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요:";
 export const LANDING_QUESTIONS = [
   "이 직무에선 무슨 일을 할까?",
   "지원하려면 어떤 역량이 필요할까?",
@@ -28,26 +28,54 @@ export const LANDING_QUESTIONS = [
   "입사하면 어떤 성과를 기대할까?",
   "이 직무를 미리 체험해 볼 수 있을까?",
 ];
-const QUESTION_EVERY_MS = 2000;
-const QUESTION_FADE_MS = 220;
+const TYPE_MS = 75; // 한 글자 쓰기
+const ERASE_MS = 35; // 한 글자 지우기
+const HOLD_MS = 3000; // 다 쓴 뒤 머무는 시간
+const GAP_MS = 350; // 다 지운 뒤 다음 질문까지
 
-/** 질문 순환: 켜지면 1번부터 바로 보여 주고, 2초마다 질문만 짧게 페이드로 바꾼다. 꺼지면 다음에 다시 1번부터. */
-function useRotatingQuestion(active: boolean) {
-  const [state, setState] = React.useState({ index: 0, shown: true });
+/**
+ * 질문 타자 효과: 1번부터 한 글자씩 쓰고, 3초 머문 뒤 한 글자씩 지우고, 다음 질문을 다시 한 글자씩 쓴다(5번 다음은 1번).
+ * 꺼지면(포커스·입력) 멈추고, 다시 켜지면 1번부터 새로 시작한다. 움직임 줄이기 설정이면 글자 효과 없이 통째로 바꾼다.
+ */
+function useTypedQuestion(active: boolean) {
+  const [state, setState] = React.useState({ index: 0, len: 0 });
   React.useEffect(() => {
     if (!active) return;
-    let fade: ReturnType<typeof setTimeout> | undefined;
-    const tick = setInterval(() => {
-      setState((s) => ({ ...s, shown: false }));
-      fade = setTimeout(() => setState((s) => ({ index: (s.index + 1) % LANDING_QUESTIONS.length, shown: true })), QUESTION_FADE_MS);
-    }, QUESTION_EVERY_MS);
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let timer: ReturnType<typeof setTimeout>;
+    let index = 0;
+    let len = 0;
+    let phase: "type" | "hold" | "erase" = "type";
+    const step = () => {
+      const full = [...LANDING_QUESTIONS[index]].length;
+      if (reduce) {
+        setState({ index, len: full });
+        index = (index + 1) % LANDING_QUESTIONS.length;
+        timer = setTimeout(step, HOLD_MS);
+        return;
+      }
+      if (phase === "type") {
+        len += 1;
+        setState({ index, len });
+        if (len >= full) { phase = "hold"; timer = setTimeout(step, HOLD_MS); }
+        else timer = setTimeout(step, TYPE_MS);
+      } else if (phase === "hold") {
+        phase = "erase";
+        step();
+      } else {
+        len -= 1;
+        setState({ index, len });
+        if (len <= 0) { phase = "type"; index = (index + 1) % LANDING_QUESTIONS.length; timer = setTimeout(step, GAP_MS); }
+        else timer = setTimeout(step, ERASE_MS);
+      }
+    };
+    timer = setTimeout(step, 0);
     return () => {
-      clearInterval(tick);
-      clearTimeout(fade);
-      setState({ index: 0, shown: true }); // 포커스가 빠지면 1번부터 다시
+      clearTimeout(timer);
+      setState({ index: 0, len: 0 }); // 다시 켜지면 1번부터
     };
   }, [active]);
-  return state;
+  return [...LANDING_QUESTIONS[state.index]].slice(0, state.len).join("");
 }
 
 export function isUrlOnly(text: string) {
@@ -72,7 +100,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const [moreOpen, setMoreOpen] = React.useState(false);
   const signedIn = useData((s) => s.loggedIn && !s.isGuest);
   const empty = value.length === 0;
-  const question = useRotatingQuestion(landing && empty && !focused && !speech.listening);
+  const typed = useTypedQuestion(landing && empty && !focused && !speech.listening);
 
   /** 첫 화면에서 Enter·보내기: 로그인 창을 열고, 로그인하면 이 공고로 분석을 이어 간다. 이미 로그인했으면 바로 분석. */
   const landingSend = () => {
@@ -129,8 +157,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   return (
     <div className={cn("w-full", className)}>
       <div className={cn(
-        "rounded-[18px] border bg-surface p-3 focus-within:ring-4 focus-within:ring-[var(--ring)]",
-        urlOnly && !importable ? "border-warning" : "border-border focus-within:border-primary/50",
+        "rounded-[18px] border bg-surface p-3",
+        landing ? "rounded-[24px]" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
+        urlOnly && !importable ? "border-warning" : landing ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
       )}>
         <p id={hintId} aria-live="polite" className={cn("flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
@@ -144,12 +173,10 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
                 : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
         <div className="relative">
-        {landing && empty && (
+        {landing && empty && !focused && (
           <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 px-2 py-2 text-[16px] leading-relaxed font-[360] text-muted select-none">
             {LANDING_FIXED_HINT}
-            {!focused && !speech.listening && (
-              <>{" "}<span className={cn("transition-opacity ease-out motion-reduce:transition-none", question.shown ? "opacity-100" : "opacity-0")} style={{ transitionDuration: `${QUESTION_FADE_MS}ms` }}>{LANDING_QUESTIONS[question.index]}</span></>
-            )}
+            {!speech.listening && <>{" "}{typed}<span className="ml-px inline-block h-[1.1em] w-px translate-y-[0.18em] animate-pulse bg-muted motion-reduce:hidden" /></>}
           </div>
         )}
         <textarea
@@ -162,7 +189,8 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           placeholder={landing ? undefined : "채용공고 본문을 여기에 붙여넣어 주세요."}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className={cn("relative w-full resize-y bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing && "font-[360]")}
+          className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing ? "resize-none font-[360] focus-visible:outline-none" : "resize-y")}
+          style={landing ? { outline: "none" } : undefined}
           aria-label="채용공고 본문"
           aria-describedby={hintId}
           aria-invalid={urlOnly && !importable}
@@ -196,8 +224,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
               </Pop.Trigger>
               <Pop.Portal>
                 <Pop.Content side="bottom" align="start" sideOffset={10} className="z-[70] w-[300px] rounded-[18px] border border-border bg-surface p-5 shadow-pop outline-none data-[state=open]:animate-slide-up">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-muted"><Ban className="size-[18px]" aria-hidden /></span>
-                  <p className="mt-3 text-[15px] font-semibold tracking-[-0.01em] text-fg">더 많은 기능 사용하기</p>
+                  <p className="text-[15px] font-semibold tracking-[-0.01em] text-fg">더 많은 기능 사용하기</p>
                   <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">계정을 만들면 이력서·경력기술서를 첨부해 내 경험과의 적합도를 분석하고, 관심 공고가 바뀌면 알림도 받을 수 있어요.</p>
                   <button type="button" onClick={() => { setMoreOpen(false); setAuthOpen(true); }} className="mt-4 inline-flex h-9 items-center rounded-full bg-fg px-4 text-[13px] font-medium text-bg transition hover:opacity-90">계정 만들기</button>
                 </Pop.Content>

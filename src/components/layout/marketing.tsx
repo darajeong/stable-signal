@@ -2,10 +2,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Menu, Moon, Sun, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { useUI } from "@/stores/ui";
 import { useData } from "@/stores/data";
 import { cn } from "@/lib/utils";
 
@@ -16,7 +15,6 @@ export function useGuestStart() {
 }
 
 export function MarketingNav() {
-  const { theme, setTheme } = useUI();
   const [open, setOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
@@ -29,7 +27,6 @@ export function MarketingNav() {
           {links.map(([l, h]) => <Link key={h} href={h} className="rounded-full px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
         </nav>
         <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
-          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2" aria-label="테마 전환">{theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}</button>
           <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
           <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">시작하기</Button></Link>
           <button onClick={() => setOpen(!open)} className="rounded-[8px] p-2 md:hidden" aria-label="메뉴">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
