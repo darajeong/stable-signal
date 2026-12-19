@@ -30,7 +30,7 @@ export function MarketingNav() {
   const [open, setOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
-  const links = [["서비스 소개", "/#features"], ["직무 분석", "/#preview"], ["기업 분석", "/#company"], ["이용 방법", "/#how"], ["요금제", "/pricing"]];
+  const links = [["서비스 소개", "/#why"], ["직무 분석", "/#flow"], ["기업 분석", "/#company"], ["이용 방법", "/#how"], ["요금제", "/pricing"]];
   return (
     <header className={cn("sticky top-0 z-50 transition", scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
@@ -77,7 +77,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#features" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li>{inApp ? <Link href="/demo" className="hover:text-fg">데모 체험</Link> : <button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button>}</li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#why" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li>{inApp ? <Link href="/demo" className="hover:text-fg">데모 체험</Link> : <button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button>}</li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>
