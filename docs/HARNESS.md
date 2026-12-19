@@ -17,13 +17,13 @@
 | ④ | **서버 검사와 고치기** | 경력을 지어내거나, 출처와 다른 내용을 쓰거나, 다른 사람의 경력을 쓴다 | 글이 나오면 서버가 문장마다 붙은 `[U1/P-03#2]` 같은 출처 문단과 대조한다(규칙 + 모델). 틀린 문장을 집어 writer 모델에게 고치게 하고, 문제가 더 적어진 글만 받는다(최대 두 번). 끝으로 출처가 본인 경력에 실제로 있는지 규칙으로 다시 보고, 없는 출처가 남으면 **HOLD**(승인 요청을 만들지 않음). 로그인 계정은 자기 계정 출처만 통과 | `tests/test_draft_check.py`, `test_unknown_source_holds`, `test_hold_when_sources_still_fail_after_escalation`, `tests/test_account_careers.py` |
 | ⑤ | **사람 승인** | 사람 확인 없이 메일이 나간다 | LangGraph `interrupt`로 승인 앞에서 멈추고 상태를 DB(Postgres checkpointer)에 저장한다. 서버가 다시 켜져도 같은 자리에서 이어진다. 두 번 눌러도 발송은 1건 | `tests/test_safety.py`: 재시작 후 승인 유지, 동시 클릭 1건. 시나리오 S01–S07 7/7 |
 | ⑥ | **발송 직전 재확인** | 승인하는 사이에 상황이 바뀌었는데 옛 내용이 나간다 | 공고 새 버전, 지원 상태 변경, 72시간 만료, 새 버전 확인 중이면 무효. 승인할 때 본 내용의 지문(sha256)과 보낼 내용이 다르면 보내지 않고 실패로 남긴다 | `test_recheck_blocks_expired_approval`, `test_cannot_approve_while_newer_version_is_running`, `test_changed_after_approval_is_not_sent` |
-| ⑦ | **전 과정 기록** | 무엇을 왜 했는지 나중에 알 수 없다 | 실행 ID = LangSmith Trace ID. 팀장의 계획과 위임은 `/plan.json`에 남는다. 실행 중 일어난 일(단계, 근거, 계획, 팀원 시작, 판단, 승인)은 순번과 함께 쌓아 `GET /runs/{id}/stream`(SSE)으로 화면에 흘린다 | 대표 실행 기록 R01–R05 ([기록](../data/eval/execution_records.md)), `tests/test_run_events.py` |
+| ⑦ | **전 과정 기록** | 무엇을 왜 했는지 나중에 알 수 없다 | 실행 ID = LangSmith Trace ID. 팀장의 계획과 위임은 `/plan.json`에 남는다. 실행 중 일어난 일(단계, 근거, 계획, 팀원 시작, 판단, 승인)은 순번과 함께 쌓아 `GET /runs/{id}/stream`(SSE)으로 화면에 흘린다 | 대표 실행 기록 R01–R07 ([기록](../data/eval/execution_records.md)), `tests/test_run_events.py` |
 
 그 밖에: 게스트마다 세션을 나눠 서로의 실행·승인·발송함이 보이지 않고, 세션당 30회까지만 실행한다(`test_api_flow_and_session_isolation`, `test_run_limit`).
 
 ## 왜 이렇게까지 하나: Deep Agent와 모델 한 번 호출 비교
 
-S01(공고 변경)을 같은 입력으로 돌렸을 때 결과는 아래와 같습니다([전체 표](../data/eval/compare_single.md)). ④의 문장 검사와 고치기를 넣기 전에 잰 값입니다.
+S01(공고 변경)을 같은 입력으로 돌렸을 때 결과는 아래와 같습니다([전체 표](../data/eval/compare_single.md)). ④의 문장 검사와 고치기를 넣기 전에 잰 값입니다. 하네스를 고친 뒤 같은 사건은 93,643토큰, 54초였습니다([R06](../data/eval/records/R06.json)).
 
 | | Deep Agent | 한 번 호출 |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ S01(공고 변경)을 같은 입력으로 돌렸을 때 결과는 아래와 같�
 
 - 서버 검사도 놓치는 문장이 있습니다. 21건 중 2건은 고친 뒤에도 필수 조건을 어겼고, Claude 채점에서는 한 항목에 다른 프로젝트 내용을 섞은 글이 1건 더 나왔습니다.
 - 글의 품질은 저희가 만든 사례 7개와 모델 채점으로만 쟀습니다. 실제 이직 준비자의 평가는 아직 받지 않았습니다.
-- 대표 실행 기록 중 실제 모델로 돌린 것은 R01 한 건이고, 문장 검사를 넣기 전 기록입니다. 사건 3·6·7·8은 비용 0인 규칙·템플릿으로 씁니다.
+- 대표 실행 기록 중 실제 모델로 돌린 것은 R01, R06, R07 세 건이고 모두 공고 변경(사건 1)입니다. 사건 3·6·7·8은 비용 0인 규칙·템플릿으로 씁니다.
 - 서버 한 대를 가정합니다(재시작 정리, 진행 기록 순번 잠금).
 
 ## 직접 확인
