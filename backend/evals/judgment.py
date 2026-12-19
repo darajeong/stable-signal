@@ -210,6 +210,10 @@ def main(argv: list[str] | None = None) -> int:
         print("MODEL이 비어 있습니다. backend/.env에 MODEL을 넣으세요.")
         return 1
     client = Client()
+    if not client.api_key:
+        print("LANGSMITH_API_KEY가 없습니다. 이 측정은 LangSmith 실험으로 남기므로 키가 필요합니다.\n"
+              "키 없이 같은 행동 사례를 모두 확인하려면: python -m pytest tests/test_action_cases.py")
+        return 1
     cases = load_cases()
     _, added, changed = sync_dataset(client, cases)
     print(f"데이터셋 {DATASET}: 사례 {len(cases)}개 (이번에 더한 것 {added}개, 고친 것 {changed}개)")

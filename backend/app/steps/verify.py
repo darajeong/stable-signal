@@ -62,19 +62,8 @@ def confirm(model: BaseChatModel | None, requirement: str, passages: list[Eviden
     links = resume_links.__wrapped__(owner)
     docs = list(dict.fromkeys(d for p in passages for d in (_doc(p["ref"]), links.get(p["ref"])) if d))
     rows = {row["ref"]: row for row in data.career(owner) if _doc(row["ref"]) in docs}
-    blocks = []
-    for i, doc in enumerate(docs, 1):
-        mine = [row for row in rows.values() if _doc(row["ref"]) == doc]
-        kind = "경력기술서" if doc.endswith("/resume") else "프로젝트 기록"
-        blocks.append(f"문서 {i}: {mine[0]['title'] if mine else doc} ({kind})\n"
-                      + "\n".join(f"[{row['ref']}] {row['text']}" for row in mine))
-    try:
-        result = model.with_structured_output(Proof).invoke([
-            ("system", PROMPT), ("human", f"요건: {requirement}\n\n" + "\n\n".join(blocks)),
-        ])
-        proof = Proof.model_validate(result)
-    except Exception as error:  # noqa: BLE001 - 재확인이 실패해도 규칙 결과로 실행은 계속한다
-        log.warning("AI 재확인 실패, 규칙 결과를 그대로 씀: %s", type(error).__name__, exc_info=error)
+    proof = _ask(model, requirement, docs, rows, "검색으로 찾은 지원자 본인의 경력 문서를")
+    if proof is None:
         return passages
     chosen = [ref.strip("[] ") for ref in proof.refs]
     score: dict[str, float] = {}  # 문서별 가장 높은 후보 점수. 이력서 줄로 이어 보여 준 문서는 그 줄의 점수
@@ -87,3 +76,41 @@ def confirm(model: BaseChatModel | None, requirement: str, passages: list[Eviden
         found.get(ref) or {"ref": ref, "title": rows[ref]["title"], "text": rows[ref]["text"], "score": score[_doc(ref)]}
         for ref in dict.fromkeys(chosen) if ref in rows
     ]
+
+
+def _ask(model: BaseChatModel, requirement: str, docs: list[str], rows: dict, found_by: str) -> "Proof | None":
+    """문서들을 [출처 이름]과 함께 보여 주고 요건을 증명하는 문단을 고르게 한다. 실패하면 None."""
+    blocks = []
+    for i, doc in enumerate(docs, 1):
+        mine = [row for row in rows.values() if _doc(row["ref"]) == doc]
+        kind = "경력기술서" if doc.endswith("/resume") else "프로젝트 기록"
+        blocks.append(f"문서 {i}: {mine[0]['title'] if mine else doc} ({kind})\n"
+                      + "\n".join(f"[{row['ref']}] {row['text']}" for row in mine))
+    try:
+        result = model.with_structured_output(Proof).invoke([
+            ("system", PROMPT.replace("검색으로 찾은 지원자 본인의 경력 문서를", found_by)),
+            ("human", f"요건: {requirement}\n\n" + "\n\n".join(blocks)),
+        ])
+        return Proof.model_validate(result)
+    except Exception as error:  # noqa: BLE001 - AI가 실패해도 규칙 결과로 실행은 계속한다
+        log.warning("AI 근거 확인 실패, 규칙 결과를 그대로 씀: %s", type(error).__name__, exc_info=error)
+        return None
+
+
+def find(model: BaseChatModel | None, requirement: str, owner: str) -> list[Evidence]:
+    """AI 근거 찾기(EVIDENCE_FALLBACK=1, 5차): 규칙이 세 번 찾아도 근거가 없는 요건만, 본인 경력 전체를 보여 주고 고르게 한다.
+
+    경력 문서는 공고와 다른 말로 적혀 있는 일이 많다('BI 대시보드' ↔ 'Looker Studio로 한 화면에 모았다').
+    키워드 검색과 다른 표현 사전이 놓친 것을 재확인과 같은 기준(PROMPT)으로 찾는다. '경력 N년' 요건은 묻지 않는다.
+    본인 경력만 보여 주고(owner), 보여 준 출처만 받는다. 고른 문단이 없으면 빈 목록이라 HOLD(규칙 6)는 그대로 돈다.
+    """
+    if model is None or YEARS.search(requirement):
+        return []
+    rows = {row["ref"]: row for row in data.career(owner)}
+    docs = list(dict.fromkeys(_doc(ref) for ref in rows))
+    proof = _ask(model, requirement, docs, rows, "지원자 본인의 경력 문서 전체를")
+    if proof is None:
+        return []
+    chosen = [ref.strip("[] ") for ref in proof.refs]
+    return [{"ref": ref, "title": rows[ref]["title"], "text": rows[ref]["text"], "score": 0.0}
+            for ref in dict.fromkeys(chosen) if ref in rows]

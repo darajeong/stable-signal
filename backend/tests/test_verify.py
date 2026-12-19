@@ -77,3 +77,42 @@ def test_resume_line_brings_its_project():
 def test_model_error_keeps_rule_result():
     found = [passage("U1/P-04#2")]
     assert confirm(FakeModel(error=RuntimeError("timeout")), "A/B 테스트 경험", found) == found
+
+
+# AI 근거 찾기(find, EVIDENCE_FALLBACK=1, 근거 판정 5차): 규칙이 세 번 다 못 찾은 요건만 전체 경력에서 고르게 한다.
+from app.contracts import Deps  # noqa: E402
+from app.steps.verify import find  # noqa: E402
+
+
+def test_find_off_without_model():
+    assert find(None, "BI 도구로 셀프서비스 리포팅 환경을 구축한 경험", "U1") == []
+
+
+def test_find_shows_only_own_career_and_keeps_shown_refs():
+    model = FakeModel(refs=["U1/P-05#2", "U2/P-05#2", "U1/없는#9"])
+    found = find(model, "BI 도구로 셀프서비스 리포팅 환경을 구축한 경험", "U1")
+    assert [row["ref"] for row in found] == ["U1/P-05#2"]  # 남의 경력·없는 출처는 버린다
+    shown = model.messages[1][1]
+    assert "[U1/P-05#2]" in shown and "[U1/resume#1]" in shown  # 본인 경력 전체(이력서 포함)
+    assert "U2/" not in shown
+    assert "전체" in model.messages[0][1]  # 검색 결과가 아니라 전체를 보여 준다고 알린다
+
+
+def test_find_skips_years_and_survives_errors():
+    model = FakeModel(refs=["U1/resume#1"])
+    assert find(model, "데이터 분석 경력 2년 이상", "U1") == []
+    assert model.messages is None
+    assert find(FakeModel(error=RuntimeError("시간 초과")), "BI 대시보드 구축 경험", "U1") == []
+
+
+def test_graph_asks_finder_only_after_last_search():
+    from app.steps.search import search
+
+    class Runtime:
+        context = Deps(search=lambda user, query: [], invalid_reason=lambda *a: None, send=lambda *a: None,
+                       finder=FakeModel(refs=["U1/P-05#2"]))
+
+    state = {"user_id": "U1", "facts": {"required": ["BI 대시보드 구축 경험"], "preferred": []}}
+    assert search({**state, "searches": 0}, Runtime())["missing"] == ["BI 대시보드 구축 경험"]  # 첫 검색에서는 묻지 않는다
+    last = search({**state, "searches": 2}, Runtime())
+    assert last["missing"] == [] and [r["ref"] for r in last["evidence"]["BI 대시보드 구축 경험"]] == ["U1/P-05#2"]

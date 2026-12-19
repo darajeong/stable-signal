@@ -62,7 +62,7 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 
 | 파일 | 내용 |
 | --- | --- |
-| `eval/action_cases.jsonl` | 행동 사례 22개(ACTION 8, SILENT 7, HOLD 7). A01~A12는 공고 도착, A13~A20은 사건 3·5·6·8(`event` 칸), A21·A22는 규칙 8(희망 직무와 무관)·9(접수 마감). `expected_rule`은 판단 기준의 순서 번호 1~9. 등록하지 않은 공고의 `application_status`는 `미등록` |
+| `eval/action_cases.jsonl` | 행동 사례 30개(ACTION 10, SILENT 11, HOLD 9). A01~A12는 공고 도착, A13~A20은 사건 3·5·6·8(`event` 칸), A21·A22는 규칙 8(희망 직무와 무관)·9(접수 마감), A23~A25는 사건 2 재도전, A26~A30은 사건 7 마감 D-3. `expected_rule`은 판단 기준의 순서 번호 1~9. 등록하지 않은 공고의 `application_status`는 `미등록` |
 | `eval/retrieval_questions.jsonl` | 검색 질문 20개와 정답 문단. `gold` 중 하나라도 상위 3개에 있으면 Hit@3 성공 |
 | `eval/posting_questions.jsonl` | 공고 버전 검색 질문 7개(같은 문장이 여러 버전에 있는 JOB-001 등). `job_id`·`version`이 정답 버전 |
 | `eval/hit_at_3.md` | 검색 비교 결과(키워드·벡터·하이브리드 × 필터·제목 붙임, 8가지). `python -m evals.hit_at_3 --langsmith`로 다시 만든다 |
@@ -84,7 +84,7 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 
 `processed_versions`는 **현재 지원 상태에서** 이미 처리한 버전입니다. 지원 상태가 바뀌면 같은 버전도 다시 처리합니다.
 
-간단한 키워드 검색(두 글자 단위 BM25)만으로 재면 Hit@3은 20개 중 8개, 벡터 검색(OpenAI `text-embedding-3-small`)은 20개 중 10개입니다(12/16). 하이브리드 검색은 아직 재지 않았습니다.
+간단한 키워드 검색(두 글자 단위 BM25)만으로 재면 Hit@3은 20개 중 8개, 벡터 검색(OpenAI `text-embedding-3-small`)은 20개 중 10개입니다(12/16). 프로젝트 제목 낱말까지 보는 지금 서버의 키워드 검색은 20개 중 9개입니다(12/19). 하이브리드 검색 비교는 `eval/search_comparison.md`에 있습니다.
 
 경력기술서의 짧은 줄이 상위를 차지해 프로젝트 기록을 밀어내는 경우가 있습니다. 경력기술서는 고칠 대상이고 근거는 주로 프로젝트 기록에 있으니, 색인을 나눌지 비교해 보세요.
 

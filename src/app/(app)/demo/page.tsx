@@ -70,9 +70,11 @@ export default function DemoPage() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           {USERS.map((u) => (
             <Card key={u.id} className={cn("p-5", u.id === user.id && "border-primary ring-2 ring-[var(--ring)]")}>
-              <div className="flex items-center gap-3"><Avatar name={u.name} color={u.avatarColor} size={40} /><div className="min-w-0 flex-1"><div className="font-semibold">{u.name} <span className="text-[12px] font-normal text-muted">가상 프로필</span></div><div className="truncate text-[12px] text-muted">{u.persona}</div></div><DecisionBadge d={u.expectedDecision} /></div>
-              <p className="mt-3 text-[13px] text-fg-2">{u.demoNote}</p>
-              <div className="mt-4 flex gap-2">{u.id === user.id ? <Badge tone="primary">현재 사용자</Badge> : <Button size="xs" variant="secondary" onClick={() => { switchUser(u.id); toast(`${u.name}(으)로 전환했어요.`, { description: "사용자별 작업 공간과 자료는 분리돼요." }); }}>이 사용자로 전환</Button>}<Button size="xs" variant="ghost" onClick={() => { resetUser(u.id); toast(`${u.name} 데이터를 초기화했어요.`); }}><RotateCcw />초기화</Button></div>
+              <div className="flex items-start gap-3"><Avatar name={u.name} color={u.avatarColor} size={40} /><div className="min-w-0 flex-1 break-keep"><div className="font-semibold">{u.name} <span className="whitespace-nowrap text-[12px] font-normal text-muted">가상 프로필</span></div><div className="text-[12px] text-muted">{u.persona}</div></div></div>
+              {/* 배지를 이름 옆에 두면 좁은 카드에서 이름이 한 글자씩 세로로 눌린다 */}
+              <div className="mt-3"><DecisionBadge d={u.expectedDecision} /></div>
+              <p className="mt-2 break-keep text-[13px] text-fg-2">{u.demoNote}</p>
+              <div className="mt-4 flex flex-wrap gap-2">{u.id === user.id ? <Badge tone="primary">현재 사용자</Badge> : <Button size="xs" variant="secondary" onClick={() => { switchUser(u.id); toast(`${u.name}(으)로 전환했어요.`, { description: "사용자별 작업 공간과 자료는 분리돼요." }); }}>이 사용자로 전환</Button>}<Button size="xs" variant="ghost" onClick={() => { resetUser(u.id); toast(`${u.name} 데이터를 초기화했어요.`); }}><RotateCcw />초기화</Button></div>
             </Card>
           ))}
         </div>
