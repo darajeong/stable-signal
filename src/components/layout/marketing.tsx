@@ -14,7 +14,16 @@ export function useGuestStart() {
   return (to = "/dashboard") => { login("dara", true); router.push(to); };
 }
 
+const noop = () => () => {};
+/** 서버 그림과 첫 화면을 맞추려고, 로그인 여부는 브라우저에서 그린 뒤에만 본다 */
+function useSignedIn() {
+  const mounted = React.useSyncExternalStore(noop, () => true, () => false);
+  const loggedIn = useData((s) => s.loggedIn);
+  return mounted && loggedIn;
+}
+
 export function MarketingNav() {
+  const signedIn = useSignedIn();
   const [open, setOpen] = React.useState(false);
   const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
@@ -27,25 +36,37 @@ export function MarketingNav() {
           {links.map(([l, h]) => <Link key={h} href={h} className="rounded-full px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
         </nav>
         <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
-          <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
-          <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">시작하기</Button></Link>
+          {signedIn ? (
+            // 로그인한 사람은 러버블처럼 '열기' 하나만
+            <Link href="/dashboard" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">Stable Signal 열기</Button></Link>
+          ) : (
+            <>
+              <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
+              <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">시작하기</Button></Link>
+            </>
+          )}
           <button onClick={() => setOpen(!open)} className="rounded-[8px] p-2 md:hidden" aria-label="메뉴">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
         </div>
       </div>
       {open && (
         <div className="border-t border-border bg-surface px-5 py-3 md:hidden">
           {links.map(([l, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="block py-2.5 text-[15px]">{l}</Link>)}
-          <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full rounded-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full rounded-full">시작하기</Button></Link></div>
+          {signedIn ? (
+            <div className="mt-2"><Link href="/dashboard" onClick={() => setOpen(false)}><Button variant="dark" className="w-full rounded-full">Stable Signal 열기</Button></Link></div>
+          ) : (
+            <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full rounded-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full rounded-full">시작하기</Button></Link></div>
+          )}
         </div>
       )}
     </header>
   );
 }
 
-export function MarketingFooter() {
+/** 사이트 아래 정보. 대시보드 안(inApp)에서는 '데모 체험'이 게스트로 바꾸지 않고 시뮬레이터로 바로 간다 */
+export function MarketingFooter({ inApp = false, className }: { inApp?: boolean; className?: string }) {
   const start = useGuestStart();
   return (
-    <footer className="border-t border-border bg-surface">
+    <footer className={cn("border-t border-border bg-surface", className)}>
       <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div>
           <Logo />
@@ -53,7 +74,7 @@ export function MarketingFooter() {
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#features" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li><button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#features" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li>{inApp ? <Link href="/demo" className="hover:text-fg">데모 체험</Link> : <button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button>}</li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>

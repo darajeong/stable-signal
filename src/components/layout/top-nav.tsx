@@ -64,7 +64,7 @@ function HoverMenu({ item, on }: { item: NavItem; on: boolean }) {
         aria-current={on ? "page" : undefined}
         aria-expanded={open}
         aria-controls={panelId}
-        className={topClass(on)}
+        className={cn(topClass(on), open && "text-fg")}
         onPointerDown={(e) => { pointer.current = e.pointerType; }}
         onClick={(e) => {
           // 휴대폰(탭)에서는 첫 탭에 목록을 열고, 한 번 더 누르면 닫는다

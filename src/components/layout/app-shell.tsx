@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
 import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
 import { Header } from "./header";
+import { MarketingFooter } from "./marketing";
 import { SubNav } from "./top-nav";
 import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
@@ -93,7 +94,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div>
         <Header />
         <SubNav />
-        <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-28 md:px-8 md:pt-8 lg:pb-16">{children}</main>
+        <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-16 md:px-8 md:pt-8">{children}</main>
+        {/* 랜딩과 같은 아래 정보. 휴대폰은 하단 메뉴에 가리지 않게 여백을 둔다 */}
+        <MarketingFooter inApp className="pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0" />
       </div>
       <AIPanel />
       <CommandPalette />
