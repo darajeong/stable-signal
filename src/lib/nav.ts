@@ -42,7 +42,6 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "문서 홈", href: "/studio", match: /^\/studio\/?$/ },
         { label: "경력기술서", href: "/studio/resume" },
         { label: "자기소개서", href: "/studio/cover-letter" },
-        { label: "소제목 생성", href: "/studio/headlines" },
         { label: "문서 보관함", href: "/studio/documents" },
       ] },
       { label: "면접 준비", href: "/interview", match: /^\/interview(\/|$)/, icon: Mic, children: [
@@ -98,7 +97,6 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/companies/, ["기업 분석", "기업 탐색"]],
   [/^\/studio\/resume/, ["지원서 작성", "경력기술서"]],
   [/^\/studio\/cover-letter/, ["지원서 작성", "자기소개서"]],
-  [/^\/studio\/headlines/, ["지원서 작성", "소제목 생성"]],
   [/^\/studio\/documents/, ["지원서 작성", "문서 보관함"]],
   [/^\/studio/, ["지원서 작성", "문서 홈"]],
   [/^\/interview\/questions/, ["면접 준비", "예상 질문"]],

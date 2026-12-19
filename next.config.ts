@@ -13,6 +13,8 @@ const nextConfig: NextConfig = {
       { source: "/career/personality", destination: "/my/strengths", permanent: false },
       { source: "/career/recommendations", destination: "/jobs/recommendations", permanent: false },
       { source: "/my/compatibility", destination: "/my/values", permanent: false },
+      // 소제목 생성은 자기소개서 화면의 패널로 들어갔다
+      { source: "/studio/headlines", destination: "/studio/cover-letter?headlines=1", permanent: false },
     ];
   },
   turbopack: {
