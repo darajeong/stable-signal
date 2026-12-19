@@ -133,7 +133,7 @@ export default function LandingPage() {
             <ArrowRight className="size-3.5" />
           </Link>
           <h1 className="mt-7 text-[34px] leading-[1.15] font-medium tracking-[-0.04em] text-fg sm:text-[44px] md:-mx-24 md:text-[52px] md:whitespace-nowrap lg:text-[58px]">
-            궁금한 직무, Stable에서 알아보세요.
+            궁금한 직무, <span className="font-bold">Stable</span>에서 알아보세요.
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">주요 업무부터 필요한 역량, 내 경험과의 적합도까지 한눈에 확인하세요.</p>
           <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput variant="landing" /></div>

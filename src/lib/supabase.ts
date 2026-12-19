@@ -21,6 +21,6 @@ export type Provider = "google" | "kakao" | "github";
 
 export const PROVIDERS: { id: Provider; label: string; className: string; mark: string }[] = [
   { id: "google", label: "Google", className: "bg-surface border border-border text-fg", mark: "G" },
-  { id: "kakao", label: "Kakao", className: "bg-[#FEE500] text-[#191600]", mark: "K" },
   { id: "github", label: "GitHub", className: "bg-[#24292f] text-white", mark: "GH" },
+  { id: "kakao", label: "Kakao", className: "bg-[#FEE500] text-[#191600]", mark: "K" },
 ];

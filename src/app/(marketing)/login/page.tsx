@@ -11,7 +11,8 @@ import { Sig } from "@/components/brand/sig";
 import { useData } from "@/stores/data";
 import { USERS } from "@/mocks/users";
 import { toast } from "sonner";
-import { PROVIDERS, supabase, type Provider } from "@/lib/supabase";
+import { supabase, type Provider } from "@/lib/supabase";
+import { LOGIN_OPTIONS } from "@/components/auth/providers";
 import { currentAccount, leaveAccount } from "@/features/backend/account";
 import Link from "next/link";
 
@@ -47,7 +48,6 @@ function Inner() {
       router.push(mode === "signup" || !onboarded ? "/onboarding" : "/dashboard");
     }, 700);
   };
-  const socials = [{ k: "Google", bg: "bg-surface border border-border text-fg", mark: "G" }, { k: "Kakao", bg: "bg-[#FEE500] text-[#191600]", mark: "K" }, { k: "Naver", bg: "bg-[#03C75A] text-white", mark: "N" }];
   return (
     <div className="mx-auto flex max-w-[1080px] flex-col items-center gap-10 px-5 py-14 md:flex-row md:items-start md:py-20">
       <div className="max-w-sm flex-1 pt-4">
@@ -61,19 +61,14 @@ function Inner() {
       <Card className="w-full max-w-[440px] p-7">
         <Segmented value={mode} onChange={setMode} options={[{ value: "login", label: "로그인" }, { value: "signup", label: "회원가입" }]} className="mb-6 w-full [&>button]:flex-1 [&>button]:justify-center" />
         <div className="space-y-2.5">
-          {real && PROVIDERS.map((p) => {
+          {LOGIN_OPTIONS.map((p) => {
             const label = `${p.label} ${mode === "login" ? "로그인" : "가입"}`;
             return (
-              <button key={p.id} onClick={() => oauth(p.id, label)} disabled={!!pending} className={`flex h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold transition hover:brightness-95 disabled:opacity-60 ${p.className}`}>
-                <span className="flex size-5 items-center justify-center rounded-full bg-black/10 text-[10px] font-bold">{p.mark}</span>{pending === label ? "연결 중…" : `${p.label}로 ${mode === "login" ? "계속하기" : "시작하기"}`}
+              <button key={p.id} onClick={() => (real ? oauth(p.id, label) : go("dara", false, label))} disabled={!!pending} className="relative flex h-12 w-full items-center justify-center rounded-full border border-border-strong bg-surface text-[15px] font-medium text-fg transition hover:bg-surface-2 disabled:opacity-60">
+                <span className="absolute left-5">{p.icon}</span>{pending === label ? "연결 중…" : `${p.label}로 ${mode === "login" ? "계속하기" : "시작하기"}`}
               </button>
             );
           })}
-          {!real && socials.map((s) => (
-            <button key={s.k} onClick={() => go("dara", false, `${s.k} ${mode === "login" ? "로그인" : "가입"}`)} disabled={!!pending} className={`flex h-12 w-full items-center justify-center gap-2 rounded-[12px] text-[15px] font-semibold transition hover:brightness-95 disabled:opacity-60 ${s.bg}`}>
-              <span className="flex size-5 items-center justify-center rounded-full bg-black/10 text-[11px] font-bold">{s.mark}</span>{pending === `${s.k} ${mode === "login" ? "로그인" : "가입"}` ? "연결 중…" : `${s.k}로 ${mode === "login" ? "계속하기" : "시작하기"}`}
-            </button>
-          ))}
         </div>
         {!real && (<>
         <div className="my-6 flex items-center gap-3 text-[12px] text-muted"><span className="h-px flex-1 bg-border" />또는 이메일<span className="h-px flex-1 bg-border" /></div>

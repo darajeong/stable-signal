@@ -100,6 +100,14 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const [moreOpen, setMoreOpen] = React.useState(false);
   const signedIn = useData((s) => s.loggedIn && !s.isGuest);
   const empty = value.length === 0;
+  const taRef = React.useRef<HTMLTextAreaElement>(null);
+  // 첫 화면 입력창은 한 줄로 시작해 글이 늘면 같이 커진다(최대 240px, 그 뒤로는 스크롤)
+  React.useLayoutEffect(() => {
+    const el = taRef.current;
+    if (!landing || !el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  }, [value, landing]);
   const typed = useTypedQuestion(landing && empty && !focused && !speech.listening);
 
   /** 첫 화면에서 Enter·보내기: 로그인 창을 열고, 로그인하면 이 공고로 분석을 이어 간다. 이미 로그인했으면 바로 분석. */
@@ -157,12 +165,13 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   return (
     <div className={cn("w-full", className)}>
       <div className={cn(
-        "rounded-[18px] border bg-surface p-3",
-        landing ? "rounded-[24px]" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
+        "border bg-surface",
+        landing ? "rounded-[28px] px-3 pt-3 pb-2.5" : "rounded-[18px] p-3",
+        landing ? "" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
         urlOnly && !importable ? "border-warning" : landing ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
       )}>
-        <p id={hintId} aria-live="polite" className={cn("flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
+        <p id={hintId} aria-live="polite" className={cn(landing && !(urlOnly || importable || source) && "sr-only", "flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
           {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />}
           {source
             ? `${source.source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 분석해 주세요.`
@@ -185,11 +194,12 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             setValue(e.target.value);
             if (!e.target.value.trim()) setSource(null);
           }}
-          rows={compact ? 2 : 3}
+          ref={taRef}
+          rows={landing ? 1 : compact ? 2 : 3}
           placeholder={landing ? undefined : "채용공고 본문을 여기에 붙여넣어 주세요."}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing ? "resize-none font-[360] focus-visible:outline-none" : "resize-y")}
+          className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing ? "block min-h-[4.25rem] resize-none font-[360] focus-visible:outline-none sm:min-h-[2.75rem]" : "resize-y")}
           style={landing ? { outline: "none" } : undefined}
           aria-label="채용공고 본문"
           aria-describedby={hintId}
@@ -211,7 +221,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
         />
         </div>
         {landing ? (
-          <div className="flex items-center gap-2 border-t border-border pt-3">
+          <div className="flex items-center gap-2 pt-1">
             <Pop.Root open={moreOpen} onOpenChange={setMoreOpen}>
               <Pop.Trigger asChild>
                 <button
