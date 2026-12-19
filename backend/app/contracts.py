@@ -185,6 +185,7 @@ class Deps:
     draft_check: bool = False  # Deep Agents 결과물 검사와 한 번 고치기(steps/draft_check.py)
     effort: dict[str, str] = field(default_factory=dict)  # 역할별 추론 강도 {"writer": "medium"}. 비면 모델 기본값
     judge: BaseChatModel | None = None  # AI 재확인에 쓰는 모델(EVIDENCE_JUDGE=1일 때만). None이면 규칙만 쓴다.
+    finder: BaseChatModel | None = None  # AI 근거 찾기에 쓰는 모델(EVIDENCE_FALLBACK=1일 때만). 규칙이 다 못 찾은 요건만 묻는다.
     approved_hash: Callable[[str], str | None] | None = None  # run_id -> 승인할 때 저장한 결과물 지문. None이면 검사하지 않는다.
 
 
