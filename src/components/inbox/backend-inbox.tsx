@@ -151,6 +151,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
               : <span className="text-muted">LangSmith에서 실행 이름 <code>{run.event_id} {run.user_id}</code>로 찾을 수 있어요 (backend/.env의 LANGSMITH_PROJECT_URL을 넣으면 바로 열려요)</span>}
           </div>
           {plan && <PlanBlock plan={plan} />}
+          {plan?.checks && <CheckBlock checks={plan.checks} />}
           {matching && (
             <div>
               <div className="mb-1 font-semibold">적합도 {matching.fit.score}점 · 필수 {matching.fit.required[0]}/{matching.fit.required[1]} · 우대 {matching.fit.preferred[0]}/{matching.fit.preferred[1]}</div>
@@ -170,6 +171,27 @@ interface Plan {
   todos: { content: string; status: string }[];
   plan_updates: number;
   delegations: { to: string; task: string }[];
+  checks?: Checks;
+}
+
+/** 서버 결과물 검사(backend/app/steps/draft_check.py). 작성자가 쓴 뒤 문장마다 출처 문단과 대조하고, 문제가 있으면 고친다(최대 2번) */
+interface Found {
+  unknown_refs: string[];
+  no_refs?: boolean;
+  leaks: string[];
+  missed_changes: string[];
+  weak: { sentence: string; problem: string }[];
+  understated?: { sentence: string; refs: string[] }[];
+}
+interface Checks {
+  changes?: string[];
+  first?: Found;
+  repaired?: boolean;
+  rounds?: number;
+  worse?: number;
+  repair_rejected?: string;
+  after?: Found;
+  error?: string;
 }
 
 function readPlan(text?: string): Plan | null {
@@ -217,6 +239,44 @@ function PlanBlock({ plan }: { plan: Plan }) {
             ))}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+function count(found?: Found): string {
+  if (!found) return "";
+  const parts = [
+    found.weak.length && `근거가 약한 문장 ${found.weak.length}`,
+    found.understated?.length && `있는 경력을 없다고 한 문장 ${found.understated.length}`,
+    found.unknown_refs.length && `없는 출처 ${found.unknown_refs.length}`,
+    found.no_refs && "경력 출처 없음",
+    found.leaks.length && `내부 파일 이름 ${found.leaks.length}`,
+    found.missed_changes.length && `빠진 공고 변경점 ${found.missed_changes.length}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "문제 없음";
+}
+
+/** 서버 검사 기록: 처음 찾은 문제 → 고친 뒤 남은 문제. 남은 문장은 승인 전에 직접 확인한다 */
+function CheckBlock({ checks }: { checks: Checks }) {
+  const left = checks.after ?? checks.first;
+  return (
+    <div className="rounded-[8px] border border-border bg-surface-2 p-2.5">
+      <div className="mb-1 font-semibold">서버 검사 <span className="font-normal text-muted">· 작성 뒤 문장마다 출처 문단과 대조</span></div>
+      {checks.error ? <div className="text-muted">{checks.error}</div> : (
+        <>
+          <div>처음: {count(checks.first)}</div>
+          {checks.repaired && <div>작성자가 고친 뒤({checks.rounds ?? 1}번): {count(checks.after)}</div>}
+          {!!checks.worse && <div className="text-muted">고친 글이 더 나빠서 버린 횟수 {checks.worse}</div>}
+          {checks.repair_rejected && <div className="text-muted">{checks.repair_rejected}</div>}
+          {checks.changes && checks.changes.length > 0 && <div className="mt-1 text-fg-2">공고 변경점(규칙으로 비교): {checks.changes.join(" / ")}</div>}
+          {left && (left.weak.length > 0 || (left.understated?.length ?? 0) > 0) && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-fg-2">
+              {left.weak.map((w, i) => <li key={i}><Badge size="sm" tone="outline">{w.problem || "확인 필요"}</Badge> {w.sentence}</li>)}
+              {(left.understated ?? []).map((u, i) => <li key={`u${i}`}><Badge size="sm" tone="outline">있는 경력</Badge> {u.sentence} ({u.refs.join(", ")})</li>)}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );
