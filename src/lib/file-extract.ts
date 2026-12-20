@@ -1,6 +1,10 @@
 "use client";
+import type { DocKind } from "@/types";
 
 /** 브라우저 내 텍스트 추출 — 외부 서버로 파일을 전송하지 않는다 */
+/** 파일 이름으로 자료 종류 짐작 */
+export const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : "교육 자료";
+
 export async function extractTextFromFile(file: File): Promise<string> {
   const name = file.name.toLowerCase();
   if (file.type.startsWith("text/") || /\.(txt|md|csv|json)$/.test(name)) return await file.text();

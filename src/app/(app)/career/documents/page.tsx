@@ -3,22 +3,20 @@ import * as React from "react";
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Check, Eye, FileText, FolderKanban, GitBranch as Github, Link2, Loader2, NotebookPen, Sparkles, Trash2, UploadCloud, Image as ImageIcon, FileType2 } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Eye, FileText, FolderKanban, GitBranch as Github, Link2, Loader2, NotebookPen, Sparkles, Trash2, UploadCloud, Image as ImageIcon, FileType2 } from "lucide-react";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Empty, Input, NativeSelect, PageHeader, SimBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, Switch } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
-import { extractTextFromFile } from "@/lib/file-extract";
+import { extractTextFromFile, guessKind } from "@/lib/file-extract";
 import { cn, fmtDateTime, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { CareerSteps } from "@/components/career/career-steps";
 import { draftProjects, unusedDocuments } from "@/features/projects-from-docs";
-import { FACT_LABEL, profileFillPatch } from "@/features/profile-facts";
 
 const KINDS: DocKind[] = ["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료"];
-const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : "교육 자료";
 const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : b ? `${Math.round(b / 1e3)}KB` : "-");
 
 const DOC_ICON = (doc: CareerDocument) => doc.kind === "GitHub 링크" ? <Github className="size-4 text-muted" /> : doc.kind === "Notion 링크" ? <NotebookPen className="size-4 text-muted" /> : doc.mime.startsWith("image") ? <ImageIcon className="size-4 text-muted" /> : doc.mime.includes("pdf") ? <FileType2 className="size-4 text-error" /> : <FileText className="size-4 text-muted" />;
@@ -29,11 +27,16 @@ function MakeProjects() {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const router = useRouter();
-  const candidates = unusedDocuments(d.documents, d.projects);
+  // 'AI가 읽기'를 켠 자료만 쓴다. 아직 프로젝트로 안 만든 자료는 기본 체크, 이미 만든 자료는 접어 두고 고르면 다시 만든다
+  const unused = unusedDocuments(d.documents, d.projects);
+  const candidates = unused.filter((doc) => doc.inUse);
+  const skipped = unused.filter((doc) => !doc.inUse);
+  const made = d.documents.filter((doc) => doc.inUse && doc.kind !== "자격증" && d.projects.some((p) => p.evidence.includes(doc.id)));
+  const madeCount = (id: string) => d.projects.filter((p) => p.evidence.includes(id)).length;
   const [picked, setPicked] = React.useState<Record<string, boolean>>({});
   const [step, setStep] = React.useState(-1);
-  const isOn = (id: string) => picked[id] ?? true;
-  const chosen = candidates.filter((doc) => isOn(doc.id));
+  const isOn = (id: string) => picked[id] ?? candidates.some((c) => c.id === id);
+  const chosen = [...candidates, ...made].filter((doc) => isOn(doc.id));
   const busy = step >= 0;
   const make = () => {
     if (!chosen.length || busy) return;
@@ -45,12 +48,7 @@ function MakeProjects() {
       if (i < STEPS.length) { setStep(i); return; }
       clearInterval(tick);
       update((dd) => ({ projects: [...drafts, ...dd.projects] }));
-      // 새 프로젝트의 기간·소속·도구로 내 프로필 빈 칸도 채운다
-      const st = useData.getState();
-      const ud = st.byUser[st.currentUserId];
-      const filled = ud && profileFillPatch(ud);
-      if (filled) update(() => filled.patch);
-      toast.success(`프로젝트 ${drafts.length}개를 만들었어요.`, { description: `보관함에서 내용을 확인하고, 쓰지 않을 프로젝트는 '적용 안 함'으로 빼 주세요.${filled ? ` 내 프로필 ${filled.filled.length}칸(${filled.filled.map((k) => FACT_LABEL[k]).join("·")})도 채웠어요.` : ""}` });
+      toast.success(`프로젝트 ${drafts.length}개를 만들었어요.`, { description: "보관함에서 내용을 확인하고, 쓰지 않을 프로젝트는 '적용 안 함'으로 빼 주세요." });
       router.push(`/career/projects?new=${drafts.map((p) => p.id).join(",")}`);
     }, 650);
   };
@@ -64,7 +62,8 @@ function MakeProjects() {
           <p className="mt-1 text-[13px] leading-relaxed text-fg-2">
             올린 자료에서 경험을 프로젝트 단위로 나누고, 본문에 있는 숫자 성과·도구·역량만 옮겨 적어요. 없는 내용은 지어내지 않고 <b className="font-semibold text-fg">확인 필요</b>로 남겨요.
           </p>
-          {candidates.length ? (
+          {candidates.length ? (<>
+            <div className="mt-4 text-[12px] font-semibold text-fg-2">아직 프로젝트로 안 만든 자료 {candidates.length}개</div>
             <ul className="mt-4 grid gap-1.5 sm:grid-cols-2">
               {candidates.map((doc) => (
                 <li key={doc.id}>
@@ -77,9 +76,28 @@ function MakeProjects() {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="mt-4 flex items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px] text-fg-2"><Check className="size-4 text-success" />등록한 자료는 모두 프로젝트로 정리돼 있어요. 새 자료를 올리면 여기서 다시 만들 수 있어요.</p>
+          </>) : (
+            <p className="mt-4 flex items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px] text-fg-2"><Check className="size-4 text-success" />등록한 자료는 모두 프로젝트로 만들었어요. 새 자료를 올리거나, 아래에서 골라 다시 만들 수 있어요.</p>
           )}
+          {made.length > 0 && (
+            <details className="group mt-3">
+              <summary className="flex cursor-pointer list-none items-center gap-1 text-[12.5px] font-medium text-fg-2 hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />이미 프로젝트로 만든 자료 {made.length}개 · 다시 만들기</summary>
+              <p className="mt-1.5 text-[11.5px] text-muted">고르면 새 초안이 추가돼요. 이미 있는 프로젝트는 그대로 남아요.</p>
+              <ul className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                {made.map((doc) => (
+                  <li key={doc.id}>
+                    <label className={cn("flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] transition", isOn(doc.id) ? "border-primary/40 bg-primary-surface/40" : "border-border hover:bg-surface-2")}>
+                      <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={isOn(doc.id)} disabled={busy} onChange={(e) => setPicked((x) => ({ ...x, [doc.id]: e.target.checked }))} />
+                      {DOC_ICON(doc)}
+                      <span className="min-w-0 flex-1 truncate">{doc.name}</span>
+                      <span className="shrink-0 text-[11px] text-muted">프로젝트 {madeCount(doc.id)}개</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {skipped.length > 0 && <p className="mt-2 text-[11.5px] text-muted">&lsquo;AI가 읽기&rsquo;를 끈 자료 {skipped.length}개({skipped.map((x) => x.name).slice(0, 2).join(", ")}{skipped.length > 2 ? " 외" : ""})는 빼고 보여요.</p>}
           {busy && (
             <ol className="mt-4 grid gap-1.5 sm:grid-cols-4" aria-live="polite">
               {STEPS.map((s, i) => (
@@ -91,7 +109,7 @@ function MakeProjects() {
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-2 md:w-[200px]">
-          {candidates.length > 0 && <Button onClick={make} disabled={!chosen.length || busy} loading={busy}><Sparkles />프로젝트 만들기 {chosen.length > 0 && <span className="num">{chosen.length}</span>}</Button>}
+          {(candidates.length > 0 || chosen.length > 0) && <Button onClick={make} disabled={!chosen.length || busy} loading={busy}><Sparkles />프로젝트 만들기 {chosen.length > 0 && <span className="num">{chosen.length}</span>}</Button>}
           <Link href="/career/projects"><Button variant="secondary" className="w-full">프로젝트 보관함 <span className="num text-muted">{active}</span><ArrowRight /></Button></Link>
         </div>
       </div>
@@ -107,16 +125,6 @@ export default function DocumentsPage() {
   const [link, setLink] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setDoc = (id: string, patch: Partial<CareerDocument>) => update((dd) => ({ documents: dd.documents.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
-  const router = useRouter();
-  /** 분석이 끝난 자료로 내 프로필의 빈 칸(경력·회사·직무·기술·자격증·어학·수상)을 채운다. 이미 적은 값은 그대로 둔다 */
-  const fillProfile = () => {
-    const st = useData.getState();
-    const ud = st.byUser[st.currentUserId];
-    const r = ud && profileFillPatch(ud);
-    if (!r) return;
-    update(() => r.patch);
-    toast.success(`자료에서 내 정보 ${r.filled.length}칸을 채웠어요.`, { description: r.filled.map((k) => FACT_LABEL[k]).join(" · "), action: { label: "내 프로필에서 확인", onClick: () => router.push("/career/profile#facts") } });
-  };
 
   const handle = async (files: FileList | File[]) => {
     for (const f of Array.from(files)) {
@@ -127,7 +135,7 @@ export default function DocumentsPage() {
       try { await idbSet(`ss-file-${d.userId}-${id}`, f); } catch { /* 저장 실패 시 미리보기만 불가 */ }
       try {
         const text = /pdf|text|markdown/.test(f.type) || /\.(pdf|txt|md)$/i.test(f.name) ? await extractTextFromFile(f) : undefined;
-        setTimeout(() => { setDoc(id, { status: text !== undefined ? "분석 완료" : "분석 완료", extractedText: text?.slice(0, 20000), simulated: text === undefined }); toast.success(`${f.name} 등록 완료`, { description: text !== undefined ? `본문 ${text.length.toLocaleString()}자를 브라우저에서 추출했어요.` : "이 형식은 본문 추출 대신 분석을 시뮬레이션했어요." }); fillProfile(); }, 900);
+        setTimeout(() => { setDoc(id, { status: text !== undefined ? "분석 완료" : "분석 완료", extractedText: text?.slice(0, 20000), simulated: text === undefined }); toast.success(`${f.name} 등록 완료`, { description: text !== undefined ? `본문 ${text.length.toLocaleString()}자를 브라우저에서 추출했어요.` : "이 형식은 본문 추출 대신 분석을 시뮬레이션했어요." }); }, 900);
       } catch { setDoc(id, { status: "추출 실패", simulated: true }); toast.error(`${f.name}: 본문 추출에 실패했어요.`); }
     }
   };
@@ -156,10 +164,11 @@ export default function DocumentsPage() {
       </div>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row"><div className="relative flex-1"><Link2 className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" /><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Notion·GitHub·포트폴리오 링크" className="pl-9" onKeyDown={(e) => e.key === "Enter" && addLink()} /></div><Button variant="secondary" onClick={addLink}>링크 등록</Button></div>
 
-      <Card className="mt-6 overflow-x-auto">
+      {d.documents.length > 0 && <p className="mt-6 mb-2 text-[12px] text-muted"><b className="font-semibold text-fg-2">AI가 읽기</b>를 켠 자료만 프로젝트 만들기와 내 프로필 &lsquo;자료에서 불러오기&rsquo;에 써요. 오래된 이력서처럼 쓰지 않을 자료는 꺼 두세요.</p>}
+      <Card className={cn("overflow-x-auto", d.documents.length ? "" : "mt-6")}>
         {d.documents.length === 0 ? <Empty icon={<Sig mood="thinking" size={60} />} title="등록된 자료가 없어요." desc="경력기술서 하나만 있어도 적합도 분석이 훨씬 정확해져요." /> : (
           <table className="w-full min-w-[820px] text-[13px]">
-            <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["파일명", "자료 유형", "업로드 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+            <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["파일명", "자료 유형", "업로드 시간", "분석 상태", "크기", "AI가 읽기", ""].map((h) => <th key={h} title={h === "AI가 읽기" ? "켜 둔 자료만 프로젝트 만들기와 내 프로필 불러오기에 써요" : undefined} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
             <tbody>{d.documents.map((doc) => (
               <tr key={doc.id} className="border-b border-border last:border-0">
                 <td className="px-4 py-3"><div className="flex items-center gap-2.5">{DOC_ICON(doc)}<span className="max-w-[280px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div></td>
@@ -167,7 +176,7 @@ export default function DocumentsPage() {
                 <td className="px-4 py-3 text-muted">{fmtDateTime(doc.uploadedAt)}</td>
                 <td className="px-4 py-3"><Badge size="sm" tone={doc.status === "분석 완료" ? "success" : doc.status === "분석 중" ? "primary" : doc.status === "추출 실패" ? "error" : "neutral"}>{doc.status}</Badge>{doc.extractedText && <span className="ml-1.5 text-[11px] text-muted">{doc.extractedText.length.toLocaleString()}자</span>}</td>
                 <td className="num px-4 py-3 text-muted">{size(doc.size)}</td>
-                <td className="px-4 py-3"><Switch checked={doc.inUse} onCheckedChange={(v) => setDoc(doc.id, { inUse: v })} label="지원서 사용" /></td>
+                <td className="px-4 py-3"><Switch checked={doc.inUse} onCheckedChange={(v) => setDoc(doc.id, { inUse: v })} label="AI가 읽기" /></td>
                 <td className="px-4 py-3"><div className="flex justify-end gap-1"><Button size="icon-sm" variant="ghost" onClick={() => (doc.url ? window.open(doc.url, "_blank", "noopener") : open(doc))} aria-label="미리보기"><Eye /></Button><Button size="icon-sm" variant="ghost" onClick={async () => { update((dd) => ({ documents: dd.documents.filter((x) => x.id !== doc.id) })); try { await idbDel(`ss-file-${d.userId}-${doc.id}`); } catch { /* ignore */ } toast("자료를 삭제했어요."); }} aria-label="삭제"><Trash2 /></Button></div></td>
               </tr>
             ))}</tbody>

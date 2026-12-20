@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { autoFillProfile, checkFacts, findProfileFacts, sameTag } from "@/features/profile-facts";
+import { checkFacts, findProfileFacts, sameTag } from "@/features/profile-facts";
 import { DOCUMENTS, PROFILES, PROJECTS } from "@/mocks/users";
-import type { CareerDocument, CareerProfile } from "@/types";
+import type { CareerDocument } from "@/types";
 
 const NOW = new Date("2026-12-20T09:00:00+09:00");
 const daraDocs = DOCUMENTS.filter((d) => d.userId === "dara");
 const daraProjects = PROJECTS.filter((p) => p.userId === "dara");
-const empty: CareerProfile = { ...PROFILES.dara, segment: "신입", totalYears: 0, currentCompany: "", currentRole: "", skills: [], certificates: [], languages: [], awards: [] };
 const textDoc = (text: string): CareerDocument => ({ id: "t", userId: "x", name: "내_경력기술서.txt", kind: "경력기술서", size: 1, mime: "text/plain", uploadedAt: "", status: "분석 완료", inUse: true, simulated: false, extractedText: text });
 
 describe("자료 → 내 정보", () => {
@@ -50,15 +49,4 @@ describe("자료 → 내 정보", () => {
     expect(by.skills.extra?.some((x) => x.value === "Tableau")).toBe(false); // 이미 있음
   });
 
-  it("자동 채우기는 빈 칸만 채우고 이미 적은 값은 건드리지 않는다", () => {
-    const f = findProfileFacts(daraDocs, daraProjects, NOW);
-    const r = autoFillProfile(empty, f);
-    expect(r.filled).toEqual(expect.arrayContaining(["currentCompany", "totalYears", "segment", "skills", "certificates"]));
-    expect(r.next.currentCompany).toBe("(가상) 스트림온 미디어커머스");
-    expect(r.sources.certificates).toEqual(["ADsP_합격증.png"]);
-    const kept = autoFillProfile(PROFILES.dara, f);
-    expect(kept.next.currentCompany).toBe(PROFILES.dara.currentCompany);
-    expect(kept.next.skills).toEqual(PROFILES.dara.skills);
-    expect(kept.filled).toEqual([]);
-  });
 });

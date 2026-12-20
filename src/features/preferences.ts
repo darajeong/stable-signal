@@ -7,7 +7,7 @@
  *  2. 관심 기업이거나 이미 지원 관리에 올린 공고면 지역·근무 형태·규모는 보지 않는다 (내가 고른 곳은 조건이 달라도 알린다)
  *  3. 근무 지역 · 근무 형태 · 기업 규모가 다르면 → 조용히 제외 (PREF_*)
  *  4. 공고 연봉 상한이 희망 연봉보다 낮으면 → 확인 필요 (PREF_SALARY · HOLD)
- *  5. 통과하면 → 알림. 꼭 필요한 조건·관심 산업은 걸러내지 않고, 맞으면 이유에 표시만 한다.
+ *  5. 통과하면 → 알림
  */
 import type { CareerProfile, Company, JobPosting } from "@/types";
 import { COMPANIES } from "@/mocks/companies";
@@ -25,8 +25,6 @@ export interface PrefResult {
   interest: boolean;
   /** 지원 관리에 올린 공고라 조건을 건너뛰었는지 */
   applied: boolean;
-  /** 맞은 '꼭 필요한 조건'·관심 산업 */
-  hits: string[];
 }
 
 export const PREF_LABEL: Record<PrefCode, string> = {
@@ -37,7 +35,7 @@ export const PREF_LABEL: Record<PrefCode, string> = {
   PREF_SALARY: "연봉이 희망보다 낮음",
 };
 
-type Prefs = Pick<CareerProfile, "desiredRoles" | "interestCompanies" | "locations" | "workStyle" | "companySize" | "desiredSalary" | "mustHaves" | "industries">;
+type Prefs = Pick<CareerProfile, "desiredRoles" | "interestCompanies" | "locations" | "workStyle" | "companySize" | "desiredSalary">;
 
 export function roleMatches(p: Pick<CareerProfile, "desiredRoles">, job: JobPosting) {
   const role = ROLES[job.roleKey].name;
@@ -76,9 +74,7 @@ export function judgePosting(p: Prefs, job: JobPosting, opts: { appliedJobIds?: 
   const role = ROLES[job.roleKey].name;
   const interest = p.interestCompanies.includes(job.companyId);
   const applied = !!opts.appliedJobIds?.includes(job.id);
-  const text = `${job.title} ${job.summary} ${job.keywords.join(" ")} ${co?.industry ?? ""} ${co?.summary ?? ""}`;
-  const hits = [...p.mustHaves, ...p.industries].filter((m) => m.split(/[·,\s/]+/).filter((w) => w.length >= 2).some((w) => text.includes(w)));
-  const base = { interest, applied, hits };
+  const base = { interest, applied };
 
   if (!roleMatches(p, job)) return { ...base, decision: "조용히 제외", code: "NOT_RELEVANT", detail: `${role} 공고 · 희망 직무(${p.desiredRoles.join("·") || "없음"})와 달라요` };
   if (!interest && !applied && co) {
@@ -89,8 +85,7 @@ export function judgePosting(p: Prefs, job: JobPosting, opts: { appliedJobIds?: 
   if (p.desiredSalary > 0 && job.salaryMax !== undefined && job.salaryMax < p.desiredSalary) {
     return { ...base, decision: "확인 필요", code: "PREF_SALARY", detail: `연봉 상한 ${job.salaryMax.toLocaleString()}만 원 · 희망 연봉 ${p.desiredSalary.toLocaleString()}만 원보다 낮아요` };
   }
-  const why = [applied ? "지원 관리에 올린 공고" : interest ? "관심 기업" : "희망 조건 충족", ...hits.slice(0, 2).map((h) => `'${h}' 맞음`)];
-  return { ...base, decision: "알림", detail: why.join(" · ") };
+  return { ...base, decision: "알림", detail: applied ? "지원 관리에 올린 공고" : interest ? "관심 기업" : "희망 조건에 맞아요" };
 }
 
 export interface PrefPreview {
