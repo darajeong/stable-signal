@@ -217,3 +217,36 @@ function SaveInterest({ jobId }: { jobId: string }) {
   );
 }
 
+/** 적합도 개요: 필수요건 근거 확인 + 역량별 비교(레이더) */
+export function FitOverview({ m }: { m: MatchResult }) {
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
+      <Card className="p-5">
+        <div className="text-[13px] text-muted">필수요건 근거 확인</div>
+        <div className="num mt-1 text-[40px] leading-none font-bold tracking-tight">{m.requiredMet}<span className="text-[20px] text-muted"> / {m.requiredTotal}</span></div>
+        <Progress value={(m.requiredMet / Math.max(1, m.requiredTotal)) * 100} className="mt-3" />
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          {[["경험 부족", m.gaps.length, "text-error"], ["확인 필요", m.toConfirm.length, "text-warning"], ["우대 충족", m.preferred.filter((p) => p.status === "충족").length, "text-success"]].map(([l, v, c]) => (
+            <div key={l as string} className="rounded-[10px] bg-surface-2 py-2.5"><div className={cn("num text-[18px] font-bold", c as string)}>{v}</div><div className="text-[11px] text-muted">{l}</div></div>
+          ))}
+        </div>
+        <p className="mt-4 text-[12px] text-muted">근거 없는 합격 확률은 표시하지 않아요. 등록된 프로젝트와 자료만 근거로 사용해요.</p>
+      </Card>
+      <Card className="p-5">
+        <div className="flex items-center justify-between"><div className="text-[14px] font-semibold">역량별 비교</div><Legend items={[{ label: "나의 근거", color: "var(--chart-1)" }, { label: "직무 요구", color: "var(--chart-2)" }]} /></div>
+        <div className="h-[260px]">
+          <ResponsiveContainer>
+            <RadarChart data={m.radar} outerRadius="72%">
+              <PolarGrid stroke="var(--chart-grid)" />
+              <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--fg-2)", fontSize: 12 }} />
+              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+              <Radar name="직무 요구" dataKey="job" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.08} strokeWidth={2} strokeDasharray="4 3" />
+              <Radar name="나의 근거" dataKey="me" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.18} strokeWidth={2} />
+              <Tooltip content={<ChartTooltip />} />
+            </RadarChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+    </div>
+  );
+}
