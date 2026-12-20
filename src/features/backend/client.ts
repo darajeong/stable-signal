@@ -16,6 +16,16 @@ export function setSessionId(sessionId: string | null) {
   if (sessionId) window.localStorage.setItem(SESSION_KEY, sessionId);
   else window.localStorage.removeItem(SESSION_KEY);
 }
+
+/**
+ * 로그인한 사람이 /demo에서 예제 사용자(U1~U4)를 써 볼 때만 쓰는 게스트 세션.
+ * 계정 세션은 자기 id만 볼 수 있어서(403), 계정 세션은 그대로 두고 체험용 세션을 따로 둔다.
+ */
+const DEMO_SESSION_KEY = "ss-backend-demo-session";
+/** 어느 세션으로 부를지. "demo"는 로그인했을 때만 체험용 세션이 되고, 게스트는 원래 쓰던 세션 그대로다. */
+export type SessionKind = "main" | "demo";
+const sessionKey = (kind: SessionKind) =>
+  kind === "demo" && window.localStorage.getItem(ACCOUNT_KEY) ? DEMO_SESSION_KEY : SESSION_KEY;
 const DEMO_KEY = "ss-demo-key";
 
 export type BackendAction = "ACTION" | "SILENT" | "HOLD";
@@ -98,12 +108,12 @@ export function authHeader(): Record<string, string> {
   return session ? { authorization: `Bearer ${session}` } : {};
 }
 
-async function newSession(): Promise<string> {
+async function newSession(key: string): Promise<string> {
   const res = await fetch("/api/backend/sessions", { method: "POST" });
   if (!res.ok) throw new BackendError(res.status, await detail(res));
   const body = await res.json();
   const id: string = body.session_id ?? body.id;
-  window.localStorage.setItem(SESSION_KEY, id);
+  window.localStorage.setItem(key, id);
   return id;
 }
 
@@ -118,22 +128,25 @@ async function detail(res: Response): Promise<string> {
 
 /** 세션을 붙여 백엔드를 부른다. 401(세션 만료·초기화)이면 세션을 새로 만들어 한 번 다시 부른다. */
 export async function api<T>(
-  path: string, init?: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; headers?: Record<string, string> },
+  path: string,
+  init?: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; headers?: Record<string, string>; session?: SessionKind },
 ): Promise<T> {
+  const key = sessionKey(init?.session ?? "main");
   const call = async (session: string) => fetch(`/api/backend/${path}`, {
     method: init?.method ?? "GET",
     headers: { authorization: `Bearer ${session}`, "content-type": "application/json", ...init?.headers },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     cache: "no-store",
   });
-  let res = await call(storedSession() ?? (await newSession()));
+  let res = await call(window.localStorage.getItem(key) ?? (await newSession(key)));
   if (res.status === 401) {
     // 세션이 없어졌다. 로그인 계정이었으면 로그아웃 상태로 돌리고 게스트 세션으로 다시 부른다.
-    if (window.localStorage.getItem(ACCOUNT_KEY)) {
+    // 체험용 세션이 없어진 것은 로그인과 상관없다.
+    if (key === SESSION_KEY && window.localStorage.getItem(ACCOUNT_KEY)) {
       window.localStorage.removeItem(ACCOUNT_KEY);
       announceAccount();
     }
-    res = await call(await newSession());
+    res = await call(await newSession(key));
   }
   if (!res.ok) throw new BackendError(res.status, await detail(res));
   return res.json() as Promise<T>;
@@ -176,31 +189,34 @@ export async function wakeBackend(onWaking?: () => void, timeoutMs = 120_000): P
   throw new BackendError(504, "서버가 깨어나지 않았어요. 잠시 뒤 다시 시도해 주세요.");
 }
 
-export const readState = (userId: string) => api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`);
+export const readState = (userId: string, session?: SessionKind) =>
+  api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`, { session });
 
-export const sendEvent = (userId: string, eventId: string) =>
-  api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId } });
+export const sendEvent = (userId: string, eventId: string, session?: SessionKind) =>
+  api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId }, session });
 
 /** 지원 상태 바꾸기. 사건 5(서류 합격)는 상태를 먼저 바꾼 뒤 사건을 보낸다. */
-export const changeStatus = (userId: string, jobId: string, status: string) =>
-  api<{ ok: boolean }>("applications", { method: "POST", body: { user_id: userId, job_id: jobId, status } });
+export const changeStatus = (userId: string, jobId: string, status: string, session?: SessionKind) =>
+  api<{ ok: boolean }>("applications", { method: "POST", body: { user_id: userId, job_id: jobId, status }, session });
 
-export const readRun = (runId: string) => api<BackendRun>(`runs/${runId}`);
+export const readRun = (runId: string, session?: SessionKind) => api<BackendRun>(`runs/${runId}`, { session });
 
-export const decideRun = (runId: string, approved: boolean) => {
+export const decideRun = (runId: string, approved: boolean, session?: SessionKind) => {
   const key = demoKey();
   return api<BackendRun>(`runs/${runId}/decision`, {
-    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined,
+    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined, session,
   });
 };
 
-export const resetSession = () => api<{ ok: boolean }>("reset", { method: "POST" });
+export const resetSession = (session?: SessionKind) => api<{ ok: boolean }>("reset", { method: "POST", session });
 
 /** '처리 중'이 끝날 때까지 1초마다 다시 읽는다(모델을 쓰면 1~2분). */
-export async function waitRun(runId: string, onTick?: (run: BackendRun) => void, timeoutMs = 180_000): Promise<BackendRun> {
+export async function waitRun(
+  runId: string, onTick?: (run: BackendRun) => void, timeoutMs = 180_000, session?: SessionKind,
+): Promise<BackendRun> {
   const started = Date.now();
   for (;;) {
-    const run = await readRun(runId);
+    const run = await readRun(runId, session);
     onTick?.(run);
     if (run.status !== "처리 중") return run;
     if (Date.now() - started > timeoutMs) throw new BackendError(408, "처리 시간이 너무 길어요. 잠시 뒤 다시 확인해 주세요.");
