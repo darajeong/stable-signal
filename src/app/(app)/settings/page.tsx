@@ -8,7 +8,7 @@ import { useUI, type Theme } from "@/stores/ui";
 import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
-import { COMPANIES } from "@/mocks/companies";
+import { interestLabel } from "@/mocks/company-directory";
 import { fileToDataUrl } from "@/lib/file-extract";
 import { cn, downloadText } from "@/lib/utils";
 import { toast } from "sonner";
@@ -59,7 +59,7 @@ export default function SettingsPage() {
             <dl className="mt-4 grid gap-2 text-[13px] sm:grid-cols-2">
               {([
                 ["희망 직무", d.profile.desiredRoles.join(", ")],
-                ["관심 기업", d.profile.interestCompanies.map((id) => COMPANIES.find((c) => c.id === id)?.name).filter(Boolean).join(", ")],
+                ["관심 기업", d.profile.interestCompanies.map(interestLabel).join(", ")],
                 ["근무 지역 · 형태", [...d.profile.locations, ...d.profile.workStyle].join(", ")],
                 ["희망 연봉", d.profile.desiredSalary ? `${d.profile.desiredSalary.toLocaleString()}만 원` : ""],
               ] as const).map(([k, v]) => <div key={k} className="rounded-[10px] bg-surface-2 px-3 py-2"><dt className="text-[11.5px] text-muted">{k}</dt><dd className="mt-0.5 truncate font-medium">{v || <span className="font-normal text-muted">정하지 않음</span>}</dd></div>)}

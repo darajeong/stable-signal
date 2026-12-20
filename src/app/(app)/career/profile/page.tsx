@@ -10,7 +10,7 @@ import { useForm, Controller, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSearchParams } from "next/navigation";
-import { BellOff, BellRing, Check, ChevronDown, CircleHelp, Download, Save, RotateCcw, UploadCloud } from "lucide-react";
+import { BellOff, BellRing, ChevronDown, CircleHelp, Download, Save, RotateCcw, UploadCloud } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { Avatar, Card, Input, Label, NativeSelect, PageHeader, Textarea, Badge, CompanyMark } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { JOBS } from "@/mocks/jobs";
 import { toast } from "sonner";
 import { AccountCareerCard } from "@/components/account/account-career-card";
 import { CatalogTagInput } from "@/components/ui/catalog-input";
+import { CompanyPicker } from "@/components/ui/company-picker";
 import { LanguageInput } from "@/components/ui/language-input";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
@@ -191,15 +192,8 @@ function ProfileInner() {
           <div><FieldLabel htmlFor="companySize" uses="다른 규모는 조용히 넘겨요 · 대기업 1,000명↑, 중견 300명↑">기업 규모</FieldLabel>{tags("companySize", ["대기업", "중견", "스타트업", "유니콘", "외국계"])}</div>
           <div><FieldLabel htmlFor="desiredSalary" uses="공고 연봉 상한이 이보다 낮으면 알림 대신 '확인 필요'">희망 연봉 (만원)</FieldLabel><Input id="desiredSalary" type="number" {...register("desiredSalary")} /></div>
           <div className="sm:col-span-2">
-            <FieldLabel uses="여기 고른 회사는 지역·근무 형태·규모가 달라도 알려요 (직무는 맞아야 해요)">관심 기업</FieldLabel>
-            <Controller control={control} name="interestCompanies" render={({ field }) => (
-              <div className="flex flex-wrap gap-1.5">{COMPANIES.map((c) => { const on = field.value.includes(c.id); return (
-                <button type="button" key={c.id} aria-pressed={on} onClick={() => field.onChange(on ? field.value.filter((x) => x !== c.id) : [...field.value, c.id])}
-                  className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition", on ? "border-primary bg-primary-surface font-semibold text-primary" : "border-border text-fg-2 hover:border-border-strong")}>
-                  {on && <Check className="size-3" />}{c.name}
-                </button>
-              ); })}</div>
-            )} />
+            <FieldLabel htmlFor="interestCompanies" uses="여기 고른 회사는 지역·근무 형태·규모가 달라도 알려요 (직무는 맞아야 해요) · 목록에 없으면 이름 그대로 추가">관심 기업</FieldLabel>
+            <Controller control={control} name="interestCompanies" render={({ field }) => <CompanyPicker id="interestCompanies" value={field.value} onChange={field.onChange} />} />
           </div>
         </Section>
 
