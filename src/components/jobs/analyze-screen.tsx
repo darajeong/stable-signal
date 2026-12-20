@@ -17,7 +17,7 @@ import { dday, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { FitPanel } from "@/components/jobs/fit-panel";
-import { Bullets, PastedOriginal, PostingVersions, ToolsNeeded, WhatYouDo } from "@/components/jobs/posting-sections";
+import { JobGlance, PastedOriginal, PostingVersions, RequirementCompare, Tasks, ToolsNeeded } from "@/components/jobs/posting-sections";
 import { AiBadge, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CareerGrowth, CareerTracks, MyDay, SolveProblem } from "@/components/jobs/role-preview";
 import { matchJob } from "@/features/analysis";
@@ -96,7 +96,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
 
   // 예전 탭 링크(?tab=req, ?tab=kpi …)는 공고 분석 안의 그 항목으로 내려 준다
   React.useEffect(() => {
-    const legacy: Record<string, string> = { overview: "what", glance: "what", comp: "tools" };
+    const legacy: Record<string, string> = { overview: "glance", what: "glance", comp: "glance", pref: "req" };
     const target = tabParam ? legacy[tabParam] ?? tabParam : null;
     if (phase !== "done" || !target || !ANALYSIS_SECTIONS.some((x) => x.id === target)) return;
     const t = setTimeout(() => document.getElementById(`sec-${target}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
@@ -131,7 +131,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       ) : (
         <Tabs value={tab} onValueChange={setTab} id="analysis-tabs" className="scroll-mt-32">
           <TabsList>
-            {[["analysis", "공고 분석"], ["day", "입사 후 미리보기"], ["match", "나와의 적합도"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
+            {[["analysis", "채용공고 분석"], ["day", "입사 후 미리보기"], ["match", "나와의 적합도"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
           </TabsList>
           <div className="pt-2">
             {/* 공고 분석: 원문 → 한눈에 보기 → 업무 → 자격 요건 → 역량·도구 → 용어 → 과거 경험·KPI */}
@@ -139,11 +139,10 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
               <JumpBar items={ANALYSIS_SECTIONS} />
               <div className="space-y-12 pt-6">
                 <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={res.job.versions} current={res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
-                <Sec s={ANALYSIS_SECTIONS[1]}><WhatYouDo a={a} roleKey={res.roleKey} jobId={res.job?.id} /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[2]}><Bullets items={a.responsibilities.map((r) => r.text)} empty="공고에서 주요 업무를 찾지 못했어요." /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[3]}><Bullets tone="required" items={a.required.map((r) => r.text)} empty="공고에서 필수 요건을 찾지 못했어요." /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[4]}><Bullets items={a.preferred.map((r) => r.text)} empty="공고에 우대 사항이 없어요." /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[5]}><ToolsNeeded roleKey={res.roleKey} text={jdText} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[1]}><JobGlance roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={a.competencies} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[3]}><RequirementCompare m={match} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[4]}><ToolsNeeded roleKey={res.roleKey} text={jdText} /></Sec>
               </div>
             </TabsContent>
             {/* 입사 후 미리보기: 하루 → 장기 업무 → 현직자의 시선 → 주요 업무 해석을 위에서 아래로 */}
@@ -223,10 +222,9 @@ function JobMeta({ jobId }: { jobId: string }) {
  */
 const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "jd", label: "채용공고 원문", kind: "src", desc: "채용 사이트에 올라온 공고 그대로 · 바뀐 공고는 이전과 나란히 보여 드려요" },
-  { id: "what", label: "어떤 일을 하나요", kind: "ai", desc: "이 자리가 하는 일을 쉬운 말로" },
-  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에서 뽑은 담당 업무" },
-  { id: "req", label: "필수 요건", kind: "src", desc: "없으면 서류에서 걸러질 수 있는 조건" },
-  { id: "pref", label: "우대 사항", kind: "src", desc: "있으면 앞서 나가는 조건" },
+  { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 회사 특성 · 포지션 특성 · 요구 역량" },
+  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지 (✦ AI 풀이)" },
+  { id: "req", label: "요구사항별 비교", kind: "ai", desc: "필수·우대 요건마다 지금 가진 것 → 부족한 것 → 준비할 것" },
   { id: "tools", label: "필요한 기술과 도구", kind: "ai", desc: "이 일을 하려면 알아야 할 기술과 쓰게 될 도구" },
 ];
 const PREVIEW_SECTIONS: SecDef[] = [

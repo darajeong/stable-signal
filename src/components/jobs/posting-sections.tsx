@@ -1,17 +1,19 @@
 "use client";
 /**
  * 공고 분석 탭
- * ① 채용공고 원문 ② 어떤 일을 하나요 ③ 주요 업무 ④ 필수 요건 ⑤ 우대 사항 ⑥ 필요한 기술과 도구
+ * ① 채용공고 원문 ② 한눈에 보기(요구 역량 포함) ③ 주요 업무 ④ 요구사항별 비교 ⑤ 필요한 기술과 도구
  */
 import * as React from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import type { JobAnalysis, JobPosting, JobVersion, RoleKey } from "@/types";
+import { Building2, Check, ChevronDown, ChevronUp, CircleHelp, Lightbulb, Minus, Sparkles, UserRound, X } from "lucide-react";
+import type { JobAnalysis, JobPosting, JobVersion, MatchResult, RoleKey } from "@/types";
+import { useUserData } from "@/stores/data";
+import { compareRows } from "@/features/fit";
+import { COMPANIES } from "@/mocks/companies";
 import { Badge, Card } from "@/components/ui/primitives";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { jobPostingSections } from "@/mocks/jd-text";
-import { JD_DETAIL } from "@/mocks/jd-detail";
 import { ROLES } from "@/mocks/roles";
-import { ROLE_INSIGHT, ROLE_PROFILE, ROLE_TECH } from "@/mocks/role-insight";
+import { fillCo, orgType, ROLE_PROFILE, ROLE_TECH } from "@/mocks/role-insight";
 
 type Ver = Pick<JobVersion, "id" | "version" | "publishedAt" | "responsibilities" | "required" | "preferred" | "documents" | "changeNote">;
 type Item = { key: string; text: string; added?: boolean; removed?: boolean };
@@ -82,26 +84,101 @@ export function PastedOriginal({ text, source }: { text: string; source?: { sour
   );
 }
 
-/* ② 어떤 일을 하나요: 한두 문장 소개 + 쉬운 말로 풀어 쓴 핵심 업무 */
-export function WhatYouDo({ a, roleKey, jobId }: { a: JobAnalysis; roleKey: RoleKey; jobId?: string }) {
-  const intro = (jobId && JD_DETAIL[jobId]?.intro) || ROLE_INSIGHT[roleKey].essence;
-  const generic = /역량이 직접 쓰이는 업무|AI가 해석한 업무/;
-  const fromJd = a.responsibilities.map((r) => r.meaning).filter((m) => !generic.test(m));
-  const bullets = (fromJd.length >= 3 ? fromJd : [...fromJd, ...ROLES[roleKey].responsibilities.map((r) => r.meaning)]).filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 4);
+function Row({ k, v }: { k: string; v: React.ReactNode }) {
+  return <div className="grid grid-cols-[88px_1fr] gap-3 py-2 text-[14px]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>;
+}
+
+/* ② 한눈에 보기: 왜 뽑을까 · 회사 특성 · 포지션 특성 · 요구 역량 */
+export function JobGlance({ roleKey, companyName, companyId, job, counts, competencies }: { roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; counts: { req: number; pref: number; met: number; total: number }; competencies: JobAnalysis["competencies"] }) {
+  const pr = ROLE_PROFILE[roleKey];
+  const co = companyId ? COMPANIES.find((c) => c.id === companyId) : undefined;
+  // 회사 채용 배경 중 이 직무와 이어지는 것만 (엉뚱한 배경을 보여 주지 않게)
+  const words = [...ROLES[roleKey].name.split(/[\s·]/), ...ROLES[roleKey].keywords].filter((w) => w.length >= 2);
+  const theme = co?.hiringThemes?.find((t) => words.some((w) => t.need.includes(w) || t.change.includes(w)));
   return (
-    <Card className="p-6">
-      <p className="text-[16px] leading-relaxed">{intro}</p>
-      <ul className="mt-4 space-y-2 border-t border-border pt-4">{bullets.map((b) => <li key={b} className="flex gap-2.5 text-[15px] leading-relaxed"><span className="mt-[10px] size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />{b}</li>)}</ul>
-    </Card>
+    <div className="space-y-4">
+      <Card className="border-primary/30 bg-primary-surface/40 p-5 sm:p-6">
+        <div className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Lightbulb className="size-4" aria-hidden />왜 이런 사람을 뽑으려 할까?</div>
+        <p className="mt-2 text-[16px] leading-relaxed">{fillCo(pr.why, companyName)}</p>
+        {theme && <p className="mt-3 text-[13px] text-fg-2">회사 상황 · {theme.change} → 필요한 역량: <b className="font-semibold text-fg">{theme.need}</b> <span className="text-muted">· 출처: {theme.source}</span></p>}
+      </Card>
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="p-5">
+          <div className="flex items-center gap-2 text-[14px] font-semibold"><Building2 className="size-4 text-muted" aria-hidden />회사 특성</div>
+          {co ? (
+            <dl className="mt-2 divide-y divide-border">
+              <Row k="산업 분야" v={co.industry} />
+              <Row k="조직 형태" v={`${orgType(co.market, co.employees)} · 직원 ${co.employees.toLocaleString()}명`} />
+              <Row k="주요 서비스" v={co.products.slice(0, 4).join(", ")} />
+              <Row k="고객 유형" v={co.customers.join(", ")} />
+            </dl>
+          ) : <p className="mt-3 text-[13px] leading-relaxed text-muted">직접 입력한 공고라 회사 정보가 없어요. 회사 이름으로 기업 분석에서 찾아보세요.</p>}
+        </Card>
+        <Card className="p-5">
+          <div className="flex items-center gap-2 text-[14px] font-semibold"><UserRound className="size-4 text-muted" aria-hidden />포지션 특성</div>
+          <dl className="mt-2 divide-y divide-border">
+            <Row k="직무 유형" v={pr.kind} />
+            <Row k="무게 중심" v={<>{pr.focus} <span className="text-[12px] text-muted">{pr.focus === "기술 중심" ? "· 도구를 다루는 실력이 핵심" : pr.focus === "도메인 중심" ? "· 업계 이해와 관계가 핵심" : "· 업계 이해와 도구 활용 둘 다"}</span></>} />
+            <Row k="협업 비중" v={pr.collab} />
+            {job && <Row k="근무 조건" v={`${job.careerMin ? `경력 ${job.careerMin}년+` : "신입"} · ${job.remote} · ${job.location}`} />}
+          </dl>
+        </Card>
+        <Card className="p-5">
+          <div className="text-[14px] font-semibold">요구 역량</div>
+          <ul className="mt-3 space-y-2.5">{competencies.slice(0, 6).map((c) => <li key={c.key} className="grid grid-cols-[104px_1fr_28px] items-center gap-2 text-[13px]"><span className="truncate">{c.label}</span><span className="h-1.5 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-primary" style={{ width: `${c.weight}%` }} /></span><span className="num text-right text-muted">{c.weight}</span></li>)}</ul>
+          <p className="mt-3 text-[11px] text-muted">필수 요건(가중치 2)·우대 사항(1)·직무 특성에서 계산한 상대 중요도예요.</p>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            {[["필수", counts.req], ["우대", counts.pref], ["내 근거", `${counts.met}/${counts.total}`]].map(([k, v]) => <div key={k} className="rounded-[10px] bg-surface-2 py-2"><div className="num text-[16px] font-bold">{v}</div><div className="text-[11px] text-muted">{k}</div></div>)}
+          </div>
+        </Card>
+      </div>
+    </div>
   );
 }
 
-/* ③④⑤ 공고에서 뽑은 목록 */
-export function Bullets({ items, empty, tone }: { items: string[]; empty: string; tone?: "required" }) {
+/* ③ 주요 업무 */
+export function Tasks({ a }: { a: JobAnalysis }) {
   return (
-    <Card className="p-6">
-      {items.length ? <ul className="space-y-2.5">{items.map((t, i) => <li key={`${i}-${t}`} className="flex gap-2.5 text-[15px] leading-relaxed"><span className={cn("mt-[10px] size-1.5 shrink-0 rounded-full", tone === "required" ? "bg-fg" : "bg-fg-2")} aria-hidden />{t}</li>)}</ul> : <p className="text-[14px] text-muted">{empty}</p>}
-    </Card>
+    <ol className="grid gap-3 md:grid-cols-2">{a.responsibilities.map((r, i) => (
+      <li key={r.text}><Card className="h-full p-5"><div className="num text-[12px] font-semibold text-primary">업무 {i + 1}</div><div className="mt-1 text-[15px] font-semibold">{r.text}</div>
+        <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p></Card></li>
+    ))}</ol>
+  );
+}
+
+/* ④ 요구사항별 비교: 필수·우대 요건마다 지금 가진 것 → 부족한 것 → 준비할 것 */
+const ST = {
+  충족: { tone: "success" as const, icon: Check },
+  "부분 충족": { tone: "info" as const, icon: Minus },
+  미충족: { tone: "error" as const, icon: X },
+  "확인 필요": { tone: "warning" as const, icon: CircleHelp },
+};
+
+function Cell({ label, children }: { label: string; children: React.ReactNode }) {
+  return <div className="text-[13px] leading-relaxed"><div className="mb-1 text-[11px] font-medium text-muted lg:hidden">{label}</div>{children}</div>;
+}
+
+export function RequirementCompare({ m }: { m: MatchResult }) {
+  const { d } = useUserData();
+  const rows = compareRows(m, d.projects.filter((p) => !p.archived), d.profile);
+  return (
+    <div>
+      <div className="hidden grid-cols-[1.1fr_1.2fr_1fr_1fr] gap-4 px-5 pb-2 text-[12px] font-medium text-muted lg:grid"><span>요구사항</span><span>지금 가진 것</span><span>부족한 것</span><span>준비할 것</span></div>
+      <ul className="space-y-2.5">
+        {rows.map((r) => { const st = ST[r.status]; return (
+          <li key={r.kind + r.text} className="grid gap-3 rounded-[14px] border border-border bg-surface p-5 lg:grid-cols-[1.1fr_1.2fr_1fr_1fr] lg:gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-1.5"><Badge tone={r.kind === "필수" ? "dark" : "outline"} size="sm">{r.kind}</Badge><Badge tone={st.tone} size="sm"><st.icon />{r.status}</Badge></div>
+              <div className="mt-2 text-[14px] font-semibold">{r.text}</div>
+            </div>
+            <Cell label="지금 가진 것"><ul className="space-y-1">{r.have.map((h) => <li key={h} className="text-fg-2">{h}</li>)}</ul></Cell>
+            <Cell label="부족한 것"><span className={r.lack === "—" ? "text-muted" : "text-fg"}>{r.lack}</span></Cell>
+            <Cell label="준비할 것"><span className="font-medium">{r.prep}</span></Cell>
+          </li>
+        ); })}
+        {!rows.length && <li className="rounded-[14px] border border-border p-5 text-[13px] text-muted">공고에서 요구사항을 찾지 못했어요.</li>}
+      </ul>
+    </div>
   );
 }
 
