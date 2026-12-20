@@ -894,3 +894,20 @@ export const COMP_PREP: Record<CompetencyKey, { skill: string; lack: string; pre
   consulting: { skill: "문제 진단·컨설팅", lack: "문제를 진단해 해결책을 낸 사례가 부족해요", prep: "업무 개선 경험을 'As-Is → To-Be → 효과'로 다시 쓰기", where: "resume" },
   leadership: { skill: "리더십", lack: "사람을 이끈 경험이 드러나지 않아요", prep: "이끈 인원·맡은 책임·팀 성과를 한 줄로 정리하기", where: "resume" },
 };
+
+/** 필요한 기술·지식 (도구가 아닌 것) — 공고 분석 › 필요한 기술과 도구 */
+export const ROLE_TECH: Record<RoleKey, string[]> = {
+  "partner-mkt": ["TVOD·OTT 사업 구조", "수익 배분(RS)·MG 계약", "프로모션 성과 분석"],
+  "platform-bd": ["플랫폼 비즈니스 모델", "API 연동 이해", "계약·딜 구조 설계"],
+  "global-mkt": ["글로벌 캠페인·현지화", "광고 성과 측정(ROAS)", "브랜드 전략"],
+  "ai-strategy": ["생성형 AI·LLM", "RAG", "AI Agent", "PoC 설계"],
+  "ax-consulting": ["생성형 AI", "RAG", "AI Agent", "PoC", "업무 프로세스 설계(As-Is/To-Be)"],
+  "data-analyst": ["SQL 데이터 추출", "통계·A/B 테스트", "지표·대시보드 설계"],
+  "service-planner": ["사용자 흐름·화면 설계", "생성형 AI 기능 기획", "데이터 기반 기획"],
+  pm: ["제품 지표 설계", "A/B 테스트", "PRD·로드맵"],
+  "new-biz": ["시장 규모 추정(TAM·SAM·SOM)", "재무 모델링·DCF", "M&A·투자 검토"],
+  "customer-insight": ["VOC·텍스트 분석", "SQL·Python 데이터 분석", "LLM·RAG 상담 자동화"],
+  "crm-mkt": ["고객 세그먼트(RFM)", "CRM 자동화", "A/B 테스트"],
+  "digital-mkt": ["퍼포먼스 광고 운영", "어트리뷰션·트래킹", "생성형 AI 소재 제작"],
+};
+
