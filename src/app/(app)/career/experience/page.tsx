@@ -168,7 +168,7 @@ function ExperienceInner() {
       <div>
         <PageHeader
           title="내 경험"
-          desc="자료를 올리면 AI가 읽고 프로젝트를 만들어요. 적용한 프로젝트만 적합도 분석·추천 직무·지원서·면접에 써요."
+          desc="자료를 올리면 AI가 읽고 프로젝트를 만들어요. 적용한 프로젝트만 나와의 적합도·추천 직무·지원서·면접에 써요."
         />
       </div>
 
@@ -226,7 +226,7 @@ function ExperienceInner() {
             <Button size="xs" variant="secondary" disabled={!inSource.length || inSource.every((p) => !p.archived)} onClick={() => { setApplied(inSource.map((p) => p.id), true); toast("이 목록을 모두 적용했어요."); }}><Check />이 목록 모두 적용</Button>
           </div>
         </div>
-        {hiddenCount > 0 && <p className="text-[12px] text-muted">적용 안 한 프로젝트 {hiddenCount}개는 적합도 분석·추천 직무·지원서 작성·면접 질문에 쓰지 않아요. 지우지 않고 그대로 보관해요.</p>}
+        {hiddenCount > 0 && <p className="text-[12px] text-muted">적용 안 한 프로젝트 {hiddenCount}개는 나와의 적합도·추천 직무·지원서 작성·면접 질문에 쓰지 않아요. 지우지 않고 그대로 보관해요.</p>}
         <div className="flex flex-col gap-2 md:flex-row">
           <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트명, 기술, 태그 검색" className="pl-10" aria-label="프로젝트 검색" /></div>
           <NativeSelect value={comp} onChange={(e) => setComp(e.target.value as CompetencyKey)} className="md:w-[200px]" aria-label="역량 필터"><option value="">모든 역량</option>{COMPETENCY_KEYS.map((k) => <option key={k} value={k}>{COMPETENCIES[k].label}</option>)}</NativeSelect>

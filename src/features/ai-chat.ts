@@ -38,8 +38,8 @@ export function contextFromPath(path: string, data?: UserData): ChatContext {
   // 메뉴 개편 뒤 화면들: 화면 이름을 그대로 맥락으로 쓴다
   if (path.startsWith("/career/experience")) return { kind: "career", label: "내 경험", tone: "헤드헌터" };
   if (path.startsWith("/career")) return { kind: "career", label: "내 프로필", tone: "커리어 선배" };
-  if (path.startsWith("/jobs/history")) return { kind: "jobsearch", label: "분석 기록", tone: "커리어 선배" };
-  if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 분석", tone: "커리어 선배" };
+  if (path.startsWith("/jobs/history")) return { kind: "jobsearch", label: "관심 공고", tone: "커리어 선배" };
+  if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 직접 분석", tone: "커리어 선배" };
   if (path.startsWith("/jobs")) return { kind: "jobsearch", label: "공고 검색", tone: "커리어 선배" };
   if (path.startsWith("/my/strengths")) return { kind: "self", label: "강점과 약점 분석", tone: "솔직한 전문가" };
   if (path.startsWith("/my/values")) return { kind: "self", label: "가치관 탐색", tone: "따뜻한 선배" };
@@ -165,12 +165,12 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData, first: str
     }
   }
 
-  if (ctx.kind === "jobsearch" || /분석 기록|저장한 공고/.test(t)) {
+  if (ctx.kind === "jobsearch" || /분석 기록|관심 공고|저장한 공고/.test(t)) {
     if (/최근|분석한|기록/.test(t)) {
       const recent = [...(data.jobHistory ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
       return msg(recent.length
         ? `최근 분석한 공고예요.\n\n${recent.map((r) => `• ${r.companyName} · ${r.title} — 필수요건 ${r.requiredTotal}개 중 ${r.requiredMet}개 근거 확인 (${fromNow(r.at)})`).join("\n")}\n\n분석 기록에서 카드를 누르면 바로 직무 체험이 열려요.`
-        : "아직 분석한 공고가 없어요. 공고 검색에서 공고를 열거나, 공고 분석에 JD를 붙여넣으면 자동으로 기록돼요.", { tone: "커리어 선배", evidence: [{ label: "분석 기록", href: "/jobs/history" }] });
+        : "아직 분석한 공고가 없어요. 공고 검색에서 공고를 열거나, 공고 직접 분석에 JD를 붙여넣으면 자동으로 기록돼요.", { tone: "커리어 선배", evidence: [{ label: "분석 기록", href: "/jobs/history" }] });
     }
     if (/마감/.test(t)) {
       const saved = data.favoriteJobs.map((id) => JOBS.find((j) => j.id === id)).filter(Boolean).map((j) => ({ j: j!, v: currentVersion(j!) })).sort((a, b) => a.v.deadline.localeCompare(b.v.deadline));

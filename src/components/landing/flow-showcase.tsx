@@ -22,7 +22,7 @@ const JOB = JOBS.find((j) => j.id === "samsung-gbs")!;
 const CO = COMPANIES.find((c) => c.id === JOB.companyId)!;
 
 const STEPS = [
-  { key: "job", icon: Compass, t: "공고 분석", where: "직무 탐색 › 공고 분석" },
+  { key: "job", icon: Compass, t: "공고 분석", where: "직무 탐색 › 공고 검색 · 공고 직접 분석" },
   { key: "company", icon: Building2, t: "기업 분석", where: "기업 분석 › 삼성전자" },
   { key: "docs", icon: PenLine, t: "지원서 작성", where: "지원서 작성" },
   { key: "interview", icon: Mic, t: "AI 면접", where: "면접 준비 › AI 모의 면접" },
@@ -82,7 +82,7 @@ function StepJob({ go }: { go: (k: StepKey) => void }) {
         </div>
         <div className="space-y-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">직무 체험 · 입사 후 하루 <InferBadge /></div>
+            <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">입사 후 미리보기 · 입사 후 하루 <InferBadge /></div>
             <ol className="space-y-0.5">{a.day.slice(0, 4).map((t, i) => <li key={t.time}><button type="button" onClick={() => setSel(i)} className={cn("flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-1.5 text-left text-[12.5px] transition", sel === i ? "bg-primary-surface" : "hover:bg-surface-2")}><span className={cn("num w-11 font-semibold", sel === i ? "text-primary" : "text-muted")}>{t.time}</span><span className={sel === i ? "font-semibold" : "text-fg-2"}>{t.task}</span></button></li>)}</ol>
             <p className="mt-1.5 rounded-[9px] bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-fg-2">{a.day[sel].purpose}</p>
           </div>

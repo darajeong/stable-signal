@@ -1,8 +1,8 @@
 "use client";
-/** 분석 기록 카드와 '다시 열기' — 공고 분석 화면 아래 줄과 분석 기록 화면이 같이 쓴다 */
+/** 관심 공고 카드와 '다시 열기' — 공고 직접 분석 화면 아래 줄과 관심 공고 화면이 같이 쓴다 */
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, BookmarkCheck, Compass, Target, X } from "lucide-react";
+import { Bookmark, BookmarkCheck, Compass, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Badge, Card, CompanyMark } from "@/components/ui/primitives";
@@ -37,7 +37,7 @@ export function useRecordSave() {
     update((dd) => r.kind === "catalog" && r.jobId
       ? { favoriteJobs: on ? [...dd.favoriteJobs, r.jobId] : dd.favoriteJobs.filter((x) => x !== r.jobId) }
       : { jobHistory: setSaved(dd.jobHistory, r.id, on) });
-    toast(on ? "분석 기록에 저장했어요." : "저장을 해제했어요.", { description: on ? "직무 탐색 > 분석 기록에서 언제든 다시 열 수 있어요." : undefined });
+    toast(on ? "관심 공고에 저장했어요." : "저장을 해제했어요.", { description: on ? "직무 탐색 › 관심 공고에서 언제든 다시 열 수 있어요." : undefined });
   };
   return { isSaved, toggle };
 }
@@ -75,10 +75,10 @@ export function RecordCard({ r, compact }: { r: JobRecord; compact?: boolean }) 
     <Card className={cn("group flex flex-col p-4 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]", compact && "p-3.5")}>
       <div className="flex items-start gap-3">
         <CompanyMark name={r.companyName || "?"} color={company?.color ?? "#71717a"} size={compact ? 32 : 40} />
-        <button type="button" onClick={() => open(r, "day")} className="min-w-0 flex-1 text-left" aria-label={`${r.companyName} ${r.title} 직무 체험 열기`}>
+        <button type="button" onClick={() => open(r, "day")} className="min-w-0 flex-1 text-left" aria-label={`${r.companyName} ${r.title} 공고 분석 열기`}>
           <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
             <span className="truncate">{r.companyName}</span>
-            <Badge size="sm" tone={r.kind === "catalog" ? "outline" : "info"}>{r.kind === "catalog" ? "공고 검색" : "JD 직접 입력"}</Badge>
+            <Badge size="sm" tone={r.kind === "catalog" ? "outline" : "info"}>{r.kind === "catalog" ? "검색한 공고" : "직접 분석"}</Badge>
           </div>
           <div className={cn("mt-0.5 leading-snug font-semibold group-hover:text-primary", compact ? "line-clamp-1 text-[14px]" : "line-clamp-2 text-[15px]")}>{r.title}</div>
         </button>
@@ -95,8 +95,7 @@ export function RecordCard({ r, compact }: { r: JobRecord; compact?: boolean }) 
         </div>
       )}
       <div className={cn("mt-auto flex items-center gap-1.5", compact ? "pt-3" : "pt-4")}>
-        <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />직무 체험</Button>
-        <Button size="xs" variant="secondary" className="flex-1" onClick={() => open(r, "match")}><Target />적합도 분석</Button>
+        <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />이 공고 분석하기</Button>
       </div>
       {!compact && <div className="mt-2 text-[11px] text-muted">{r.at ? `${fromNow(r.at)} 분석` : "저장한 공고"}{r.source?.source ? ` · 출처 ${r.source.source}` : ""}</div>}
     </Card>

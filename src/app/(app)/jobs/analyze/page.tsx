@@ -101,7 +101,7 @@ function AnalyzeInner() {
       />
       {phase === "done" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {([["day", Compass, "직무 체험", "입사 후 하루 일과와 3년 차까지의 업무를 미리 겪어 봐요."], ["match", Target, "적합도 분석", `필수요건 ${match.requiredTotal}개 중 ${match.requiredMet}개를 내 프로젝트로 확인했어요.`]] as const).map(([v, Icon, label, desc]) => (
+          {([["day", Compass, "입사 후 미리보기", "입사 후 하루 일과와 3년 차까지의 업무를 미리 겪어 봐요."], ["match", Target, "나와의 적합도", `필수요건 ${match.requiredTotal}개 중 ${match.requiredMet}개를 내 프로젝트로 확인했어요.`]] as const).map(([v, Icon, label, desc]) => (
             <button key={v} type="button" onClick={() => { setTab(v); requestAnimationFrame(() => document.getElementById("analysis-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}
               className={cn("flex items-center gap-3 rounded-[14px] border p-4 text-left transition", tab === v ? "border-primary/50 bg-primary-surface/40" : "border-border bg-surface hover:border-border-strong")}>
               <span className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-primary-surface text-primary"><Icon className="size-5" /></span>
@@ -157,13 +157,13 @@ function InputPhase() {
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 분석" desc="채용공고(JD) 본문을 붙여넣거나 PDF를 첨부해 주세요. 분석이 끝나면 직무 체험과 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      <PageHeader title="공고 직접 분석" desc="채용공고(JD) 본문을 붙여넣거나 PDF를 첨부해 주세요. 분석이 끝나면 입사 후 미리보기과 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
       <AnalyzeInput />
       {show.length > 0 && (
         <section className="mt-10" aria-label="최근·저장한 분석">
           <div className="mb-3 flex items-center justify-between">
             <div className="text-[15px] font-semibold">이어서 보기 <span className="ml-1 text-[12px] font-normal text-muted">저장 {saved.length} · 최근 {recent.length}</span></div>
-            <Link href="/jobs/history" className="inline-flex items-center gap-1 text-[13px] text-primary hover:underline"><History className="size-3.5" />분석 기록 전체 보기</Link>
+            <Link href="/jobs/history" className="inline-flex items-center gap-1 text-[13px] text-primary hover:underline"><History className="size-3.5" />관심 공고 보기</Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">{show.map((r) => <RecordCard key={r.id} r={r} compact />)}</div>
         </section>
