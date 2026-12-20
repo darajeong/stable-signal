@@ -130,3 +130,69 @@ export function prepTop5(rows: CompareRow[], obj: ObjItem[], subj: SubjItem[], j
     push(r.comp ?? r.text, { title: r.comp ? `${COMP_PREP[r.comp].skill} 경험 더하기` : r.text, how: r.prep, why: `우대 사항 '${r.text}'`, href: r.comp ? WHERE_HREF(COMP_PREP[r.comp].where, jobId) : undefined, tag: "우대 사항" });
   return out;
 }
+
+/* ── 종합 적합도 · 나의 강점 · 보완할 역량 · 지원 전 확인 사항 ── */
+const NO_EVIDENCE = "관련 경력·프로젝트가 아직 없어요";
+const label = (r: CompareRow) => (r.comp ? COMP_PREP[r.comp].skill : r.text);
+
+export function fitSummary(rows: CompareRow[], args: { companyName: string; responsibilities: string[]; yearsGap: number }) {
+  const ok = rows.filter((r) => r.status === "충족");
+  const notOk = rows.filter((r) => r.status !== "충족");
+  const reqMissing = rows.filter((r) => r.kind === "필수" && r.status === "미충족").length;
+  const verdict = reqMissing || args.yearsGap > 0
+    ? { text: "핵심 요건 보완 필요", tone: "error" as const }
+    : notOk.some((r) => r.kind === "필수")
+      ? { text: "핵심 요건 확인 필요", tone: "warning" as const }
+      : notOk.length ? { text: "지원 권장 · 일부 우대 보완", tone: "success" as const } : { text: "지원 권장", tone: "success" as const };
+
+  // 강점: 충족한 요건(필수 먼저)에서 역량이 겹치지 않게 3개
+  const strengths: { title: string; desc: string }[] = [];
+  const seen = new Set<string>();
+  const usedProjects = new Set<string>();
+  const usedTasks = new Set<string>();
+  // 역량 이름과 단어가 가장 많이 겹치는 업무를 고른다 (없으면 아직 안 쓴 업무)
+  const pickTask = (r: CompareRow) => {
+    const words = `${label(r)} ${r.text}`.split(/[\s·()/,]+/).filter((w) => w.length >= 2);
+    const scored = args.responsibilities.map((t) => ({ t, n: words.filter((w) => t.includes(w)).length }));
+    const best = scored.filter((x) => !usedTasks.has(x.t)).sort((x, y) => y.n - x.n)[0];
+    return best && best.n > 0 ? best.t : undefined;
+  };
+  for (const r of [...ok.filter((x) => x.kind === "필수"), ...ok.filter((x) => x.kind === "우대")]) {
+    const key = r.comp ?? r.text;
+    // 같은 프로젝트를 두 번 강점으로 쓰지 않게
+    const ev = r.have.find((h) => !h.startsWith("내 경력") && h !== NO_EVIDENCE && !usedProjects.has(h.split(" — ")[0]));
+    if (seen.has(key) || !ev || strengths.length >= 3) continue;
+    seen.add(key);
+    const [name, ...metric] = ev.split(" — ");
+    usedProjects.add(name);
+    const task = pickTask(r);
+    if (task) usedTasks.add(task);
+    strengths.push({ title: label(r), desc: `'${name}'${metric.length ? `(${metric.join(" — ")})` : ""} 경험을 ${task ? `${args.companyName}의 '${task}' 업무와 연결해` : `${args.companyName} 지원서에서 '${r.text}' 요건의 근거로`} 보여 줄 수 있어요.` });
+  }
+
+  // 보완·확인할 역량: 충족 못 한 요건을 역량 단위로 묶어서
+  const gaps: { name: string; how: string; status: CompareRow["status"]; kind: CompareRow["kind"] }[] = [];
+  const gseen = new Set<string>();
+  for (const r of [...notOk.filter((x) => x.kind === "필수"), ...notOk.filter((x) => x.kind === "우대")]) {
+    const years = r.lack.includes("년 부족");
+    const key = years ? "years" : r.comp ?? r.text;
+    if (gseen.has(key)) continue;
+    gseen.add(key);
+    gaps.push({ name: years ? "실무 경력 요건" : label(r), how: years ? "과거 업무 중 관련 경험과 기간을 정리하고, 맡은 범위·성과 수치로 보완하기" : r.prep, status: r.status, kind: r.kind });
+  }
+
+  const sName = strengths.map((s) => s.title).slice(0, 2).join("·");
+  const gName = gaps.map((g) => g.name).slice(0, 3).join(", ");
+  const judgment = !gaps.length
+    ? `${sName || "핵심 요건"} 경험이 이 직무와 바로 이어져요. 필수·우대 요건을 모두 내 경험으로 뒷받침하고 있으니, 지원서에서는 숫자로 된 성과를 앞에 두세요.`
+    : strengths.length
+      ? `${sName} 경험은 이 직무와 연관성이 높아요. 다만 ${gName}에 대해서는 근거를 보완하거나 실무 수준을 추가로 확인해야 해요.`
+      : `아직 이 직무와 바로 이어지는 근거가 부족해요. ${gName}부터 경험을 정리하거나 준비해 보세요.`;
+
+  const checks = [
+    ...(rows.some((r) => /년\s*이상/.test(r.text)) ? ["필수 경력 기간"] : []),
+    ...gaps.filter((g) => g.status === "확인 필요" || g.status === "부분 충족").map((g) => `${g.name} 실무 활용 수준`),
+  ].slice(0, 3);
+
+  return { verdict, counts: { ok: ok.length, check: notOk.length, total: rows.length }, judgment, strengths, gaps, checks };
+}

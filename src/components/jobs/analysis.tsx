@@ -217,45 +217,23 @@ function SaveInterest({ jobId }: { jobId: string }) {
   );
 }
 
-/** 적합도 개요: 필수요건 근거 확인 + 역량별 비교(레이더) */
-export function FitOverview({ m }: { m: MatchResult }) {
+/** 역량별 비교(레이더): 직무 요구 vs 나의 근거 */
+export function CompetencyRadar({ m }: { m: MatchResult }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
-      <Card className="p-5">
-        <div className="text-[14px] font-semibold">역량별로 보면</div>
-        <p className="mt-1 text-[12px] leading-relaxed text-muted">직무가 요구하는 수준(주황 눈금)과 내 프로젝트가 보여 주는 근거(파란 막대)를 역량마다 비교했어요. 파란 막대가 눈금을 넘으면 충분해요.</p>
-        <ul className="mt-4 space-y-3">
-          {m.radar.map((r) => {
-            const gap = r.me - r.job;
-            const st = gap >= 0 ? { t: "충분", c: "text-success" } : gap >= -20 ? { t: "조금 부족", c: "text-warning" } : { t: "부족", c: "text-error" };
-            return (
-              <li key={r.axis}>
-                <div className="flex items-center justify-between gap-2 text-[13px]"><span className="font-medium">{r.axis}</span><span className={cn("text-[12px] font-semibold", st.c)}>{st.t}</span></div>
-                <div className="relative mt-1.5 h-2 rounded-full bg-surface-3" aria-hidden>
-                  <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.min(100, r.me)}%` }} />
-                  <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-[var(--chart-2)]" style={{ left: `calc(${Math.min(100, r.job)}% - 1px)` }} />
-                </div>
-                <div className="mt-1 text-[11px] text-muted">내 근거 {r.me} · 직무 요구 {r.job}</div>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Card className="p-5">
-        <div className="flex items-center justify-between"><div className="text-[14px] font-semibold">역량별 비교</div><Legend items={[{ label: "나의 근거", color: "var(--chart-1)" }, { label: "직무 요구", color: "var(--chart-2)" }]} /></div>
-        <div className="h-[260px]">
-          <ResponsiveContainer>
-            <RadarChart data={m.radar} outerRadius="72%">
-              <PolarGrid stroke="var(--chart-grid)" />
-              <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--fg-2)", fontSize: 12 }} />
-              <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
-              <Radar name="직무 요구" dataKey="job" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.08} strokeWidth={2} strokeDasharray="4 3" />
-              <Radar name="나의 근거" dataKey="me" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.18} strokeWidth={2} />
-              <Tooltip content={<ChartTooltip />} />
-            </RadarChart>
-          </ResponsiveContainer>
-        </div>
-      </Card>
+  <Card className="p-5">
+    <div className="flex items-center justify-between"><div className="text-[14px] font-semibold">역량별 비교</div><Legend items={[{ label: "나의 근거", color: "var(--chart-1)" }, { label: "직무 요구", color: "var(--chart-2)" }]} /></div>
+    <div className="h-[260px]">
+      <ResponsiveContainer>
+        <RadarChart data={m.radar} outerRadius="72%">
+          <PolarGrid stroke="var(--chart-grid)" />
+          <PolarAngleAxis dataKey="axis" tick={{ fill: "var(--fg-2)", fontSize: 12 }} />
+          <PolarRadiusAxis domain={[0, 100]} tick={false} axisLine={false} />
+          <Radar name="직무 요구" dataKey="job" stroke="var(--chart-2)" fill="var(--chart-2)" fillOpacity={0.08} strokeWidth={2} strokeDasharray="4 3" />
+          <Radar name="나의 근거" dataKey="me" stroke="var(--chart-1)" fill="var(--chart-1)" fillOpacity={0.18} strokeWidth={2} />
+          <Tooltip content={<ChartTooltip />} />
+        </RadarChart>
+      </ResponsiveContainer>
     </div>
+  </Card>
   );
 }

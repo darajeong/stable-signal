@@ -156,7 +156,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
             </TabsContent>
             <TabsContent value="match">
               {res.job && <BackendResultCard view="match" className="mt-4 p-5" />}
-              <FitPanel m={match} jobId={res.job?.id} companyId={companyId} />
+              <FitPanel m={match} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
             </TabsContent>
           </div>
         </Tabs>

@@ -88,3 +88,24 @@ describe("관심 공고 종합 리포트", () => {
     expect(buildSavedReport(recs, s.projects, s.profile).total).toBe(2);
   });
 });
+
+describe("종합 적합도 요약", () => {
+  it("강점은 충족 요건에서 최대 3개, 보완할 역량은 충족 못 한 요건에서 겹치지 않게", async () => {
+    const { fitSummary } = await import("@/features/fit");
+    const { job, m, a } = setup("lg-tvod");
+    const rows = compareRows(m, s.projects, s.profile);
+    const sum = fitSummary(rows, { companyName: "LG전자", responsibilities: a.responsibilities.map((r) => r.text), yearsGap: 0 });
+    expect(sum.counts.total).toBe(rows.length);
+    expect(sum.counts.ok + sum.counts.check).toBe(rows.length);
+    expect(sum.strengths.length).toBeLessThanOrEqual(3);
+    expect(new Set(sum.gaps.map((g) => g.name)).size).toBe(sum.gaps.length);
+    expect(sum.judgment.length).toBeGreaterThan(10);
+    // 경력이 모자라면 '핵심 요건 보완 필요'와 '실무 경력 요건'
+    const p1 = { ...s.profile, totalYears: 1 };
+    const m1 = matchJob({ jobId: job.id, userId: "dara", roleKey: job.roleKey, version: currentVersion(job), projects: s.projects, profile: p1 });
+    const short = fitSummary(compareRows(m1, s.projects, p1), { companyName: "LG전자", responsibilities: [], yearsGap: job.careerMin - 1 });
+    expect(short.verdict.text).toBe("핵심 요건 보완 필요");
+    expect(short.gaps.some((g) => g.name === "실무 경력 요건")).toBe(true);
+    expect(short.checks).toContain("필수 경력 기간");
+  });
+});
