@@ -222,15 +222,24 @@ export function FitOverview({ m }: { m: MatchResult }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
       <Card className="p-5">
-        <div className="text-[13px] text-muted">필수요건 근거 확인</div>
-        <div className="num mt-1 text-[40px] leading-none font-bold tracking-tight">{m.requiredMet}<span className="text-[20px] text-muted"> / {m.requiredTotal}</span></div>
-        <Progress value={(m.requiredMet / Math.max(1, m.requiredTotal)) * 100} className="mt-3" />
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          {[["경험 부족", m.gaps.length, "text-error"], ["확인 필요", m.toConfirm.length, "text-warning"], ["우대 충족", m.preferred.filter((p) => p.status === "충족").length, "text-success"]].map(([l, v, c]) => (
-            <div key={l as string} className="rounded-[10px] bg-surface-2 py-2.5"><div className={cn("num text-[18px] font-bold", c as string)}>{v}</div><div className="text-[11px] text-muted">{l}</div></div>
-          ))}
-        </div>
-        <p className="mt-4 text-[12px] text-muted">근거 없는 합격 확률은 표시하지 않아요. 등록된 프로젝트와 자료만 근거로 사용해요.</p>
+        <div className="text-[14px] font-semibold">역량별로 보면</div>
+        <p className="mt-1 text-[12px] leading-relaxed text-muted">직무가 요구하는 수준(주황 눈금)과 내 프로젝트가 보여 주는 근거(파란 막대)를 역량마다 비교했어요. 파란 막대가 눈금을 넘으면 충분해요.</p>
+        <ul className="mt-4 space-y-3">
+          {m.radar.map((r) => {
+            const gap = r.me - r.job;
+            const st = gap >= 0 ? { t: "충분", c: "text-success" } : gap >= -20 ? { t: "조금 부족", c: "text-warning" } : { t: "부족", c: "text-error" };
+            return (
+              <li key={r.axis}>
+                <div className="flex items-center justify-between gap-2 text-[13px]"><span className="font-medium">{r.axis}</span><span className={cn("text-[12px] font-semibold", st.c)}>{st.t}</span></div>
+                <div className="relative mt-1.5 h-2 rounded-full bg-surface-3" aria-hidden>
+                  <span className="absolute inset-y-0 left-0 rounded-full bg-[var(--chart-1)]" style={{ width: `${Math.min(100, r.me)}%` }} />
+                  <span className="absolute -top-0.5 h-3 w-0.5 rounded bg-[var(--chart-2)]" style={{ left: `calc(${Math.min(100, r.job)}% - 1px)` }} />
+                </div>
+                <div className="mt-1 text-[11px] text-muted">내 근거 {r.me} · 직무 요구 {r.job}</div>
+              </li>
+            );
+          })}
+        </ul>
       </Card>
       <Card className="p-5">
         <div className="flex items-center justify-between"><div className="text-[14px] font-semibold">역량별 비교</div><Legend items={[{ label: "나의 근거", color: "var(--chart-1)" }, { label: "직무 요구", color: "var(--chart-2)" }]} /></div>

@@ -2,13 +2,10 @@
 /**
  * 공고 분석 탭
  * ① 채용공고 원문 ② 한눈에 보기(요구 역량 포함) ③ 주요 업무 ④ 필요한 기술과 도구
- * (요구사항별 비교는 나와의 적합도에서 쓴다)
  */
 import * as React from "react";
-import { Building2, Check, ChevronDown, ChevronUp, CircleHelp, Lightbulb, Minus, Sparkles, UserRound, X } from "lucide-react";
-import type { JobAnalysis, JobPosting, JobVersion, MatchResult, RoleKey } from "@/types";
-import { useUserData } from "@/stores/data";
-import { compareRows } from "@/features/fit";
+import { Building2, ChevronDown, ChevronUp, Lightbulb, ListChecks, Sparkles } from "lucide-react";
+import type { JobAnalysis, JobPosting, JobVersion, RoleKey } from "@/types";
 import { COMPANIES } from "@/mocks/companies";
 import { Badge, Card } from "@/components/ui/primitives";
 import { cn, fmtDateTime } from "@/lib/utils";
@@ -89,8 +86,8 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
   return <div className="grid grid-cols-[88px_1fr] gap-3 py-2 text-[14px]"><dt className="text-muted">{k}</dt><dd>{v}</dd></div>;
 }
 
-/* ② 한눈에 보기: 왜 뽑을까 · 회사 특성 · 포지션 특성 · 요구 역량 */
-export function JobGlance({ roleKey, companyName, companyId, job, counts, competencies }: { roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; counts: { req: number; pref: number; met: number; total: number }; competencies: JobAnalysis["competencies"] }) {
+/* ② 한눈에 보기: 왜 뽑을까 · 회사 특성 · 필수·우대 요건 · 요구 역량 */
+export function JobGlance({ roleKey, companyName, companyId, job, counts, competencies, required, preferred }: { roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; counts: { req: number; pref: number; met: number; total: number }; competencies: JobAnalysis["competencies"]; required: string[]; preferred: string[] }) {
   const pr = ROLE_PROFILE[roleKey];
   const co = companyId ? COMPANIES.find((c) => c.id === companyId) : undefined;
   // 회사 채용 배경 중 이 직무와 이어지는 것만 (엉뚱한 배경을 보여 주지 않게)
@@ -116,13 +113,14 @@ export function JobGlance({ roleKey, companyName, companyId, job, counts, compet
           ) : <p className="mt-3 text-[13px] leading-relaxed text-muted">직접 입력한 공고라 회사 정보가 없어요. 회사 이름으로 기업 분석에서 찾아보세요.</p>}
         </Card>
         <Card className="p-5">
-          <div className="flex items-center gap-2 text-[14px] font-semibold"><UserRound className="size-4 text-muted" aria-hidden />포지션 특성</div>
-          <dl className="mt-2 divide-y divide-border">
-            <Row k="직무 유형" v={pr.kind} />
-            <Row k="무게 중심" v={<>{pr.focus} <span className="text-[12px] text-muted">{pr.focus === "기술 중심" ? "· 도구를 다루는 실력이 핵심" : pr.focus === "도메인 중심" ? "· 업계 이해와 관계가 핵심" : "· 업계 이해와 도구 활용 둘 다"}</span></>} />
-            <Row k="협업 비중" v={pr.collab} />
-            {job && <Row k="근무 조건" v={`${job.careerMin ? `경력 ${job.careerMin}년+` : "신입"} · ${job.remote} · ${job.location}`} />}
-          </dl>
+          <div className="flex items-center gap-2 text-[14px] font-semibold"><ListChecks className="size-4 text-muted" aria-hidden />필수·우대 요건</div>
+          <div className="mt-3 text-[12px] font-semibold text-fg">필수 <span className="num font-normal text-muted">{required.length}</span></div>
+          <ul className="mt-1.5 space-y-1.5">{required.map((t, i) => <li key={`r${i}`} className="flex gap-2 text-[13px] leading-relaxed"><span className="mt-[8px] size-1.5 shrink-0 rounded-full bg-fg" aria-hidden />{t}</li>)}</ul>
+          {preferred.length > 0 && <>
+            <div className="mt-4 text-[12px] font-semibold text-fg">우대 <span className="num font-normal text-muted">{preferred.length}</span></div>
+            <ul className="mt-1.5 space-y-1.5">{preferred.map((t, i) => <li key={`p${i}`} className="flex gap-2 text-[13px] leading-relaxed text-fg-2"><span className="mt-[8px] size-1.5 shrink-0 rounded-full border border-fg-2" aria-hidden />{t}</li>)}</ul>
+          </>}
+          {job && <p className="mt-4 border-t border-border pt-3 text-[12px] text-muted">{job.careerMin ? `경력 ${job.careerMin}년 이상` : "신입"} · {job.remote} · {job.location}</p>}
         </Card>
         <Card className="p-5">
           <div className="text-[14px] font-semibold">요구 역량</div>
@@ -144,82 +142,6 @@ export function Tasks({ a }: { a: JobAnalysis }) {
       <li key={r.text}><Card className="h-full p-5"><div className="num text-[12px] font-semibold text-primary">업무 {i + 1}</div><div className="mt-1 text-[15px] font-semibold">{r.text}</div>
         <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p></Card></li>
     ))}</ol>
-  );
-}
-
-/* 요구사항별 비교 (나와의 적합도): 필수·우대 요건마다 내 근거 → 부족한 점 → 준비할 것 */
-const ST = {
-  충족: { tone: "success" as const, icon: Check, bar: "before:bg-success", label: "충족" },
-  "부분 충족": { tone: "info" as const, icon: Minus, bar: "before:bg-info", label: "부분 충족" },
-  미충족: { tone: "error" as const, icon: X, bar: "before:bg-error", label: "근거 없음" },
-  "확인 필요": { tone: "warning" as const, icon: CircleHelp, bar: "before:bg-warning", label: "확인 필요" },
-};
-
-function Evidence({ text }: { text: string }) {
-  const [name, ...rest] = text.split(" — ");
-  const metric = rest.join(" — ");
-  return (
-    <li className="flex min-w-0 items-baseline gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[13px]">
-      <span className="truncate font-medium">{name}</span>
-      {metric && <span className="num shrink-0 text-[12px] text-primary">{metric}</span>}
-    </li>
-  );
-}
-
-export function RequirementCompare({ m }: { m: MatchResult }) {
-  const { d } = useUserData();
-  const rows = compareRows(m, d.projects.filter((p) => !p.archived), d.profile);
-  const groups = (["필수", "우대"] as const).map((k) => ({ k, list: rows.filter((r) => r.kind === k) })).filter((g) => g.list.length);
-  return (
-    <div className="space-y-8">
-      {groups.map(({ k, list }) => {
-        const ok = list.filter((r) => r.status === "충족").length;
-        return (
-          <section key={k}>
-            <div className="mb-3 flex items-center gap-2">
-              <Badge tone={k === "필수" ? "dark" : "outline"}>{k} 요건</Badge>
-              <span className="text-[13px] text-muted"><b className="num font-semibold text-fg">{list.length}개</b> 중 <b className="num font-semibold text-success">{ok}개</b> 충족</span>
-              <span className="ml-auto hidden h-1.5 w-40 overflow-hidden rounded-full bg-surface-3 sm:block" aria-hidden><span className="block h-full rounded-full bg-success" style={{ width: `${(ok / list.length) * 100}%` }} /></span>
-            </div>
-            <ul className="space-y-3">
-              {list.map((r) => {
-                const st = ST[r.status];
-                const done = r.status === "충족";
-                const none = r.have[0] === "관련 경력·프로젝트가 아직 없어요";
-                return (
-                  <li key={r.kind + r.text} className={cn("relative overflow-hidden rounded-[14px] border border-border bg-surface before:absolute before:inset-y-0 before:left-0 before:w-1", st.bar)}>
-                    <div className="flex flex-wrap items-center gap-2 px-5 pt-4 pl-6">
-                      <span className="flex-1 text-[15px] font-semibold">{r.text}</span>
-                      <Badge tone={st.tone} size="sm"><st.icon />{st.label}</Badge>
-                    </div>
-                    <div className={cn("grid gap-4 px-5 pt-3 pb-4 pl-6", !done && "lg:grid-cols-[1.4fr_1fr_1fr]")}>
-                      <div>
-                        <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted">내 근거</div>
-                        {none ? <p className="text-[13px] text-muted">아직 연결된 경력·프로젝트가 없어요</p> : <ul className="flex flex-wrap gap-1.5">{r.have.slice(0, 3).map((h) => <Evidence key={h} text={h} />)}</ul>}
-                      </div>
-                      {!done && (
-                        <>
-                          <div className="lg:border-l lg:border-border lg:pl-4">
-                            <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-muted">부족한 점</div>
-                            <p className="text-[13px] leading-relaxed">{r.lack}</p>
-                          </div>
-                          <div className="self-start rounded-[10px] bg-primary-surface/50 p-3">
-                            <div className="mb-1 text-[11px] font-semibold tracking-wide text-primary">준비할 것</div>
-                            <p className="text-[13px] leading-relaxed font-medium">{r.prep}</p>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                    {done && <div className="border-t border-border bg-success-surface/30 px-5 py-2 pl-6 text-[12px] text-success">근거가 충분해요 · 지원서에서 이 프로젝트를 앞쪽에 배치하세요</div>}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-      {!rows.length && <p className="rounded-[14px] border border-border p-5 text-[13px] text-muted">공고에서 요구사항을 찾지 못했어요.</p>}
-    </div>
   );
 }
 

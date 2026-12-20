@@ -139,7 +139,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
               <JumpBar items={ANALYSIS_SECTIONS} />
               <div className="space-y-12 pt-6">
                 <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={res.job.versions} current={res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
-                <Sec s={ANALYSIS_SECTIONS[1]}><JobGlance roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={a.competencies} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[1]}><JobGlance roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} /></Sec>
                 <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} /></Sec>
                 <Sec s={ANALYSIS_SECTIONS[3]}><ToolsNeeded roleKey={res.roleKey} text={jdText} /></Sec>
               </div>
@@ -221,7 +221,7 @@ function JobMeta({ jobId }: { jobId: string }) {
  */
 const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "jd", label: "채용공고 원문", kind: "src", desc: "채용 사이트에 올라온 공고 그대로 · 바뀐 공고는 이전과 나란히 보여 드려요" },
-  { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 회사 특성 · 포지션 특성 · 요구 역량" },
+  { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 회사 특성 · 필수·우대 요건 · 요구 역량" },
   { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지 (✦ AI 풀이)" },
   { id: "tools", label: "필요한 기술과 도구", kind: "ai", desc: "이 일을 하려면 알아야 할 기술과 쓰게 될 도구" },
 ];

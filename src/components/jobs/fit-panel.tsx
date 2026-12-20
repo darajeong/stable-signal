@@ -1,11 +1,12 @@
 "use client";
 /**
  * 나와의 적합도
- * ① 역량별 비교 ② 요구사항별 비교 ③ 부족한 요건, 이렇게 준비하세요 ④ 지원서에 포함할 프로젝트 TOP 5
+ * ① 역량별 비교 ② 요건별 충족 여부(부족하면 준비 방법) ③ 지원서에 포함할 프로젝트 TOP 5
  */
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, PenLine } from "lucide-react";
+import { ArrowRight, Building2, Check, CircleHelp, Lightbulb, Minus, PenLine, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { CompetencyKey, MatchResult } from "@/types";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -14,12 +15,10 @@ import { compareRows, type CompareRow } from "@/features/fit";
 import { COMP_PREP } from "@/mocks/role-insight";
 import { JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { FitOverview } from "@/components/jobs/analysis";
-import { RequirementCompare } from "@/components/jobs/posting-sections";
 
 export const FIT_SECTIONS: SecDef[] = [
   { id: "fit-radar", label: "역량별 비교", kind: "mine", desc: "직무가 요구하는 역량과 내 프로젝트 근거를 겹쳐 봤어요" },
-  { id: "fit-compare", label: "요구사항별 비교", kind: "mine", desc: "필수·우대 요건마다 내 근거 → 부족한 점 → 준비할 것" },
-  { id: "fit-prep", label: "부족한 요건, 이렇게 준비하세요", kind: "mine", desc: "충족하지 못한 요건을 우선순위대로 모았어요" },
+  { id: "fit-status", label: "요건별 충족 여부", kind: "mine", desc: "필수·우대 요건마다 내 근거를 확인하고, 부족하면 어떻게 준비할지 적었어요" },
   { id: "fit-projects", label: "지원서에 포함할 프로젝트 TOP 5", kind: "mine", desc: "공고와 가장 잘 이어지는 내 프로젝트" },
 ];
 
@@ -34,7 +33,6 @@ const PREP_HREF = (r: CompareRow, jobId?: string) => {
 export function FitPanel({ m, jobId, companyId }: { m: MatchResult; jobId?: string; companyId?: string }) {
   const { d } = useUserData();
   const rows = compareRows(m, d.projects.filter((p) => !p.archived), d.profile);
-  const short = rows.filter((r) => r.status !== "충족");
 
   return (
     <div>
@@ -43,30 +41,16 @@ export function FitPanel({ m, jobId, companyId }: { m: MatchResult; jobId?: stri
         {/* ① 역량별 비교 */}
         <Sec s={FIT_SECTIONS[0]}><FitOverview m={m} /></Sec>
 
-        {/* ② 요구사항별 비교 */}
-        <Sec s={FIT_SECTIONS[1]}><RequirementCompare m={m} /></Sec>
-
-        {/* ③ 부족한 요건, 이렇게 준비하세요 */}
-        <Sec s={FIT_SECTIONS[2]}>
-          {short.length ? (
-            <ol className="space-y-2.5">
-              {short.map((r, i) => { const go = PREP_HREF(r, jobId); return (
-                <li key={r.kind + r.text} className="flex flex-wrap items-start gap-4 rounded-[14px] border border-border bg-surface p-5">
-                  <span className="num flex size-8 shrink-0 items-center justify-center rounded-full bg-fg text-[14px] font-bold text-bg">{i + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5"><Badge tone={r.kind === "필수" ? "dark" : "outline"} size="sm">{r.kind}</Badge><span className="text-[15px] font-semibold">{r.text}</span></div>
-                    <p className="mt-1.5 text-[13px] text-muted">왜 부족한가요 · {r.lack}</p>
-                    <p className="mt-2 text-[14px]"><span className="text-[12px] font-semibold text-muted">준비할 것 </span><span className="font-medium">{r.prep}</span></p>
-                  </div>
-                  <Link href={go.href}><Button size="sm" variant="secondary">{go.label}<ArrowRight /></Button></Link>
-                </li>
-              ); })}
-            </ol>
-          ) : <Card className="p-6 text-center text-[14px] text-muted">모든 요건을 내 경험으로 채우고 있어요. 지원서에서 근거를 잘 보여 주는 데 집중해 보세요.</Card>}
+        {/* ② 요건별 충족 여부 (부족하면 바로 밑에 준비 방법) */}
+        <Sec s={FIT_SECTIONS[1]}>
+          <div className="grid items-start gap-5 lg:grid-cols-2">
+            <StatusList title="필수요건별 충족 여부" rows={rows.filter((r) => r.kind === "필수")} jobId={jobId} />
+            <StatusList title="우대사항별 충족 여부" rows={rows.filter((r) => r.kind === "우대")} jobId={jobId} />
+          </div>
         </Sec>
 
-        {/* ④ 지원서에 포함할 프로젝트 TOP 5 */}
-        <Sec s={FIT_SECTIONS[3]}>
+        {/* ③ 지원서에 포함할 프로젝트 TOP 5 */}
+        <Sec s={FIT_SECTIONS[2]}>
           <Card className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-[13px]">
               <thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="w-12 px-5 py-2.5 font-medium">순위</th><th className="px-3 py-2.5 font-medium">프로젝트</th><th className="px-3 py-2.5 font-medium">왜 넣나요</th><th className="px-3 py-2.5 font-medium">이어지는 공고 문장</th><th className="px-3 py-2.5 font-medium">강조할 성과</th><th className="px-5 py-2.5 font-medium">보완할 점</th></tr></thead>
@@ -98,3 +82,56 @@ export function FitPanel({ m, jobId, companyId }: { m: MatchResult; jobId?: stri
     </div>
   );
 }
+
+const ST = {
+  충족: { tone: "success" as const, icon: Check, c: "text-success" },
+  "부분 충족": { tone: "info" as const, icon: Minus, c: "text-info" },
+  미충족: { tone: "error" as const, icon: X, c: "text-error" },
+  "확인 필요": { tone: "warning" as const, icon: CircleHelp, c: "text-warning" },
+};
+
+/** 요건 목록: ✓ 아이콘 · 요건 · 상태, 아래에 ↳ 근거. 충족하지 못했으면 그 밑에 준비 방법 */
+function StatusList({ title, rows, jobId }: { title: string; rows: CompareRow[]; jobId?: string }) {
+  const ok = rows.filter((r) => r.status === "충족").length;
+  return (
+    <div>
+      <div className="mb-2 flex items-baseline justify-between gap-2"><div className="text-[15px] font-semibold">{title}</div>{rows.length > 0 && <span className="num text-[12px] text-muted">{rows.length}개 중 <b className="font-semibold text-success">{ok}개</b> 충족</span>}</div>
+      <Card className="overflow-hidden">
+        <ul className="divide-y divide-border">
+          {rows.map((r) => {
+            const st = ST[r.status];
+            const done = r.status === "충족";
+            const none = r.have[0] === "관련 경력·프로젝트가 아직 없어요";
+            const go = PREP_HREF(r, jobId);
+            return (
+              <li key={r.text} className="px-5 py-4">
+                <div className="flex items-start gap-3">
+                  <st.icon className={cn("mt-0.5 size-[18px] shrink-0", st.c)} aria-hidden />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="text-[15px] font-semibold leading-snug">{r.text}</span>
+                      <Badge tone={st.tone} size="sm" className="shrink-0">{r.status === "미충족" ? "근거 없음" : r.status}</Badge>
+                    </div>
+                    {none ? <p className="mt-1.5 text-[13px] text-muted">↳ 아직 연결된 경력·프로젝트가 없어요</p> : (
+                      <ul className="mt-1.5 space-y-0.5">{r.have.slice(0, 2).map((h) => { const [n, ...m] = h.split(" — "); return <li key={h} className="text-[13px] text-fg-2">↳ {n}{m.length > 0 && <> — <span className="num text-fg">{m.join(" — ")}</span></>}</li>; })}</ul>
+                    )}
+                    {!done && (
+                      <div className="mt-3 rounded-[10px] bg-primary-surface/50 px-3.5 py-3">
+                        <div className="flex items-center gap-1.5 text-[12px] font-semibold text-primary"><Lightbulb className="size-3.5" aria-hidden />이렇게 준비하세요</div>
+                        <p className="mt-1 text-[13px] leading-relaxed font-medium">{r.prep}</p>
+                        <p className="mt-1 text-[12px] leading-relaxed text-muted">{r.lack}</p>
+                        <Link href={go.href} className="mt-2 inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:underline">{go.label}<ArrowRight className="size-3" /></Link>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+          {!rows.length && <li className="px-5 py-4 text-[13px] text-muted">해당 요건이 없어요.</li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
