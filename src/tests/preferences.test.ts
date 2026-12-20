@@ -80,4 +80,23 @@ describe("엔진이 희망 조건으로 판단하고 이유를 기록한다", ()
     expect(r.run.reason).toContain("희망 연봉");
     expect(r.state.notifications.length).toBe(s.notifications.length + 1);
   });
+
+  it("🔔 변경 알림을 켠 공고는 희망 직무·지역과 달라도 조용히 빼지 않는다", () => {
+    const job = J("toss-data-analyst");
+    expect(judgePosting(dara, job).decision).toBe("조용히 제외");
+    const r = judgePosting(dara, job, { watchedJobIds: [job.id] });
+    expect(r.decision).toBe("알림");
+    expect(r.detail).toBe("변경 알림을 켠 공고");
+  });
+});
+
+describe("에이전트 엔진 + 변경 알림", () => {
+  it("변경 알림을 켠 공고는 희망 조건 밖이어도 공고 변경을 조용히 넘기지 않는다", () => {
+    const base = buildSeedState("dara");
+    const job = J("toss-data-analyst");
+    const off = processEvent({ ...base, monitoredJobs: [] }, makeEvent("dara", "JOB_UPDATED", job.id, 2));
+    expect(off.reasonCode).toBe("NOT_RELEVANT");
+    const on = processEvent({ ...base, monitoredJobs: [job.id] }, makeEvent("dara", "JOB_UPDATED", job.id, 2));
+    expect(on.reasonCode).not.toBe("NOT_RELEVANT");
+  });
 });

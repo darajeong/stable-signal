@@ -42,8 +42,13 @@ export function parseJD(text: string): ParsedJD {
   let companyName: string | undefined;
   for (const raw of lines) {
     const l = raw.replace(/^[-•·*▪︎●○■□\d.)\s]+/, "").trim();
+    // '[회사] 가나다컴퍼니', '회사명: 가나다컴퍼니', '[포지션] 파트너십 매니저', '모집 직무: …' 같은 이름표 줄
+    const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/);
+    if (co && !companyName) { companyName = co[1].trim(); continue; }
+    const pos = raw.match(/^\s*\[?\s*(?:포지션|모집\s*직무|직무명|직무|공고명|채용\s*포지션)\s*\]?\s*[:：]?\s*(.+)$/);
+    if (pos && !title) { title = pos[1].trim(); continue; }
     const m = raw.match(/^\[(.+?)\]\s*(.+)$/);
-    if (!title && m) { companyName = m[1]; title = m[2]; continue; }
+    if (!title && m && !H_RESP.test(raw) && !H_REQ.test(raw) && !H_PREF.test(raw) && !H_DOC.test(raw)) { companyName = companyName ?? m[1]; title = m[2]; continue; }
     if (H_DOC.test(raw)) { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
     if (H_RESP.test(raw) && raw.length < 30) { section = "resp"; continue; }
     if (H_PREF.test(raw) && raw.length < 30) { section = "pref"; continue; }

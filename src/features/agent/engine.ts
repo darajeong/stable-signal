@@ -29,6 +29,8 @@ export interface EngineState {
   processedKeys: string[];
   knownVersions: Record<string, number>;
   jobVersions: Record<string, JobVersion[]>;
+  /** 공고 검색에서 🔔 변경 알림을 켠 공고: 희망 조건과 달라도 알림 대상 */
+  monitoredJobs?: string[];
 }
 
 export const REASONS: Record<string, { decision: Decision; text: string }> = {
@@ -228,7 +230,7 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   }
 
   // 3. 관련성
-  const pref = judgePosting(state.profile, job, { appliedJobIds: state.applications.filter((a) => a.userId === state.userId && a.stage !== "지원 철회").map((a) => a.jobId) });
+  const pref = judgePosting(state.profile, job, { appliedJobIds: state.applications.filter((a) => a.userId === state.userId && a.stage !== "지원 철회").map((a) => a.jobId), watchedJobIds: state.monitoredJobs });
   if (pref.code && pref.decision === "조용히 제외") { reasonCode = pref.code; detail = pref.detail; return finish("SILENT"); }
 
   // 4. 이미 지원 완료한 동일 버전

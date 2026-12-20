@@ -55,9 +55,9 @@ function JobsInner() {
 
   return (
     <div>
-      <PageHeader title="공고 검색" desc="사람인·잡코리아 데이터는 현재 Mock Adapter로 제공돼요. 관심 공고를 모니터링하면 변경 시 AI가 먼저 대응해요."
+      <PageHeader title="공고 검색" desc={<>사람인·잡코리아 채용 API로 모은 공고를 직무·지역·경력으로 찾아보고, 공고를 누르면 바로 입사 후 미리보기와 나와의 적합도를 볼 수 있어요.<br />🔔 변경 알림을 켠 공고는 마감·요건이 바뀌면 희망 조건과 달라도 AI가 먼저 알려드려요. <span className="text-muted">지금은 API 연동 전이라 예시 공고로 보여드려요.</span></>}
         eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>}
-        actions={<><Link href="/jobs/analyze"><Button variant="secondary" size="sm">JD 직접 입력</Button></Link><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
+        actions={<><Link href="/jobs/analyze"><Button variant="secondary" size="sm">여기 없는 공고 분석하기</Button></Link><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
@@ -88,12 +88,12 @@ function JobsInner() {
         </Card>
       )}
 
-      <div className="mt-5 mb-3 flex items-center justify-between text-[13px] text-muted"><span>검색 결과 <b className="num text-fg">{list.length}</b>건</span><span>변경 알림 받는 공고 {d.monitoredJobs.length}건</span></div>
+      <div className="mt-5 mb-3 flex items-center justify-between text-[13px] text-muted"><span>검색 결과 <b className="num text-fg">{list.length}</b>건</span><span className="inline-flex items-center gap-1"><BellRing className="size-3.5" aria-hidden />변경 알림 켠 공고 {d.monitoredJobs.length}건</span></div>
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Card key={i} className="space-y-3 p-5"><Skeleton className="h-9 w-9" /><Skeleton className="w-2/3" /><Skeleton className="w-1/2" /><Skeleton className="h-12" /></Card>)}</div>
       ) : list.length === 0 ? (
-        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄이거나 공고를 직접 입력해 분석해 보세요." action={<Link href="/jobs/analyze"><Button size="sm">JD 직접 입력</Button></Link>} /></Card>
+        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄여 보거나, 다른 사이트에서 본 공고라면 URL·본문을 넣어 직접 분석해 보세요." action={<Link href="/jobs/analyze"><Button size="sm">공고 직접 분석</Button></Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((j) => {
@@ -122,7 +122,7 @@ function JobsInner() {
                   {/* 제목을 누르면 공고 분석, 버튼은 이 회사의 기업 분석(개요·재무·공시·심층 리포트)으로 */}
                   <Link href={`/companies/${j.companyId}?job=${j.id}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
                   <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-label="비교에 담기" title="비교에 담기"><GitCompareArrows /></Button>
-                  <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "모니터링을 해제했어요." : "변경을 모니터링할게요."); }} aria-label="모니터링">{mon ? <BellRing /> : <Bell />}</Button>
+                  <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "변경 알림을 껐어요." : "변경 알림을 켰어요.", { description: mon ? "이제 희망 조건에 맞을 때만 알려드려요." : "마감·요건이 바뀌면 희망 조건과 달라도 알림 센터로 알려드려요." }); }} aria-pressed={mon} aria-label={mon ? "변경 알림 끄기" : "변경 알림 켜기"} title={mon ? "변경 알림 켜짐 · 누르면 꺼요" : "변경 알림 켜기 · 마감·요건이 바뀌면 알려드려요"}>{mon ? <BellRing /> : <Bell />}</Button>
                 </div>
                 <div className="mt-2 text-[11px] text-muted">출처 · {j.source}</div>
               </Card>

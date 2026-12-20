@@ -6,20 +6,20 @@ import { Search } from "lucide-react";
 import { Card, Empty, Input, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
-import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
+import { RecordCard, recordVia, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
 
 export default function SavedJobsPage() {
   const all = useAllRecords();
   const { isSaved } = useRecordSave();
   const saved = all.filter((r) => isSaved(r));
   const [q, setQ] = React.useState("");
-  const [kind, setKind] = React.useState<"all" | "catalog" | "custom">("all");
-  const list = saved.filter((r) => (kind === "all" || r.kind === kind) && (!q || `${r.companyName} ${r.title}`.toLowerCase().includes(q.toLowerCase())));
+  const [kind, setKind] = React.useState<"all" | "search" | "direct">("all");
+  const list = saved.filter((r) => (kind === "all" || recordVia(r) === kind) && (!q || `${r.companyName} ${r.title}`.toLowerCase().includes(q.toLowerCase())));
   return (
     <div>
       <PageHeader title="관심 공고" desc="공고 검색이나 공고 직접 분석에서 저장한 공고예요. 누르면 입사 후 미리보기부터 열리고, 나와의 적합도도 바로 볼 수 있어요." />
       <div className="mb-5 flex flex-col gap-2 md:flex-row md:items-center">
-        <Segmented value={kind} onChange={setKind} options={[{ value: "all", label: "전체" }, { value: "catalog", label: "검색한 공고" }, { value: "custom", label: "직접 분석한 공고" }]} />
+        <Segmented value={kind} onChange={setKind} options={[{ value: "all", label: "전체" }, { value: "search", label: "검색한 공고" }, { value: "direct", label: "직접 분석한 공고" }]} />
         <div className="relative md:ml-auto md:w-[280px]"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명" className="pl-10" aria-label="관심 공고 검색" /></div>
       </div>
       {list.length === 0 ? (

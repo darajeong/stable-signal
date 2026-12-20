@@ -260,9 +260,12 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
               </Pop.Portal>
             </Pop.Root>
             )}
-            <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
-              <FileText />예시 공고로 시작
-            </Button>
+            {/* 공고 직접 분석 화면은 붙여넣기·첨부만 (예시 공고 버튼은 첫 화면에만) */}
+            {landing && (
+              <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
+                <FileText />예시 공고로 시작
+              </Button>
+            )}
             <div className="ml-auto flex items-center gap-1.5">
               {speech.listening && <span className="mr-1 inline-flex items-center gap-1.5 text-[12px] text-error" aria-live="polite"><span className="size-2 animate-pulse rounded-full bg-error" />듣는 중</span>}
               <button

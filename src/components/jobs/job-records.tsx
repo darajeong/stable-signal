@@ -28,6 +28,9 @@ export function useOpenRecord() {
   }, [router]);
 }
 
+/** 어디서 분석한 공고인지: 기록에 남긴 곳(via)이 있으면 그걸로, 없으면 공고 검색 공고는 search */
+export const recordVia = (r: Pick<JobRecord, "kind" | "via">) => r.via ?? (r.kind === "catalog" ? "search" : "direct");
+
 /** 저장 여부: 공고 검색의 공고는 관심 공고, JD 직접 입력은 기록의 saved */
 export function useRecordSave() {
   const { d } = useUserData();
@@ -79,7 +82,7 @@ export function RecordCard({ r, compact }: { r: JobRecord; compact?: boolean }) 
         <button type="button" onClick={() => open(r, "day")} className="min-w-0 flex-1 text-left" aria-label={`${r.companyName} ${r.title} 공고 분석 열기`}>
           <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
             <span className="truncate">{r.companyName}</span>
-            <Badge size="sm" tone={r.kind === "catalog" ? "outline" : "info"}>{r.kind === "catalog" ? "검색한 공고" : "직접 분석"}</Badge>
+            <Badge size="sm" tone={r.kind === "catalog" ? "outline" : "info"}>{recordVia(r) === "search" ? "검색한 공고" : "직접 분석"}</Badge>
           </div>
           <div className={cn("mt-0.5 leading-snug font-semibold group-hover:text-primary", compact ? "line-clamp-1 text-[14px]" : "line-clamp-2 text-[15px]")}>{r.title}</div>
         </button>

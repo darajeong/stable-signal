@@ -69,13 +69,19 @@ export function workStyleMatches(styles: string[], remote: JobPosting["remote"])
   return false;
 }
 
-export function judgePosting(p: Prefs, job: JobPosting, opts: { appliedJobIds?: string[] } = {}): PrefResult {
+/**
+ * opts.watchedJobIds: 사용자가 공고 검색에서 🔔 변경 알림을 켠 공고.
+ * 직접 지켜보겠다고 고른 공고라, 희망 직무·지역·근무 형태·규모와 달라도 조용히 빼지 않는다.
+ */
+export function judgePosting(p: Prefs, job: JobPosting, opts: { appliedJobIds?: string[]; watchedJobIds?: string[] } = {}): PrefResult {
   const co = COMPANIES.find((c) => c.id === job.companyId);
   const role = ROLES[job.roleKey].name;
   const interest = p.interestCompanies.includes(job.companyId);
   const applied = !!opts.appliedJobIds?.includes(job.id);
+  const watched = !!opts.watchedJobIds?.includes(job.id);
   const base = { interest, applied };
 
+  if (watched && !applied) return { ...base, decision: "알림", detail: "변경 알림을 켠 공고" };
   if (!roleMatches(p, job)) return { ...base, decision: "조용히 제외", code: "NOT_RELEVANT", detail: `${role} 공고 · 희망 직무(${p.desiredRoles.join("·") || "없음"})와 달라요` };
   if (!interest && !applied && co) {
     if (!locationMatches(p.locations, job)) return { ...base, decision: "조용히 제외", code: "PREF_LOCATION", detail: `근무지 ${job.location} · 희망 지역(${p.locations.join("·")})과 달라요` };
@@ -97,7 +103,7 @@ export interface PrefPreview {
 }
 
 /** 지금 앱이 지켜보는 공고 전체를 이 기준으로 판단해 본 결과 (저장 전 값으로도 바로 계산) */
-export function previewPrefs(p: Prefs, jobs: JobPosting[], opts: { appliedJobIds?: string[] } = {}): PrefPreview {
+export function previewPrefs(p: Prefs, jobs: JobPosting[], opts: { appliedJobIds?: string[]; watchedJobIds?: string[] } = {}): PrefPreview {
   const counts: Record<PrefDecision, number> = { 알림: 0, "조용히 제외": 0, "확인 필요": 0 };
   const groups = new Map<PrefCode, { job: JobPosting; detail: string }[]>();
   const alerts: PrefPreview["alerts"] = [];

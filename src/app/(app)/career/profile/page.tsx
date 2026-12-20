@@ -52,11 +52,11 @@ function FieldLabel({ htmlFor, children, uses }: { htmlFor?: string; children: R
 }
 
 /** 희망 조건 미리보기: 지금 지켜보는 공고를 이 기준(저장 전 값)으로 판단해 본 결과 */
-function PrefPreviewCard({ control, appliedJobIds }: { control: Control<F>; appliedJobIds: string[] }) {
+function PrefPreviewCard({ control, appliedJobIds, watchedJobIds }: { control: Control<F>; appliedJobIds: string[]; watchedJobIds: string[] }) {
   const [desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary] = useWatch({ control, name: ["desiredRoles", "interestCompanies", "locations", "workStyle", "companySize", "desiredSalary"] });
   const pv = React.useMemo(
-    () => previewPrefs({ desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary: Number(desiredSalary) || 0 }, JOBS, { appliedJobIds }),
-    [desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary, appliedJobIds],
+    () => previewPrefs({ desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary: Number(desiredSalary) || 0 }, JOBS, { appliedJobIds, watchedJobIds }),
+    [desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary, appliedJobIds, watchedJobIds],
   );
   const co = (id: string) => COMPANIES.find((c) => c.id === id);
   const tiles: [string, number, string, typeof BellRing][] = [["알림", pv.counts["알림"], "text-primary", BellRing], ["확인 필요", pv.counts["확인 필요"], "text-warning", CircleHelp], ["조용히 제외", pv.counts["조용히 제외"], "text-muted", BellOff]];
@@ -185,7 +185,7 @@ function ProfileInner() {
         </Section>
 
         <Section id="prefs" title="알림 받을 공고" desc="새 공고나 공고 변경이 생겼을 때, 이 조건에 맞는 공고만 알려 드려요. 맞지 않으면 조용히 넘기고 기록만 남겨요.">
-          <PrefPreviewCard control={control} appliedJobIds={appliedJobIds} />
+          <PrefPreviewCard control={control} appliedJobIds={appliedJobIds} watchedJobIds={d.monitoredJobs} />
           <div className="sm:col-span-2"><FieldLabel htmlFor="desiredRoles" uses="다른 직무 공고는 조용히 넘겨요">희망 직무</FieldLabel>{tags("desiredRoles", ["제휴마케팅", "플랫폼 사업개발", "AI 서비스 기획", "신사업 전략", "데이터 분석", "Product Manager"])}</div>
           <div><FieldLabel htmlFor="locations" uses="다른 지역 공고는 조용히 넘겨요 · '서울'은 서울 전체">근무 지역</FieldLabel>{tags("locations", ["서울", "경기", "경기 성남시", "원격"])}</div>
           <div><FieldLabel htmlFor="workStyle" uses="다른 근무 형태는 조용히 넘겨요 · 하이브리드는 원격도 포함">근무 형태</FieldLabel>{tags("workStyle", ["출근", "하이브리드", "원격"])}</div>

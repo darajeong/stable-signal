@@ -1,5 +1,5 @@
 /**
- * 직무 탐색 > 분석 기록.
+ * 직무 탐색 > 관심 공고(저장한 것) · 공고 직접 분석의 '이어서 보기'.
  * 공고 분석(JD 직접 입력)과 공고 검색에서 연 공고를 기록해 두고, 다시 열면 바로 직무 체험으로 들어간다.
  * - 같은 공고(같은 JD 본문, 같은 공고 id)는 한 줄로 합치고 맨 위로 올린다.
  * - 저장하지 않은 기록은 최근 30개만 남긴다.
@@ -11,6 +11,8 @@ import { hashString } from "@/lib/utils";
 export interface JobRecord {
   id: string;
   kind: "catalog" | "custom";
+  /** 어디서 분석했는지: 공고 검색에서 연 공고(search) / 공고 직접 분석 화면(direct). 예시 공고처럼 catalog여도 직접 분석이면 direct */
+  via?: "search" | "direct";
   jobId?: string;
   companyName: string;
   title: string;
