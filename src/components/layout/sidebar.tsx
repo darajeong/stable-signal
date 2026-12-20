@@ -10,6 +10,7 @@ import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
 import { COMPANIES } from "@/mocks/companies";
 import { USERS } from "@/mocks/users";
+import { currentAccount, leaveAccount } from "@/features/backend/account";
 import { Avatar, CompanyMark } from "@/components/ui/primitives";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Tip } from "@/components/ui/overlay";
 import { toast } from "sonner";
@@ -150,7 +151,11 @@ export function UserMenu({ collapsed }: { collapsed?: boolean }) {
         <DropdownItem icon={<Settings />} onSelect={() => router.push("/settings")}>환경설정</DropdownItem>
         <DropdownItem icon={<RefreshCw />} onSelect={() => { resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>
         <DropdownSeparator />
-        <DropdownItem icon={<LogOut />} onSelect={() => { logout(); router.push("/"); }}>로그아웃</DropdownItem>
+        <DropdownItem icon={<LogOut />} onSelect={() => {
+          if (currentAccount()) void leaveAccount(); // 진짜 계정으로 로그인했으면 계정에서도 나간다(화면만 바꾸면 내 자료가 남는다)
+          logout();
+          router.push("/");
+        }}>로그아웃</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );

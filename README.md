@@ -219,7 +219,7 @@ R01, R06, R07은 실제 모델로 돌린 기록입니다. R01은 서버 검사�
 | 근거 판정 + AI 재확인(`EVIDENCE_JUDGE=1`, luna), 또 다른 독립 문항 48개 (한 번만 잼) | 가짜 근거 8/23 → 0/23, 정답 문단 18/24 → 20/24, 근거 없음 3 → 4. 켠 상태 행동 사례 30/30·근거 8/9라 기본은 꺼 둠 ([기록](data/eval/evidence_rules.md) 4차) | `python -m evals.evidence_check --split indep2 --judge` |
 | 근거 판정 + AI 재확인 + **AI 근거 찾기**(`EVIDENCE_FALLBACK=1`), 경력 문서와 다른 말로 쓴 독립 문항 48개 (한 번만 잼) | 재확인만 켠 것과 비교: 근거 없음(HOLD) 4/24 → 0/24, 정답 문단 19/24 → 23/24, 가짜 근거 0/24 그대로. 켠 상태 행동 사례 30/30·시나리오 7/7. 기본은 꺼 둠 ([기록](data/eval/evidence_rules.md) 5차) | `python -m evals.evidence_check --split indep3 --judge --fallback` |
 | 백엔드 테스트 | 407개 통과, 3개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
-| 화면 테스트 | 52개 통과 | `npm test` |
+| 화면 테스트 | 56개 통과 | `npm test` |
 
 **Deep Agent와 모델 한 번 호출 비교 (S01, 같은 입력):** Deep Agent는 모델 24번, 129,247토큰, 86.2초, 추정 $0.0163이고, 한 번 호출은 1번, 3,791토큰, 12.1초, $0.0011입니다. 이 사례에서는 둘 다 출처 검사와 공고 변화 확인을 통과했습니다. Deep Agent가 더하는 것은 역할별 도구·쓰기 권한, 중간 파일로 남는 과정, Trace로 보이는 계획과 위임, 실패 시 상위 모델 재실행입니다. 전체 표는 [`data/eval/compare_single.md`](data/eval/compare_single.md)에 있습니다.
 
