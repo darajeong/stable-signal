@@ -15,7 +15,6 @@ import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { Materials } from "@/components/career/materials";
 import { RecommendPanel } from "@/components/career/recommend-panel";
-import { topRecommended } from "@/features/job-recommend";
 import { ReadResults } from "@/components/career/read-results";
 import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
@@ -129,15 +128,12 @@ function ExperienceInner() {
   const counts = applied.reduce<Partial<Record<ProjectSource, number>>>((acc, p) => { const k = src(p); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});
   const inSource = all.filter((p) => source === "all" || src(p) === source);
   const freshCount = applied.filter((p) => p.fresh).length;
-  // 추천 직무 탭 이름 옆 한 줄 미리보기 (1위)
-  const topReco = topRecommended(d.projects)[0];
   let list = inSource.filter((p) => (!onlyNew || p.fresh) && (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
   list = [...list].sort((a, b) => {
     const nf = Number(!!b.fresh) - Number(!!a.fresh);
     if (nf) return nf;
     return sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : (b.period.end || b.updatedAt).localeCompare(a.period.end || a.updatedAt);
   });
-  const drafts = applied.filter((p) => p.aiTags.includes(DRAFT_TAG)).length;
 
   const setApplied = (ids: string[], on: boolean) => {
     update((dd) => ({ projects: dd.projects.map((p) => (ids.includes(p.id) ? { ...p, archived: !on } : p)) }));
@@ -185,21 +181,13 @@ function ExperienceInner() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[14px] font-medium transition", tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>
             {l}{n !== null && <span className="num text-[12px] text-muted">{n}</span>}{k === "projects" && freshCount > 0 && <span className="rounded-full bg-success px-1.5 text-[10.5px] font-semibold text-white">NEW</span>}
-            {k === "recommend" && topReco && <span className={cn("hidden max-w-[260px] truncate rounded-full px-2 py-0.5 text-[12px] font-medium sm:inline", tab === k ? "bg-surface-2 text-fg-2" : "bg-primary-surface text-primary")}>1위 · {topReco.title}</span>}
           </button>
         ))}
+        {tab === "projects" && <Button size="sm" variant="secondary" className="mb-1.5 ml-auto self-center" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>}
       </div>
 
       {tab === "recommend" && <RecommendPanel />}
       {tab === "projects" && (<>
-      {/* 프로젝트 이야기는 이 탭 안에서만: 적용·NEW·확인 필요 수와 직접 추가 */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone="primary">적용 {applied.length}</Badge>
-        {freshCount > 0 && <Badge tone="success">NEW {freshCount}</Badge>}
-        {drafts > 0 && <Badge tone="warning">확인 필요 {drafts}</Badge>}
-        {hiddenCount > 0 && <Badge tone="outline">적용 안 함 {hiddenCount}</Badge>}
-        <Button size="sm" className="ml-auto" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
-      </div>
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
         <p className="mt-1 text-[12px] text-muted">적용한 프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
