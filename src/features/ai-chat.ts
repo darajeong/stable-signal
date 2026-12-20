@@ -37,7 +37,6 @@ export function contextFromPath(path: string, data?: UserData): ChatContext {
   if (path.startsWith("/dashboard")) return { kind: "home", label: "홈 브리핑", tone: "커리어 선배" };
   // 메뉴 개편 뒤 화면들: 화면 이름을 그대로 맥락으로 쓴다
   if (path.startsWith("/career/experience")) return { kind: "career", label: "내 경험", tone: "헤드헌터" };
-  if (path.startsWith("/career/recommendations")) return { kind: "jobsearch", label: "추천 직무", tone: "커리어 선배" };
   if (path.startsWith("/career")) return { kind: "career", label: "내 프로필", tone: "커리어 선배" };
   if (path.startsWith("/jobs/history")) return { kind: "jobsearch", label: "분석 기록", tone: "커리어 선배" };
   if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 분석", tone: "커리어 선배" };

@@ -11,6 +11,7 @@ import { ChevronDown, Eye, FileText, GitBranch as Github, Image as ImageIcon, Li
 import type { CareerDocument, DocKind } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Input, NativeSelect, SimBadge } from "@/components/ui/primitives";
+import { Switch } from "@/components/ui/overlay";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { useIngest } from "@/components/career/use-ingest";
@@ -24,7 +25,7 @@ const icon = (doc: CareerDocument) => doc.kind === "GitHub 링크" ? <Github cla
 export function Materials() {
   const { d } = useUserData();
   const update = useData((s) => s.update);
-  const { uploadFiles, addLink, removeDoc, reread } = useIngest();
+  const { uploadFiles, addLink, removeDoc, reread, toggleUse } = useIngest();
   const [drag, setDrag] = React.useState(false);
   const [link, setLink] = React.useState("");
   const [openList, setOpenList] = React.useState(false);
@@ -82,21 +83,23 @@ export function Materials() {
       <div className="mt-2 rounded-[12px] border border-border bg-surface">
         <button type="button" onClick={() => setOpenList((v) => !v)} aria-expanded={openList} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px]">
           <ChevronDown className={cn("size-4 text-muted transition", openList && "rotate-180")} />
-          <span className="font-semibold">올린 자료 {d.documents.length}개</span>
+          <span className="font-semibold">올린 자료 {d.documents.length}개</span>{d.documents.some((x) => !x.inUse) && <span className="text-[12px] text-muted">· 사용 {d.documents.filter((x) => x.inUse).length}</span>}
           <span className="truncate text-muted">{d.documents.slice(0, 3).map((x) => x.name).join(" · ")}{d.documents.length > 3 ? " …" : ""}</span>
         </button>
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
             <div className="overflow-x-auto border-t border-border">
+              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">사용</b>을 끄면 그 자료에서 만든 프로젝트는 &lsquo;적용 안 함&rsquo;으로 빠지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요.</p>
               <table className="w-full min-w-[760px] text-[13px]">
-                <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["자료", "종류", "올린 때", "읽기", "만든 프로젝트", ""].map((h) => <th key={h} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
+                <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["사용", "자료", "종류", "올린 때", "읽기", "만든 프로젝트", ""].map((h) => <th key={h} title={h === "사용" ? "끄면 이 자료에서 만든 프로젝트를 '적용 안 함'으로 빼고, 불러오기·추천에도 쓰지 않아요" : undefined} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
                 <tbody>{d.documents.map((doc) => (
-                  <tr key={doc.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-2.5"><div className="flex items-center gap-2">{icon(doc)}<span className="max-w-[260px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div></td>
+                  <tr key={doc.id} className={cn("border-b border-border last:border-0", !doc.inUse && "text-muted")}>
+                    <td className="px-4 py-2.5"><Switch checked={doc.inUse} onCheckedChange={(v) => toggleUse(doc, v)} label={`${doc.name} 사용`} /></td>
+                    <td className="px-4 py-2.5"><div className={cn("flex items-center gap-2", !doc.inUse && "opacity-60")}>{icon(doc)}<span className="max-w-[260px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div></td>
                     <td className="px-4 py-2.5"><NativeSelect value={doc.kind} onChange={(e) => setDoc(doc.id, { kind: e.target.value as DocKind })} className="h-8 w-[130px] text-[12px]" aria-label="자료 종류">{KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect></td>
                     <td className="px-4 py-2.5 text-muted">{fmtDateTime(doc.uploadedAt)}</td>
                     <td className="px-4 py-2.5"><Badge size="sm" tone={doc.status === "분석 중" ? "primary" : doc.status === "추출 실패" ? "error" : "success"}>{doc.status === "분석 중" ? "읽는 중" : doc.status === "추출 실패" ? "읽지 못함" : doc.extractedText ? `본문 ${doc.extractedText.length.toLocaleString()}자` : doc.status === "링크" ? "링크" : "읽음"}</Badge><span className="ml-1.5 text-[11px] text-muted">{size(doc.size)}</span></td>
-                    <td className="px-4 py-2.5 text-fg-2">{doc.kind === "자격증" ? <span className="text-muted">내 프로필에 사용</span> : `${madeFrom(doc.id)}개`}</td>
+                    <td className="px-4 py-2.5 text-fg-2">{!doc.inUse ? <span className="text-muted">사용 안 함</span> : doc.kind === "자격증" ? <span className="text-muted">내 프로필에 사용</span> : `${madeFrom(doc.id)}개`}</td>
                     <td className="px-4 py-2.5"><div className="flex justify-end gap-1">
                       <Button size="icon-sm" variant="ghost" onClick={() => open(doc)} aria-label={`${doc.name} 보기`} title="보기"><Eye /></Button>
                       <Button size="icon-sm" variant="ghost" onClick={() => reread(doc)} aria-label={`${doc.name} 다시 읽기`} title="다시 읽기 (빠진 프로젝트만 더 만들어요)" disabled={doc.status === "분석 중"}><RefreshCw /></Button>

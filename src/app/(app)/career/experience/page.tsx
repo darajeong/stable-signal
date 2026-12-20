@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
@@ -14,6 +14,7 @@ import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { Materials } from "@/components/career/materials";
+import { RecommendPanel } from "@/components/career/recommend-panel";
 import { ReadResults } from "@/components/career/read-results";
 import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
@@ -97,6 +98,10 @@ function ExperienceInner() {
   const upsert = useData((s) => s.upsertProject);
   const remove = useData((s) => s.removeProject);
   const sp = useSearchParams();
+  const router = useRouter();
+  // 두 번째 탭은 주소(?tab=recommend)로 정한다 → 'AI가 방금 읽었어요'·공고 검색에서 바로 열 수 있게
+  const tab: "projects" | "recommend" = sp.get("tab") === "recommend" ? "recommend" : "projects";
+  const setTab = (t: "projects" | "recommend") => router.replace(t === "recommend" ? "/career/experience?tab=recommend" : "/career/experience", { scroll: false });
   const [view, setView] = React.useState<"card" | "list">("card");
   const [q, setQ] = React.useState("");
   const [source, setSource] = React.useState<ProjectSource | "all">("all");
@@ -173,8 +178,20 @@ function ExperienceInner() {
       </div>
 
       <Materials />
-      <ReadResults onShowNew={() => { setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
+      <ReadResults onShowNew={() => { setTab("projects"); setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
 
+      {/* 내 경험 안의 두 번째 탭 줄: 프로젝트 보관함 / 추천 직무 (직무 탐색 › 공고의 '직무 체험·적합도 분석'처럼) */}
+      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="내 경험 보기">
+        {([["projects", `프로젝트 보관함`, applied.length], ["recommend", "추천 직무", null]] as const).map(([k, l, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[14px] font-medium transition", tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>
+            {l}{n !== null && <span className="num text-[12px] text-muted">{n}</span>}{k === "projects" && freshCount > 0 && <span className="rounded-full bg-success px-1.5 text-[10.5px] font-semibold text-white">NEW</span>}
+          </button>
+        ))}
+      </div>
+
+      {tab === "recommend" && <RecommendPanel />}
+      {tab === "projects" && (<>
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
         <p className="mt-1 text-[12px] text-muted">적용한 프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
@@ -287,6 +304,8 @@ function ExperienceInner() {
             <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>{menu(p)}</td>
           </tr>)}</tbody></table></Card>
       )}
+
+      </>)}
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => {

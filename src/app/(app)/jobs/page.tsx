@@ -70,7 +70,7 @@ function JobsInner() {
         <Chip active={reco} onClick={() => { setReco(!reco); if (reco) setRoleOnly(null); setPage(1); }}>{reco ? <Check /> : <Sparkles />}내 추천 직무만</Chip>
         {reco && roleOnly && ROLES[roleOnly as keyof typeof ROLES] && <Chip active onClick={() => setRoleOnly(null)}>{ROLES[roleOnly as keyof typeof ROLES].name}만<X /></Chip>}
         <span className="text-[12px] text-muted">
-          {top.length ? <>MY 커리어 추천: {top.map((r) => r.title).join(" · ")}</> : "내 경험을 올리면 추천 직무가 생겨요"} · <Link href="/career/recommendations" className="underline-offset-2 hover:text-fg hover:underline">추천 직무 보기</Link>
+          {top.length ? <>MY 커리어 추천: {top.map((r) => r.title).join(" · ")}</> : "내 경험을 올리면 추천 직무가 생겨요"} · <Link href="/career/experience?tab=recommend" className="underline-offset-2 hover:text-fg hover:underline">추천 직무 보기</Link>
         </span>
       </div>
 

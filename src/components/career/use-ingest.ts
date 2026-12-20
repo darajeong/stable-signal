@@ -80,11 +80,26 @@ export function useIngest() {
     try { if (ud) await idbDel(`ss-file-${ud.userId}-${doc.id}`); } catch { /* ignore */ }
   }, [update]);
 
+  /**
+   * 사용 켜기/끄기. 끄면 이 자료에서 만든 프로젝트를 '적용 안 함'으로 빼고(지우지 않음), 불러오기·추천에도 쓰지 않는다.
+   * 다시 켜면 그 프로젝트들을 다시 적용하고, 아직 프로젝트가 없으면 읽어서 만든다.
+   */
+  const toggleUse = React.useCallback((doc: CareerDocument, on: boolean) => {
+    const ud = current();
+    const mine = (ud?.projects ?? []).filter((p) => p.evidence.includes(doc.id));
+    update((dd) => ({
+      documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, inUse: on } : x)),
+      projects: dd.projects.map((p) => (p.evidence.includes(doc.id) ? { ...p, archived: !on } : p)),
+    }));
+    if (on && !mine.length && doc.kind !== "자격증") { read(doc.id); }
+    toast(on ? `${doc.name} 사용 · 프로젝트 ${mine.length || "새로"}${mine.length ? "개를 다시 적용했어요" : " 만들었어요"}` : `${doc.name} 사용 안 함 · 프로젝트 ${mine.length}개를 '적용 안 함'으로 뺐어요`, { description: on ? undefined : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
+  }, [update, read]);
+
   /** 다시 읽기: 이 자료에서 아직 없는 프로젝트만 더 만든다 */
   const reread = React.useCallback((doc: CareerDocument) => {
     const r = read(doc.id);
     toast(r?.projects.length ? `새 프로젝트 ${r.projects.length}개를 더 찾았어요.` : "다시 읽었어요. 새로 찾은 프로젝트는 없어요.");
   }, [read]);
 
-  return { uploadFiles, addLink, removeDoc, reread };
+  return { uploadFiles, addLink, removeDoc, reread, toggleUse };
 }

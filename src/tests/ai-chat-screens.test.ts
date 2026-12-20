@@ -11,7 +11,6 @@ describe("AI 매니저: 화면별 맥락", () => {
   it.each([
     ["/career/experience", "내 경험", "career"],
     ["/jobs/history", "분석 기록", "jobsearch"],
-    ["/career/recommendations", "추천 직무", "jobsearch"],
     ["/my/strengths", "강점과 약점 분석", "self"],
     ["/my/values", "가치관 탐색", "self"],
     ["/inbox", "알림·승인", "home"],

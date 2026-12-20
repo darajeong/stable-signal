@@ -28,7 +28,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
   const { uploadFiles } = useIngest();
   const [uploading, setUploading] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
-  const docs = React.useMemo(() => d.documents.filter((x) => x.status !== "분석 중" && x.status !== "추출 실패"), [d.documents]);
+  const docs = React.useMemo(() => d.documents.filter((x) => x.inUse && x.status !== "분석 중" && x.status !== "추출 실패"), [d.documents]);
   const finds = React.useMemo(() => findProfileFacts(docs, d.projects.filter((p) => !p.archived)), [docs, d.projects]);
 
   // 칸별 후보: 단일 칸은 값 하나, 태그 칸은 아직 없는 값들 (정식 이름으로 정리)

@@ -47,7 +47,7 @@ export function ReadResults({ onShowNew }: { onShowNew: () => void }) {
                 <li className="flex items-center gap-2 rounded-[9px] bg-surface-2 px-3 py-2">
                   <ArrowRight className="size-4 shrink-0 text-primary" />
                   <span className="min-w-0 flex-1 truncate" title={r.recoAfter.join(" · ")}>{changed ? <>추천 직무가 바뀌었어요 · <b className="font-semibold">{r.recoAfter[0]}</b></> : <span className="text-fg-2">추천 직무는 그대로</span>}</span>
-                  <Link href="/career/recommendations" className="shrink-0 text-[12px] font-medium text-primary hover:underline">보기</Link>
+                  <Link href="/career/experience?tab=recommend" className="shrink-0 text-[12px] font-medium text-primary hover:underline">보기</Link>
                 </li>
               </ul>
             </li>

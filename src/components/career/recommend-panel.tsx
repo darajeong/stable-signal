@@ -1,9 +1,9 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Compass, FolderKanban, GraduationCap } from "lucide-react";
+import { ArrowRight, Compass, GraduationCap } from "lucide-react";
 import { useUserData } from "@/stores/data";
-import { Badge, Card, CompanyMark, InferBadge, PageHeader, Progress } from "@/components/ui/primitives";
+import { Badge, Card, CompanyMark, InferBadge, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { compLabel } from "@/mocks/competencies";
 import { ROLES } from "@/mocks/roles";
@@ -11,16 +11,18 @@ import { recommendRoles } from "@/features/job-recommend";
 import type { CompetencyKey } from "@/types";
 import { co } from "@/lib/lookup";
 
-export default function RecommendationsPage() {
+/** 내 경험 › 추천 직무 탭: 적용한 프로젝트로 어울리는 직무와 그 직무의 공고 */
+export function RecommendPanel() {
   const { d } = useUserData();
   const applied = d.projects.filter((p) => !p.archived);
   const recs = recommendRoles(d.projects);
   return (
     <div>
-      <PageHeader title="추천 직무" desc="내 경험에 올린 자료와 프로젝트를 바탕으로 어울리는 직무를 찾아요. 자료를 더 올리면 추천도 바뀌어요."
-        eyebrow={<><InferBadge /><span>적용한 프로젝트 {applied.length}개 기준</span></>}
-        actions={<><Link href="/career/experience"><Button variant="secondary" size="sm"><FolderKanban />내 경험 더 올리기</Button></Link><Link href="/jobs?reco=1"><Button size="sm">추천 직무 공고 모두 보기<ArrowRight /></Button></Link></>} />
-      {!applied.length && <Card className="mb-4 p-5 text-[13px] text-fg-2">아직 적용한 프로젝트가 없어서 추천이 정확하지 않아요. <Link href="/career/experience" className="font-semibold text-primary hover:underline">내 경험</Link>에 경력기술서를 올리면 AI가 프로젝트를 만들고 추천을 다시 계산해요.</Card>}
+      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-fg-2"><InferBadge /><span>적용한 프로젝트 {applied.length}개로 계산했어요. 자료를 더 올리거나 프로젝트를 적용·해제하면 추천도 바뀌어요.</span></div>
+        <Link href="/jobs?reco=1"><Button size="sm">추천 직무 공고 모두 보기<ArrowRight /></Button></Link>
+      </div>
+      {!applied.length && <Card className="mb-4 p-5 text-[13px] text-fg-2">아직 적용한 프로젝트가 없어서 추천이 정확하지 않아요. 위에 경력기술서를 올리면 AI가 프로젝트를 만들고 추천을 다시 계산해요.</Card>}
       <div className="grid gap-4 lg:grid-cols-2">
         {recs.map((r, i) => (
           <Card key={r.title} className="flex flex-col p-6">

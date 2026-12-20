@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
       // MY 커리어 개편: 자료 등록 + 프로젝트 보관함 → 내 경험, 추천 직무는 MY 커리어로
       { source: "/career/documents", destination: "/career/experience", permanent: false },
       { source: "/career/projects", destination: "/career/experience", permanent: false },
-      { source: "/jobs/recommendations", destination: "/career/recommendations", permanent: false },
+      { source: "/jobs/recommendations", destination: "/career/experience?tab=recommend", permanent: false },
+      { source: "/career/recommendations", destination: "/career/experience?tab=recommend", permanent: false },
       { source: "/my/compatibility", destination: "/my/values", permanent: false },
       // 소제목 생성은 자기소개서 화면의 패널로 들어갔다
       { source: "/studio/headlines", destination: "/studio/cover-letter?headlines=1", permanent: false },
