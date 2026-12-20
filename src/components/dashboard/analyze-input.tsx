@@ -5,7 +5,6 @@ import * as Pop from "@radix-ui/react-popover";
 import { ArrowRight, ArrowUp, CloudDownload, FileUp, FileText, Link2, Link2Off, Mic, Plus, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
-import { SAMPLE_JDS } from "@/mocks/jobs";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
@@ -82,7 +81,11 @@ function useTypedQuestion(active: boolean) {
 export function isUrlOnly(text: string) {
   return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
 }
-/** hero: 공고 분석·검색 화면 / landing: 첫 화면(신입·경력, 예시 칩 없음, + 첨부와 마이크) / bar: 대시보드 */
+/**
+ * landing: 첫 화면 (타자 효과, + 는 계정 안내, Enter·보내기는 로그인)
+ * hero: 공고 직접 분석 화면 — 첫 화면과 같은 모양, 고정 안내문, + 는 PDF 첨부, 신입·경력은 내 프로필을 따른다
+ * bar: 대시보드
+ */
 export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar" | "landing"; className?: string }) {
   const router = useRouter();
   const [value, setValue] = React.useState("");
@@ -95,6 +98,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const importable = urlOnly && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
   const landing = variant === "landing";
+  // 첫 화면과 같은 둥근 입력창 모양 (첫 화면 + 공고 직접 분석)
+  const chat = landing || variant === "hero";
+  const profileSegment = useData((s) => s.byUser[s.currentUserId]?.profile.segment);
   const speech = useSpeechInput((t) => { setValue(t); setSource(null); });
   const [focused, setFocused] = React.useState(false);
   const [authOpen, setAuthOpen] = React.useState(false);
@@ -105,10 +111,10 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   // 첫 화면 입력창은 한 줄로 시작해 글이 늘면 같이 커진다(최대 240px, 그 뒤로는 스크롤)
   React.useLayoutEffect(() => {
     const el = taRef.current;
-    if (!landing || !el) return;
+    if (!chat || !el) return;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
-  }, [value, landing]);
+  }, [value, chat]);
   const typed = useTypedQuestion(landing && empty && !focused && !speech.listening);
 
   /** 첫 화면에서 Enter·보내기: 로그인 창을 열고, 로그인하면 이 공고로 분석을 이어 간다. 이미 로그인했으면 바로 분석. */
@@ -116,13 +122,15 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
     if (busy || speech.listening) return;
     if (importable) { void onImport(); return; }
     if (urlOnly || !value.trim()) return;
-    if (signedIn) submit();
+    if (signedIn || !landing) submit();
     else setAuthOpen(true);
   };
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
-    const input = jobId ? { jobId, segment } : { text: value, segment, source: source ?? undefined };
+    // 공고 직접 분석 화면은 신입·경력 버튼 대신 내 프로필 값을 쓴다
+    const seg = variant === "hero" && profileSegment ? profileSegment : segment;
+    const input = jobId ? { jobId, segment: seg } : { text: value, segment: seg, source: source ?? undefined };
     sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input));
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
   };
@@ -167,17 +175,17 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
     <div className={cn("w-full", className)}>
       <div className={cn(
         "border bg-surface",
-        landing ? "rounded-[28px] px-3 pt-3 pb-2.5" : "rounded-[18px] p-3",
-        landing ? "" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
-        urlOnly && !importable ? "border-warning" : landing ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
+        chat ? "rounded-[28px] px-3 pt-3 pb-2.5" : "rounded-[18px] p-3",
+        chat ? "" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
+        urlOnly && !importable ? "border-warning" : chat ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
       )}>
-        <p id={hintId} aria-live="polite" className={cn(landing && !(urlOnly || importable || source) && "sr-only", "flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
+        <p id={hintId} aria-live="polite" className={cn(chat && !(urlOnly || importable || source) && "sr-only", "flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
           {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />}
           {source
             ? `${source.source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 분석해 주세요.`
             : importable
-              ? landing ? "Greenhouse·Lever 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+              ? chat ? "Greenhouse·Lever 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
               : urlOnly
                 ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
                 : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
@@ -196,19 +204,19 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             if (!e.target.value.trim()) setSource(null);
           }}
           ref={taRef}
-          rows={landing ? 1 : compact ? 2 : 3}
+          rows={chat ? 1 : compact ? 2 : 3}
           placeholder={landing ? undefined : "채용공고 본문을 여기에 붙여넣어 주세요."}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", landing ? "block min-h-[4.25rem] resize-none font-[360] focus-visible:outline-none sm:min-h-[2.75rem]" : "resize-y")}
-          style={landing ? { outline: "none" } : undefined}
+          className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", chat ? "block min-h-[4.25rem] resize-none font-[360] focus-visible:outline-none sm:min-h-[2.75rem]" : "resize-y", variant === "hero" && "placeholder:font-[360]")}
+          style={chat ? { outline: "none" } : undefined}
           aria-label="채용공고 본문"
           aria-describedby={hintId}
           aria-invalid={urlOnly && !importable}
           disabled={busy}
           readOnly={speech.listening}
           onKeyDown={(e) => {
-            if (landing && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (chat && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault(); // 첫 화면: Enter는 보내기, Shift+Enter는 줄바꿈
               landingSend();
               return;
@@ -221,8 +229,18 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           }}
         />
         </div>
-        {landing ? (
+        {chat ? (
           <div className="flex items-center gap-2 pt-1">
+            {!landing ? (
+              <>
+                {/* 앱 안: + 는 PDF·TXT 첨부 (본문을 브라우저에서 뽑아 입력창에 넣는다) */}
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="PDF 첨부" title="PDF·TXT 첨부 · 본문을 브라우저 안에서 읽어요"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg disabled:opacity-50">
+                  {busy ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Plus className="size-[18px]" />}
+                </button>
+                <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void onFile(file); }} />
+              </>
+            ) : (
             <Pop.Root open={moreOpen} onOpenChange={setMoreOpen}>
               <Pop.Trigger asChild>
                 <button
@@ -241,6 +259,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
                 </Pop.Content>
               </Pop.Portal>
             </Pop.Root>
+            )}
             <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
               <FileText />예시 공고로 시작
             </Button>
@@ -303,16 +322,6 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
         )}
       </div>
       {landing && <AuthDialog open={authOpen} onOpenChange={setAuthOpen} pendingText={value} />}
-      {!compact && !landing && (
-        <>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            {SAMPLE_JDS.map((s) => (
-              <button key={s.jobId} type="button" disabled={busy} onClick={() => submit(s.jobId)} className="h-8 rounded-full border border-border bg-surface px-3 text-[13px] text-fg-2 transition hover:border-primary hover:text-primary">{s.label}</button>
-            ))}
-          </div>
-          <p className="mt-3 text-center text-[12px] text-muted">예시 공고는 실제 기업명을 사용한 가상 채용공고입니다.</p>
-        </>
-      )}
     </div>
   );
 }

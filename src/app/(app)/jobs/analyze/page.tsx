@@ -157,7 +157,7 @@ function InputPhase() {
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 직접 분석" desc="채용공고(JD) 본문을 붙여넣거나 PDF를 첨부해 주세요. 분석이 끝나면 입사 후 미리보기과 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      <PageHeader title="공고 직접 분석" desc="채용공고 본문을 붙여넣거나 + 버튼으로 PDF를 첨부해 주세요. 분석이 끝나면 입사 후 미리보기와 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
       <AnalyzeInput />
       {show.length > 0 && (
         <section className="mt-10" aria-label="최근·저장한 분석">
