@@ -55,7 +55,7 @@ function JobsInner() {
 
   return (
     <div>
-      <PageHeader title="공고 검색" desc="사람인·잡코리아 데이터는 현재 Mock Adapter로 제공돼요. 관심 공고를 모니터링하면 변경 시 AI가 먼저 대응해요."
+      <PageHeader title="공고 검색" desc="사람인·잡코리아 채용 API로 모은 공고를 직무·지역·경력으로 찾아보고, 공고를 누르면 바로 입사 후 미리보기와 나와의 적합도를 볼 수 있어요."
         eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">

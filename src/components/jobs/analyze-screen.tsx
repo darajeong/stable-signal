@@ -17,13 +17,15 @@ import { JOBS } from "@/mocks/jobs";
 import { dday, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
-import { DayTimeline, LeaderView, LongTerm, MatchPanel } from "@/components/jobs/analysis";
+import { MatchPanel } from "@/components/jobs/analysis";
+import { CareerGrowth, CareerTracks, MyDay, SolveProblem } from "@/components/jobs/role-preview";
+import { COMP_GUIDE, ROLE_INSIGHT, yearsGuide } from "@/mocks/role-insight";
 import { matchJob } from "@/features/analysis";
 import { makeAnalysisRun } from "@/features/agent/display-run";
 import { compLabel } from "@/mocks/competencies";
 import { ROLES } from "@/mocks/roles";
 import { COMPANIES } from "@/mocks/companies";
-import type { AgentRun, MatchResult } from "@/types";
+import type { AgentRun, CompetencyKey, MatchResult } from "@/types";
 import { cn } from "@/lib/utils";
 
 type Result = Awaited<ReturnType<typeof services.jobs.analyzeJob>>;
@@ -64,7 +66,9 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       setSource(input.source ?? null);
       setRes(r);
       setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: user.name.slice(1) }));
-      setPhase(instant ? "done" : "running");
+      // 한 번 분석한 공고(기록이 있거나 저장한 공고)는 분석 과정을 다시 보여 주지 않고 결과로 바로
+      const seen = (d.jobHistory ?? []).some((h) => h.id === recordId({ jobId: r.job?.id, text: input.text })) || (!!r.job && d.favoriteJobs.includes(r.job.id));
+      setPhase(instant || seen ? "done" : "running");
       // 분석 기록에 남긴다 (같은 공고·같은 본문은 한 줄로 합쳐 맨 위로)
       const m = matchJob({ jobId: r.job?.id ?? "custom", userId: d.userId, roleKey: r.roleKey, version: r.version, projects: d.projects, profile: d.profile });
       const id = recordId({ jobId: r.job?.id, text: input.text });
@@ -75,7 +79,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
         requiredMet: m.requiredMet, requiredTotal: m.requiredTotal,
       }) }));
     });
-  }, [d.projects, d.profile, d.userId, user.name, instant, update, jobId]);
+  }, [d.projects, d.profile, d.userId, d.jobHistory, d.favoriteJobs, user.name, instant, update, jobId]);
 
   const started = React.useRef(false);
   React.useEffect(() => {
@@ -101,6 +105,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
   if (!res || !run || !match) return null;
   const rt = ROLES[res.roleKey];
   const a = res.analysis;
+  const ins = ROLE_INSIGHT[res.roleKey];
   const companyId = res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id;
 
   return (
@@ -141,27 +146,27 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
                   </div>
                 </Sec>
                 <Sec s={ANALYSIS_SECTIONS[1]}>
-                  <Card className="p-2"><ol className="divide-y divide-border">{a.responsibilities.map((r, i) => <li key={r.text} className="flex gap-3 px-4 py-3.5 text-[15px]"><span className="num w-5 shrink-0 font-semibold text-primary">{i + 1}</span><span>{r.text}</span></li>)}</ol></Card>
-                  <button type="button" onClick={() => { setTab("day"); requestAnimationFrame(() => document.getElementById("sec-interp")?.scrollIntoView({ behavior: "smooth", block: "start" })); }} className="mt-2 text-[13px] text-primary hover:underline">이 업무가 실제로 무슨 일인지 → 입사 후 미리보기 › 주요 업무 해석</button>
+                  <ol className="grid gap-3 md:grid-cols-2">{a.responsibilities.map((r, i) => (
+                    <li key={r.text}><Card className="h-full p-5"><div className="num text-[12px] font-semibold text-primary">업무 {i + 1}</div><div className="mt-1 text-[15px] font-semibold">{r.text}</div>
+                      <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p></Card></li>
+                  ))}</ol>
                 </Sec>
                 <Sec s={ANALYSIS_SECTIONS[2]}><Card className="p-6"><ul className="space-y-3">{a.competencies.map((c) => <li key={c.key} className="grid grid-cols-[150px_1fr_44px] items-center gap-3 text-[14px]"><span>{c.label}</span><span className="h-2 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-primary" style={{ width: `${c.weight}%` }} /></span><span className="num text-right text-muted">{c.weight}</span></li>)}</ul><p className="mt-4 text-[12px] text-muted">필수요건(가중치 2)·우대사항(1)·직무 특성에서 계산한 상대 중요도예요.</p></Card></Sec>
                 <Sec s={ANALYSIS_SECTIONS[3]}><ReqCards list={a.required} label="필수" /></Sec>
                 <Sec s={ANALYSIS_SECTIONS[4]}><ReqCards list={a.preferred} label="우대" /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[5]}><div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{a.terms.map((t) => <Card key={t.term} className="p-5"><div className="text-[15px] font-semibold">{t.term}</div><p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">{t.desc}</p></Card>)}</div></Sec>
-                <Sec s={ANALYSIS_SECTIONS[6]}><Card className="overflow-hidden"><table className="w-full text-[14px]"><thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="px-5 py-2.5 font-medium">과거 경력</th><th className="px-5 py-2.5 font-medium">도움이 되는 이유</th></tr></thead><tbody>{a.helpfulCareers.map((h) => <tr key={h.career} className="border-b border-border last:border-0"><td className="px-5 py-3.5 font-medium">{h.career}</td><td className="px-5 py-3.5 text-fg-2">{h.why}</td></tr>)}</tbody></table></Card></Sec>
-                <Sec s={ANALYSIS_SECTIONS[7]}><div className="grid gap-3 md:grid-cols-3 lg:grid-cols-5">{a.kpis.map((k) => <Card key={k.name} className="p-5"><div className="text-[14px] font-semibold">{k.name}</div><p className="mt-1 text-[12px] text-fg-2">{k.desc}</p></Card>)}</div></Sec>
+                <Sec s={ANALYSIS_SECTIONS[5]}><div className="grid gap-3 md:grid-cols-2">{ins.terms.map((t) => <Card key={t.term} className="p-5"><div className="text-[16px] font-semibold">{t.term}</div><p className="mt-1.5 text-[14px] leading-relaxed text-fg-2">{t.desc}</p><p className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[13px] leading-relaxed"><span className="mr-1.5 text-[12px] font-semibold text-muted">실무에서는</span>{t.inWork}</p></Card>)}</div></Sec>
+                <Sec s={ANALYSIS_SECTIONS[6]}><Card className="overflow-x-auto"><table className="w-full min-w-[640px] text-[14px]"><thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="px-5 py-2.5 font-medium">기업</th><th className="px-5 py-2.5 font-medium">유리한 직무</th><th className="px-5 py-2.5 font-medium">관련 업무 경험</th></tr></thead><tbody>{ins.careers.map((h) => <tr key={h.companies} className="border-b border-border last:border-0"><td className="px-5 py-3.5 font-medium">{h.companies}</td><td className="px-5 py-3.5">{h.role}</td><td className="px-5 py-3.5 text-fg-2">{h.exp}</td></tr>)}</tbody></table></Card><p className="mt-2 text-[12px] text-muted">이런 회사에서 이런 일을 해 봤다면 지원서에서 강점으로 보여 줄 수 있어요. 회사 이름은 예시예요.</p></Sec>
+                <Sec s={ANALYSIS_SECTIONS[7]}><Card className="overflow-x-auto"><table className="w-full min-w-[640px] text-[14px]"><thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="px-5 py-2.5 font-medium">지표</th><th className="px-5 py-2.5 font-medium">무엇을 보나요</th><th className="px-5 py-2.5 font-medium">이렇게 재요</th></tr></thead><tbody>{ins.kpis.map((k) => <tr key={k.name} className="border-b border-border last:border-0"><td className="px-5 py-3.5 font-semibold">{k.name}</td><td className="px-5 py-3.5">{k.what}</td><td className="px-5 py-3.5 text-fg-2">{k.how}</td></tr>)}</tbody></table></Card><p className="mt-2 text-[12px] text-muted">면접에서 &ldquo;입사하면 어떤 숫자를 책임지게 되나요?&rdquo;라고 물어보면 실제 KPI를 확인할 수 있어요.</p></Sec>
               </div>
             </TabsContent>
             {/* 입사 후 미리보기: 하루 → 장기 업무 → 현직자의 시선 → 주요 업무 해석을 위에서 아래로 */}
             <TabsContent value="day">
               <JumpBar items={PREVIEW_SECTIONS} />
               <div className="space-y-12 pt-6">
-                <Sec s={PREVIEW_SECTIONS[0]}><DayTimeline a={a} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[1]}><LongTerm a={a} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[2]}><LeaderView a={a} companyName={res.companyName} title={res.title} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[3]}>
-                  <div className="grid gap-3 md:grid-cols-2">{a.responsibilities.map((r) => <Card key={r.text} className="p-5"><div className="text-[15px] font-semibold">{r.text}</div><p className="mt-2 text-[13px] leading-relaxed text-fg-2">{r.meaning}</p></Card>)}</div>
-                </Sec>
+                <Sec s={PREVIEW_SECTIONS[0]}><MyDay roleKey={res.roleKey} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[1]}><SolveProblem roleKey={res.roleKey} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[2]}><CareerGrowth roleKey={res.roleKey} companyName={res.companyName} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[3]}><CareerTracks roleKey={res.roleKey} companyName={res.companyName} /></Sec>
               </div>
             </TabsContent>
             <TabsContent value="match" className="pt-4">
@@ -187,7 +192,7 @@ function InputPhase() {
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 직접 분석" desc="채용공고 본문을 붙여넣거나 + 버튼으로 PDF를 첨부해 주세요. 분석이 끝나면 입사 후 미리보기와 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      <PageHeader title="공고 직접 분석" desc="공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요. 채용 페이지 URL을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever), 그 밖의 공고는 본문을 복사해 붙여넣거나 + 버튼으로 PDF·TXT를 올려 주세요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
       <AnalyzeInput />
       {show.length > 0 && (
         <section className="mt-10" aria-label="최근·저장한 분석">
@@ -204,14 +209,25 @@ function InputPhase() {
 
 function ReqCards({ list, label }: { list: { id: string; text: string; competencies: string[] }[]; label: string }) {
   return (
-    <ul className="space-y-2">
-      {list.map((r, i) => (
-        <li key={r.id} className={cn("flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-surface px-5 py-4")}>
-          <Badge tone={label === "필수" ? "dark" : "outline"} size="sm">{label} {i + 1}</Badge>
-          <span className="flex-1 text-[14px] font-medium">{r.text}</span>
-          <span className="flex flex-wrap gap-1">{r.competencies.map((c) => <Badge key={c} size="sm" tone="primary">{compLabel(c as never)}</Badge>)}</span>
-        </li>
-      ))}
+    <ul className="space-y-3">
+      {list.map((r, i) => {
+        const g = yearsGuide(r.text) ?? COMP_GUIDE[r.competencies[0] as CompetencyKey];
+        return (
+          <li key={r.id} className="rounded-[14px] border border-border bg-surface p-5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Badge tone={label === "필수" ? "dark" : "outline"} size="sm">{label} {i + 1}</Badge>
+              <span className="flex-1 text-[15px] font-semibold">{r.text}</span>
+              <span className="flex flex-wrap gap-1">{r.competencies.map((c) => <Badge key={c} size="sm" tone="primary">{compLabel(c as never)}</Badge>)}</span>
+            </div>
+            {g && (
+              <dl className="mt-3 grid gap-3 border-t border-border pt-3 text-[13px] leading-relaxed sm:grid-cols-2">
+                <div><dt className="flex items-center gap-1 font-medium text-muted"><Sparkles className="size-3 text-primary" aria-hidden />이 문장으로 확인하려는 것</dt><dd className="mt-1">{g.look}</dd></div>
+                <div><dt className="font-medium text-muted">{label === "필수" ? "이렇게 보여 주세요" : "없다면 이렇게 대신 보여 주세요"}</dt><dd className="mt-1">{g.prove}</dd></div>
+              </dl>
+            )}
+          </li>
+        );
+      })}
       {!list.length && <li className="text-[13px] text-muted">공고에서 해당 항목을 찾지 못했어요.</li>}
     </ul>
   );
@@ -250,19 +266,19 @@ function JobMeta({ jobId }: { jobId: string }) {
 type SecDef = { id: string; label: string; kind: "src" | "ai"; desc?: string };
 const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "overview", label: "직무 개요", kind: "ai", desc: "이 공고가 어떤 자리인지 한눈에" },
-  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무" },
+  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지 (✦ AI 풀이)" },
   { id: "comp", label: "요구 역량", kind: "ai", desc: "공고 문장에서 뽑아 낸 역량과 상대 중요도" },
-  { id: "req", label: "필수사항", kind: "src", desc: "공고의 자격 요건과 연결된 역량" },
-  { id: "pref", label: "우대사항", kind: "src", desc: "공고의 우대 사항과 연결된 역량" },
-  { id: "terms", label: "산업 용어", kind: "ai", desc: "공고에 나온 용어를 쉽게 풀이" },
-  { id: "careers", label: "적합한 과거 경험", kind: "ai", desc: "이 자리에 도움이 되는 이전 경력" },
-  { id: "kpi", label: "예상 KPI", kind: "ai", desc: "입사 후 성과를 볼 만한 지표" },
+  { id: "req", label: "필수사항", kind: "src", desc: "공고의 자격 요건 · 채용 담당자가 이 문장으로 확인하려는 것과 보여 주는 방법" },
+  { id: "pref", label: "우대사항", kind: "src", desc: "있으면 앞서 나가는 조건 · 없어도 대신 보여 줄 수 있는 것" },
+  { id: "terms", label: "산업 용어", kind: "ai", desc: "이 직무에서 매일 쓰는 말과 실제로 쓰이는 문장" },
+  { id: "careers", label: "적합한 과거 경험", kind: "ai", desc: "이런 회사·직무에서 이런 일을 해 봤다면 유리해요" },
+  { id: "kpi", label: "예상 KPI", kind: "ai", desc: "입사 후 내가 책임지게 될 숫자와 계산법" },
 ];
 const PREVIEW_SECTIONS: SecDef[] = [
-  { id: "dayline", label: "입사 후 하루", kind: "ai", desc: "업무를 고르면 목적, 필요한 툴, 관련 부서, 준비할 역량을 볼 수 있어요." },
-  { id: "longterm", label: "장기 업무 시뮬레이션", kind: "ai", desc: "입사 첫날부터 3년 차까지 예상 업무와 성장 역량" },
-  { id: "leader", label: "현직자의 시선", kind: "ai", desc: "공개 자료에서 확인한 내용과 AI 추론을 배지로 구분해요." },
-  { id: "interp", label: "주요 업무 해석", kind: "ai", desc: "공고에 적힌 업무가 실제로 무슨 일인지 풀어 봤어요." },
+  { id: "dayline", label: "입사 후 나의 하루", kind: "ai", desc: "공고에 적힌 업무로 그려 본 하루 일과예요." },
+  { id: "solve", label: "내가 실제로 해결하게 될 문제", kind: "ai", desc: "이 자리에서 바꾸게 될 일의 예시예요." },
+  { id: "growth", label: "입사 후 나의 커리어 성장", kind: "ai", desc: "1년 · 3년 · 5년 · 10년 뒤의 모습" },
+  { id: "tracks", label: "향후 확장할 수 있는 직무", kind: "ai", desc: "이 경험으로 옮겨 갈 수 있는 길" },
 ];
 
 /** AI가 만든 내용 표시: 반짝이 + 'AI 분석' */

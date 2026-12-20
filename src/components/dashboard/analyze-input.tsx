@@ -205,7 +205,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           }}
           ref={taRef}
           rows={chat ? 1 : compact ? 2 : 3}
-          placeholder={landing ? undefined : "채용공고 본문을 여기에 붙여넣어 주세요."}
+          placeholder={landing ? undefined : "채용공고 URL이나 본문을 붙여넣어 주세요."}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", chat ? "block min-h-[4.25rem] resize-none font-[360] focus-visible:outline-none sm:min-h-[2.75rem]" : "resize-y", variant === "hero" && "placeholder:font-[360]")}
