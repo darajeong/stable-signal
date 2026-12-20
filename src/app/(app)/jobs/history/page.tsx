@@ -7,6 +7,7 @@ import { Card, Empty, Input, PageHeader, Segmented } from "@/components/ui/primi
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { RecordCard, recordVia, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
+import { SavedReport } from "@/components/jobs/saved-report";
 
 export default function SavedJobsPage() {
   const all = useAllRecords();
@@ -18,6 +19,7 @@ export default function SavedJobsPage() {
   return (
     <div>
       <PageHeader title="관심 공고" desc="공고 검색이나 공고 직접 분석에서 저장한 공고예요. 누르면 입사 후 미리보기부터 열리고, 나와의 적합도도 바로 볼 수 있어요." />
+      {saved.length > 0 && <SavedReport records={saved} />}
       <div className="mb-5 flex flex-col gap-2 md:flex-row md:items-center">
         <Segmented value={kind} onChange={setKind} options={[{ value: "all", label: "전체" }, { value: "search", label: "검색한 공고" }, { value: "direct", label: "직접 분석한 공고" }]} />
         <div className="relative md:ml-auto md:w-[280px]"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명" className="pl-10" aria-label="관심 공고 검색" /></div>

@@ -1,6 +1,7 @@
 import type { JobPosting, JobVersion, RoleKey, JobRequirement } from "@/types";
 import { ROLES } from "./roles";
 import { COMPANIES } from "./companies";
+import { JD_DETAIL } from "./jd-detail";
 
 /** 실제 기업명을 사용한 가상 채용공고. 실제 채용 상태가 아님 */
 
@@ -89,7 +90,8 @@ for (const co of COMPANIES) {
     const careerMin = p.role === "data-analyst" || p.role === "crm-mkt" || p.role === "digital-mkt" ? 2 : 3;
     const v1: JobVersion = {
       id: `${id}-v1`, jobId: id, version: 1, publishedAt: posted, title: p.title,
-      responsibilities: rt.responsibilities.map((r) => r.text),
+      // 이 회사·부서에만 있는 업무를 앞에, 직무 공통 업무를 뒤에
+      responsibilities: [...(JD_DETAIL[id]?.tasks.map((t) => t.text) ?? []), ...rt.responsibilities.map((r) => r.text)],
       required: rt.required.map((r, i) => req(id, "r", i, r.text, r.c)),
       preferred: rt.preferred.map((r, i) => req(id, "p", i, r.text, r.c)),
       documents: ["이력서", "경력기술서"],

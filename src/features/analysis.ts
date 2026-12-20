@@ -2,6 +2,9 @@ import type { CareerProfile, CompetencyKey, JobAnalysis, JobPosting, JobRequirem
 import { ROLES } from "@/mocks/roles";
 import { COMPETENCIES, compLabel, extractCompetencies } from "@/mocks/competencies";
 import { currentVersion } from "@/mocks/jobs";
+import { JD_DETAIL } from "@/mocks/jd-detail";
+
+const JD_TASK_MEANING = Object.values(JD_DETAIL).flatMap((d) => d.tasks.map((t) => [t.text, t.meaning] as const));
 import { COMPANIES } from "@/mocks/companies";
 
 /* ─────────────────────────────────────────────
@@ -83,7 +86,7 @@ export function parseJD(text: string): ParsedJD {
    ───────────────────────────────────────────── */
 export function analyzeVersion(roleKey: RoleKey, v: Pick<JobVersion, "responsibilities" | "required" | "preferred">, companyName: string, jobTitle: string): JobAnalysis {
   const rt = ROLES[roleKey];
-  const respMap = new Map(rt.responsibilities.map((r) => [r.text, r.meaning]));
+  const respMap = new Map([...rt.responsibilities.map((r) => [r.text, r.meaning] as const), ...JD_TASK_MEANING]);
   const compScore: Partial<Record<CompetencyKey, number>> = {};
   [...v.required.map((r) => ({ r, w: 2 })), ...v.preferred.map((r) => ({ r, w: 1 }))].forEach(({ r, w }) => r.competencies.forEach((c) => (compScore[c] = (compScore[c] ?? 0) + w)));
   Object.entries(rt.weights).forEach(([k, w]) => (compScore[k as CompetencyKey] = (compScore[k as CompetencyKey] ?? 0) + (w ?? 0)));

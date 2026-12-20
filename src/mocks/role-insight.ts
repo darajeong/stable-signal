@@ -837,3 +837,60 @@ export function yearsGuide(text: string) {
 }
 
 export const fillCo = (s: string, co: string) => s.replaceAll("{co}", co);
+
+/* ───────────── 포지션 특성 (공고 분석 › 한눈에 보기) ─────────────
+ * focus: 기술 중심 / 도메인 중심 / 둘 다
+ * collab: 협업 비중
+ * env:   예상되는 업무 환경
+ * tools: 이 직무에서 자주 쓰는 기술·도구
+ * why:   왜 이런 사람을 뽑으려 할까 ({co} → 회사 이름)
+ */
+export interface RoleProfile { kind: string; focus: "기술 중심" | "도메인 중심" | "기술 + 도메인"; collab: "매우 높음" | "높음" | "보통"; env: string[]; tools: string[]; why: string }
+
+export const ROLE_PROFILE: Record<RoleKey, RoleProfile> = {
+  "partner-mkt": { kind: "마케팅 · 제휴", focus: "도메인 중심", collab: "매우 높음", env: ["외부 파트너 미팅·협상", "국가별 프로모션 캘린더", "매출·전환 대시보드", "법무·재무와 계약 검토"], tools: ["Excel", "SQL", "Tableau", "Google Analytics", "Notion"], why: "{co}는 하드웨어나 기존 상품 판매만으로는 성장이 더뎌서, 외부 콘텐츠·브랜드와 손잡고 플랫폼 안에서 매출을 만들 사람이 필요해요. 그래서 협상력과 함께 매출 숫자를 직접 관리할 수 있는 사람을 찾는 거예요." },
+  "platform-bd": { kind: "사업개발", focus: "도메인 중심", collab: "매우 높음", env: ["파트너 발굴·계약 협상", "딜 파이프라인 관리", "개발·법무와 연동 일정 조율", "파트너 성과 리뷰"], tools: ["Excel", "CRM(세일즈포스 등)", "Notion", "Jira"], why: "{co}의 플랫폼은 참여하는 파트너가 많아질수록 가치가 커져요. 혼자 다 만들 수 없으니, 외부 파트너를 데려오고 함께 돈을 버는 구조를 짤 사람이 필요한 거예요." },
+  "global-mkt": { kind: "마케팅 · 글로벌", focus: "도메인 중심", collab: "매우 높음", env: ["해외 법인 화상 회의(시차)", "에이전시·크리에이티브 협업", "국가별 성과 리포트", "영어 커뮤니케이션"], tools: ["Excel", "Google Analytics", "Meta·Google 광고 관리자", "Figma", "번역·현지화 도구"], why: "{co}는 해외 매출 비중을 키우려 하는데, 나라마다 고객과 문화가 달라요. 본사 전략을 현지에 맞게 바꾸고 여러 법인을 한 방향으로 움직일 사람이 필요한 거예요." },
+  "ai-strategy": { kind: "전략 · AI", focus: "기술 + 도메인", collab: "매우 높음", env: ["현업·기술팀 사이 조율", "AI 과제 우선순위 평가", "벤더·PoC 관리", "경영진 보고"], tools: ["Excel·재무 모델", "PowerPoint", "ChatGPT·Claude 등 LLM", "Notion", "SQL(기초)"], why: "{co}는 AI를 도입하려는 과제가 많지만 무엇이 실제로 돈이 되는지 판단할 사람이 부족해요. 기술을 이해하면서도 사업 관점으로 골라내고 끝까지 굴러가게 할 사람을 찾는 거예요." },
+  "ax-consulting": { kind: "컨설팅 · AI 전환", focus: "기술 + 도메인", collab: "매우 높음", env: ["현업 인터뷰·업무 진단", "프로세스 설계(As-Is/To-Be)", "AI 프로토타입 검증", "고객·경영진 보고"], tools: ["PowerPoint", "Excel", "LLM·프롬프트 설계", "RPA·자동화 도구", "Python(기초)"], why: "{co}는 AI 도구는 많아졌는데 현장의 일하는 방식이 그대로라 효과가 안 나고 있어요. 업무를 뜯어보고 AI가 들어갈 자리를 찾아 실제로 바꿔 줄 사람이 필요한 거예요." },
+  "data-analyst": { kind: "데이터 분석", focus: "기술 중심", collab: "높음", env: ["SQL·대시보드 중심 업무", "A/B 테스트 설계·해석", "기획·개발팀에 분석 공유", "지표 정의 문서화"], tools: ["SQL", "Python", "Tableau·Looker", "BigQuery", "Excel", "Git"], why: "{co}는 데이터는 쌓이는데 그걸로 결정을 내리는 속도가 느려요. 숫자에서 원인을 찾아 팀이 다음에 무엇을 할지 정해 줄 사람이 필요한 거예요." },
+  "service-planner": { kind: "서비스 기획", focus: "기술 + 도메인", collab: "매우 높음", env: ["디자인·개발 스프린트", "기획서·화면 설계", "QA·출시 관리", "VOC·지표 확인"], tools: ["Figma", "Jira", "Confluence·Notion", "SQL(기초)", "Amplitude·GA"], why: "{co}는 사용자 불편을 빨리 찾아 기능으로 바꾸는 속도가 경쟁력이에요. 사용자 문제를 정의하고 디자인·개발이 같은 그림을 보게 만들 사람을 찾는 거예요." },
+  pm: { kind: "프로덕트", focus: "기술 + 도메인", collab: "매우 높음", env: ["스쿼드 단위 협업", "지표·실험 중심 의사결정", "PRD·로드맵 관리", "이해관계자 정렬"], tools: ["Jira", "Figma", "SQL", "Amplitude·Mixpanel", "Notion"], why: "{co}는 만들 수 있는 것보다 만들어야 할 것을 고르는 게 더 어려운 단계예요. 무엇을 왜 만들지 정하고 그 결과를 숫자로 책임질 사람이 필요한 거예요." },
+  "new-biz": { kind: "전략 · 신사업", focus: "도메인 중심", collab: "높음", env: ["시장·경쟁 리서치", "재무 모델링", "경영진 보고", "투자·M&A 검토"], tools: ["Excel·재무 모델", "PowerPoint", "시장 데이터베이스", "DART·IR 자료"], why: "{co}의 기존 사업만으로는 앞으로의 성장을 장담하기 어려워요. 다음에 돈을 벌 곳을 찾아 숫자로 검증하고, 경영진이 결정할 수 있게 만들 사람을 찾는 거예요." },
+  "customer-insight": { kind: "CX · 운영혁신", focus: "기술 + 도메인", collab: "매우 높음", env: ["VOC·상담 데이터 분석", "CS 운영팀·유관 부서 협업", "프로세스·시스템 기획", "AI 자동화 프로젝트"], tools: ["SQL", "Python", "Excel", "Tableau", "LLM·RAG", "상담 시스템(Zendesk 등)"], why: "{co}는 고객 문의가 늘수록 상담 비용과 불만도 함께 늘어요. 문의가 생기는 원인을 데이터로 찾고, 프로세스와 AI로 문제 자체를 줄일 사람이 필요한 거예요." },
+  "crm-mkt": { kind: "마케팅 · CRM", focus: "기술 + 도메인", collab: "높음", env: ["세그먼트·캠페인 설계", "CRM 툴 자동화 세팅", "A/B 테스트", "주간 성과 리포트"], tools: ["SQL", "Braze·CRM 툴", "Excel", "Amplitude", "GA4"], why: "{co}는 새 고객을 데려오는 비용이 계속 오르고 있어요. 이미 온 고객이 다시 사고 오래 머물게 만드는 게 더 남는 장사라서 그 일을 할 사람을 찾는 거예요." },
+  "digital-mkt": { kind: "마케팅 · 퍼포먼스", focus: "기술 + 도메인", collab: "높음", env: ["채널별 광고 운영", "소재 실험", "예산 재배분", "측정·트래킹 점검"], tools: ["Meta·Google 광고 관리자", "GA4", "SQL", "Excel", "AppsFlyer 등 MMP", "생성형 AI 소재 도구"], why: "{co}는 정해진 예산으로 더 많은 고객을 데려와야 해요. 채널·소재·예산을 매일 조정하고 그 효과를 숫자로 증명할 사람이 필요한 거예요." },
+};
+
+/** 회사 특성: 조직 형태 */
+export function orgType(market: string, employees: number) {
+  if (market === "비상장") return employees >= 1000 ? "대규모 비상장 기업(유니콘)" : "성장 단계 스타트업";
+  if (market === "NYSE") return "해외 상장 대기업";
+  return employees >= 1000 ? "상장 대기업" : "상장 중견기업";
+}
+
+/* ───────────── 역량별 부족·준비 (나와의 적합도) ───────────── */
+export const COMP_PREP: Record<CompetencyKey, { skill: string; lack: string; prep: string; where: "experience" | "resume" | "interview" | "study" }> = {
+  partnership: { skill: "파트너십·제휴", lack: "외부 파트너와 조건을 맞춘 경험이 근거로 남아 있지 않아요", prep: "협업했던 외부 업체·기관 경험을 프로젝트로 정리하고 성과 수치를 붙이기", where: "experience" },
+  data: { skill: "데이터 분석", lack: "실제 데이터로 원인을 찾은 분석 사례가 부족해요", prep: "공개 데이터로 분석 프로젝트 1개 완성하고 결과를 리포트로 정리하기", where: "study" },
+  campaign: { skill: "캠페인 기획·운영", lack: "목표 지표부터 결과까지 끝까지 맡은 캠페인 근거가 약해요", prep: "가장 큰 캠페인 하나를 목표·실행·결과 수치로 다시 정리하기", where: "experience" },
+  platform: { skill: "플랫폼 이해", lack: "플랫폼 지표(거래액·활성 사용자)를 다뤄 본 근거가 없어요", prep: "지원 회사 플랫폼의 수익 구조를 한 장으로 정리해 보기", where: "study" },
+  content: { skill: "콘텐츠 이해", lack: "콘텐츠 기획·유통 경험이 근거로 남아 있지 않아요", prep: "관심 콘텐츠의 유통 구조와 성과 지표를 조사해 정리하기", where: "study" },
+  strategy: { skill: "전략 수립", lack: "선택지를 비교해 방향을 정한 경험이 드러나지 않아요", prep: "의사결정 경험 하나를 '선택지 → 비교 기준 → 결론' 순서로 정리하기", where: "resume" },
+  research: { skill: "리서치·조사", lack: "조사 결과로 결정을 바꾼 사례가 부족해요", prep: "인터뷰·설문을 해 본 경험을 방법과 결과 중심으로 정리하기", where: "experience" },
+  sql: { skill: "SQL", lack: "JOIN·집계로 실데이터를 다뤄 본 근거가 부족해요", prep: "SQL 문제 풀이(중급 이상) 주 3회 + 실데이터 분석 쿼리 정리", where: "study" },
+  ai: { skill: "AI 활용", lack: "AI를 실제 업무 문제에 적용한 사례가 없어요", prep: "반복 업무 하나를 LLM으로 자동화해 보고 전후 시간을 기록하기", where: "study" },
+  pm: { skill: "프로젝트 관리", lack: "여러 사람과 일정을 이끈 경험이 드러나지 않아요", prep: "맡았던 프로젝트의 인원·기간·내 역할을 명확히 다시 쓰기", where: "resume" },
+  crm: { skill: "CRM", lack: "고객을 나눠 맞춤 메시지를 보낸 경험이 부족해요", prep: "가상 고객 데이터로 RFM 세그먼트와 캠페인안 만들어 보기", where: "study" },
+  global: { skill: "글로벌 협업·영어", lack: "해외 협업이나 영어 업무 근거가 약해요", prep: "영어 이력서 요약본 작성 + 영어 면접 답변 3개 준비", where: "interview" },
+  finance: { skill: "재무·손익 분석", lack: "손익·ROI를 직접 계산한 근거가 부족해요", prep: "프로젝트 하나를 골라 비용 대비 효과(ROI)를 계산해 붙이기", where: "resume" },
+  communication: { skill: "커뮤니케이션·보고", lack: "보고로 결정을 끌어낸 사례가 드러나지 않아요", prep: "가장 영향력 있던 보고 1건을 '대상 → 핵심 메시지 → 결과'로 정리", where: "interview" },
+  negotiation: { skill: "협상", lack: "조건을 조율해 합의한 경험이 근거로 없어요", prep: "협상 경험을 '처음 조건 → 최종 조건' 차이 수치로 정리하기", where: "resume" },
+  b2b: { skill: "B2B 영업·사업개발", lack: "기업 고객 대상 경험이 부족해요", prep: "기업 고객과 일한 경험을 고객 규모·성과 중심으로 정리하기", where: "experience" },
+  ux: { skill: "사용자 경험(UX)", lack: "사용자 불편을 개선한 사례가 부족해요", prep: "자주 쓰는 앱 하나의 개선안을 문제·근거·해결로 정리해 보기", where: "study" },
+  visualization: { skill: "데이터 시각화·리포트", lack: "대시보드·리포트를 만든 근거가 없어요", prep: "Tableau·Looker Studio로 대시보드 1개 만들어 공개 링크 연결", where: "study" },
+  performance: { skill: "퍼포먼스 마케팅", lack: "광고 예산으로 성과를 낸 수치가 부족해요", prep: "광고 운영 경험을 예산·ROAS·CAC 수치로 정리하기", where: "resume" },
+  newbiz: { skill: "신사업 기획", lack: "새 사업을 기획·검증해 본 경험이 드러나지 않아요", prep: "가설 → 검증 → 결과 흐름으로 신규 기획 경험 정리하기", where: "experience" },
+  consulting: { skill: "문제 진단·컨설팅", lack: "문제를 진단해 해결책을 낸 사례가 부족해요", prep: "업무 개선 경험을 'As-Is → To-Be → 효과'로 다시 쓰기", where: "resume" },
+  leadership: { skill: "리더십", lack: "사람을 이끈 경험이 드러나지 않아요", prep: "이끈 인원·맡은 책임·팀 성과를 한 줄로 정리하기", where: "resume" },
+};

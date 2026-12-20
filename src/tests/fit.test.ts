@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { analyzeJob, matchJob } from "@/features/analysis";
+import { compareRows, objectiveItems, prepTop5, readiness, subjectiveItems } from "@/features/fit";
+import { buildSavedReport } from "@/features/saved-report";
+import { buildSeedState } from "@/features/agent/seed";
+import { currentVersion, JOBS } from "@/mocks/jobs";
+import { jobPostingSections } from "@/mocks/jd-text";
+import { JD_DETAIL } from "@/mocks/jd-detail";
+import { recordId } from "@/features/job-history";
+
+const s = buildSeedState("dara");
+const J = (id: string) => JOBS.find((j) => j.id === id)!;
+const setup = (id: string) => {
+  const job = J(id);
+  const m = matchJob({ jobId: id, userId: "dara", roleKey: job.roleKey, version: currentVersion(job), projects: s.projects, profile: s.profile });
+  return { job, m, a: analyzeJob(job) };
+};
+
+describe("공고 원문 (예시 공고 36건)", () => {
+  it("모든 예시 공고에 포지션 소개와 회사별 업무가 있고, 원문에 들어간다", () => {
+    expect(JOBS).toHaveLength(36);
+    for (const j of JOBS) {
+      expect(JD_DETAIL[j.id], j.id).toBeDefined();
+      const jd = jobPostingSections(j);
+      expect(jd.sections.map((x) => x.title)).toEqual(expect.arrayContaining(["회사 소개", "포지션 소개", "담당 업무", "자격 요건", "우대 사항", "근무 조건", "전형 절차"]));
+      expect(currentVersion(j).responsibilities[0]).toBe(JD_DETAIL[j.id].tasks[0].text);
+    }
+  });
+});
+
+describe("나와의 적합도", () => {
+  it("지원 가능 판단: 경력이 크게 모자라면 '준비 후 도전'", () => {
+    const { job, m } = setup("coupang-customer-insight");
+    expect(readiness(m, s.profile, job.careerMin).verdict).toBe("지금 지원 가능");
+    expect(readiness(m, { ...s.profile, totalYears: 0 }, 5).verdict).toBe("1~2년 준비 후 도전");
+  });
+
+  it("요구사항별 비교: 모든 필수·우대가 한 줄씩, 미충족엔 부족한 것과 준비할 것이 있다", () => {
+    const { m } = setup("samsung-gbs");
+    const rows = compareRows(m, s.projects, { ...s.profile, totalYears: 1 });
+    expect(rows).toHaveLength(m.required.length + m.preferred.length);
+    const years = rows.find((r) => r.text.includes("3년 이상"))!;
+    expect(years.lack).toContain("2년 부족");
+    for (const r of rows.filter((x) => x.status === "미충족")) { expect(r.lack).not.toBe("—"); expect(r.prep.length).toBeGreaterThan(5); }
+  });
+
+  it("객관적 준비사항: 직접 고친 수준이 추정값보다 우선한다", () => {
+    const { job, m, a } = setup("toss-data-analyst");
+    const base = objectiveItems({ roleKey: job.roleKey, competencies: a.competencies, m, projects: s.projects, profile: s.profile, careerMin: job.careerMin, reqTexts: [] });
+    const sql = base.find((o) => o.id === "t:SQL")!;
+    expect(sql.current).toBe(sql.auto);
+    const fixed = objectiveItems({ roleKey: job.roleKey, competencies: a.competencies, m, projects: s.projects, profile: s.profile, careerMin: job.careerMin, reqTexts: [], levels: { "t:SQL": 1 } });
+    expect(fixed.find((o) => o.id === "t:SQL")!.current).toBe(1);
+    const withYears = objectiveItems({ roleKey: job.roleKey, competencies: a.competencies, m, projects: s.projects, profile: s.profile, careerMin: 3, reqTexts: [] });
+    expect(withYears.find((o) => o.id === "years")?.need).toBe(3);
+  });
+
+  it("준비할 것 상위 5개: 최대 5개, 겹치지 않는다", () => {
+    const { job, m, a } = setup("skhynix-ai-strategy");
+    const rows = compareRows(m, s.projects, s.profile);
+    const obj = objectiveItems({ roleKey: job.roleKey, competencies: a.competencies, m, projects: s.projects, profile: s.profile, careerMin: job.careerMin, reqTexts: [] });
+    const subj = subjectiveItems({ m, projects: s.projects, practiceCount: 0, hasResume: false, industry: "반도체", jobId: job.id, companyId: job.companyId });
+    const top = prepTop5(rows, obj, subj, job.id);
+    expect(top.length).toBeLessThanOrEqual(5);
+    expect(new Set(top.map((t) => t.title)).size).toBe(top.length);
+    expect(subj.find((x) => x.name === "면접 대응")!.ok).toBe(false);
+  });
+});
+
+describe("관심 공고 종합 리포트", () => {
+  it("공통 요구사항을 'n개 중 m개'로 세고, 지원 가능·도전으로 나눈다", () => {
+    const ids = ["coupang-customer-insight", "baemin-customer-insight", "naver-customer-insight", "toss-data-analyst", "samsung-gbs"];
+    const recs = ids.map((id) => { const j = J(id); return { id: recordId({ jobId: id }), kind: "catalog" as const, jobId: id, companyName: "x", title: currentVersion(j).title, roleKey: j.roleKey, segment: "경력" as const, at: "", saved: true, requiredMet: 0, requiredTotal: 0 }; });
+    const rep = buildSavedReport(recs, s.projects, s.profile);
+    expect(rep.total).toBe(5);
+    expect(rep.now.length + rep.later.length).toBe(5);
+    expect(rep.common[0].count).toBeGreaterThanOrEqual(rep.common[rep.common.length - 1].count);
+    expect(rep.common.every((c) => c.count <= 5 && c.covered <= c.count)).toBe(true);
+    expect(rep.study.length).toBeLessThanOrEqual(5);
+  });
+
+  it("직접 분석한 공고도 본문으로 함께 센다", () => {
+    const text = "[회사] 가나다컴퍼니\n[포지션] 데이터 분석가\n자격 요건\n- SQL 활용 데이터 분석 경력 3년 이상\n- 대시보드 리포트 작성\n우대 사항\n- Python";
+    const recs = [
+      { id: "c-1", kind: "custom" as const, companyName: "가나다", title: "데이터 분석가", roleKey: "data-analyst" as const, segment: "경력" as const, text, at: "", saved: true, requiredMet: 0, requiredTotal: 0 },
+      { id: recordId({ jobId: "toss-data-analyst" }), kind: "catalog" as const, jobId: "toss-data-analyst", companyName: "토스", title: "Data Analyst", roleKey: "data-analyst" as const, segment: "경력" as const, at: "", saved: true, requiredMet: 0, requiredTotal: 0 },
+    ];
+    expect(buildSavedReport(recs, s.projects, s.profile).total).toBe(2);
+  });
+});

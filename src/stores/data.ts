@@ -55,6 +55,8 @@ export interface UserData extends EngineState {
   coverLetters: { id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];
+  /** 나와의 적합도 › 객관적 준비사항: 사용자가 직접 고친 현재 수준 (항목 id → 1~5) */
+  skillLevels?: Record<string, number>;
   /** 내 경험 · 'AI가 방금 읽었어요' 카드 (자료 하나를 읽은 결과) */
   readResults?: ReadResult[];
 }
