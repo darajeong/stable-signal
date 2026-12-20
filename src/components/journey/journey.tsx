@@ -75,7 +75,7 @@ type Stage = (typeof STAGES)[number]["key"];
 
 export function stageHref(j: Journey, k: Stage) {
   const q = `job=${j.job.id}`;
-  return k === "job" ? `/jobs/${j.job.id}/preview` : k === "company" ? `/companies/${j.company.id}?${q}` : k === "docs" ? `/studio?${q}` : `/interview/practice?company=${j.company.id}&${q}`;
+  return k === "job" ? `/jobs/${j.job.id}` : k === "company" ? `/companies/${j.company.id}?${q}` : k === "docs" ? `/studio?${q}` : `/interview/practice?company=${j.company.id}&${q}`;
 }
 
 /** 지금 어떤 공고로 준비 중인지 + 단계 이동 */
@@ -176,7 +176,7 @@ export function ApplicationKit({ j }: { j: Journey }) {
   const linked: [string, React.ReactNode][] = [
     ["지원 기업", j.company.name],
     ["지원 직무", `${j.version.title} · ${j.job.department}`],
-    ["채용공고 원문", <Link key="v" href={`/jobs/${j.job.id}/preview`} className="text-primary hover:underline">v{j.version.version}{j.version.changeNote ? ` · ${j.version.changeNote}` : " · 최신"}</Link>],
+    ["채용공고 원문", <Link key="v" href={`/jobs/${j.job.id}`} className="text-primary hover:underline">v{j.version.version}{j.version.changeNote ? ` · ${j.version.changeNote}` : " · 최신"}</Link>],
     ["요구 역량", j.analysis.competencies.slice(0, 3).map((x) => x.label).join(" · ")],
     ["기업 분석 결과", <Link key="c" href={`/companies/${j.company.id}?${q}`} className="text-primary hover:underline">{j.company.hiringThemes.map((h) => h.change).join(" · ") || "사업 전략"}</Link>],
     ["MY 커리어", <Link key="p" href="/career/experience" className="text-primary hover:underline">이 공고에 맞는 프로젝트 {j.match.topProjects.length}개 (필수요건 {j.match.requiredMet}/{j.match.requiredTotal})</Link>],

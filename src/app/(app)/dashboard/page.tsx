@@ -174,7 +174,7 @@ export default function DashboardPage() {
                     <CompanyMark name={c.name} color={c.color} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <Link href={`/jobs/${j.id}/preview`} className="font-semibold hover:text-primary">{c.name} · {v.title}</Link>
+                        <Link href={`/jobs/${j.id}`} className="font-semibold hover:text-primary">{c.name} · {v.title}</Link>
                         <Badge size="sm" tone="outline">경력 {j.careerMin}년+</Badge>
                         <Badge size="sm" tone={dday(j.deadline) === "마감" ? "neutral" : "error"}><Clock />{dday(j.deadline)}</Badge>
                       </div>

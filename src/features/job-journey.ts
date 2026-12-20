@@ -72,7 +72,7 @@ export function companyUses(j: Journey): CompanyUse[] {
     {
       what: "채용 직무의 요구 역량", use: "내 프로젝트 경험과 연결",
       example: `${a.competencies.slice(0, 2).map((x) => x.label).join("·")} 요건 → ${topProject ? `'${topProject.name}'` : "내 경험의 경험"}${j.match.requiredTotal ? ` (필수요건 ${j.match.requiredTotal}개 중 ${j.match.requiredMet}개 근거)` : ""}`,
-      href: `/jobs/${job.id}/match`,
+      href: `/jobs/${job.id}?tab=match`,
     },
     {
       what: "경쟁사 분석", use: "산업 이해도와 면접 답변 준비",

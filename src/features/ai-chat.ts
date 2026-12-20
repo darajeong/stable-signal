@@ -90,7 +90,7 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   if (/적합|맞아|매칭/.test(t) && (ctx.jobId || ctx.kind === "job")) {
     const job = JOBS.find((j) => j.id === (ctx.jobId ?? "lg-tvod"))!;
     const m = matchJob({ jobId: job.id, userId: data.userId, roleKey: job.roleKey, version: currentVersion(job), projects: data.projects, profile: data.profile });
-    return msg(`필수요건 ${m.requiredTotal}개 중 ${m.requiredMet}개에 근거가 확인돼요.\n\n강점: ${m.topProjects.slice(0, 2).map((x) => x.project.name).join(", ")}\n확인 필요: ${m.toConfirm.slice(0, 2).join(" / ") || "없음"}\n\n합격 가능성은 근거 없이 숫자로 말씀드리지 않을게요. 대신 요건별 근거를 화면에서 확인해 보세요.`, { tone: "커리어 선배", evidence: [{ label: "적합도 상세", href: `/jobs/${job.id}/match` }] });
+    return msg(`필수요건 ${m.requiredTotal}개 중 ${m.requiredMet}개에 근거가 확인돼요.\n\n강점: ${m.topProjects.slice(0, 2).map((x) => x.project.name).join(", ")}\n확인 필요: ${m.toConfirm.slice(0, 2).join(" / ") || "없음"}\n\n합격 가능성은 근거 없이 숫자로 말씀드리지 않을게요. 대신 요건별 근거를 화면에서 확인해 보세요.`, { tone: "커리어 선배", evidence: [{ label: "적합도 상세", href: `/jobs/${job.id}?tab=match` }] });
   }
   if (/부족|약점|보완/.test(t)) {
     const job = JOBS.find((j) => j.id === (ctx.jobId ?? "lg-tvod"))!;
@@ -99,7 +99,7 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   }
   if (/팀장|고민/.test(t)) {
     const job = JOBS.find((j) => j.id === (ctx.jobId ?? "lg-tvod"))!;
-    return msg(`[AI 추론] ${ROLES[job.roleKey].concerns.slice(0, 3).map((c) => `• ${c.concern} → 원하는 역량: ${c.wants}`).join("\n")}\n\n공개 자료로 확인된 내용이 아니라 직무 특성에서 추론한 내용이에요.`, { tone: "커리어 선배", evidence: [{ label: "현직자의 시선", href: `/jobs/${job.id}/preview?tab=leader` }] });
+    return msg(`[AI 추론] ${ROLES[job.roleKey].concerns.slice(0, 3).map((c) => `• ${c.concern} → 원하는 역량: ${c.wants}`).join("\n")}\n\n공개 자료로 확인된 내용이 아니라 직무 특성에서 추론한 내용이에요.`, { tone: "커리어 선배", evidence: [{ label: "현직자의 시선", href: `/jobs/${job.id}?tab=day` }] });
   }
   if (/채용할까|왜 지금/.test(t) && ctx.companyId) {
     const co = COMPANIES.find((c) => c.id === ctx.companyId)!;
@@ -184,7 +184,7 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData, first: str
         .sort((a, b) => b.m.requiredMet / b.m.requiredTotal - a.m.requiredMet / a.m.requiredTotal || b.m.requiredMet - a.m.requiredMet)
         .slice(0, 3);
       return msg(`적용한 프로젝트 ${applied.length}개로 필수요건 근거가 가장 많이 확인되는 공고예요.\n\n${ranked.map(({ j, m }) => `• ${COMPANIES.find((c) => c.id === j.companyId)?.name} · ${currentVersion(j).title} — ${m.requiredMet}/${m.requiredTotal} (${ROLES[j.roleKey].name})`).join("\n")}\n\n합격 가능성이 아니라 '내 자료로 증명할 수 있는 요건' 기준이에요.`,
-        { tone: "커리어 선배", evidence: ranked.slice(0, 2).map(({ j }) => ({ label: `${COMPANIES.find((c) => c.id === j.companyId)?.name} 적합도`, href: `/jobs/${j.id}/match` })) });
+        { tone: "커리어 선배", evidence: ranked.slice(0, 2).map(({ j }) => ({ label: `${COMPANIES.find((c) => c.id === j.companyId)?.name} 적합도`, href: `/jobs/${j.id}?tab=match` })) });
     }
   }
 

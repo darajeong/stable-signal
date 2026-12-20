@@ -61,7 +61,7 @@ export function CommandPalette() {
                 {COMPANIES.map((c) => <Command.Item key={c.id} value={`${c.name} ${c.nameEn} ${c.industry}`} className={item} onSelect={() => go(`/companies/${c.id}`)}><Building2 />{c.name}<span className="ml-auto text-[12px] text-muted">{c.industry}</span></Command.Item>)}
               </Command.Group>
               <Command.Group heading="채용공고 (가상)" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
-                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; return <Command.Item key={j.id} value={`${co.name} ${j.title} ${j.keywords.join(" ")}`} className={item} onSelect={() => go(`/jobs/${j.id}/preview`)}><Briefcase />{co.name} · {j.title}</Command.Item>; })}
+                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; return <Command.Item key={j.id} value={`${co.name} ${j.title} ${j.keywords.join(" ")}`} className={item} onSelect={() => go(`/jobs/${j.id}`)}><Briefcase />{co.name} · {j.title}</Command.Item>; })}
               </Command.Group>
             </Command.List>
           </Command>

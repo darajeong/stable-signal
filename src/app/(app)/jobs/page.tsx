@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { topRecommended } from "@/features/job-recommend";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Check, Clock, Compass, GitCompareArrows, MapPin, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { Bell, BellRing, Building2, Bookmark, BookmarkCheck, Check, Clock, GitCompareArrows, MapPin, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { services } from "@/services";
 import type { JobFilters } from "@/services/interfaces";
 import { useData, useUserData } from "@/stores/data";
@@ -106,7 +106,7 @@ function JobsInner() {
               <Card key={j.id} className={cn("group flex flex-col p-5 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]", cmp && "border-primary ring-2 ring-[var(--ring)]")}>
                 <div className="flex items-start gap-3">
                   <CompanyMark name={c.name} color={c.color} size={40} />
-                  <div className="min-w-0 flex-1"><div className="text-[13px] text-muted">{c.name} · {c.industry}</div><Link href={`/jobs/${j.id}/preview`} className="mt-0.5 block text-[16px] leading-snug font-semibold group-hover:text-primary">{v.title}</Link></div>
+                  <div className="min-w-0 flex-1"><div className="text-[13px] text-muted">{c.name} · {c.industry}</div><Link href={`/jobs/${j.id}`} className="mt-0.5 block text-[16px] leading-snug font-semibold group-hover:text-primary">{v.title}</Link></div>
                   <button onClick={() => toggle("favoriteJobs", j.id)} className="rounded-[8px] p-1 text-muted hover:bg-surface-2" aria-pressed={fav} aria-label={fav ? "저장 해제" : "저장하기"} title={fav ? "저장됨 · 직무 탐색 › 관심 공고에서 볼 수 있어요" : "저장하기"}>{fav ? <BookmarkCheck className="size-[18px] text-primary" /> : <Bookmark className="size-[18px]" />}</button>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
@@ -119,8 +119,8 @@ function JobsInner() {
                 <p className="mt-3 line-clamp-2 text-[13px] text-fg-2">{j.summary}</p>
                 <div className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">필수요건 {m.requiredTotal}개 중 <b className="num text-primary">{m.requiredMet}개</b> 근거 확인 · {ROLES[j.roleKey].name}</div>
                 <div className="mt-auto flex items-center gap-1.5 pt-4">
-                  {/* 버튼 하나: 누르면 공고 화면(입사 후 미리보기 · 나와의 적합도 · 전체 분석 탭)이 열린다 */}
-                  <Link href={`/jobs/${j.id}/preview`} className="flex-1"><Button size="xs" className="w-full"><Compass />이 공고 분석하기</Button></Link>
+                  {/* 제목을 누르면 공고 분석, 버튼은 이 회사의 기업 분석(개요·재무·공시·심층 리포트)으로 */}
+                  <Link href={`/companies/${j.companyId}?job=${j.id}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
                   <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-label="비교에 담기" title="비교에 담기"><GitCompareArrows /></Button>
                   <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "모니터링을 해제했어요." : "변경을 모니터링할게요."); }} aria-label="모니터링">{mon ? <BellRing /> : <Bell />}</Button>
                 </div>

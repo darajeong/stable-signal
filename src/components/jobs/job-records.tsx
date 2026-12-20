@@ -1,8 +1,9 @@
 "use client";
 /** 관심 공고 카드와 '다시 열기' — 공고 직접 분석 화면 아래 줄과 관심 공고 화면이 같이 쓴다 */
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bookmark, BookmarkCheck, Compass, X } from "lucide-react";
+import { Bookmark, Building2, BookmarkCheck, Compass, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Badge, Card, CompanyMark } from "@/components/ui/primitives";
@@ -17,11 +18,11 @@ import { toast } from "sonner";
 
 const stamp = () => Date.now();
 
-/** 기록 열기: 공고 검색의 공고는 직무 상세로, JD 직접 입력은 같은 본문으로 다시 분석(실행 화면 없이 바로 결과) */
+/** 기록 열기: 공고 검색의 공고는 공고 분석 화면(/jobs/공고id)으로, JD 직접 입력은 같은 본문으로 다시 분석(실행 화면 없이 바로 결과) */
 export function useOpenRecord() {
   const router = useRouter();
   return React.useCallback((r: JobRecord, to: "day" | "match" = "day") => {
-    if (r.kind === "catalog" && r.jobId) { router.push(`/jobs/${r.jobId}/${to === "match" ? "match" : "preview"}`); return; }
+    if (r.kind === "catalog" && r.jobId) { router.push(`/jobs/${r.jobId}${to === "match" ? "?tab=match" : ""}`); return; }
     sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({ text: r.text, segment: r.segment, source: r.source }));
     router.push(`/jobs/analyze?tab=${to}&instant=1&t=${stamp()}`);
   }, [router]);
@@ -95,7 +96,9 @@ export function RecordCard({ r, compact }: { r: JobRecord; compact?: boolean }) 
         </div>
       )}
       <div className={cn("mt-auto flex items-center gap-1.5", compact ? "pt-3" : "pt-4")}>
-        <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />이 공고 분석하기</Button>
+        {company
+          ? <Link href={`/companies/${company.id}${r.kind === "catalog" && r.jobId ? `?job=${r.jobId}` : ""}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
+          : <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />다시 분석</Button>}
       </div>
       {!compact && <div className="mt-2 text-[11px] text-muted">{r.at ? `${fromNow(r.at)} 분석` : "저장한 공고"}{r.source?.source ? ` · 출처 ${r.source.source}` : ""}</div>}
     </Card>

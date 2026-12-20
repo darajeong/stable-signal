@@ -32,8 +32,8 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "내 경험", href: "/career/experience", match: /^\/career\/(experience|notion)(\/|$)/ },
       ] },
       { label: "직무 탐색", href: "/jobs", match: /^\/jobs(\/|$)/, icon: Compass, children: [
-        // 공고 하나를 연 화면(입사 후 미리보기·나와의 적합도)은 공고 검색에서 들어온 것으로 본다
-        { label: "공고 검색", href: "/jobs", match: /^\/jobs(\/(?!analyze|recommendations|history)[^/]+\/(preview|match))?\/?$/ },
+        // 공고 하나를 연 화면(/jobs/공고id)도 공고 검색에 속한다
+        { label: "공고 검색", href: "/jobs", match: /^\/jobs(\/(?!analyze|history)[^/]+)?\/?$/ },
         { label: "공고 직접 분석", href: "/jobs/analyze" },
         { label: "관심 공고", href: "/jobs/history" },
       ] },
@@ -85,8 +85,6 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/career\/notion/, ["MY 커리어", "내 노션 자료"]],
   [/^\/jobs\/analyze/, ["직무 탐색", "공고 직접 분석"]],
   [/^\/jobs\/history/, ["직무 탐색", "관심 공고"]],
-  [/^\/jobs\/[^/]+\/preview/, ["직무 탐색", "입사 후 미리보기"]],
-  [/^\/jobs\/[^/]+\/match/, ["직무 탐색", "나와의 적합도"]],
   [/^\/jobs/, ["직무 탐색", "공고 검색"]],
   [/^\/companies\/[^/]+\/finance/, ["기업 분석", "재무 분석"]],
   [/^\/companies\/[^/]+\/disclosures/, ["기업 분석", "공시 분석"]],

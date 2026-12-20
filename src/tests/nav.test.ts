@@ -7,8 +7,8 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/career/experience", "MY 커리어", "내 경험"],
   ["/career/notion", "MY 커리어", "내 경험"],
   ["/jobs", "직무 탐색", "공고 검색"],
-  ["/jobs/lg-tvod/preview", "직무 탐색", "공고 검색"],
-  ["/jobs/lg-tvod/match", "직무 탐색", "공고 검색"],
+  ["/jobs/lg-tvod", "직무 탐색", "공고 검색"],
+
   ["/jobs/analyze", "직무 탐색", "공고 직접 분석"],
   ["/jobs/history", "직무 탐색", "관심 공고"],
   ["/companies", "기업 분석", undefined],
