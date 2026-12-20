@@ -2,19 +2,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Mail, Moon, NotebookPen, RefreshCw, ShieldAlert, Tags, Trash2, User } from "lucide-react";
+import { ArrowRight, Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Mail, Moon, NotebookPen, RefreshCw, ShieldAlert, Tags, Trash2, User } from "lucide-react";
 import { useData, useUserData, type Settings } from "@/stores/data";
 import { useUI, type Theme } from "@/stores/ui";
-import { Avatar, Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
+import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
-import { TagInput } from "@/components/ui/tag-input";
 import { COMPANIES } from "@/mocks/companies";
 import { fileToDataUrl } from "@/lib/file-extract";
 import { cn, downloadText } from "@/lib/utils";
 import { toast } from "sonner";
 
-const SECTIONS = [["account", "회원 정보", User], ["notify", "알림 설정", Bell], ["interest", "관심 기업·직무", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
+const SECTIONS = [["account", "회원 정보", User], ["notify", "알림 설정", Bell], ["interest", "알림 기준", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-[14px] font-medium">{title}</div>{desc && <div className="mt-0.5 text-[12px] text-muted">{desc}</div>}</div><div className="shrink-0">{children}</div></div>;
@@ -24,7 +23,6 @@ export default function SettingsPage() {
   const { d, user } = useUserData();
   const router = useRouter();
   const update = useData((s) => s.update);
-  const setProfile = useData((s) => s.setProfile);
   const resetUser = useData((s) => s.resetUser);
   const isGuest = useData((s) => s.isGuest);
   const { theme, setTheme } = useUI();
@@ -54,13 +52,19 @@ export default function SettingsPage() {
             <Row title="이메일 알림 (모의)"><Switch checked={s.notifications.email} onCheckedChange={(v) => set({ notifications: { ...s.notifications, email: v } })} label="이메일 알림" /></Row>
             <Row title="추가 작업 없음 (SILENT)" desc="SILENT 결과는 정책상 알림을 보내지 않아요."><Badge tone="outline">항상 끔</Badge></Row>
           </Card>
-          <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.interest = el; }}>
-            <div className="py-4 text-[16px] font-semibold">관심 기업 · 직무 · 키워드</div>
-            <div className="pb-4"><Label>관심 기업</Label><div className="flex flex-wrap gap-1.5">{COMPANIES.map((c) => { const on = d.profile.interestCompanies.includes(c.id); return <button key={c.id} onClick={() => setProfile({ interestCompanies: on ? d.profile.interestCompanies.filter((x) => x !== c.id) : [...d.profile.interestCompanies, c.id] })} className={cn("h-8 rounded-full border px-3 text-[13px]", on ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2")}>{c.name}</button>; })}</div></div>
-            <div className="pb-4"><Label>관심 직무</Label><TagInput value={d.profile.desiredRoles} onChange={(v) => setProfile({ desiredRoles: v })} /></div>
-            <div className="pb-4"><Label>모니터링 키워드</Label><TagInput value={s.autoScope.keywords} onChange={(v) => set({ autoScope: { ...s.autoScope, keywords: v } })} /></div>
-            <Row title="자동 분석 범위 · 관심 직무 공고" desc="희망 직무와 일치하는 공고만 분석해요."><Switch checked={s.autoScope.roles} onCheckedChange={(v) => set({ autoScope: { ...s.autoScope, roles: v } })} label="직무 범위" /></Row>
-            <Row title="자동 분석 범위 · 관심 기업 공고 전체"><Switch checked={s.autoScope.companies} onCheckedChange={(v) => set({ autoScope: { ...s.autoScope, companies: v } })} label="기업 범위" /></Row>
+          {/* 알림 기준(희망 직무·관심 기업·지역·연봉…)은 내 프로필 › 희망 조건 한 곳에서만 정한다. 여기서는 요약과 바로가기만 */}
+          <Card className="scroll-mt-32 p-6" ref={(el) => { refs.current.interest = el; }}>
+            <div className="text-[16px] font-semibold">알림 기준</div>
+            <p className="mt-1 text-[13px] text-fg-2">새 공고·공고 변경을 알릴지, 조용히 넘길지는 <b className="font-semibold text-fg">내 프로필 › 희망 조건</b>으로 정해요. 바꾸면 어떤 공고가 알림·제외되는지 바로 미리 볼 수 있어요.</p>
+            <dl className="mt-4 grid gap-2 text-[13px] sm:grid-cols-2">
+              {([
+                ["희망 직무", d.profile.desiredRoles.join(", ")],
+                ["관심 기업", d.profile.interestCompanies.map((id) => COMPANIES.find((c) => c.id === id)?.name).filter(Boolean).join(", ")],
+                ["근무 지역 · 형태", [...d.profile.locations, ...d.profile.workStyle].join(", ")],
+                ["희망 연봉", d.profile.desiredSalary ? `${d.profile.desiredSalary.toLocaleString()}만 원` : ""],
+              ] as const).map(([k, v]) => <div key={k} className="rounded-[10px] bg-surface-2 px-3 py-2"><dt className="text-[11.5px] text-muted">{k}</dt><dd className="mt-0.5 truncate font-medium">{v || <span className="font-normal text-muted">정하지 않음</span>}</dd></div>)}
+            </dl>
+            <Link href="/career/profile#prefs" className="mt-4 inline-block"><Button size="sm" variant="secondary">희망 조건 바꾸기<ArrowRight /></Button></Link>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.ai = el; }}>
             <div className="py-4 text-[16px] font-semibold">AI · 문서 스타일</div>

@@ -356,7 +356,7 @@ export interface InterviewQuestion {
   interviewer: Interviewer;
   question: string;
   intent: string;
-  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록"; text: string }[];
+  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록" | "내 프로필"; text: string }[];
   companyId?: ID;
   roleKey?: RoleKey;
   projectId?: ID;

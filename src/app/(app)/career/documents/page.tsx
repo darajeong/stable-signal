@@ -15,6 +15,7 @@ import { cn, fmtDateTime, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { CareerSteps } from "@/components/career/career-steps";
 import { draftProjects, unusedDocuments } from "@/features/projects-from-docs";
+import { FACT_LABEL, profileFillPatch } from "@/features/profile-facts";
 
 const KINDS: DocKind[] = ["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료"];
 const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : "교육 자료";
@@ -44,7 +45,12 @@ function MakeProjects() {
       if (i < STEPS.length) { setStep(i); return; }
       clearInterval(tick);
       update((dd) => ({ projects: [...drafts, ...dd.projects] }));
-      toast.success(`프로젝트 ${drafts.length}개를 만들었어요.`, { description: "보관함에서 내용을 확인하고, 쓰지 않을 프로젝트는 '적용 안 함'으로 빼 주세요." });
+      // 새 프로젝트의 기간·소속·도구로 내 프로필 빈 칸도 채운다
+      const st = useData.getState();
+      const ud = st.byUser[st.currentUserId];
+      const filled = ud && profileFillPatch(ud);
+      if (filled) update(() => filled.patch);
+      toast.success(`프로젝트 ${drafts.length}개를 만들었어요.`, { description: `보관함에서 내용을 확인하고, 쓰지 않을 프로젝트는 '적용 안 함'으로 빼 주세요.${filled ? ` 내 프로필 ${filled.filled.length}칸(${filled.filled.map((k) => FACT_LABEL[k]).join("·")})도 채웠어요.` : ""}` });
       router.push(`/career/projects?new=${drafts.map((p) => p.id).join(",")}`);
     }, 650);
   };
@@ -101,6 +107,16 @@ export default function DocumentsPage() {
   const [link, setLink] = React.useState("");
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setDoc = (id: string, patch: Partial<CareerDocument>) => update((dd) => ({ documents: dd.documents.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+  const router = useRouter();
+  /** 분석이 끝난 자료로 내 프로필의 빈 칸(경력·회사·직무·기술·자격증·어학·수상)을 채운다. 이미 적은 값은 그대로 둔다 */
+  const fillProfile = () => {
+    const st = useData.getState();
+    const ud = st.byUser[st.currentUserId];
+    const r = ud && profileFillPatch(ud);
+    if (!r) return;
+    update(() => r.patch);
+    toast.success(`자료에서 내 정보 ${r.filled.length}칸을 채웠어요.`, { description: r.filled.map((k) => FACT_LABEL[k]).join(" · "), action: { label: "내 프로필에서 확인", onClick: () => router.push("/career/profile#facts") } });
+  };
 
   const handle = async (files: FileList | File[]) => {
     for (const f of Array.from(files)) {
@@ -111,7 +127,7 @@ export default function DocumentsPage() {
       try { await idbSet(`ss-file-${d.userId}-${id}`, f); } catch { /* 저장 실패 시 미리보기만 불가 */ }
       try {
         const text = /pdf|text|markdown/.test(f.type) || /\.(pdf|txt|md)$/i.test(f.name) ? await extractTextFromFile(f) : undefined;
-        setTimeout(() => { setDoc(id, { status: text !== undefined ? "분석 완료" : "분석 완료", extractedText: text?.slice(0, 20000), simulated: text === undefined }); toast.success(`${f.name} 등록 완료`, { description: text !== undefined ? `본문 ${text.length.toLocaleString()}자를 브라우저에서 추출했어요.` : "이 형식은 본문 추출 대신 분석을 시뮬레이션했어요." }); }, 900);
+        setTimeout(() => { setDoc(id, { status: text !== undefined ? "분석 완료" : "분석 완료", extractedText: text?.slice(0, 20000), simulated: text === undefined }); toast.success(`${f.name} 등록 완료`, { description: text !== undefined ? `본문 ${text.length.toLocaleString()}자를 브라우저에서 추출했어요.` : "이 형식은 본문 추출 대신 분석을 시뮬레이션했어요." }); fillProfile(); }, 900);
       } catch { setDoc(id, { status: "추출 실패", simulated: true }); toast.error(`${f.name}: 본문 추출에 실패했어요.`); }
     }
   };

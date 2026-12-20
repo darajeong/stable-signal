@@ -13,7 +13,7 @@ import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime, hashString, seeded, uid } from "@/lib/utils";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
 import { tailoredQuestions, type TailoredQuestion } from "@/features/job-journey";
-import { buildProjectQuestions, defaultProjectPicks, type ProjectQuestion } from "@/features/project-interview";
+import { buildProjectQuestions, defaultProjectPicks, moveReasonQuestion, type MoveReasonQuestion, type ProjectQuestion } from "@/features/project-interview";
 import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource } from "@/features/projects-from-docs";
 import Link from "next/link";
 import { Segmented } from "@/components/ui/primitives";
@@ -73,7 +73,9 @@ function Inner() {
     }
     const pool = QUESTIONS.filter((q) => (cfg.type === "혼합" || q.type === cfg.type) && (!cfg.company || !q.companyId || q.companyId === cfg.company) && (cfg.difficulty === "쉬움" ? q.difficulty <= 2 : cfg.difficulty === "어려움" ? q.difficulty >= 2 : true));
     const rnd = seeded(hashString(JSON.stringify(cfg)) + Date.now() % 1000);
-    const pick = [...pool].sort(() => rnd() - 0.5).slice(0, cfg.count);
+    // 경력자가 내 프로필에 이직 이유를 적었으면 '왜 이직하세요?'를 첫 질문으로 넣는다 (인성·경력·혼합 면접)
+    const moveQ = ["혼합", "인성", "경력"].includes(cfg.type) ? moveReasonQuestion(d.profile) : null;
+    const pick = [...(moveQ ? [moveQ] : []), ...[...pool].sort(() => rnd() - 0.5)].slice(0, cfg.count);
     if (!pick.length) { toast.error("조건에 맞는 질문이 없어요."); return; }
     setQs(pick); setI(0); setItems([]); setAnswer(""); setSecs(0); setFollow(null); setPhase("live");
   };
@@ -218,7 +220,7 @@ function Inner() {
         <div className="mx-auto max-w-[820px]">
           <div className="mb-3 flex items-center gap-3 text-[13px] text-muted"><span className="num">질문 {i + 1} / {qs.length}</span><Progress value={((i + (follow ? 0.5 : 0)) / qs.length) * 100} className="flex-1" /><span className={cn("num inline-flex items-center gap-1 font-semibold", secs > 120 ? "text-error" : "text-fg")}><Timer className="size-4" />{mm}</span></div>
           <Card className="p-6">
-            <div className="flex items-start gap-4"><Sig size={52} mood={follow ? "thinking" : "calm"} /><div className="flex-1"><div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">{qs[i].type}</Badge>{(qs[i] as Partial<TailoredQuestion>).source && <Badge size="sm" tone="primary">{(qs[i] as TailoredQuestion).source}</Badge>}{(qs[i] as Partial<ProjectQuestion>).angle && <Badge size="sm" tone="outline">{(qs[i] as ProjectQuestion).angle} · {(qs[i] as ProjectQuestion).projectName}</Badge>}{cfg.interviewer}{follow && <Badge tone="warning" size="sm">꼬리 질문</Badge>}</div><div className="mt-2 text-[19px] leading-snug font-semibold">{follow ?? qs[i].question}</div></div></div>
+            <div className="flex items-start gap-4"><Sig size={52} mood={follow ? "thinking" : "calm"} /><div className="flex-1"><div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">{qs[i].type}</Badge>{(qs[i] as Partial<TailoredQuestion | MoveReasonQuestion>).source && <Badge size="sm" tone="primary">{(qs[i] as TailoredQuestion | MoveReasonQuestion).source}</Badge>}{(qs[i] as Partial<ProjectQuestion>).angle && <Badge size="sm" tone="outline">{(qs[i] as ProjectQuestion).angle} · {(qs[i] as ProjectQuestion).projectName}</Badge>}{cfg.interviewer}{follow && <Badge tone="warning" size="sm">꼬리 질문</Badge>}</div><div className="mt-2 text-[19px] leading-snug font-semibold">{follow ?? qs[i].question}</div>{!follow && (qs[i] as Partial<MoveReasonQuestion>).hint && <p className="mt-2 rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] text-fg-2">{(qs[i] as MoveReasonQuestion).hint} <Link href="/career/profile#prefs" className="text-muted underline-offset-2 hover:underline">이유 고치기</Link></p>}</div></div>
             <Textarea rows={7} value={answer} onChange={(e) => setAnswer(e.target.value)} className="mt-5 text-[15px]" placeholder="답변을 입력하세요. 결론 → 근거(수치) → 배운 점 순서를 추천해요." aria-label="답변" />
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Button variant="secondary" size="sm" onClick={toggleMic} disabled={!speechOk} title={speechOk ? "" : "이 브라우저에서는 음성 인식을 지원하지 않아요"}>{rec ? <><MicOff />녹음 중지</> : <><Mic />마이크 입력{!speechOk && " (미지원)"}</>}</Button>

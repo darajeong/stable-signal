@@ -143,3 +143,25 @@ export function defaultProjectPicks(projects: Project[], n = 3): string[] {
     .slice(0, n)
     .map((p) => p.id);
 }
+
+
+/**
+ * 내 프로필 › 희망 조건의 '이직 이유'로 만드는 단골 질문. 경력자이고 이직 이유를 적었을 때만 만든다.
+ * 답변 힌트(hint)는 사용자가 적은 이유를 그대로 보여 주고, '불만'이 아니라 '하고 싶은 일'로 말하게 이끈다.
+ */
+export type MoveReasonQuestion = InterviewQuestion & { source: "내 프로필 · 이직 이유"; hint: string };
+export function moveReasonQuestion(p: { segment: string; moveReason: string; desiredRoles: string[] }): MoveReasonQuestion | null {
+  const reason = p.moveReason.trim();
+  if (p.segment !== "경력" || !reason) return null;
+  return {
+    id: "q-profile-move-reason", type: "인성", interviewer: "실무 담당자", difficulty: 2,
+    question: "지금 회사를 떠나려는 이유가 무엇인가요? 지금 회사에서는 그 일을 할 수 없나요?",
+    intent: "불만보다 다음에 하고 싶은 일로 설명하는지, 우리 회사에서 그게 가능한지 알고 왔는지",
+    basis: [{ kind: "내 프로필", text: `이직 이유: ${reason}` }],
+    followUps: ["지금 회사에서 그걸 해 보려고 시도한 적이 있나요?", `${p.desiredRoles[0] ?? "지원 직무"}에서 첫 1년에 하고 싶은 일은요?`],
+    avoid: ["전 회사·상사에 대한 불만", "연봉만 이유로 말하기"],
+    keywords: ["성장", "하고 싶은 일", "기여"],
+    source: "내 프로필 · 이직 이유",
+    hint: `내 프로필에 적은 이유: "${reason}" — 불만 대신 '그래서 여기서 무엇을 하고 싶은지'로 끝내 보세요.`,
+  };
+}

@@ -3,7 +3,7 @@ import type {
 } from "@/types";
 import { JOBS } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
-import { ROLES } from "@/mocks/roles";
+import { judgePosting } from "@/features/preferences";
 import { matchJob } from "@/features/analysis";
 import { DECISION_COPY, hash, rid } from "./record";
 import { SIGNAL_REASONS, findRetryTarget, handleDisclosure, handleMarket, handleResumeSaved, handleRetry } from "./signals";
@@ -38,7 +38,11 @@ export const REASONS: Record<string, { decision: Decision; text: string }> = {
   STAGE_OFFER: { decision: "ACTION", text: "처우 협의 단계로 오퍼 비교 자료를 준비했어요." },
   DUPLICATE_EVENT: { decision: "SILENT", text: "이미 처리한 공고 버전이라 추가 작업이 없어요." },
   STALE_VERSION: { decision: "SILENT", text: "현재보다 오래된 공고 버전이라 상태를 덮어쓰지 않았어요." },
-  NOT_RELEVANT: { decision: "SILENT", text: "희망 직무·관심 기업 조건과 관련이 없어 조용히 종료했어요." },
+  NOT_RELEVANT: { decision: "SILENT", text: "희망 직무와 관련이 없어 조용히 종료했어요." },
+  PREF_LOCATION: { decision: "SILENT", text: "희망 근무 지역과 달라 조용히 종료했어요." },
+  PREF_WORKSTYLE: { decision: "SILENT", text: "희망 근무 형태와 달라 조용히 종료했어요." },
+  PREF_COMPANY_SIZE: { decision: "SILENT", text: "희망 기업 규모와 달라 조용히 종료했어요." },
+  PREF_SALARY: { decision: "HOLD", text: "공고 연봉이 희망 연봉보다 낮아 지원할지 확인이 필요해요." },
   ALREADY_APPLIED: { decision: "SILENT", text: "이미 같은 버전의 공고에 지원을 완료해 추가 작업이 없어요." },
   NO_STATE_CHANGE: { decision: "SILENT", text: "지원 상태가 동일해 추가 작업이 없어요." },
   NO_ACTION_NEEDED: { decision: "SILENT", text: "상태만 기록하고 추가 작업은 필요하지 않아요." },
@@ -77,15 +81,14 @@ export function latestVersion(state: Pick<EngineState, "jobVersions" | "knownVer
   return vs.find((v) => v.version === n) ?? vs[vs.length - 1];
 }
 
-function isRelevant(state: EngineState, job: JobPosting) {
-  const role = ROLES[job.roleKey].name;
-  // 희망 직무와 일치해야 관련 공고로 본다 (관심 기업만으로는 알림을 만들지 않음)
-  return state.profile.desiredRoles.some((r) => role.includes(r) || r.includes(role));
-}
 
-function steps(decision: Decision, ctx: { co: string; title: string; projectCount: number; change?: string; reason: string; kind: string; artifacts: Record<string, string> }): AgentStep[] {
+function steps(decision: Decision, ctx: { co: string; title: string; projectCount: number; change?: string; reason: string; kind: string; reasonCode?: string; artifacts: Record<string, string> }): AgentStep[] {
   const s = (agent: AgentStep["agent"], label: string, doneLabel: string, ms: number, sources: string[], tools: AgentStep["tools"], artifact?: AgentStep["artifact"], status: AgentStep["status"] = "완료"): AgentStep => ({ id: rid("st"), agent, label, doneLabel, status, durationMs: ms, sources, tools, artifact });
   const plan = s("Career Manager", "전체 작업 계획 수립", "작업 계획을 세웠어요.", 820, ["이벤트 페이로드", "사용자 설정"], [{ name: "event.dedupe_check", input: "eventKey", output: decision === "SILENT" ? "중복/무관 판정" : "신규 처리 대상" }], { name: "plan.md", content: ctx.artifacts.plan });
+  // 희망 조건(내 프로필)으로 거르거나 보류한 경우: 공고와 희망 조건을 비교한 단계 하나로 끝난다
+  if (ctx.reasonCode?.startsWith("PREF_") || ctx.reasonCode === "NOT_RELEVANT") {
+    return [plan, s("Job Analyst", "희망 조건과 공고 비교", decision === "HOLD" ? "희망 조건과 맞지 않는 부분이 있어 확인을 요청했어요." : "희망 조건과 달라 추가 작업 없이 끝냈어요.", 280, ["내 프로필 · 희망 조건", `${ctx.co} 채용공고`], [{ name: "profile.match_preferences", input: "희망 직무·지역·근무 형태·규모·연봉", output: ctx.reason }])];
+  }
   if (decision === "SILENT") return [plan, s("Job Analyst", "판정 근거 기록", "추가 작업이 필요 없다고 판단했어요.", 310, ["처리 이력"], [{ name: "history.lookup", input: "user+job+version", output: ctx.reason }])];
   const job = s("Job Analyst", "채용공고 원문과 변경사항 비교", "채용공고 원문과 이전 버전을 비교했어요.", 1650, [`${ctx.co} 채용공고 원문(Mock Adapter)`, "이전 공고 버전"], [{ name: "jobs.fetch_posting", input: ctx.title, output: "원문 확보" }, { name: "jobs.diff_versions", input: "prev → current", output: ctx.change ?? "신규 공고" }], { name: "job_diff.md", content: ctx.artifacts.jobDiff });
   if (decision === "HOLD") {
@@ -141,27 +144,30 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   let reasonCode = "";
   let kind: ApprovalRequest["kind"] = "지원 전략서";
   let change: string | undefined;
+  /** 희망 조건 판단의 구체적 이유 (예: 근무지 제주 제주시 · 희망 지역(서울·경기)과 달라요) */
+  let detail: string | undefined;
   const invalidated: string[] = [];
 
   const finish = (decision: Decision, extra?: { approval?: ApprovalRequest; artifacts?: Partial<Record<string, string>> }): ProcessResult => {
-    const rs = REASONS[reasonCode];
+    const base = REASONS[reasonCode];
+    const rs = detail ? { ...base, text: `${base.text} (${detail})` } : base;
     const v = latestVersion(state, event.jobId);
     const app = state.applications.find((a) => a.jobId === event.jobId);
     const run: AgentRun = {
       id: rid("run"), userId: state.userId, eventId: event.id, jobId: event.jobId, applicationId: app?.id,
       title: `${co?.name ?? ""} · ${v?.title ?? job?.title ?? event.jobId}`, decision, reasonCode, reason: rs.text,
       status: decision === "ACTION" ? "완료" : decision === "HOLD" ? "보류" : "종료(무알림)",
-      createdAt: nowIso, finishedAt: nowIso, evidenceRetries: decision === "HOLD" && reasonCode === "INSUFFICIENT_EVIDENCE" ? MAX_EVIDENCE_RETRIES : decision === "HOLD" ? 1 : 0,
+      createdAt: nowIso, finishedAt: nowIso, evidenceRetries: decision === "HOLD" && reasonCode === "INSUFFICIENT_EVIDENCE" ? MAX_EVIDENCE_RETRIES : decision === "HOLD" && reasonCode !== "PREF_SALARY" ? 1 : 0,
       notified: decision !== "SILENT", simulated: true, approvalId: extra?.approval?.id,
       steps: steps(decision, {
-        co: co?.name ?? "", title: v?.title ?? "", projectCount: state.projects.filter((p) => !p.archived).length, change, reason: rs.text, kind,
+        co: co?.name ?? "", title: v?.title ?? "", projectCount: state.projects.filter((p) => !p.archived).length, change, reason: rs.text, kind, reasonCode,
         artifacts: {
           plan: `# plan.md\n- 이벤트: ${event.type} (${event.jobId} v${event.version})\n- 판정: ${decision} / ${reasonCode}\n- 다음 단계: ${decision === "ACTION" ? "공고 분석 → 기업 확인 → 경력 비교 → 수정안" : decision === "HOLD" ? "근거 재검색 최대 2회 후 보류" : "알림 없이 종료"}`,
           jobDiff: `# job_diff.md\n${change ?? "신규 공고 — 이전 버전 없음"}`,
           company: `# company.md\n- ${co?.name}: ${co?.summary}\n- 채용 배경: ${co?.hiringThemes.map((h) => h.change).join(", ")}`,
           matching: extra?.artifacts?.matching ?? "{}",
           resume: extra?.artifacts?.resume ?? "",
-          hold: `# hold_reason.md\n${rs.text}\n\n필요한 정보:\n${reasonCode === "MISSING_REQUIRED_INFO" ? "- 필수 제출 서류 목록(공고 원문 확인)" : "- 필수요건과 연결되는 프로젝트의 역할·성과·결과물"}`,
+          hold: `# hold_reason.md\n${rs.text}\n\n필요한 정보:\n${reasonCode === "PREF_SALARY" ? "- 연봉 협의 여지가 있는지, 그래도 지원할지 (희망 연봉은 내 프로필에서 바꿀 수 있어요)" : reasonCode === "MISSING_REQUIRED_INFO" ? "- 필수 제출 서류 목록(공고 원문 확인)" : "- 필수요건과 연결되는 프로젝트의 역할·성과·결과물"}`,
         },
       }),
       outputs: extra?.approval ? [{ name: extra.approval.output, kind: extra.approval.kind, href: `/inbox?tab=approvals&focus=${extra.approval.id}` }] : [],
@@ -222,7 +228,8 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   }
 
   // 3. 관련성
-  if (!isRelevant(state, job)) { reasonCode = "NOT_RELEVANT"; return finish("SILENT"); }
+  const pref = judgePosting(state.profile, job, { appliedJobIds: state.applications.filter((a) => a.userId === state.userId && a.stage !== "지원 철회").map((a) => a.jobId) });
+  if (pref.code && pref.decision === "조용히 제외") { reasonCode = pref.code; detail = pref.detail; return finish("SILENT"); }
 
   // 4. 이미 지원 완료한 동일 버전
   const app = state.applications.find((a) => a.jobId === job.id && a.userId === state.userId);
@@ -240,6 +247,14 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
     return finish("HOLD");
   }
 
+  // 5-1. 희망 연봉보다 낮은 공고: 지원할지 먼저 물어본다
+  if (pref.code === "PREF_SALARY") {
+    toInvalidate.forEach((a) => { a.status = "무효화"; a.decidedAt = nowIso; invalidated.push(a.id); });
+    if (app) app.aiStatus = "확인 필요";
+    reasonCode = "PREF_SALARY"; detail = pref.detail;
+    return finish("HOLD");
+  }
+
   // 6. 근거 충분성
   const match = matchJob({ jobId: job.id, userId: state.userId, roleKey: job.roleKey, version: v, projects: state.projects, profile: state.profile });
   const withProof = match.required.filter((r) => r.evidence.some((e) => state.projects.find((p) => p.id === e.projectId)?.evidence.length));
@@ -252,6 +267,7 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   // 7. ACTION
   const isChange = event.type === "JOB_UPDATED" && v.version > 1 && !!change;
   reasonCode = isChange && app ? "MATERIAL_CHANGE" : "NEW_RELEVANT_POSTING";
+  detail = pref.detail;
   kind = reasonCode === "MATERIAL_CHANGE" ? "경력기술서 수정안" : "지원 전략서";
   const approval = makeApproval(state, job, v.version, kind, nowIso, app?.id, change ?? "신규 관심 공고", kind === "경력기술서 수정안" ? "경력기술서 수정안 (문장 단위 비교 포함)" : "근거가 포함된 지원 전략서");
   approval.diff = kind === "경력기술서 수정안" && /데이터/.test(change ?? "")

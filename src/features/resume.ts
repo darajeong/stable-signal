@@ -47,6 +47,9 @@ export function buildBaseResumeHtml(profile: CareerProfile, name: string, projec
   h.push(`<h2>Education</h2><p>OO대학교 경영학과 졸업 (2016)</p><p>KAIST 기업 분석 과정 수료 (2025)</p>`);
   h.push(`<h2>Certificates</h2><ul>${profile.certificates.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
   h.push(`<h2>Skills</h2><p>${esc(profile.skills.join(" · "))}</p>`);
+  // 내 프로필의 어학·수상 (자료에서 채웠거나 직접 적은 값). 비어 있으면 넣지 않는다
+  if (profile.languages?.length) h.push(`<h2>Languages</h2><ul>${profile.languages.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
+  if (profile.awards?.length) h.push(`<h2>Awards &amp; Training</h2><ul>${profile.awards.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
   return h.join("");
 }
 

@@ -26,9 +26,10 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
+        // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(알림 기준)
         { label: "내 프로필", href: "/career/profile" },
-        // 프로젝트 보관함은 자료 등록의 다음 화면이라 같은 탭에 속한다
-        { label: "자료 등록", href: "/career/documents", match: /^\/career\/(documents|projects)(\/|$)/ },
+        { label: "자료 등록", href: "/career/documents", match: /^\/career\/(documents|notion)(\/|$)/ },
+        { label: "프로젝트 보관함", href: "/career/projects" },
       ] },
       { label: "직무 탐색", href: "/jobs", match: /^\/jobs(\/|$)/, icon: Compass, children: [
         // 공고 하나를 연 화면(직무 체험·적합도 분석)은 공고 검색에서 들어온 것으로 본다

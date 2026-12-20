@@ -55,7 +55,7 @@ export default function DashboardPage() {
   const stats = {
     checked: d.runs.length,
     dup: d.runs.filter((r) => r.reasonCode === "DUPLICATE_EVENT" || r.reasonCode === "STALE_VERSION").length,
-    irrelevant: d.runs.filter((r) => r.reasonCode === "NOT_RELEVANT" || r.reasonCode === "ALREADY_APPLIED").length,
+    irrelevant: d.runs.filter((r) => r.reasonCode === "NOT_RELEVANT" || r.reasonCode === "ALREADY_APPLIED" || (r.decision === "SILENT" && r.reasonCode.startsWith("PREF_"))).length,
     action: d.runs.filter((r) => r.decision === "ACTION").length,
     hold: d.runs.filter((r) => r.decision === "HOLD").length,
   };

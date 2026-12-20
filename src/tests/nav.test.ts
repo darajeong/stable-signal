@@ -5,7 +5,8 @@ import { NAV_ITEMS, navChild, navSection } from "@/lib/nav";
 const CASES: [string, string | undefined, string | undefined][] = [
   ["/career/profile", "MY 커리어", "내 프로필"],
   ["/career/documents", "MY 커리어", "자료 등록"],
-  ["/career/projects", "MY 커리어", "자료 등록"],
+  ["/career/projects", "MY 커리어", "프로젝트 보관함"],
+  ["/career/notion", "MY 커리어", "자료 등록"],
   ["/jobs", "직무 탐색", "공고 검색"],
   ["/jobs/lg-tvod/preview", "직무 탐색", "공고 검색"],
   ["/jobs/lg-tvod/match", "직무 탐색", "공고 검색"],
