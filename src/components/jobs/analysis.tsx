@@ -188,19 +188,6 @@ export function MatchPanel({ m, jobId, applicationHref, companyId }: { m: MatchR
         {m.topProjects.length < 5 && <div className="px-5 py-3 text-[12px] text-muted">조건에 맞는 프로젝트가 {m.topProjects.length}건이라 존재하는 만큼만 표시했어요.</div>}
       </Card>
 
-      <Card>
-        <CardHeader title="제외하거나 축소할 프로젝트" desc="원본 데이터는 삭제하지 않아요. 이 지원서에서만 비중을 줄이는 제안이에요." />
-        <ul className="divide-y divide-border border-t border-border">
-          {m.excludeProjects.map((e) => (
-            <li key={e.project.id} className="flex flex-wrap items-start gap-3 px-5 py-3.5">
-              <Badge tone="neutral" size="sm" className="mt-0.5">{e.kind}</Badge>
-              <div className="min-w-0 flex-1"><div className="text-[14px] font-medium">{e.project.name}</div><div className="mt-0.5 text-[13px] text-fg-2">{e.reason}</div></div>
-            </li>
-          ))}
-          {m.excludeProjects.length === 0 && <li className="px-5 py-4 text-[13px] text-muted">제외를 추천할 프로젝트가 없어요.</li>}
-        </ul>
-      </Card>
-
       <div className="flex flex-col items-start justify-between gap-4 rounded-[16px] bg-fg p-6 text-bg md:flex-row md:items-center">
         <div><div className="text-[17px] font-semibold">무료 분석은 여기까지예요.</div><div className="mt-1 text-[14px] opacity-70">이 결과를 바탕으로 경력기술서와 기업 심층 분석을 이어서 준비해 보세요.</div></div>
         <div className="flex flex-wrap gap-2">

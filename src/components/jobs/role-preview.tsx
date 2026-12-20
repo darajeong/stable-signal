@@ -14,23 +14,25 @@ import { fillCo, ROLE_INSIGHT } from "@/mocks/role-insight";
 export function MyDay({ roleKey }: { roleKey: RoleKey }) {
   const ins = ROLE_INSIGHT[roleKey];
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <p className="rounded-[12px] bg-primary-surface/50 px-5 py-4 text-[15px] leading-relaxed text-fg">{ins.essence}</p>
+      {/* 오전 · 오후를 두 열로 나란히: 하루가 한 화면에 들어오게 */}
+      <div className="grid gap-4 lg:grid-cols-2">
       {ins.day.map((p) => (
-        <Card key={p.period} className="p-6">
+        <Card key={p.period} className="p-5">
           <div className="flex items-center gap-2 text-[16px] font-semibold">
             {p.period === "오전" ? <Sun className="size-[18px] text-warning" aria-hidden /> : <Moon className="size-[18px] text-primary" aria-hidden />}
             {p.period} <span className="font-normal text-fg-2">— {p.theme}</span>
           </div>
-          <ol className="mt-5 space-y-6">
+          <ol className="mt-4 space-y-5">
             {p.items.map((it) => (
-              <li key={it.time} className="grid grid-cols-[56px_1fr] gap-4 sm:grid-cols-[72px_1fr]">
+              <li key={it.time} className="grid grid-cols-[50px_1fr] gap-3">
                 <div className="num pt-0.5 text-[14px] font-semibold text-primary">{it.time}</div>
-                <div className="min-w-0 border-l border-border pl-4">
+                <div className="min-w-0 border-l border-border pl-3.5">
                   <div className="text-[15px] font-semibold">{it.title}</div>
-                  {it.scene && <p className="mt-1.5 text-[14px] leading-relaxed text-fg-2">{it.scene}</p>}
+                  {it.scene && <p className="mt-1.5 rounded-[8px] bg-surface-2 px-3 py-2 text-[13px] leading-relaxed text-fg-2">{it.scene}</p>}
                   <ul className="mt-2 space-y-1">
-                    {it.bullets.map((b) => <li key={b} className="flex gap-2 text-[14px] leading-relaxed"><span className="mt-[9px] size-1 shrink-0 rounded-full bg-fg-2" aria-hidden />{b}</li>)}
+                    {it.bullets.map((b) => <li key={b} className="flex gap-2 text-[13.5px] leading-relaxed"><span className="mt-[9px] size-1 shrink-0 rounded-full bg-fg-2" aria-hidden />{b}</li>)}
                   </ul>
                 </div>
               </li>
@@ -38,6 +40,7 @@ export function MyDay({ roleKey }: { roleKey: RoleKey }) {
           </ol>
         </Card>
       ))}
+      </div>
     </div>
   );
 }
