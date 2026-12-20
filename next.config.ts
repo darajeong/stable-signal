@@ -11,7 +11,10 @@ const nextConfig: NextConfig = {
       { source: "/activity", destination: "/inbox?tab=activity", permanent: false },
       // 2026-12 메뉴 개편: 옮기거나 없앤 화면의 예전 주소
       { source: "/career/personality", destination: "/my/strengths", permanent: false },
-      { source: "/career/recommendations", destination: "/jobs/recommendations", permanent: false },
+      // MY 커리어 개편: 자료 등록 + 프로젝트 보관함 → 내 경험, 추천 직무는 MY 커리어로
+      { source: "/career/documents", destination: "/career/experience", permanent: false },
+      { source: "/career/projects", destination: "/career/experience", permanent: false },
+      { source: "/jobs/recommendations", destination: "/career/recommendations", permanent: false },
       { source: "/my/compatibility", destination: "/my/values", permanent: false },
       // 소제목 생성은 자기소개서 화면의 패널로 들어갔다
       { source: "/studio/headlines", destination: "/studio/cover-letter?headlines=1", permanent: false },

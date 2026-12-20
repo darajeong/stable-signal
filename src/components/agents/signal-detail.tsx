@@ -121,7 +121,7 @@ export function ConsistencyView({ a, s, onApproved }: { a: ApprovalRequest; s: C
   const [choice, setChoice] = React.useState<Record<string, string>>(() => Object.fromEntries(s.items.map((it) => [it.id, it.chosenLine ?? it.recommendedLine ?? it.entries[0].line])));
   return (
     <div className="space-y-5">
-      <Callout tone="info">같은 프로젝트가 지원서마다 다르게 적혀 있으면 면접에서 질문받기 쉬워요. 원본 자료(프로젝트 보관함)와 일치하는 문장을 추천해 두었어요. 다른 문장으로 통일하려면 직접 고르세요.</Callout>
+      <Callout tone="info">같은 프로젝트가 지원서마다 다르게 적혀 있으면 면접에서 질문받기 쉬워요. 원본 자료(내 경험)와 일치하는 문장을 추천해 두었어요. 다른 문장으로 통일하려면 직접 고르세요.</Callout>
       {s.items.map((it) => (
         <div key={it.id} className="overflow-hidden rounded-[12px] border border-border">
           <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2/60 px-4 py-2.5"><span className="text-[14px] font-semibold">{it.projectName}</span><Badge size="sm" tone="warning">수치 불일치</Badge></div>

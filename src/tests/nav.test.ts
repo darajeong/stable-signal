@@ -4,14 +4,13 @@ import { NAV_ITEMS, navChild, navSection } from "@/lib/nav";
 /** 주소 → [상단 메뉴, 하위 탭] */
 const CASES: [string, string | undefined, string | undefined][] = [
   ["/career/profile", "MY 커리어", "내 프로필"],
-  ["/career/documents", "MY 커리어", "자료 등록"],
-  ["/career/projects", "MY 커리어", "프로젝트 보관함"],
-  ["/career/notion", "MY 커리어", "자료 등록"],
+  ["/career/experience", "MY 커리어", "내 경험"],
+  ["/career/recommendations", "MY 커리어", "추천 직무"],
+  ["/career/notion", "MY 커리어", "내 경험"],
   ["/jobs", "직무 탐색", "공고 검색"],
   ["/jobs/lg-tvod/preview", "직무 탐색", "공고 검색"],
   ["/jobs/lg-tvod/match", "직무 탐색", "공고 검색"],
   ["/jobs/analyze", "직무 탐색", "공고 분석"],
-  ["/jobs/recommendations", "직무 탐색", "추천 직무"],
   ["/jobs/history", "직무 탐색", "분석 기록"],
   ["/companies", "기업 분석", undefined],
   ["/companies/lg/finance", "기업 분석", undefined],

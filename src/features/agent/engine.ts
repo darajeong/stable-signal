@@ -93,13 +93,13 @@ function steps(decision: Decision, ctx: { co: string; title: string; projectCoun
   const job = s("Job Analyst", "채용공고 원문과 변경사항 비교", "채용공고 원문과 이전 버전을 비교했어요.", 1650, [`${ctx.co} 채용공고 원문(Mock Adapter)`, "이전 공고 버전"], [{ name: "jobs.fetch_posting", input: ctx.title, output: "원문 확보" }, { name: "jobs.diff_versions", input: "prev → current", output: ctx.change ?? "신규 공고" }], { name: "job_diff.md", content: ctx.artifacts.jobDiff });
   if (decision === "HOLD") {
     return [plan, job,
-      s("Career Matcher", "근거 재검색 (1/2)", "근거 자료를 다시 찾아봤어요 (1/2).", 1200, ["프로젝트 보관함", "자료 등록"], [{ name: "evidence.search", input: "필수요건별 근거", output: "부족" }]),
-      s("Career Matcher", "근거 재검색 (2/2)", "근거 자료를 한 번 더 찾아봤어요 (2/2). 재검색 한도에 도달했어요.", 1180, ["프로젝트 보관함"], [{ name: "evidence.search", input: "확장 검색", output: "부족 — 재검색 한도 도달(최대 2회)" }], { name: "hold_reason.md", content: ctx.artifacts.hold }),
+      s("Career Matcher", "근거 재검색 (1/2)", "근거 자료를 다시 찾아봤어요 (1/2).", 1200, ["내 경험", "올린 자료"], [{ name: "evidence.search", input: "필수요건별 근거", output: "부족" }]),
+      s("Career Matcher", "근거 재검색 (2/2)", "근거 자료를 한 번 더 찾아봤어요 (2/2). 재검색 한도에 도달했어요.", 1180, ["내 경험"], [{ name: "evidence.search", input: "확장 검색", output: "부족 — 재검색 한도 도달(최대 2회)" }], { name: "hold_reason.md", content: ctx.artifacts.hold }),
     ];
   }
   return [plan, job,
     s("Company Researcher", "기업 사업보고서·공시 확인", "기업 사업보고서 자료를 확인했어요.", 2100, ["사업보고서(가상)", "분기보고서(가상)"], [{ name: "dart.list_disclosures", input: ctx.co, output: "3건" }], { name: "company.md", content: ctx.artifacts.company }),
-    s("Career Matcher", `프로젝트 ${ctx.projectCount}건 비교`, `프로젝트 ${ctx.projectCount}건을 비교했어요.`, 2400, ["프로젝트 보관함", "경력기술서"], [{ name: "career.match", input: "필수·우대 요건", output: "TOP5 / 제외 목록" }], { name: "matching.json", content: ctx.artifacts.matching }),
+    s("Career Matcher", `프로젝트 ${ctx.projectCount}건 비교`, `프로젝트 ${ctx.projectCount}건을 비교했어요.`, 2400, ["내 경험", "경력기술서"], [{ name: "career.match", input: "필수·우대 요건", output: "TOP5 / 제외 목록" }], { name: "matching.json", content: ctx.artifacts.matching }),
     s("Resume Editor", ctx.kind === "면접 준비 자료" ? "면접 패키지 작성" : ctx.kind === "처우 비교" ? "처우 비교표 작성" : "경력기술서 수정안 작성", ctx.kind === "면접 준비 자료" ? "면접 패키지를 작성했어요." : "수정안을 작성했어요.", 2800, ["경력기술서 최신 버전"], [{ name: "resume.generate_diff", input: "matching.json", output: "문장 단위 변경안" }], { name: ctx.kind === "면접 준비 자료" ? "interview.md" : ctx.kind === "처우 비교" ? "offer.md" : "resume_diff.md", content: ctx.artifacts.resume }),
     s("Career Manager", "최종 검토 및 승인 요청 생성", "최종 검토 후 승인 요청을 만들었어요.", 640, ["전체 중간 결과물"], [{ name: "approval.create", input: "ttl=7d", output: "대기" }]),
   ];

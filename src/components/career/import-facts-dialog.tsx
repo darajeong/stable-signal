@@ -1,23 +1,21 @@
 "use client";
 /**
  * 내 프로필 › 나에 대한 정보 › [자료에서 불러오기] 모달.
- * 1) 어떤 자료에서 불러올지 고른다 (등록한 자료 전체 / 자료 하나 / 새 파일 올리기)
- * 2) 그 자료(본문·자격증 파일 이름·그 자료로 만든 프로젝트)에서 찾은 정보를 칸별로 보여 준다
- * 3) 추가할 것만 체크해서 넣는다. 지금 값과 같으면 '같음'으로 두고, 다르면 기본은 체크하지 않는다.
+ * - 늘 '내 경험'에 올린 자료 전체(본문·자격증 파일 이름·자료로 만든 프로젝트)에서 찾는다. 찾은 값마다 출처를 작게 붙인다.
+ * - 추가할 것만 체크해서 넣는다. 지금 값과 같으면 '같음'으로 두고, 다르면 기본은 체크하지 않는다.
+ * - 다른 파일에서 불러오기: 내 경험에 올리는 것과 같다 (AI가 읽고 프로젝트도 만든다).
  * 넣은 값은 폼에만 들어가고, 화면의 [저장]을 눌러야 프로필에 반영된다. 자료를 올린다고 몰래 채우지 않는다.
  */
 import * as React from "react";
-import { set as idbSet } from "idb-keyval";
-import { Check, FileText, FolderKanban, Loader2, UploadCloud } from "lucide-react";
-import { toast } from "sonner";
-import type { CareerDocument, CareerProfile } from "@/types";
-import { useData, useUserData } from "@/stores/data";
+import { Check, Loader2, UploadCloud } from "lucide-react";
+import type { CareerProfile } from "@/types";
+import { useUserData } from "@/stores/data";
+import { useIngest } from "@/components/career/use-ingest";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Button } from "@/components/ui/button";
 import { checkFacts, FACT_LABEL, findProfileFacts, sameTag, TAG_FACTS, type FactKey, type TagFact } from "@/features/profile-facts";
 import { canonical, certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
-import { extractTextFromFile, guessKind } from "@/lib/file-extract";
-import { cn, uid } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type Facts = Pick<CareerProfile, FactKey>;
 export type FactsPatch = Partial<Facts>;
@@ -27,18 +25,11 @@ const tidy = (k: TagFact, v: string) => (k === "skills" ? canonical(SKILLS, v) :
 
 export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { open: boolean; onOpenChange: (o: boolean) => void; current: Facts; onApply: (patch: FactsPatch, count: number) => void }) {
   const { d } = useUserData();
-  const update = useData((s) => s.update);
-  // 'AI가 읽기'를 켠 자료만
-  const docs = React.useMemo(() => d.documents.filter((x) => x.inUse && x.status !== "분석 중" && x.status !== "추출 실패"), [d.documents]);
-  const [source, setSource] = React.useState<string>("all");
+  const { uploadFiles } = useIngest();
   const [uploading, setUploading] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
-
-  const finds = React.useMemo(() => {
-    if (source === "all") return findProfileFacts(docs, d.projects.filter((p) => !p.evidence.length || p.evidence.some((e) => docs.some((x) => x.id === e) || !d.documents.some((x) => x.id === e))));
-    const doc = docs.find((x) => x.id === source);
-    return findProfileFacts(doc ? [doc] : [], d.projects.filter((p) => p.evidence.includes(source)));
-  }, [source, docs, d.projects, d.documents]);
+  const docs = React.useMemo(() => d.documents.filter((x) => x.status !== "분석 중" && x.status !== "추출 실패"), [d.documents]);
+  const finds = React.useMemo(() => findProfileFacts(docs, d.projects.filter((p) => !p.archived)), [docs, d.projects]);
 
   // 칸별 후보: 단일 칸은 값 하나, 태그 칸은 아직 없는 값들 (정식 이름으로 정리)
   const rows = React.useMemo(() => {
@@ -68,7 +59,6 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
   const [changed, setChanged] = React.useState<Record<string, boolean>>({});
   const picked = { ...defaults, ...Object.fromEntries(Object.entries(changed).filter(([k]) => k in defaults)) };
   const setPicked = (fn: (p: Record<string, boolean>) => Record<string, boolean>) => setChanged((c) => ({ ...c, ...fn({}) }));
-  const pickSource = (id: string) => { setSource(id); setChanged({}); };
   const count = Object.values(picked).filter(Boolean).length;
   const nothing = rows.every((r) => (r.tag ? !r.fresh.length : !r.found || r.state === "same"));
 
@@ -84,52 +74,31 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
     onOpenChange(false);
   };
 
-  const upload = async (f: File) => {
-    if (f.size > 20e6) { toast.error("20MB 이하 파일만 올릴 수 있어요."); return; }
+  const upload = async (files: FileList) => {
     setUploading(true);
-    const id = uid("doc");
-    try {
-      const text = /pdf|text|markdown/.test(f.type) || /\.(pdf|txt|md)$/i.test(f.name) ? await extractTextFromFile(f) : undefined;
-      const doc: CareerDocument = { id, userId: d.userId, name: f.name, kind: guessKind(f.name), size: f.size, mime: f.type || "application/octet-stream", uploadedAt: new Date().toISOString(), status: "분석 완료", inUse: true, simulated: text === undefined, extractedText: text?.slice(0, 20000) };
-      update((dd) => ({ documents: [doc, ...dd.documents] }));
-      try { await idbSet(`ss-file-${d.userId}-${id}`, f); } catch { /* 미리보기만 안 될 뿐 */ }
-      pickSource(id);
-      toast.success(`${f.name}을(를) 자료 등록에도 올렸어요.`, { description: text === undefined ? "이 형식은 본문을 읽지 못해 파일 이름으로만 찾아요. PDF·TXT면 더 많이 찾아요." : `본문 ${text.length.toLocaleString()}자를 읽었어요.` });
-    } catch { toast.error("파일을 읽지 못했어요."); }
-    finally { setUploading(false); }
+    try { await uploadFiles(files); } finally { setUploading(false); }
   };
 
-  const opt = (id: string, title: React.ReactNode, sub: string, icon: React.ReactNode) => (
-    <label key={id} className={cn("flex cursor-pointer items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] transition", source === id ? "border-primary bg-primary-surface/50" : "border-border hover:border-border-strong")}>
-      <input type="radio" name="import-source" className="accent-[var(--primary)]" checked={source === id} onChange={() => pickSource(id)} />
-      {icon}<span className="min-w-0 flex-1 truncate font-medium">{title}</span><span className="shrink-0 text-[11.5px] text-muted">{sub}</span>
-    </label>
-  );
+  /** 출처 한 줄: 자료 이름(확장자 뺌)이나 '프로젝트' */
+  const srcLabel = (sources: string[]) => [...new Set(sources.map((x) => (/^프로젝트 \d+개$/.test(x) ? "프로젝트" : x.replace(/\.[a-z0-9]+$/i, ""))))].slice(0, 2).join(" · ");
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent title="자료에서 불러오기" desc="고른 자료에서 찾은 정보 중 넣을 것만 체크하세요. 넣은 뒤 [저장]을 눌러야 반영돼요." size="lg"
+      <DialogContent title="자료에서 불러오기" desc="내 경험에 올린 자료에서 찾은 정보예요. 넣을 것만 체크하고, 넣은 뒤 [저장]을 눌러야 반영돼요." size="lg"
         footer={<><Button variant="secondary" size="sm" onClick={() => onOpenChange(false)}>취소</Button><Button size="sm" onClick={apply} disabled={!count}>{count ? `선택한 ${count}개 넣기` : "넣을 항목을 골라 주세요"}</Button></>}>
         <div className="space-y-5">
-          <section>
-            <div className="mb-2 text-[13px] font-semibold">어떤 자료에서 불러올까요?</div>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {opt("all", "등록한 자료 전체", `자료 ${docs.length} · 프로젝트 ${d.projects.filter((p) => !p.archived).length}`, <FolderKanban className="size-4 shrink-0 text-primary" />)}
-              {docs.map((x) => opt(x.id, x.name, x.extractedText ? "본문 읽음" : x.kind, <FileText className="size-4 shrink-0 text-muted" />))}
-              <button type="button" onClick={() => fileRef.current?.click()} disabled={uploading} className="flex items-center gap-2.5 rounded-[10px] border border-dashed border-border px-3 py-2 text-[13px] text-fg-2 transition hover:border-primary hover:text-primary">
-                {uploading ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}새 파일 올리기<span className="ml-auto text-[11.5px] text-muted">PDF · TXT · DOCX</span>
-              </button>
-              <input ref={fileRef} type="file" hidden accept=".pdf,.txt,.md,.doc,.docx,.png,.jpg" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
-            </div>
-          </section>
+          <div className="flex flex-wrap items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2 text-[12.5px] text-fg-2">
+            <span className="flex-1">내 경험에 올린 자료 {docs.length}개 · 프로젝트 {finds.scanned.projects}개에서 찾았어요.</span>
+            <Button size="xs" variant="secondary" onClick={() => fileRef.current?.click()} disabled={uploading}>{uploading ? <Loader2 className="animate-spin" /> : <UploadCloud />}다른 파일에서 불러오기</Button>
+            <input ref={fileRef} type="file" hidden multiple accept=".pdf,.txt,.md,.doc,.docx,.png,.jpg" onChange={(e) => { if (e.target.files?.length) upload(e.target.files); e.target.value = ""; }} />
+          </div>
 
           <section>
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <div className="text-[13px] font-semibold">찾은 정보</div>
-              <span className="text-[11.5px] text-muted">본문 {finds.scanned.withText}개 · 프로젝트 {finds.scanned.projects}개에서 찾았어요</span>
             </div>
             {nothing ? (
-              <p className="rounded-[10px] bg-surface-2 px-4 py-6 text-center text-[13px] text-fg-2">새로 넣을 정보가 없어요. 지금 프로필과 같거나, 이 자료에서는 찾지 못했어요.<br /><span className="text-muted">본문을 읽을 수 있는 PDF·TXT 경력기술서를 올리면 더 많이 찾아요.</span></p>
+              <p className="rounded-[10px] bg-surface-2 px-4 py-6 text-center text-[13px] text-fg-2">새로 넣을 정보가 없어요. 지금 프로필과 같거나, 이 자료에서는 찾지 못했어요.<br /><span className="text-muted">본문을 읽을 수 있는 PDF·TXT 경력기술서를 불러오면 더 많이 찾아요.</span></p>
             ) : (
               <ul className="divide-y divide-border rounded-[12px] border border-border">
                 {rows.map((r) => {
@@ -145,7 +114,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
                               <label key={k} title={`출처: ${x.sources.join(", ")}`} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition", picked[k] ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2")}>
                                 <input type="checkbox" className="sr-only" checked={!!picked[k]} onChange={(e) => setPicked((p) => ({ ...p, [k]: e.target.checked }))} />
                                 <span className={cn("flex size-3.5 items-center justify-center rounded-[4px] border", picked[k] ? "border-primary bg-primary text-white" : "border-border-strong")}>{picked[k] && <Check className="size-2.5" />}</span>
-                                {x.value}
+                                {x.value}<span className={cn("text-[11px]", picked[k] ? "text-primary/70" : "text-muted")}>· {srcLabel(x.sources)}</span>
                               </label>
                             );
                           })}
@@ -164,6 +133,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
                       <label className={cn("flex min-w-0 flex-1 items-center gap-2 text-[13px]", r.state === "same" ? "text-fg-2" : "cursor-pointer")}>
                         {r.state !== "same" && <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={!!picked[r.key]} onChange={(e) => setPicked((p) => ({ ...p, [r.key]: e.target.checked }))} />}
                         <span className="truncate font-medium">{shown}</span>
+                        <span className="shrink-0 text-[11px] text-muted">· {srcLabel(r.found.sources)}</span>
                       </label>
                       <span className={cn("shrink-0 text-[11.5px]", r.state === "same" ? "text-success" : r.state === "differs" ? "text-warning" : "text-muted")}>
                         {r.state === "same" ? "지금 값과 같음" : r.state === "differs" ? `지금: ${curShown}` : "지금 비어 있음"}

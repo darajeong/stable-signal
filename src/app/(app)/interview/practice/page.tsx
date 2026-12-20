@@ -148,7 +148,7 @@ function Inner() {
                 { value: "bank", label: <><BookOpen />질문 은행 (기업·유형별)</> },
                 { value: "projects", label: <><FolderKanban />내 프로젝트 {applied.length}</> },
               ]} />
-              <p className="mt-1.5 text-[12px] text-muted">{source === "projects" ? "MY 커리어 › 자료 등록에서 만든 프로젝트로 질문을 만들어요. 프로젝트 보관함에서 '적용'한 것만 써요." : "기업과 면접 유형별로 모아 둔 질문에서 골라요."}</p>
+              <p className="mt-1.5 text-[12px] text-muted">{source === "projects" ? "MY 커리어 › 내 경험에서 AI가 만든 프로젝트로 질문을 만들어요. '적용'한 것만 써요." : "기업과 면접 유형별로 모아 둔 질문에서 골라요."}</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {source === "bank" && <>
@@ -165,14 +165,14 @@ function Inner() {
             <Card className="p-6 text-center">
               <FolderKanban className="mx-auto size-8 text-muted" />
               <div className="mt-3 text-[15px] font-semibold">면접에 쓸 프로젝트가 없어요</div>
-              <p className="mt-1 text-[13px] text-fg-2">이력서·경력기술서·포트폴리오를 올리고 &lsquo;프로젝트 만들기&rsquo;를 누르면, 그 프로젝트로 면접 질문을 만들어요.</p>
-              <div className="mt-4 flex justify-center gap-2"><Link href="/career/documents"><Button size="sm"><UploadCloud />자료 등록</Button></Link><Link href="/career/projects"><Button size="sm" variant="secondary">프로젝트 보관함</Button></Link></div>
+              <p className="mt-1 text-[13px] text-fg-2">내 경험에 이력서·경력기술서·포트폴리오를 올리면 AI가 프로젝트를 만들고, 그 프로젝트로 면접 질문을 만들어요.</p>
+              <div className="mt-4 flex justify-center gap-2"><Link href="/career/experience"><Button size="sm"><UploadCloud />내 경험에 자료 올리기</Button></Link></div>
             </Card>
           ) : (
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center gap-2 border-b border-border px-5 py-4">
                 <div className="min-w-0 flex-1"><div className="text-[15px] font-semibold">어떤 프로젝트로 연습할까요?</div><p className="mt-0.5 text-[12.5px] text-muted">최대 5개 · 고른 순서대로 돌아가며 질문해요. 비어 있는 칸은 면접관이 먼저 묻는 곳이라 오히려 질문에 넣어요.</p></div>
-                <Link href="/career/projects" className="text-[12.5px] text-primary hover:underline">프로젝트 보관함 열기</Link>
+                <Link href="/career/experience" className="text-[12.5px] text-primary hover:underline">내 경험 열기</Link>
               </div>
               <ul className="grid gap-2 p-4 sm:grid-cols-2">
                 {applied.map((p) => {
@@ -245,7 +245,7 @@ function Inner() {
                   <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] border border-border px-3 py-2 text-[12.5px]">
                     <FolderKanban className="size-3.5 text-primary" /><span className="text-fg-2">질문 근거 · <b className="font-medium text-fg">{proj.name}</b>{pq?.angle ? ` · ${pq.angle}` : ""}</span>
                     {(noNumber || noRole) && <span className="text-warning">{noRole ? "역할" : ""}{noRole && noNumber ? "·" : ""}{noNumber ? "숫자 성과" : ""}가 프로젝트에 비어 있어요. 답한 내용을 채워 두면 다음 면접과 지원서에 써요.</span>}
-                    <Link href={`/career/projects?open=${proj.id}`} className="ml-auto font-medium text-primary hover:underline">프로젝트 보관함에서 보기</Link>
+                    <Link href={`/career/experience?open=${proj.id}`} className="ml-auto font-medium text-primary hover:underline">내 경험에서 보기</Link>
                   </div>
                 );
               })()}</Card>

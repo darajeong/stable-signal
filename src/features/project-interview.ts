@@ -54,7 +54,7 @@ export function questionsForProject(p: Project, o: Pick<ProjectQuestionOptions, 
     keywords: [...new Set(keywords.filter(Boolean))].slice(0, 6),
     difficulty,
   });
-  const where = `프로젝트 보관함 · ${p.name}`;
+  const where = `내 경험 · ${p.name}`;
   const comps = p.competencies.slice(0, 2).map(compLabel);
   const out: ProjectQuestion[] = [];
 

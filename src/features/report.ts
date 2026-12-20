@@ -36,7 +36,7 @@ export function buildReport(c: Company, projects: Project[]): RPage[] {
     { id: "x3", section: "부록 C. 최근 전략 변화", title: "최근 전략 변화 (공시 기반)", blocks: [{ t: "ul", v: dis.map((d) => `${d.date} · ${d.type} · ${d.changes[0]}`) }] },
     { id: "x4", section: "부록 D. 지원자 기여 영역", title: "지원자가 기여할 수 있는 영역", blocks: [{ t: "ul", v: c.hiringThemes.map((h) => { const pr = projects.find((pp) => pp.competencies.some((cc) => h.need.includes("데이터") ? cc === "data" : h.need.includes("제휴") ? cc === "partnership" : cc === "finance")); return `${h.need} — ${pr ? `근거: ${pr.name} (${pr.quantitative[0] ?? pr.outcome})` : "근거 경험 보완 필요"}`; }) }] },
     { id: "x5", section: "부록 E. 면접 인사이트", title: "면접에서 사용할 핵심 인사이트", blocks: [{ t: "ul", v: [`매출 성장 ${pct(r.growth)} 대비 영업이익률 ${pct(r.opMargin)}: 성장보다 수익성의 질을 묻는 질문 대비`, `${c.strategy[0]}이(가) 지원 직무 KPI에 주는 영향`, `리스크 '${c.risks[0]}'에 대한 내 관점 1문장`, `${dis[0]?.title ?? "최근 공시"}를 활용한 역질문`] }] },
-    { id: "src", section: "출처 목록", title: "출처 목록", blocks: [{ t: "ul", v: ["Stable Signal Mock 재무 원장 (가상, FinancialStatement)", ...dis.map((d) => `가상 공시 예시: ${d.title} (${d.date}) — 실제 DART 링크 아님`), "사용자 프로젝트 보관함 (본인 입력 데이터)"] }, { t: "p", v: "실제 출처 링크를 허위로 생성하지 않았습니다. OpenDART 연동 후 접수번호 기반 원문 링크가 제공됩니다." }] },
+    { id: "src", section: "출처 목록", title: "출처 목록", blocks: [{ t: "ul", v: ["Stable Signal Mock 재무 원장 (가상, FinancialStatement)", ...dis.map((d) => `가상 공시 예시: ${d.title} (${d.date}) — 실제 DART 링크 아님`), "사용자 내 경험 (본인 입력 데이터)"] }, { t: "p", v: "실제 출처 링크를 허위로 생성하지 않았습니다. OpenDART 연동 후 접수번호 기반 원문 링크가 제공됩니다." }] },
   ];
   return pages.map((pg, i) => ({ ...pg, no: i + 1 }));
 }

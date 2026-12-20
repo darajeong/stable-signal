@@ -1,8 +1,10 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { topRecommended } from "@/features/job-recommend";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Clock, Compass, GitCompareArrows, MapPin, Search, SlidersHorizontal, Target, X } from "lucide-react";
+import { Bell, BellRing, Bookmark, BookmarkCheck, Check, Clock, Compass, GitCompareArrows, MapPin, Search, SlidersHorizontal, Sparkles, Target, X } from "lucide-react";
 import { services } from "@/services";
 import type { JobFilters } from "@/services/interfaces";
 import { useData, useUserData } from "@/stores/data";
@@ -21,7 +23,17 @@ const INDUSTRIES = ["전자·가전", "반도체", "IT·플랫폼", "모빌리�
 const PER = 9;
 
 export default function JobsPage() {
+  return <React.Suspense><JobsInner /></React.Suspense>;
+}
+
+function JobsInner() {
   const { d } = useUserData();
+  const sp = useSearchParams();
+  // '내 추천 직무만': MY 커리어 › 추천 직무 상위 3개 직무의 공고만 (추천 직무 화면에서 ?reco=1, 특정 직무면 &role=)
+  const top = React.useMemo(() => topRecommended(d.projects), [d.projects]);
+  const [reco, setReco] = React.useState(sp.get("reco") === "1");
+  const [roleOnly, setRoleOnly] = React.useState<string | null>(sp.get("role"));
+  const recoKeys: string[] = roleOnly ? [roleOnly] : top.map((r) => r.role);
   const update = useData((s) => s.update);
   const [f, setF] = React.useState<JobFilters>({ sort: "추천순", segment: "전체" });
   const [q, setQ] = React.useState("");
@@ -30,7 +42,7 @@ export default function JobsPage() {
   const [cmpOpen, setCmpOpen] = React.useState(false);
   React.useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q })); setPage(1); }, 250); return () => clearTimeout(t); }, [q]);
   const { data, isLoading } = useQuery({ queryKey: ["jobs", f], queryFn: () => services.jobs.searchJobs(f) });
-  const list = data ?? [];
+  const list = (data ?? []).filter((j) => !reco || recoKeys.includes(j.roleKey));
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const shown = list.slice((page - 1) * PER, page * PER);
   const toggle = (key: "favoriteJobs" | "monitoredJobs" | "compareJobs", id: string, max?: number) => update((dd) => {
@@ -52,6 +64,14 @@ export default function JobsPage() {
         <Segmented value={f.segment ?? "전체"} onChange={(v) => setF({ ...f, segment: v })} options={[{ value: "전체", label: "전체" }, { value: "경력", label: "경력" }, { value: "신입", label: "신입" }]} />
         <NativeSelect value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value as JobFilters["sort"] })} className="md:w-[150px]" aria-label="정렬"><option>추천순</option><option>최신순</option><option>마감 임박순</option></NativeSelect>
         <Button variant="secondary" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal />필터{active ? ` ${active}` : ""}</Button>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Chip active={reco} onClick={() => { setReco(!reco); if (reco) setRoleOnly(null); setPage(1); }}>{reco ? <Check /> : <Sparkles />}내 추천 직무만</Chip>
+        {reco && roleOnly && ROLES[roleOnly as keyof typeof ROLES] && <Chip active onClick={() => setRoleOnly(null)}>{ROLES[roleOnly as keyof typeof ROLES].name}만<X /></Chip>}
+        <span className="text-[12px] text-muted">
+          {top.length ? <>MY 커리어 추천: {top.map((r) => r.title).join(" · ")}</> : "내 경험을 올리면 추천 직무가 생겨요"} · <Link href="/career/recommendations" className="underline-offset-2 hover:text-fg hover:underline">추천 직무 보기</Link>
+        </span>
       </div>
 
       {showFilters && (

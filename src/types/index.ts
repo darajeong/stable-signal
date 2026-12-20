@@ -79,6 +79,8 @@ export interface Project {
   aiTags: string[];
   archived?: boolean;
   starred?: boolean;
+  /** 자료를 올려 AI가 새로 만든 프로젝트 (한 번 열어 보면 꺼진다) */
+  fresh?: boolean;
   updatedAt: string;
 }
 

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Chip, Empty, Input, Label, NativeSelect, PageHeader, Segmented, Textarea, InferBadge } from "@/components/ui/primitives";
@@ -13,7 +13,8 @@ import { Sig } from "@/components/brand/sig";
 import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
-import { CareerSteps } from "@/components/career/career-steps";
+import { Materials } from "@/components/career/materials";
+import { ReadResults } from "@/components/career/read-results";
 import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
 const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "2025-01", end: "2025-06" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
@@ -82,23 +83,29 @@ function ApplySwitch({ p, onToggle, className }: { p: Project; onToggle: () => v
   );
 }
 
-export default function ProjectsPage() {
-  return <React.Suspense><ProjectsInner /></React.Suspense>;
+/**
+ * MY 커리어 › 내 경험: 자료를 올리면(위) AI가 읽고 프로젝트를 만들고(가운데 카드), 프로젝트를 다듬는다(아래).
+ * 예전 '자료 등록'과 '프로젝트 보관함'을 합친 화면.
+ */
+export default function ExperiencePage() {
+  return <React.Suspense><ExperienceInner /></React.Suspense>;
 }
 
-function ProjectsInner() {
+function ExperienceInner() {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const upsert = useData((s) => s.upsertProject);
   const remove = useData((s) => s.removeProject);
   const sp = useSearchParams();
-  const fresh = React.useMemo(() => new Set((sp.get("new") ?? "").split(",").filter(Boolean)), [sp]);
   const [view, setView] = React.useState<"card" | "list">("card");
   const [q, setQ] = React.useState("");
   const [source, setSource] = React.useState<ProjectSource | "all">("all");
   const [comp, setComp] = React.useState<CompetencyKey | "">("");
   const [sort, setSort] = React.useState<"최신순" | "성과 많은 순" | "이름순">("최신순");
   const [showHidden, setShowHidden] = React.useState(false);
+  // 'AI가 방금 읽었어요'에서 [보기]를 누르면 새로 만든 프로젝트만
+  const [onlyNew, setOnlyNew] = React.useState(false);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const [openId, setOpenId] = React.useState<string>(sp.get("open") ?? "");
   // 다른 화면(면접 결과 등)에서 특정 프로젝트를 열어 달라고 왔으면 그 카드로 스크롤
   React.useEffect(() => {
@@ -115,9 +122,10 @@ function ProjectsInner() {
   const hiddenCount = all.length - applied.length;
   const counts = applied.reduce<Partial<Record<ProjectSource, number>>>((acc, p) => { const k = src(p); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});
   const inSource = all.filter((p) => source === "all" || src(p) === source);
-  let list = inSource.filter((p) => (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
+  const freshCount = applied.filter((p) => p.fresh).length;
+  let list = inSource.filter((p) => (!onlyNew || p.fresh) && (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
   list = [...list].sort((a, b) => {
-    const nf = Number(fresh.has(b.id)) - Number(fresh.has(a.id));
+    const nf = Number(!!b.fresh) - Number(!!a.fresh);
     if (nf) return nf;
     return sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : (b.period.end || b.updatedAt).localeCompare(a.period.end || a.updatedAt);
   });
@@ -154,18 +162,18 @@ function ProjectsInner() {
   return (
     <div className="space-y-6">
       <div>
-        <CareerSteps current="projects" projectCount={applied.length} />
         <PageHeader
-          title="프로젝트 보관함"
-          desc="자료에서 만든 프로젝트를 다듬고 골라요. 적용한 프로젝트만 적합도 분석·추천 직무·지원서 작성에 써요."
-          eyebrow={<><Badge tone="primary">적용 {applied.length}</Badge>{hiddenCount > 0 && <Badge tone="outline">적용 안 함 {hiddenCount}</Badge>}{drafts > 0 && <Badge tone="warning">확인 필요 {drafts}</Badge>}</>}
+          title="내 경험"
+          desc="자료를 올리면 AI가 읽고 프로젝트를 만들어요. 적용한 프로젝트만 적합도 분석·추천 직무·지원서·면접에 써요."
+          eyebrow={<><Badge tone="primary">적용 {applied.length}</Badge>{freshCount > 0 && <Badge tone="success">NEW {freshCount}</Badge>}{hiddenCount > 0 && <Badge tone="outline">적용 안 함 {hiddenCount}</Badge>}{drafts > 0 && <Badge tone="warning">확인 필요 {drafts}</Badge>}</>}
           actions={<>
-            <Link href="/career/documents"><Button variant="secondary" size="sm"><ArrowLeft />자료 추가</Button></Link>
             <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
           </>}
         />
-        {fresh.size > 0 && <Callout tone="success" title={`자료에서 프로젝트 ${fresh.size}개를 만들었어요`}>맨 앞에 보여 드려요. 역할·성과처럼 <b>확인 필요</b>로 표시된 칸을 채우면 적합도 분석이 정확해져요. 쓰지 않을 프로젝트는 <b>적용 안 함</b>으로 빼 주세요.</Callout>}
       </div>
+
+      <Materials />
+      <ReadResults onShowNew={() => { setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
 
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
@@ -192,9 +200,10 @@ function ProjectsInner() {
         )}
       </Card>
 
-      <div className="space-y-3">
+      <div ref={listRef} className="scroll-mt-28 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Chip active={source === "all"} onClick={() => setSource("all")}>전체 {applied.length}</Chip>
+          {freshCount > 0 && <Chip active={onlyNew} onClick={() => setOnlyNew((v) => !v)}><Sparkles />NEW {freshCount}</Chip>}
+          <Chip active={source === "all" && !onlyNew} onClick={() => { setSource("all"); setOnlyNew(false); }}>전체 {applied.length}</Chip>
           {(Object.keys(SOURCE_LABEL) as ProjectSource[]).map((k) => (
             <Chip key={k} active={source === k} onClick={() => setSource(k)}><span className="inline-flex items-center gap-1 [&_svg]:size-3.5">{SOURCE_ICON[k]}{SOURCE_LABEL[k]} {counts[k] ?? 0}</span></Chip>
           ))}
@@ -216,8 +225,8 @@ function ProjectsInner() {
       {list.length === 0 ? (
         <Card><Empty icon={<Sig mood="thinking" size={60} />}
           title={inSource.length && !q && !comp ? "모두 적용 안 함으로 두었어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
-          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "자료 등록에서 이력서·경력기술서를 올리고 '프로젝트 만들기'를 눌러 주세요."}
-          action={!all.length ? <Link href="/career/documents"><Button size="sm">자료 등록으로</Button></Link> : undefined} /></Card>
+          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 경력기술서나 이력서를 올리면 AI가 읽고 프로젝트를 만들어요. 직접 추가해도 돼요."}
+          action={!all.length ? <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button> : undefined} /></Card>
       ) : view === "card" ? (
         <div className="grid gap-3 md:grid-cols-2">
           {list.map((p) => {
@@ -226,13 +235,13 @@ function ProjectsInner() {
             const miss = p.aiTags.includes(DRAFT_TAG) ? missingFields(p) : [];
             const docs = p.evidence.map((id) => d.documents.find((x) => x.id === id)).filter(Boolean) as typeof d.documents;
             return (
-              <Card key={p.id} id={`project-${p.id}`} className={cn("relative p-4 transition", open && "md:col-span-2", p.archived && "border-dashed opacity-55", fresh.has(p.id) && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
+              <Card key={p.id} id={`project-${p.id}`} className={cn("relative p-4 transition", open && "md:col-span-2", p.archived && "border-dashed opacity-55", p.fresh && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
                 <div className="absolute top-3 right-3 flex items-center gap-1"><ApplySwitch p={p} onToggle={() => toggle(p)} />{menu(p)}</div>
-                <button onClick={() => setOpenId(open ? "" : p.id)} className="flex w-full items-start gap-3 pr-36 text-left" aria-expanded={open}>
+                <button onClick={() => { setOpenId(open ? "" : p.id); if (p.fresh) upsert({ ...p, fresh: false }); }} className="flex w-full items-start gap-3 pr-36 text-left" aria-expanded={open}>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={s === "github" ? "dark" : s === "notion" ? "outline" : s === "manual" ? "neutral" : "info"} className="[&_svg]:size-3">{SOURCE_ICON[s]}{SOURCE_LABEL[s]}</Badge>
-                      {fresh.has(p.id) && <Badge tone="success" size="sm">새로 만듦</Badge>}
+                      {p.fresh && <Badge tone="success" size="sm">NEW</Badge>}
                       {miss.length > 0 && <Badge tone="warning" size="sm">확인 필요 {miss.length}</Badge>}
                       {p.starred && <Star className="size-3.5 fill-warning text-warning" />}
                     </div>

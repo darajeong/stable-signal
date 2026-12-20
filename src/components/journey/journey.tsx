@@ -179,7 +179,7 @@ export function ApplicationKit({ j }: { j: Journey }) {
     ["채용공고 원문", <Link key="v" href={`/jobs/${j.job.id}/preview`} className="text-primary hover:underline">v{j.version.version}{j.version.changeNote ? ` · ${j.version.changeNote}` : " · 최신"}</Link>],
     ["요구 역량", j.analysis.competencies.slice(0, 3).map((x) => x.label).join(" · ")],
     ["기업 분석 결과", <Link key="c" href={`/companies/${j.company.id}?${q}`} className="text-primary hover:underline">{j.company.hiringThemes.map((h) => h.change).join(" · ") || "사업 전략"}</Link>],
-    ["MY 커리어", <Link key="p" href="/career/projects" className="text-primary hover:underline">이 공고에 맞는 프로젝트 {j.match.topProjects.length}개 (필수요건 {j.match.requiredMet}/{j.match.requiredTotal})</Link>],
+    ["MY 커리어", <Link key="p" href="/career/experience" className="text-primary hover:underline">이 공고에 맞는 프로젝트 {j.match.topProjects.length}개 (필수요건 {j.match.requiredMet}/{j.match.requiredTotal})</Link>],
   ];
   const docs = [
     { t: "경력기술서 작성", icon: FileText, href: `/studio/resume?${q}`, done: !!j.resume, note: j.resume ? "작성함" : "" },

@@ -25,7 +25,7 @@ export default function MatchPage() {
     <div>
       <JobHeader job={job} v={v} />
       <BackendResultCard view="match" className="mt-5 p-5" />
-      {d.projects.length === 0 ? <Empty icon={<Sig mood="thinking" size={56} />} title="비교할 프로젝트가 없어요." desc="프로젝트 보관함에 경험을 등록하면 적합도를 계산할 수 있어요." /> : <MatchPanel m={m} jobId={id} companyId={job.companyId} applicationHref={app ? `/applications/${app.id}?tab=resume` : undefined} />}
+      {d.projects.length === 0 ? <Empty icon={<Sig mood="thinking" size={56} />} title="비교할 프로젝트가 없어요." desc="내 경험에 경험을 등록하면 적합도를 계산할 수 있어요." /> : <MatchPanel m={m} jobId={id} companyId={job.companyId} applicationHref={app ? `/applications/${app.id}?tab=resume` : undefined} />}
       <JobNextStep className="mt-10" jobId={id} companyName={co(job.companyId).name} />
     </div>
   );

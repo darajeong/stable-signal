@@ -9,6 +9,7 @@ import * as React from "react";
 import { useForm, Controller, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useSearchParams } from "next/navigation";
 import { BellOff, BellRing, Check, ChevronDown, CircleHelp, Download, Save, RotateCcw, UploadCloud } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { Avatar, Card, Input, Label, NativeSelect, PageHeader, Textarea, Badge, CompanyMark } from "@/components/ui/primitives";
@@ -122,13 +123,19 @@ function Section({ id, title, desc, action, children }: { id: string; title: str
 }
 
 export default function ProfilePage() {
+  return <React.Suspense><ProfileInner /></React.Suspense>;
+}
+
+function ProfileInner() {
   const { d, user } = useUserData();
+  const sp = useSearchParams();
   const setProfile = useData((s) => s.setProfile);
   const p = d.profile;
   const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: p as unknown as F });
   React.useEffect(() => { reset(p as unknown as F); }, [d.userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const appliedJobIds = React.useMemo(() => d.applications.filter((a) => a.stage !== "지원 철회").map((a) => a.jobId), [d.applications]);
-  const [importOpen, setImportOpen] = React.useState(false);
+  // 내 경험의 'AI가 방금 읽었어요' 카드에서 [확인하기]로 오면 불러오기 창을 바로 연다
+  const [importOpen, setImportOpen] = React.useState(sp.get("import") === "1");
 
   const applyImport = (patch: FactsPatch, n: number) => {
     for (const [k, v] of Object.entries(patch)) setValue(k as keyof F, v as never, { shouldDirty: true });
@@ -153,7 +160,7 @@ export default function ProfilePage() {
           <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
         </Card>
 
-        <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 경력기술서·이력서에서 불러올 수 있어요."
+        <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 내 경험에 올린 자료에서 불러올 수 있어요."
           action={<Button type="button" size="sm" variant={blankFacts ? "primary" : "secondary"} onClick={() => setImportOpen(true)}><Download />자료에서 불러오기</Button>}>
           {blankFacts && (
             <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-3 rounded-[12px] border border-dashed border-primary/40 bg-primary-surface/30 px-4 py-3 text-left text-[13px] transition hover:bg-primary-surface/60 sm:col-span-2">

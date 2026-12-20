@@ -36,11 +36,10 @@ export function contextFromPath(path: string, data?: UserData): ChatContext {
   if (path.startsWith("/my/fortune")) return { kind: "fortune", label: "오늘의 면접 운세", tone: "유쾌한 친구" };
   if (path.startsWith("/dashboard")) return { kind: "home", label: "홈 브리핑", tone: "커리어 선배" };
   // 메뉴 개편 뒤 화면들: 화면 이름을 그대로 맥락으로 쓴다
-  if (path.startsWith("/career/projects")) return { kind: "career", label: "프로젝트 보관함", tone: "헤드헌터" };
-  if (path.startsWith("/career/documents")) return { kind: "career", label: "자료 등록", tone: "헤드헌터" };
+  if (path.startsWith("/career/experience")) return { kind: "career", label: "내 경험", tone: "헤드헌터" };
+  if (path.startsWith("/career/recommendations")) return { kind: "jobsearch", label: "추천 직무", tone: "커리어 선배" };
   if (path.startsWith("/career")) return { kind: "career", label: "내 프로필", tone: "커리어 선배" };
   if (path.startsWith("/jobs/history")) return { kind: "jobsearch", label: "분석 기록", tone: "커리어 선배" };
-  if (path.startsWith("/jobs/recommendations")) return { kind: "jobsearch", label: "추천 직무", tone: "커리어 선배" };
   if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 분석", tone: "커리어 선배" };
   if (path.startsWith("/jobs")) return { kind: "jobsearch", label: "공고 검색", tone: "커리어 선배" };
   if (path.startsWith("/my/strengths")) return { kind: "self", label: "강점과 약점 분석", tone: "솔직한 전문가" };
@@ -122,7 +121,7 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   }
   if (/근거/.test(t)) {
     const p = data.projects.find((x) => x.id === "p-ott") ?? data.projects[0];
-    return msg(`'${p.quantitative[0]}' 문장의 근거예요.\n• 프로젝트: ${p.name}\n• 과정: ${p.process}\n• 연결 자료: ${p.evidence.join(", ") || "없음"}`, { tone: "헤드헌터", evidence: [{ label: "프로젝트 보관함", href: "/career/projects" }] });
+    return msg(`'${p.quantitative[0]}' 문장의 근거예요.\n• 프로젝트: ${p.name}\n• 과정: ${p.process}\n• 연결 자료: ${p.evidence.join(", ") || "없음"}`, { tone: "헤드헌터", evidence: [{ label: "내 경험", href: "/career/experience" }] });
   }
   if (/수정|바꿔|표현|정리|요약문/.test(t) && ctx.kind === "document") {
     const style = /컨설팅/.test(t) ? "컨설팅" : /성과/.test(t) ? "성과 중심" : /간결|짧게/.test(t) ? "간결" : /전문/.test(t) ? "전문적" : "직무 맞춤";
@@ -144,14 +143,14 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
 /** 메뉴 개편 뒤 화면별 답: 내 프로젝트·분석 기록·저장한 공고처럼 실제로 저장된 데이터만 읽어서 답한다 */
 function respondByScreen(t: string, ctx: ChatContext, data: UserData, first: string): ChatMessage | null {
   const applied = data.projects.filter((p) => !p.archived);
-  const toProjects = [{ label: "프로젝트 보관함", href: "/career/projects" }];
+  const toProjects = [{ label: "내 경험", href: "/career/experience" }];
 
   if (ctx.kind === "career" || /프로젝트/.test(t)) {
     if (/확인 필요|채워/.test(t)) {
       const list = applied.filter((p) => p.aiTags.includes(DRAFT_TAG) && missingFields(p).length);
       return msg(list.length
         ? `자료에서 만든 프로젝트 중 ${list.length}개는 아직 채울 칸이 있어요.\n\n${list.slice(0, 5).map((p) => `• ${p.name} — 빠진 칸: ${missingFields(p).join(", ")}`).join("\n")}\n\n특히 '수행 역할'은 면접에서 가장 먼저 묻는 부분이라, 역할부터 채우는 걸 추천해요.`
-        : "확인이 필요한 프로젝트는 없어요. 자료 등록에서 새 자료를 올리고 '프로젝트 만들기'를 누르면 여기에 초안이 생겨요.", { tone: "헤드헌터", evidence: toProjects });
+        : "확인이 필요한 프로젝트는 없어요. 내 경험에 새 자료를 올리면 AI가 읽고 여기에 초안이 생겨요.", { tone: "헤드헌터", evidence: toProjects });
     }
     if (/정량|숫자|수치/.test(t)) {
       const list = applied.filter((p) => !p.quantitative.length);
@@ -196,7 +195,7 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData, first: str
       applied.forEach((p) => p.competencies.forEach((c) => count.set(c, (count.get(c) ?? 0) + 1)));
       const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k);
       const proof = (k: string) => applied.find((p) => p.competencies.includes(k as never) && p.quantitative.length);
-      if (!top.length) return msg("적용한 프로젝트가 없어서 강점을 근거로 말씀드리기 어려워요. 프로젝트 보관함에서 프로젝트를 적용해 주세요.", { evidence: toProjects });
+      if (!top.length) return msg("적용한 프로젝트가 없어서 강점을 근거로 말씀드리기 어려워요. 내 경험에서 프로젝트를 적용해 주세요.", { evidence: toProjects });
       return msg(`프로젝트에서 가장 자주 쓰인 역량은 ${top.map((k) => `'${compLabel(k as never)}'`).join(", ")}이에요. 면접 답변으로 바꾸면:\n\n"제 강점은 ${compLabel(top[0] as never)}입니다. ${proof(top[0])?.name ?? "관련 프로젝트"}에서 ${proof(top[0])?.quantitative[0] ?? "성과"}를 만들었고, 이 경험을 지원 직무에서도 바로 쓸 수 있습니다."\n\n결론 → 근거(숫자) → 직무 연결 순서로 30초 안에 말해 보세요.`, { tone: "솔직한 전문가", evidence: toProjects });
     }
     if (/약점/.test(t)) {

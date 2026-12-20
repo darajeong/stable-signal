@@ -71,7 +71,7 @@ export function companyUses(j: Journey): CompanyUse[] {
     },
     {
       what: "채용 직무의 요구 역량", use: "내 프로젝트 경험과 연결",
-      example: `${a.competencies.slice(0, 2).map((x) => x.label).join("·")} 요건 → ${topProject ? `'${topProject.name}'` : "프로젝트 보관함의 경험"}${j.match.requiredTotal ? ` (필수요건 ${j.match.requiredTotal}개 중 ${j.match.requiredMet}개 근거)` : ""}`,
+      example: `${a.competencies.slice(0, 2).map((x) => x.label).join("·")} 요건 → ${topProject ? `'${topProject.name}'` : "내 경험의 경험"}${j.match.requiredTotal ? ` (필수요건 ${j.match.requiredTotal}개 중 ${j.match.requiredMet}개 근거)` : ""}`,
       href: `/jobs/${job.id}/match`,
     },
     {
@@ -122,7 +122,7 @@ export function tailoredQuestions(j: Journey): TailoredQuestion[] {
     {
       ...base, id: `tq-pj-${p?.id ?? "none"}`, source: "프로젝트 기반", type: "경력", projectId: p?.id,
       question: p ? `'${p.name}'에서 본인이 맡은 역할과 결과를 숫자로 설명해 주세요.` : "가장 자신 있는 프로젝트에서 맡은 역할과 결과를 숫자로 설명해 주세요.",
-      intent: "역할 명확성과 정량 성과", basis: [{ kind: "개인 경력기술서", text: p ? `프로젝트 보관함 · ${p.name}` : "프로젝트 보관함" }],
+      intent: "역할 명확성과 정량 성과", basis: [{ kind: "개인 경력기술서", text: p ? `내 경험 · ${p.name}` : "내 경험" }],
       followUps: ["가장 어려웠던 의사결정은 무엇이었나요?", "그 결과를 이 직무에 어떻게 옮길 수 있을까요?"],
       keywords: [...(p?.tools.slice(0, 2) ?? []), "역할", "결과"],
     },

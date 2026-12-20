@@ -33,7 +33,7 @@ export default function OnboardingPage() {
     setProfile({ status: f.status, segment: f.status === "신입" ? "신입" : "경력", ...(f.industries.length && { industries: f.industries }), ...(f.roles.length && { desiredRoles: f.roles }), ...(f.companies.length && { interestCompanies: f.companies }), ...(f.regions.length && { locations: f.regions }), ...(f.salary && { desiredSalary: Number(f.salary) }), ...(f.size.length && { companySize: f.size }), ...(f.work.length && { workStyle: f.work }), ...(f.culture.length && { culture: f.culture }), ...(f.values.length && { values: f.values }) });
     update(() => ({ onboarded: true }));
     toast.success("설정을 저장했어요.", { description: "언제든 MY 커리어에서 수정할 수 있어요." });
-    router.push(f.upload === "upload" ? "/career/documents" : f.upload === "manual" ? "/career/projects" : "/dashboard");
+    router.push(f.upload === "upload" || f.upload === "manual" ? "/career/experience" : "/dashboard");
   };
   const steps = ["현재 상태", "관심 분야", "경력 등록", "개인 선호도"];
   return (
@@ -52,7 +52,7 @@ export default function OnboardingPage() {
             <div><Label>관심 기업</Label><div className="flex flex-wrap gap-1.5">{COMPANIES.map((x) => <Chip key={x.id} active={f.companies.includes(x.id)} onClick={() => tog("companies", x.id)}>{x.name}</Chip>)}</div></div>
             <div><Label>희망 근무 지역</Label><div className="flex flex-wrap gap-1.5">{REGIONS.map((x) => <Chip key={x} active={f.regions.includes(x)} onClick={() => tog("regions", x)}>{x}</Chip>)}</div></div>
           </div>}
-          {step === 2 && <div className="grid gap-2 sm:grid-cols-2">{[["upload", FileUp, "이력서·경력기술서·포트폴리오 업로드", "PDF·텍스트는 브라우저 안에서 본문을 추출해요"], ["manual", Keyboard, "직접 입력", "프로젝트 보관함에 경험을 하나씩 정리해요"], ["later", Clock, "나중에 등록하기", "데모 데이터로 먼저 둘러볼게요"]].map(([k, Icon, t, dsc]) => <button key={k as string} onClick={() => setF({ ...f, upload: k as typeof f.upload })} className={cn("flex gap-3 rounded-[12px] border p-4 text-left", f.upload === k ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}>{React.createElement(Icon as typeof FileUp, { className: "mt-0.5 size-5 text-primary" })}<div><div className="font-semibold">{t as string}</div><div className="mt-0.5 text-[13px] text-muted">{dsc as string}</div></div></button>)}</div>}
+          {step === 2 && <div className="grid gap-2 sm:grid-cols-2">{[["upload", FileUp, "이력서·경력기술서·포트폴리오 업로드", "PDF·텍스트는 브라우저 안에서 본문을 추출해요"], ["manual", Keyboard, "직접 입력", "내 경험에 경험을 하나씩 정리해요"], ["later", Clock, "나중에 등록하기", "데모 데이터로 먼저 둘러볼게요"]].map(([k, Icon, t, dsc]) => <button key={k as string} onClick={() => setF({ ...f, upload: k as typeof f.upload })} className={cn("flex gap-3 rounded-[12px] border p-4 text-left", f.upload === k ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}>{React.createElement(Icon as typeof FileUp, { className: "mt-0.5 size-5 text-primary" })}<div><div className="font-semibold">{t as string}</div><div className="mt-0.5 text-[13px] text-muted">{dsc as string}</div></div></button>)}</div>}
           {step === 3 && <div className="space-y-5">
             <div><Label htmlFor="salary">희망 연봉 (만원)</Label><Input id="salary" type="number" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value })} placeholder="예: 7200" /></div>
             <div><Label>기업 규모</Label><div className="flex flex-wrap gap-1.5">{["대기업", "중견", "유니콘", "스타트업", "외국계"].map((x) => <Chip key={x} active={f.size.includes(x)} onClick={() => tog("size", x)}>{x}</Chip>)}</div></div>

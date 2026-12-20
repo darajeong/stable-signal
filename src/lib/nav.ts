@@ -28,14 +28,15 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
         // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(알림 기준)
         { label: "내 프로필", href: "/career/profile" },
-        { label: "자료 등록", href: "/career/documents", match: /^\/career\/(documents|notion)(\/|$)/ },
-        { label: "프로젝트 보관함", href: "/career/projects" },
+        // 내 경험 = 자료 올리기 + AI가 만든 프로젝트 (예전 자료 등록·프로젝트 보관함)
+        { label: "내 경험", href: "/career/experience", match: /^\/career\/(experience|notion)(\/|$)/ },
+        // 내 경험을 바탕으로 한 추천 (공고 검색에는 '내 추천 직무만' 칩)
+        { label: "추천 직무", href: "/career/recommendations" },
       ] },
       { label: "직무 탐색", href: "/jobs", match: /^\/jobs(\/|$)/, icon: Compass, children: [
         // 공고 하나를 연 화면(직무 체험·적합도 분석)은 공고 검색에서 들어온 것으로 본다
         { label: "공고 검색", href: "/jobs", match: /^\/jobs(\/(?!analyze|recommendations|history)[^/]+\/(preview|match))?\/?$/ },
         { label: "공고 분석", href: "/jobs/analyze" },
-        { label: "추천 직무", href: "/jobs/recommendations" },
         { label: "분석 기록", href: "/jobs/history" },
       ] },
       { label: "기업 분석", href: "/companies", match: /^\/companies(\/|$)/, icon: Building2 },
@@ -82,11 +83,10 @@ export function navChild(path: string, item: NavItem): NavChild | undefined {
 export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/dashboard/, ["홈"]],
   [/^\/career\/profile/, ["MY 커리어", "내 프로필"]],
-  [/^\/career\/documents/, ["MY 커리어", "자료 등록"]],
-  [/^\/career\/projects/, ["MY 커리어", "프로젝트 보관함"]],
+  [/^\/career\/experience/, ["MY 커리어", "내 경험"]],
+  [/^\/career\/recommendations/, ["MY 커리어", "추천 직무"]],
   [/^\/career\/notion/, ["MY 커리어", "내 노션 자료"]],
   [/^\/jobs\/analyze/, ["직무 탐색", "공고 분석"]],
-  [/^\/jobs\/recommendations/, ["직무 탐색", "추천 직무"]],
   [/^\/jobs\/history/, ["직무 탐색", "분석 기록"]],
   [/^\/jobs\/[^/]+\/preview/, ["직무 탐색", "직무 체험"]],
   [/^\/jobs\/[^/]+\/match/, ["직무 탐색", "적합도 분석"]],
