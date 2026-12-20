@@ -8,7 +8,7 @@ import { DISCLOSURES } from "@/mocks/disclosures";
 import { JOBS, currentVersion } from "@/mocks/jobs";
 import { useUserData } from "@/stores/data";
 import { CompanyHeader } from "@/components/companies/company-header";
-import { CompanyNextStepFor, CompanyUsesFor } from "@/components/journey/journey";
+import { CompanyNextStepFor } from "@/components/journey/journey";
 import { MarginLine, MetricBar, RevenueOpCombo, SegmentGrowth, SegmentStack, CashFlowChart } from "@/components/companies/fin-charts";
 import { Badge, Card, CardHeader, CompanyMark, Empty, InferBadge, SourceBadge, Stat } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger, Dialog, DialogContent } from "@/components/ui/overlay";
@@ -52,7 +52,6 @@ function Inner() {
   return (
     <div>
       <CompanyHeader c={c} />
-      <CompanyUsesFor companyId={c.id} />
       <Tabs defaultValue={sp.get("tab") ?? "overview"}>
         <TabsList>
           {[["overview", "Overview"], ["fin", "Financials"], ["seg", "Business Segments"], ["growth", "Growth"], ["profit", "Profitability"], ["cf", "Cash Flow"], ["dis", "Disclosures"], ["comp", "Competitors"], ["strategy", "Strategy"], ["recruit", "Recruitment Insights"], ["report", "Research Report"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
@@ -96,6 +95,7 @@ function Inner() {
             </Card>
           </TabsContent>
           <TabsContent value="strategy">
+            <p className="mb-4 flex flex-wrap items-center gap-2 rounded-[12px] bg-primary-surface/50 px-4 py-3 text-[13px] text-fg-2"><InferBadge />아래 강점·약점·기회·위협, 미래 사업 전략, 리스크, 경쟁우위는 공시·사업보고서를 바탕으로 AI가 정리한 해석이에요. 숫자와 사실은 Disclosures 탭의 공시 원문으로 확인해 주세요.</p>
             <div className="grid gap-4 md:grid-cols-2">
               {([["Strengths", c.swot.s, "text-success"], ["Weaknesses", c.swot.w, "text-error"], ["Opportunities", c.swot.o, "text-info"], ["Threats", c.swot.t, "text-warning"]] as const).map(([k, v, col]) => <Card key={k} className="p-5"><div className={cn("text-[13px] font-semibold", col)}>{k}</div><ul className="mt-2 space-y-1.5 text-[14px]">{v.map((x) => <li key={x}>• {x}</li>)}</ul></Card>)}
               <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Target className="size-4 text-primary" />미래 사업 전략</div><ul className="mt-2 space-y-1.5 text-[14px]">{c.strategy.map((x) => <li key={x}>• {x}</li>)}</ul></Card>
@@ -104,16 +104,16 @@ function Inner() {
             </div>
           </TabsContent>
           <TabsContent value="recruit">
-            <div className="mb-4"><div className="text-[20px] font-semibold tracking-tight">이 회사는 왜 지금 채용할까?</div><p className="mt-1 text-[14px] text-fg-2">행을 선택하면 기업 자료, 채용공고 문구, 내 경력 자료를 함께 보여드려요.</p></div>
+            <div className="mb-4"><div className="flex items-center gap-2 text-[20px] font-semibold tracking-tight">이 회사는 왜 지금 채용할까?<InferBadge /></div><p className="mt-1 text-[14px] text-fg-2">공시·사업보고서와 채용공고를 바탕으로 AI가 추론한 내용이에요. 행을 선택하면 근거가 된 기업 자료, 채용공고 문구, 내 경력 자료를 함께 보여드려요.</p></div>
             <Card className="overflow-hidden">
               <table className="w-full text-[14px]">
-                <thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="px-5 py-2.5 font-medium">기업의 변화</th><th className="px-3 py-2.5 font-medium">JD 요구 역량</th><th className="px-3 py-2.5 font-medium">개인 지원 전략</th><th className="w-10" /></tr></thead>
+                <thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="px-5 py-2.5 font-medium">기업의 변화 <span className="font-normal">· 공시 근거</span></th><th className="px-3 py-2.5 font-medium">JD 요구 역량 <span className="font-normal">· 공고 근거</span></th><th className="px-3 py-2.5 font-medium">개인 지원 전략 <span className="font-normal text-primary">· AI 추론</span></th><th className="w-10" /></tr></thead>
                 <tbody>{c.hiringThemes.map((h, i) => <tr key={h.change} onClick={() => setTheme(i)} className="cursor-pointer border-b border-border last:border-0 hover:bg-primary-surface/40"><td className="px-5 py-4 font-medium">{h.change}</td><td className="px-3 py-4">{h.need}</td><td className="px-3 py-4 text-fg-2">{h.strategy}</td><td className="pr-4"><ArrowRight className="size-4 text-muted" /></td></tr>)}</tbody>
               </table>
             </Card>
             <div className="mt-6 grid gap-4 lg:grid-cols-2">
-              <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Lightbulb className="size-4 text-warning" />지원자가 기여할 수 있는 영역</div><ul className="mt-2 space-y-1.5 text-[14px]">{c.hiringThemes.map((h) => <li key={h.need}>• {h.need} — {h.strategy}</li>)}</ul></Card>
-              <Card className="p-5"><div className="text-[14px] font-semibold">면접에서 사용할 핵심 인사이트</div><ul className="mt-2 space-y-1.5 text-[14px]"><li>• 매출 {fmtPct(r.growth, 1, true)} 대비 영업이익률 {fmtPct(r.opMargin)} — 수익성 개선이 화두</li><li>• {c.strategy[0]}이(가) 채용 직무 KPI와 직결</li><li>• 리스크 &lsquo;{c.risks[0]}&rsquo;에 대한 나의 관점 준비</li></ul></Card>
+              <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Lightbulb className="size-4 text-warning" />지원자가 기여할 수 있는 영역<InferBadge /></div><ul className="mt-2 space-y-1.5 text-[14px]">{c.hiringThemes.map((h) => <li key={h.need}>• {h.need} — {h.strategy}</li>)}</ul></Card>
+              <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold">면접에서 사용할 핵심 인사이트<InferBadge /></div><ul className="mt-2 space-y-1.5 text-[14px]"><li>• 매출 {fmtPct(r.growth, 1, true)} 대비 영업이익률 {fmtPct(r.opMargin)} — 수익성 개선이 화두</li><li>• {c.strategy[0]}이(가) 채용 직무 KPI와 직결</li><li>• 리스크 &lsquo;{c.risks[0]}&rsquo;에 대한 나의 관점 준비</li></ul></Card>
             </div>
             <Dialog open={!!ht} onOpenChange={(o) => !o && setTheme(null)}>
               {ht && <DialogContent title={ht.change} desc="세 가지 근거를 나란히 확인해요" size="xl">
