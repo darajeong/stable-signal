@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, BellRing, Building2, CalendarClock, Check, Compass, FileDiff, KanbanSquare, Layers, Mic, PenLine, Radar, Target } from "lucide-react";
+import { ArrowRight, BellRing, Building2, CalendarClock, Check, Compass, FileDiff, Handshake, Layers, Mic, PenLine, Radar, Target } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ const CHAIN = [
   { icon: Building2, t: "기업 분석" },
   { icon: PenLine, t: "지원서 작성" },
   { icon: Mic, t: "AI 면접" },
-  { icon: KanbanSquare, t: "지원 관리" },
+  { icon: Handshake, t: "처우·입사 준비" },
 ];
 const WATCH = ["새로운 공고", "공고 변경", "재도전 기회", "기업 공시", "지원 마감", "면접 일정"];
 
