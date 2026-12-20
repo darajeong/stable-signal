@@ -177,10 +177,10 @@ function ExperienceInner() {
 
       {/* 내 경험 안의 두 번째 탭 줄: 프로젝트 보관함 / 추천 직무 (직무 탐색 › 공고의 '직무 체험·적합도 분석'처럼) */}
       <div className="flex gap-1 border-b border-border" role="tablist" aria-label="내 경험 보기">
-        {([["projects", `프로젝트 보관함`, applied.length], ["recommend", "추천 직무", null]] as const).map(([k, l, n]) => (
+        {([["projects", "프로젝트 보관함"], ["recommend", "추천 직무"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[14px] font-medium transition", tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>
-            {l}{n !== null && <span className="num text-[12px] text-muted">{n}</span>}{k === "projects" && freshCount > 0 && <span className="rounded-full bg-success px-1.5 text-[10.5px] font-semibold text-white">NEW</span>}
+            {l}{k === "projects" && freshCount > 0 && <span className="rounded-full bg-success px-1.5 text-[10.5px] font-semibold text-white">NEW</span>}
           </button>
         ))}
         {tab === "projects" && <Button size="sm" variant="secondary" className="mb-1.5 ml-auto self-center" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>}
