@@ -6,7 +6,7 @@ import { Bell, BellRing, Bookmark, BookmarkCheck, Clock, FileText, History, MapP
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
 import { recordId, upsertRecord } from "@/features/job-history";
-import { RecordCard, recordVia, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
+import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
 import { JobNextStep } from "@/components/journey/journey";
 import { AnalyzeInput, ANALYZE_KEY, isUrlOnly, type ImportSource } from "@/components/dashboard/analyze-input";
 import { RunView } from "@/components/agents/run-view";
@@ -180,20 +180,19 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
 
 /** 입력 단계: JD 입력창 + 최근·저장한 분석으로 바로 들어가는 줄 */
 function InputPhase() {
-  // 이 화면의 '이어서 보기'는 여기서 직접 분석한 공고만 (공고 검색에서 저장한 공고는 관심 공고에서)
-  const all = useAllRecords().filter((r) => recordVia(r) === "direct");
+  const all = useAllRecords();
   const { isSaved } = useRecordSave();
   const recent = [...all].filter((r) => r.at).sort((a, b) => b.at.localeCompare(a.at));
   const saved = all.filter((r) => isSaved(r));
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 직접 분석" desc={<>공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요.<br />채용 페이지 <b className="font-semibold text-fg">URL</b>을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever), 그 밖의 공고는 <b className="font-semibold text-fg">본문을 복사해 붙여넣거나</b> + 버튼으로 PDF·TXT를 올려 주세요. 분석이 끝나면 입사 후 미리보기와 나와의 적합도를 볼 수 있고, 저장하면 관심 공고에 모여요.</>} eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      <PageHeader title="공고 직접 분석" desc="채용공고 본문을 붙여넣거나 + 버튼으로 PDF를 첨부해 주세요. 분석이 끝나면 입사 후 미리보기와 나와의 적합도를 바로 볼 수 있어요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
       <AnalyzeInput />
       {show.length > 0 && (
         <section className="mt-10" aria-label="최근·저장한 분석">
           <div className="mb-3 flex items-center justify-between">
-            <div className="text-[15px] font-semibold">이어서 보기 <span className="ml-1 text-[12px] font-normal text-muted">여기서 분석한 공고</span></div>
+            <div className="text-[15px] font-semibold">이어서 보기 <span className="ml-1 text-[12px] font-normal text-muted">저장 {saved.length} · 최근 {recent.length}</span></div>
             <Link href="/jobs/history" className="inline-flex items-center gap-1 text-[13px] text-primary hover:underline"><History className="size-3.5" />관심 공고 보기</Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">{show.map((r) => <RecordCard key={r.id} r={r} compact />)}</div>

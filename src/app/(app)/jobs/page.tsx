@@ -55,9 +55,8 @@ function JobsInner() {
 
   return (
     <div>
-      <PageHeader title="공고 검색" desc={<>사람인·잡코리아 채용 API로 모은 공고를 직무·지역·경력으로 찾아보고, 공고를 누르면 바로 입사 후 미리보기와 나와의 적합도를 볼 수 있어요.<br />🔔 변경 알림을 켠 공고는 마감·요건이 바뀌면 희망 조건과 달라도 AI가 먼저 알려드려요. <span className="text-muted">지금은 API 연동 전이라 예시 공고로 보여드려요.</span></>}
-        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>}
-        actions={<><Link href="/jobs/analyze"><Button variant="secondary" size="sm">여기 없는 공고 분석하기</Button></Link><Button size="sm" variant={d.compareJobs.length ? "primary" : "secondary"} disabled={d.compareJobs.length < 2} onClick={() => setCmpOpen(true)}><GitCompareArrows />공고 비교 {d.compareJobs.length}/3</Button></>} />
+      <PageHeader title="공고 검색" desc="사람인·잡코리아 데이터는 현재 Mock Adapter로 제공돼요. 관심 공고를 모니터링하면 변경 시 AI가 먼저 대응해요."
+        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
@@ -121,7 +120,7 @@ function JobsInner() {
                 <div className="mt-auto flex items-center gap-1.5 pt-4">
                   {/* 제목을 누르면 공고 분석, 버튼은 이 회사의 기업 분석(개요·재무·공시·심층 리포트)으로 */}
                   <Link href={`/companies/${j.companyId}?job=${j.id}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
-                  <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-label="비교에 담기" title="비교에 담기"><GitCompareArrows /></Button>
+                  <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-pressed={cmp} aria-label={cmp ? "비교함에서 빼기" : "비교함에 담기"} title={cmp ? "비교함에 담김 · 누르면 빠져요" : "비교함에 담기 · 2개부터 비교할 수 있어요"}>{cmp ? <Check /> : <GitCompareArrows />}</Button>
                   <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "변경 알림을 껐어요." : "변경 알림을 켰어요.", { description: mon ? "이제 희망 조건에 맞을 때만 알려드려요." : "마감·요건이 바뀌면 희망 조건과 달라도 알림 센터로 알려드려요." }); }} aria-pressed={mon} aria-label={mon ? "변경 알림 끄기" : "변경 알림 켜기"} title={mon ? "변경 알림 켜짐 · 누르면 꺼요" : "변경 알림 켜기 · 마감·요건이 바뀌면 알려드려요"}>{mon ? <BellRing /> : <Bell />}</Button>
                 </div>
                 <div className="mt-2 text-[11px] text-muted">출처 · {j.source}</div>
@@ -139,8 +138,38 @@ function JobsInner() {
         </div>
       )}
 
+      <CompareTray ids={d.compareJobs} onRemove={(id) => toggle("compareJobs", id)} onClear={() => update(() => ({ compareJobs: [] }))} onOpen={() => setCmpOpen(true)} />
       <CompareDialog open={cmpOpen} onOpenChange={setCmpOpen} />
     </div>
+  );
+}
+
+/** 비교함: 공고를 하나라도 담으면 화면 아래에 떠서, 무엇이 담겼고 몇 개 더 담으면 되는지 보여 준다 (쇼핑몰 상품 비교처럼) */
+function CompareTray({ ids, onRemove, onClear, onOpen }: { ids: string[]; onRemove: (id: string) => void; onClear: () => void; onOpen: () => void }) {
+  if (!ids.length) return null;
+  const items = ids.map((id) => JOBS.find((x) => x.id === id)).filter((x): x is (typeof JOBS)[number] => !!x);
+  const ready = items.length >= 2;
+  return (
+    <>
+    {/* 비교함이 마지막 카드를 가리지 않게 아래 여백 */}
+    <div aria-hidden className="h-24" />
+    <div role="region" aria-label="공고 비교함" className="fixed inset-x-0 bottom-[76px] z-40 flex justify-center px-3 lg:bottom-6">
+      <div className="flex w-full max-w-[760px] items-center gap-3 rounded-[18px] border border-border bg-surface/95 p-2.5 pl-4 shadow-pop backdrop-blur-md">
+        <div className="hidden shrink-0 text-[13px] font-semibold sm:block">비교함 <span className="num text-primary">{items.length}</span><span className="text-muted">/3</span></div>
+        <ul className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [scrollbar-width:none]">
+          {items.map((j) => (
+            <li key={j.id} className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-2 py-1 pr-1 pl-2.5 text-[12px]">
+              <span className="max-w-[160px] truncate"><b className="font-semibold">{co(j.companyId).name}</b><span className="hidden sm:inline"> · {currentVersion(j).title}</span></span>
+              <button type="button" onClick={() => onRemove(j.id)} aria-label={`${co(j.companyId).name} 비교함에서 빼기`} className="rounded-full p-0.5 text-muted hover:bg-surface-3 hover:text-fg"><X className="size-3.5" /></button>
+            </li>
+          ))}
+          {!ready && <li className="hidden shrink-0 items-center px-1 text-[12px] text-muted sm:flex">1개 더 담으면 비교할 수 있어요</li>}
+        </ul>
+        <button type="button" onClick={onClear} className="hidden shrink-0 text-[12px] text-muted hover:text-fg sm:block">비우기</button>
+        <Button size="sm" disabled={!ready} onClick={onOpen} title={ready ? undefined : "2개부터 비교할 수 있어요"}><GitCompareArrows />{ready ? "비교하기" : <><span className="sm:hidden">1개 더 담기</span><span className="hidden sm:inline">비교하기</span></>}</Button>
+      </div>
+    </div>
+    </>
   );
 }
 
