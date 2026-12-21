@@ -1,0 +1,156 @@
+/**
+ * 내 자료 RAG(backend/app/career_rag.py)에 보낼 글 만들기.
+ * 프로젝트는 이 브라우저에만 있어서, 물어볼 때마다 필요한 글만 골라 서버로 보낸다. 서버는 저장하지 않는다.
+ * 줄 하나가 문단 하나가 되고, 답의 출처도 줄 단위로 돌아온다.
+ */
+import type { CareerProfile, JobVersion, Project } from "@/types";
+import type { UserData } from "@/stores/data";
+import type { ChatContext } from "@/features/ai-chat";
+import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
+import { JOBS } from "@/mocks/jobs";
+import { latestVersion } from "@/features/agent/engine";
+import { dday } from "@/lib/utils";
+
+export type DocKind = "경력" | "프로필" | "공고" | "기업" | "지원 현황" | "지원서";
+export interface RagDoc { id: string; kind: DocKind; title: string; text: string; pin?: boolean }
+
+/** 서버가 받는 글자 수(6만 자)보다 조금 적게 보낸다 */
+const MAX_TEXT = 55_000;
+/** 빈칸과 '-'만 적힌 칸은 자료가 아니다 */
+const real = (text?: string | null): text is string => !!text && /[^\s\-.]/.test(text);
+const line = (name: string, value?: string | string[] | null) => {
+  const text = Array.isArray(value) ? value.filter(real).join(", ") : value;
+  return real(text) ? `${name}: ${text.trim().replace(/\s*\n\s*/g, " ")}` : "";
+};
+const doc = (id: string, kind: DocKind, title: string, lines: string[], max = 1600): RagDoc => ({
+  id: id.replace(/[^\w.:-]/g, "_").slice(0, 80), kind, title: title.slice(0, 200), text: lines.filter(Boolean).join("\n").slice(0, max),
+});
+
+export const projectDoc = (p: Project): RagDoc => doc(p.id, "경력", p.name, [
+  line("기간·소속", [[p.period.start, p.period.end].filter(Boolean).join(" ~ "), p.org].filter(Boolean).join(" · ")),
+  line("배경", [p.purpose, p.problem].filter(real).join(". ")),
+  line("한 일", p.process),
+  line("내 역할", real(p.role) ? p.role : "적혀 있지 않음"),
+  line("성과", [p.outcome, ...p.quantitative].filter(real).join(" / ")),
+  line("그 밖의 성과", p.qualitative),
+  line("도구", p.tools),
+]);
+
+export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로필", "내 프로필", [
+  line("총 경력", `${p.totalYears}년`),
+  line("지금 하는 일", [p.currentCompany, p.currentRole].filter(Boolean).join(" · ")),
+  line("희망 직무", p.desiredRoles),
+  line("보유 기술", p.skills),
+  line("자격증", p.certificates.length ? p.certificates : "등록한 자격증 없음"),
+  line("어학", p.languages.length ? p.languages : "등록한 어학 성적 없음"),
+  line("수상·교육", p.awards),
+]);
+
+/** 적용한 프로젝트 + 프로필 */
+export function careerDocs(projects: Project[], profile: CareerProfile): RagDoc[] {
+  return [...projects.filter((p) => !p.archived).slice(0, 35).map(projectDoc).filter((d) => d.text), profileDoc(profile)];
+}
+
+const companyName = (id?: string) => COMPANIES.find((c) => c.id === id)?.name ?? "";
+
+export function jobDoc(jobId: string, data: Pick<UserData, "jobVersions" | "knownVersions">, pin = false): RagDoc | null {
+  const job = JOBS.find((j) => j.id === jobId);
+  if (!job) return null;
+  const v: JobVersion = latestVersion(data, jobId) ?? job.versions[job.versions.length - 1];
+  return { ...doc(`job:${jobId}`, "공고", `${companyName(job.companyId)} · ${v.title} (가상 공고)`, [
+    line("마감", `${v.deadline.slice(0, 10)} (${dday(v.deadline)})`),
+    line("근무", `${job.location} · ${job.remote} · ${job.segment}${job.careerMin ? ` ${job.careerMin}년 이상` : ""}`),
+    ...v.responsibilities.map((t) => line("주요 업무", t)),
+    ...v.required.map((r) => line("필수 요건", r.text)),
+    ...v.preferred.map((r) => line("우대 사항", r.text)),
+    line("제출 서류", v.documents ?? "공고에 표기 없음"),
+    line(`바뀐 점(v${v.version})`, v.changeNote),
+  ], 2400), pin };
+}
+
+export function companyDoc(companyId: string, pin = false): RagDoc | null {
+  const co = COMPANIES.find((c) => c.id === companyId);
+  if (!co) return null;
+  const years = FINANCIALS[co.id]?.years ?? [];
+  const now = years[years.length - 1], prev = years[years.length - 2];
+  const r = now && ratios(now, prev);
+  return { ...doc(`company:${co.id}`, "기업", `${co.name} (모의 데이터)`, [
+    line("소개", co.summary),
+    line("사업", co.businessModel),
+    now && r ? line(`${now.year}년 실적(모의 데이터)`, `매출 ${now.revenue.toLocaleString()}억원, 전년 대비 ${r.growth.toFixed(1)}%, 영업이익률 ${r.opMargin.toFixed(1)}%, 부채비율 ${r.debtRatio.toFixed(0)}%`) : "",
+    ...co.hiringThemes.map((h) => line("채용 배경(모의 데이터에서 추론)", `${h.change} → ${h.need}. 지원 전략: ${h.strategy} (${h.source})`)),
+    line("강점", co.moat), line("위험", co.risks), line("전략", co.strategy),
+  ], 3000), pin };
+}
+
+/** 지원 현황 · 일정 · 승인 대기. 화면에 저장된 것만 옮긴다. */
+export function statusDoc(d: UserData): RagDoc {
+  const jobName = (id: string) => { const j = JOBS.find((x) => x.id === id); return j ? `${companyName(j.companyId)} ${j.title}` : id; };
+  return doc("status", "지원 현황", "내 지원 현황과 일정", [
+    ...d.applications.slice(0, 15).map((a) => line("지원", `${jobName(a.jobId)} · ${a.stage} · 마감 ${a.deadline.slice(0, 10)}${a.notes ? ` · 메모: ${a.notes}` : ""}`)),
+    ...d.approvals.filter((a) => a.status === "대기").slice(0, 8).map((a) => line("승인 대기", `${a.title} — ${a.change}`)),
+    ...d.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10).map((c) => line("일정", `${c.date.slice(0, 10)}${c.time ? ` ${c.time}` : ""} ${c.title}`)),
+    line("관심 공고", d.favoriteJobs.map(jobName)),
+  ], 3000);
+}
+
+const plain = (html: string) => html.replace(/<\/(p|li|h\d|div)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+
+/** 지금 화면에서 열어 둔 공고 */
+function openJobId(ctx: ChatContext, path: string, query: string): string | undefined {
+  const asked = new URLSearchParams(query).get("job");
+  return (asked && JOBS.some((j) => j.id === asked) ? asked : undefined) ?? (path.startsWith("/studio") ? undefined : ctx.jobId);
+}
+
+/** 질문에 필요한 글 고르기: 내 경험 전부 + 지금 보는 화면의 공고·기업 + 질문에 이름이 나온 회사 */
+export function askDocs(question: string, ctx: ChatContext, d: UserData, path: string, query = ""): RagDoc[] {
+  const docs = new Map<string, RagDoc>();
+  const add = (x: RagDoc | null) => { if (x?.text && !docs.has(x.id)) docs.set(x.id, x); };
+  const q = question.toLowerCase().replace(/\s+/g, "");
+  const named = COMPANIES.filter((c) => [c.name, c.nameEn, c.name.replace(/전자$|자동차$|하이닉스$|의민족$/, "")].some((n) => n.length >= 2 && q.includes(n.toLowerCase().replace(/\s+/g, ""))));
+
+  const jobId = openJobId(ctx, path, query);
+  if (jobId) add(jobDoc(jobId, d, true));
+  if (path.startsWith("/jobs/analyze")) {
+    const last = [...(d.jobHistory ?? [])].filter((r) => r.kind === "custom" && r.text).sort((a, b) => b.at.localeCompare(a.at))[0];
+    if (last) add({ ...doc(`pasted:${last.id}`, "공고", `${last.companyName} · ${last.title} (직접 붙여 넣은 공고)`, [last.text!], 5000), pin: true });
+  }
+  if (ctx.companyId && !path.startsWith("/studio")) add(companyDoc(ctx.companyId, true));
+  careerDocs(d.projects, d.profile).forEach(add);
+  if (path.startsWith("/studio/resume") || ctx.kind === "document") {
+    const params = new URLSearchParams(query);
+    const mine = d.resumes.filter((r) => r.kind === "경력기술서");
+    const open = mine.find((r) => r.id === params.get("doc")) ?? mine.find((r) => r.jobId) ?? mine[0];
+    if (open) add({ ...doc("resume", "지원서", `지금 쓰는 지원서: ${open.title}`, plain(open.html), 5000), pin: true });
+  }
+  for (const c of named.slice(0, 2)) {
+    add(companyDoc(c.id));
+    JOBS.filter((j) => j.companyId === c.id).slice(0, 5).forEach((j) => add(jobDoc(j.id, d, true))); // 이름을 댄 회사의 공고는 모두 보여 준다
+  }
+  if (/공고|요건|자격|우대|마감|지원|면접|서류|일정|합격/.test(question)) {
+    add(statusDoc(d));
+    if (!named.length) [...d.applications.map((a) => a.jobId), ...d.favoriteJobs].slice(0, 6).forEach((id) => add(jobDoc(id, d)));
+  }
+  return trim([...docs.values()]);
+}
+
+/** 너무 길면 뒤쪽(덜 중요한) 글부터 뺀다. 지금 보는 화면의 글은 남긴다. */
+export function trim(docs: RagDoc[], max = MAX_TEXT): RagDoc[] {
+  const kept = [...docs];
+  let size = kept.reduce((n, d) => n + d.text.length, 0);
+  for (let i = kept.length - 1; i >= 0 && size > max; i--) if (!kept[i].pin) { size -= kept[i].text.length; kept.splice(i, 1); }
+  return kept;
+}
+
+/** 출처를 눌렀을 때 갈 화면 */
+export function docHref(id: string, kind: DocKind): string {
+  const key = id.slice(id.indexOf(":") + 1);
+  switch (kind) {
+    case "공고": return id.startsWith("job:") ? `/jobs/${key}` : "/jobs/history";
+    case "기업": return `/companies/${key}`;
+    case "프로필": return "/career/profile";
+    case "지원 현황": return "/applications";
+    case "지원서": return "/studio/resume";
+    default: return "/career/experience";
+  }
+}

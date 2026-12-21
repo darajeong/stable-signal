@@ -65,8 +65,8 @@ export function parseJD(text: string): ParsedJD {
     else resp.push(l);
   }
   const toReq = (arr: string[], k: string) => arr.map((t, i) => {
-    const comps = extractCompetencies(t).map((c) => c.key);
-    return { id: `jd-${k}${i}`, text: t, competencies: comps.length ? comps : (["communication"] as CompetencyKey[]) };
+    // 역량 사전에 없는 요건은 비워 둔다. 아무 역량이나 붙이면 상관없는 프로젝트가 근거가 된다(예: 수의사 면허).
+    return { id: `jd-${k}${i}`, text: t, competencies: extractCompetencies(t).map((c) => c.key) };
   });
   const detected = extractCompetencies(text);
   return {
@@ -139,8 +139,21 @@ function yearsRequired(text: string) {
   return m ? Number(m[1]) : null;
 }
 
-function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile) {
+/** 면허·자격증·학위·어학 점수: 비슷한 일을 했다는 것으로 대신할 수 없다 */
+const CREDENTIAL = /면허|자격증|기사\s*(자격|소지)|학위|학사|석사|박사|전공|TOEIC|토익|OPIc|JLPT|HSK|SQLD|ADsP/i;
+
+function credentialRow(req: Reqish, profile: CareerProfile): MatchResult["required"][number] {
+  const owned = [...profile.certificates, ...profile.languages, ...profile.awards];
+  const text = req.text.toLowerCase();
+  const hit = owned.find((x) => (x.toLowerCase().match(/[a-z]{3,}|[가-힣]{3,}/g) ?? []).some((w) => text.includes(w)));
+  return { req, status: hit ? "충족" : "확인 필요", evidence: hit ? [{ projectId: "profile", why: `내 프로필 — ${hit}` }] : [] };
+}
+
+function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile): MatchResult["required"][number] {
+  if (CREDENTIAL.test(req.text)) return credentialRow(req, profile);
   const yr = yearsRequired(req.text);
+  // 역량 사전에 없는 요건은 낱말로 판단하지 않는다. 서버(features/rag)가 내 경험 글을 읽고 판단한다.
+  if (!req.competencies.length && yr === null) return { req, status: "확인 필요", evidence: [] };
   const ev = projects
     .map((p) => {
       const overlap = req.competencies.filter((c) => p.competencies.includes(c));
@@ -208,7 +221,7 @@ export function matchJob(args: { jobId: string; userId: string; roleKey: RoleKey
     let kind: MatchResult["excludeProjects"][number]["kind"] | null = null;
     let reason = "";
     if (!x.p.role) { kind = "역할 불명확"; reason = "담당 역할이 기재되지 않아 면접에서 기여도 질문에 답하기 어렵습니다."; }
-    else if (overlapJob === 0) { kind = "연관성 낮음"; reason = `공고의 요구 역량(${[...jobComps].slice(0, 3).map(compLabel).join(", ")})과 직접 연결되는 근거가 없습니다.`; }
+    else if (overlapJob === 0) { kind = "연관성 낮음"; reason = jobComps.size ? `공고의 요구 역량(${[...jobComps].slice(0, 3).map(compLabel).join(", ")})과 직접 연결되는 근거가 없습니다.` : "공고 요건과 이어지는 근거를 찾지 못했습니다."; }
     else if (x.s < 6) { kind = "연관성 낮음"; reason = "연관 요건이 적고 경험 시점이 오래되었거나 성과 근거가 약합니다."; }
     else if (x.p.competencies.every((c) => topComps.has(c))) { kind = "중복"; reason = "포함 추천 프로젝트가 같은 역량을 더 강한 성과로 보여줍니다."; }
     else if (x.p.competencies.length - overlapJob > overlapJob) { kind = "핵심 역량 희석"; reason = "직무와 무관한 역량 비중이 높아 핵심 메시지를 흐릴 수 있습니다."; }

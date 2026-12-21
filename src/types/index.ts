@@ -256,8 +256,8 @@ export interface JobAnalysis {
 export interface MatchResult {
   jobId: ID;
   userId: ID;
-  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[] }[];
-  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[] }[];
+  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
+  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
   radar: { axis: string; me: number; job: number }[];
   gaps: string[];
   toConfirm: string[];
@@ -266,6 +266,8 @@ export interface MatchResult {
   checklist: { text: string; done: boolean }[];
   requiredMet: number;
   requiredTotal: number;
+  /** 서버가 내 경험 글에서 근거를 찾아 판단한 결과면 ai(모델 판단) 또는 search(찾기만). 없으면 화면의 1차 결과 */
+  judgedBy?: "ai" | "search";
 }
 
 export type AppStage =
