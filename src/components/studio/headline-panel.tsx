@@ -1,7 +1,9 @@
 "use client";
 /**
  * 자기소개서 화면 오른쪽 패널: 소제목 만들기.
- * 지금 쓰고 있는 본문을 읽어 소재를 고르고, 후보를 누르면 본문 맨 위 [소제목]으로 넣는다(있으면 바꿔 끼움).
+ * 지금 쓰고 있는 본문을 읽어 소재를 고르고, 후보를 누르면 [소제목]으로 넣는다(있으면 바꿔 끼움).
+ * 문단이 2개 이상이면 기본은 '문단마다': 문단 내용에 맞춰 문단별 후보 3개씩, 누르면 그 문단 맨 위에 넣는다.
+ * '맨 위 하나'는 예전처럼 본문 맨 위 소제목 하나.
  * 처음엔 '강조할 가치'와 '스타일'만, 나머지는 '자세히' 안에 접어 둔다.
  */
 import * as React from "react";
@@ -10,11 +12,11 @@ import { Sheet } from "@/components/ui/overlay";
 import { Badge, Chip, Input, Label, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { TagInput } from "@/components/ui/tag-input";
-import { HEADLINE_STYLES, currentHeadline, generateHeadlines, type Headline, type HeadlineStyle } from "@/features/headlines";
+import { HEADLINE_STYLES, currentHeadline, generateHeadlines, paragraphHeadlines, splitParagraphs, type Headline, type HeadlineStyle } from "@/features/headlines";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply }: {
+export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply, onApplyAt }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   /** 지금 쓰고 있는 자기소개서 본문 */
@@ -22,6 +24,8 @@ export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply }: {
   /** 자기소개서 화면의 '강조 역량' (가치 칸의 처음 값) */
   emphasis: string;
   onApply: (headline: string) => void;
+  /** n번째 문단 맨 위에 소제목 넣기 */
+  onApplyAt: (index: number, headline: string) => void;
 }) {
   const [value, setValue] = React.useState(emphasis);
   const [styles, setStyles] = React.useState<HeadlineStyle[]>(["진중함", "은유적"]);
@@ -34,10 +38,21 @@ export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply }: {
   const [era, setEra] = React.useState("");
   const [seed, setSeed] = React.useState(1);
   const [out, setOut] = React.useState<Headline[]>([]);
+  const [per, setPer] = React.useState<Headline[][]>([]);
+  const paras = splitParagraphs(body);
+  const multi = paras.length >= 2;
+  const [modePick, setModePick] = React.useState<"each" | "top">("each");
+  const mode = multi ? modePick : "top";
   const applied = currentHeadline(body);
   const plain = body.replace(/^\s*\[[^\]\n]{1,80}\]\s*\n?/, "");
 
   const make = (nextSeed = seed) => {
+    if (mode === "each") {
+      const res = paragraphHeadlines(body, { exclude, mood, lang, useQuote, styles, seed: nextSeed });
+      setPer(res);
+      if (!res.some((r) => r.length)) toast("조건에 맞는 소제목을 만들지 못했어요.", { description: "제외할 단어나 스타일을 줄여 보세요." });
+      return;
+    }
     const res = generateHeadlines({ value, exclude, mood, count, lang, body: plain, useQuote, styles, seed: nextSeed });
     setOut(res);
     if (!res.length) toast("조건에 맞는 소제목을 만들지 못했어요.", { description: "제외할 단어나 스타일을 줄여 보세요." });
@@ -60,8 +75,15 @@ export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply }: {
             : "본문이 비어 있어서 강조할 가치만 보고 만들어요. 본문을 쓰고 나서 만들면 더 잘 맞아요."}
         </div>
 
+        {multi && (
+          <div>
+            <Label>어디에 넣을까요?</Label>
+            <Segmented value={modePick} onChange={(v) => { setModePick(v); setOut([]); setPer([]); }} options={[{ value: "each", label: `문단마다 (${paras.length}개)` }, { value: "top", label: "맨 위 하나" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" />
+          </div>
+        )}
+
         <div className="space-y-4">
-          <div><Label htmlFor="hl-value">강조할 가치</Label><Input id="hl-value" value={value} onChange={(e) => setValue(e.target.value)} placeholder="예: 책임감, 신뢰, 데이터" /></div>
+          {mode === "top" && <div><Label htmlFor="hl-value">강조할 가치</Label><Input id="hl-value" value={value} onChange={(e) => setValue(e.target.value)} placeholder="예: 책임감, 신뢰, 데이터" /></div>}
           <div><Label>스타일 (여러 개 고를 수 있어요)</Label><div className="flex flex-wrap gap-1.5">{HEADLINE_STYLES.map((s) => <Chip key={s} active={styles.includes(s)} onClick={() => toggleStyle(s)}>{s}</Chip>)}</div></div>
         </div>
 
@@ -85,9 +107,41 @@ export function HeadlinePanel({ open, onOpenChange, body, emphasis, onApply }: {
           )}
         </div>
 
-        <Button className="w-full" onClick={() => make()} disabled={!value.trim() && !plain.trim()}><Sparkles />소제목 만들기</Button>
+        <Button className="w-full" onClick={() => make()} disabled={!value.trim() && !plain.trim()}><Sparkles />{mode === "each" ? "문단마다 소제목 만들기" : "소제목 만들기"}</Button>
 
-        {out.length > 0 && (
+        {mode === "each" && per.length > 0 && (
+          <section aria-label="문단별 소제목 후보" className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="text-[13px] font-semibold">문단 {per.length}개 <span className="font-normal text-muted">· 누르면 그 문단 맨 위에 넣어요</span></div>
+              <Button size="xs" variant="ghost" onClick={() => { const n = seed + 1; setSeed(n); make(n); }}><RefreshCw />다시 만들기</Button>
+            </div>
+            <Button size="sm" variant="soft" className="w-full" onClick={() => { per.forEach((cands, i) => { if (cands[0]) onApplyAt(i, cands[0].text); }); toast.success("문단마다 추천 소제목을 넣었어요."); }}><Check />추천 소제목 모두 넣기</Button>
+            {per.map((cands, i) => {
+              const now = paras[i]?.headline ?? "";
+              return (
+                <div key={i} className="rounded-[12px] border border-border p-3">
+                  <div className="text-[12px] text-muted"><b className="font-semibold text-fg-2">문단 {i + 1}</b> · <span className="line-clamp-1 inline">{paras[i]?.body.slice(0, 60)}…</span></div>
+                  <ul className="mt-2 space-y-1.5">
+                    {cands.map((o, k) => {
+                      const on = now === o.text;
+                      return (
+                        <li key={o.text}>
+                          <button type="button" onClick={() => { onApplyAt(i, o.text); toast.success(now ? `문단 ${i + 1} 소제목을 바꿨어요.` : `문단 ${i + 1}에 소제목을 넣었어요.`); }} className={cn("flex w-full items-center gap-2 rounded-[8px] border px-2.5 py-2 text-left text-[14px] font-medium transition", on ? "border-primary/50 bg-primary-surface/50" : "border-border hover:border-border-strong")}>
+                            <span className="min-w-0 flex-1">{o.text}</span>
+                            {k === 0 && !on && <Badge size="sm" tone="primary">추천</Badge>}
+                            {on && <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] text-primary-fg"><Check className="size-3" />넣음</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {mode === "top" && out.length > 0 && (
           <section aria-label="소제목 후보">
             <div className="mb-2 flex items-center justify-between">
               <div className="text-[13px] font-semibold">후보 {out.length}개 <span className="font-normal text-muted">· 누르면 본문 맨 위에 넣어요</span></div>

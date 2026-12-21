@@ -10,31 +10,61 @@ const OPENERS: Record<Tone, (v: string) => string> = {
   "간결한": (v) => `저의 강점은 ${v}입니다.`,
 };
 
+/**
+ * 자기소개서 초안. 문단 4개(빈 줄로 나눔): ① 강점과 대표 경험 ② 문제와 내가 한 일 ③ 결과와 의미 ④ 회사 이해와 입사 후.
+ * 등록된 프로젝트 사실만 쓴다. 글자 수를 넘으면 긴 문단의 뒤 문장부터 빼되 문단 나눔은 지킨다.
+ */
 export function draftCoverLetter(args: { company: Company; jobTitle: string; question: string; limit: number; emphasis: string; project?: Project; tone: Tone }) {
   const { company, jobTitle, emphasis, project: p, tone } = args;
   const theme = company.hiringThemes[0];
-  const parts = [
-    OPENERS[tone](emphasis || "끝까지 해내는 실행력"),
-    p ? `${p.org}에서 진행한 '${p.name}' 프로젝트가 대표적입니다. 당시 ${p.problem}는 문제가 있었습니다.` : "아직 연결된 프로젝트가 없어 구체 경험을 보완해야 합니다.",
-    p ? `저는 ${p.role}을(를) 맡아 ${p.process}` + (p.process.endsWith(".") ? "" : "했습니다.") : "",
-    p ? `그 결과 ${p.quantitative.join(", ") || p.outcome}라는 성과를 만들었습니다.` : "",
-    p && p.qualitative[0] ? `무엇보다 ${p.qualitative[0]}는 점에서 의미가 컸습니다.` : "",
-    `${company.name}은(는) 지금 ${theme.change}에 집중하고 있고, ${jobTitle} 직무는 ${theme.need} 역량을 필요로 한다고 이해했습니다.`,
-    `입사 후에는 이 경험을 바탕으로 ${theme.strategy.replace(/강조$/, "")}에 기여하겠습니다.`,
-  ].filter(Boolean);
-  return fitLength(parts.join(" "), args.limit);
+  const sentence = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}했습니다.`);
+  const paragraphs = [
+    [OPENERS[tone](emphasis || "끝까지 해내는 실행력"), p ? `${p.org}에서 진행한 '${p.name}' 프로젝트가 대표적입니다.` : "아직 연결된 프로젝트가 없어 구체 경험을 보완해야 합니다."],
+    p ? [`당시 ${p.problem}는 문제가 있었습니다.`, `저는 ${p.role}을(를) 맡아 ${sentence(p.process)}`] : [],
+    p ? [`그 결과 ${p.quantitative.join(", ") || p.outcome}라는 성과를 만들었습니다.`, p.qualitative[0] ? `무엇보다 ${p.qualitative[0]}는 점에서 의미가 컸습니다.` : ""] : [],
+    [`${company.name}은(는) 지금 ${theme.change}에 집중하고 있고, ${jobTitle} 직무는 ${theme.need} 역량을 필요로 한다고 이해했습니다.`, `입사 후에는 이 경험을 바탕으로 ${theme.strategy.replace(/강조$/, "")}에 기여하겠습니다.`],
+  ].map((ss) => ss.filter(Boolean).join(" ")).filter(Boolean);
+  return fitLength(paragraphs.join("\n\n"), args.limit);
 }
 
+const SENT_SPLIT = /(?<=[.!?다])\s+/;
+/** 문단(빈 줄로 나눈 덩어리) 목록 */
+export function paragraphsOf(text: string) {
+  return text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+}
+
+/** 글자 수에 맞게 문장을 뺀다. 문단 나눔과 문단 맨 위 [소제목] 줄은 그대로 둔다 */
 export function fitLength(text: string, limit: number) {
   if (text.length <= limit) return text;
-  const sents = text.split(/(?<=[.!?다])\s+/);
-  let out = "";
-  for (const s of sents) { if ((out + " " + s).trim().length > limit) break; out = (out + " " + s).trim(); }
-  return out || text.slice(0, limit);
+  const paras = paragraphsOf(text).map((para) => {
+    const head = para.match(/^\[[^\]\n]{1,80}\]\n/)?.[0] ?? "";
+    return { head, sents: para.slice(head.length).split(SENT_SPLIT).filter(Boolean) };
+  });
+  const render = (ps: typeof paras) => ps.filter((x) => x.sents.length).map((x) => x.head + x.sents.join(" ")).join("\n\n");
+  // 빼는 순서: 가운데 문단(문장이 많은 문단의 마지막 문장) → 첫 문단 → 마지막 문단은 마무리 문장을 남기고 앞 문장부터.
+  // 문단마다 한 문장은 남긴다. 그래도 넘으면 뒤 문단부터 통째로 뺀다.
+  while (render(paras).length > limit) {
+    const n = paras.length;
+    const middle = paras.slice(1, -1).reduce<(typeof paras)[number] | undefined>((a, x) => (x.sents.length > 1 && (!a || x.sents.length >= a.sents.length) ? x : a), undefined);
+    if (middle) { middle.sents.pop(); continue; }
+    if (n > 1 && paras[0].sents.length > 1) { paras[0].sents.pop(); continue; }
+    if (paras[n - 1].sents.length > 1) { paras[n - 1].sents.shift(); continue; }
+    const last = [...paras].reverse().find((x) => x.sents.length);
+    if (!last) break;
+    last.sents.pop();
+  }
+  return render(paras) || text.slice(0, limit);
+}
+
+/** 중복 문장을 지우고, 문단 나눔은 남긴다 */
+export function removeSentences(text: string, sentences: string[]) {
+  let t = text;
+  sentences.forEach((s) => (t = t.replace(s, "")));
+  return paragraphsOf(t.replace(/[ \t]{2,}/g, " ").split("\n").map((l) => l.trim()).join("\n")).join("\n\n");
 }
 
 export function reviewCoverLetter(text: string, keywords: string[]) {
-  const sents = text.split(/(?<=[.!?다])\s+/).filter(Boolean);
+  const sents = text.split(SENT_SPLIT).filter(Boolean);
   const dup: string[] = [];
   sents.forEach((s, i) => sents.slice(i + 1).forEach((t) => { const a = s.replace(/\s/g, "").slice(0, 14); if (a.length > 8 && t.replace(/\s/g, "").includes(a)) dup.push(s); }));
   const leaps = sents.filter((s) => /(따라서|그러므로|결국|당연히)/.test(s) && !/(결과|때문|근거|수치|%)/.test(s));

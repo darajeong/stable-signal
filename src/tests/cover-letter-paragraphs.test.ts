@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { draftCoverLetter, fitLength, paragraphsOf, removeSentences } from "@/features/cover-letter";
+import { applyHeadlineAt, joinParagraphs, paragraphHeadlines, splitParagraphs } from "@/features/headlines";
+import { COMPANIES } from "@/mocks/companies";
+import { PROJECTS } from "@/mocks/users";
+
+const company = COMPANIES.find((c) => c.id === "lg")!;
+const project = PROJECTS.find((p) => p.quantitative.length && p.qualitative.length)!;
+const draft = (limit: number) => draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "지원 동기", limit, emphasis: "데이터로 설득하는 실행력", project, tone: "진정성 있는" });
+
+describe("자기소개서 초안: 여러 문단", () => {
+  it("넉넉한 글자 수면 문단 4개로 만든다", () => {
+    expect(paragraphsOf(draft(3000))).toHaveLength(4);
+  });
+  it("글자 수를 줄여도 문단 나눔과 마지막(입사 후) 문단은 남긴다", () => {
+    const full = draft(3000);
+    const short = draft(Math.floor(full.length * 0.7));
+    expect(short.length).toBeLessThanOrEqual(Math.floor(full.length * 0.7));
+    expect(paragraphsOf(short).length).toBeGreaterThanOrEqual(3);
+    expect(short).toContain("입사 후");
+  });
+  it("글자 수 조정은 문단 맨 위 [소제목] 줄을 지우지 않는다", () => {
+    const t = "[첫 소제목]\n첫 문장입니다. 둘째 문장입니다.\n\n[둘째 소제목]\n셋째 문장입니다. 넷째 문장입니다.";
+    const out = fitLength(t, t.length - 5);
+    expect(out).toContain("[첫 소제목]\n");
+    expect(out).toContain("[둘째 소제목]\n");
+    expect(paragraphsOf(out)).toHaveLength(2);
+  });
+  it("중복 문장을 지워도 문단 나눔은 남는다", () => {
+    expect(removeSentences("가 문장입니다. 나 문장입니다.\n\n다 문장입니다.", ["나 문장입니다."])).toBe("가 문장입니다.\n\n다 문장입니다.");
+  });
+});
+
+describe("문단마다 소제목", () => {
+  const text = "강점은 실행력입니다.\n\n당시 협상이 반복되는 문제가 있었습니다.\n\n그 결과 매출 +38%라는 성과를 만들었습니다.\n\n입사 후에는 기여하겠습니다.";
+  it("n번째 문단 맨 위에만 넣고, 있으면 바꿔 끼운다", () => {
+    const once = applyHeadlineAt(text, 1, "문제를 쪼개면 길이 보인다");
+    expect(splitParagraphs(once).map((p) => p.headline)).toEqual(["", "문제를 쪼개면 길이 보인다", "", ""]);
+    const twice = applyHeadlineAt(once, 1, "모두 다른 기준을 하나로");
+    expect(splitParagraphs(twice)[1]).toEqual({ headline: "모두 다른 기준을 하나로", body: "당시 협상이 반복되는 문제가 있었습니다." });
+    expect(joinParagraphs(splitParagraphs(twice))).toBe(twice);
+  });
+  it("문단마다 후보를 만들고, 추천 문구는 두 문단에 겹치지 않는다", () => {
+    const out = paragraphHeadlines(text, { exclude: [], mood: "담백한", lang: "ko", useQuote: false, styles: ["진중함"], seed: 1 });
+    expect(out).toHaveLength(4);
+    expect(out.every((c) => c.length > 0)).toBe(true);
+    const firsts = out.map((c) => c[0].text);
+    expect(new Set(firsts).size).toBe(firsts.length);
+  });
+  it("실제 초안 4문단에도 문단마다 후보가 3개씩 나온다", () => {
+    const out = paragraphHeadlines(draft(3000), { exclude: [], mood: "담백한", lang: "ko", useQuote: false, styles: ["진중함", "은유적"], seed: 1 });
+    expect(out.map((c) => c.length)).toEqual([3, 3, 3, 3]);
+    const core = (t: string) => t.replace(/^그날, /, "").split(/[,?—]/)[0].trim();
+    const firsts = out.map((c) => core(c[0].text));
+    expect(new Set(firsts).size).toBe(firsts.length);
+    out.forEach((c) => expect(new Set(c.map((h) => core(h.text))).size).toBe(c.length));
+  });
+});

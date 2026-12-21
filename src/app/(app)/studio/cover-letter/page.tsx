@@ -10,11 +10,11 @@ import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { matchJob } from "@/features/analysis";
 import { latestVersion } from "@/features/agent/engine";
-import { changeTone, draftCoverLetter, fitLength, reviewCoverLetter, type Tone } from "@/features/cover-letter";
+import { changeTone, draftCoverLetter, fitLength, removeSentences, reviewCoverLetter, type Tone } from "@/features/cover-letter";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { HeadlinePanel } from "@/components/studio/headline-panel";
-import { applyHeadline, currentHeadline } from "@/features/headlines";
+import { applyHeadline, applyHeadlineAt, splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
 
 function JourneyTop() {
@@ -45,7 +45,7 @@ function Inner() {
   const [id] = React.useState(existing?.id ?? uid("cl"));
   // 예전 소제목 생성 주소(/studio/headlines)로 오면 패널이 열린 상태로 시작
   const [headlineOpen, setHeadlineOpen] = React.useState(sp.get("headlines") === "1");
-  const headline = currentHeadline(text);
+  const headline = splitParagraphs(text).some((p) => p.headline);
   React.useEffect(() => { if (!jobsOf.some((j) => j.id === jobId)) setJobId(jobsOf[0].id); }, [companyId]); // eslint-disable-line react-hooks/exhaustive-deps
   const job = JOBS.find((j) => j.id === jobId) ?? jobsOf[0];
   const company = COMPANIES.find((c) => c.id === companyId)!;
@@ -80,7 +80,7 @@ function Inner() {
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="xs" variant="secondary" onClick={() => { setText(changeTone(text, tone)); toast(`'${tone}' 문체로 바꿨어요.`); }}>문체 변경</Button>
               <Button size="xs" variant="secondary" onClick={() => { setText(fitLength(text, limit)); toast("글자 수에 맞게 문장 단위로 줄였어요."); }}><Ruler />글자 수 조정</Button>
-              <Button size="xs" variant="secondary" onClick={() => { const r = reviewCoverLetter(text, keywords); if (!r.duplicates.length) { toast("중복 문장이 없어요."); return; } let t = text; r.duplicates.forEach((s) => (t = t.replace(s, ""))); setText(t.replace(/\s{2,}/g, " ").trim()); toast(`중복 문장 ${r.duplicates.length}개를 제거했어요.`); }}>중복 문장 제거</Button>
+              <Button size="xs" variant="secondary" onClick={() => { const r = reviewCoverLetter(text, keywords); if (!r.duplicates.length) { toast("중복 문장이 없어요."); return; } setText(removeSentences(text, r.duplicates)); toast(`중복 문장 ${r.duplicates.length}개를 제거했어요.`); }}>중복 문장 제거</Button>
               <Button size="xs" onClick={() => setReview(reviewCoverLetter(text, keywords))} disabled={!text}><Search />논리·직무 관련성·과장 점검</Button>
               <Button size="xs" variant={headlineOpen ? "soft" : "secondary"} onClick={() => setHeadlineOpen(true)} aria-haspopup="dialog"><Heading />{headline ? "소제목 바꾸기" : "소제목 만들기"}</Button>
               <Button size="xs" variant="ghost" className="ml-auto" onClick={async () => { try { await navigator.clipboard.writeText(text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button>
@@ -97,7 +97,7 @@ function Inner() {
           )}
         </div>
       </div>
-      <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={text} emphasis={emphasis} onApply={(h) => setText((t) => applyHeadline(t, h))} />
+      <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={text} emphasis={emphasis} onApply={(h) => setText((t) => applyHeadline(t, h))} onApplyAt={(i, h) => setText((t) => applyHeadlineAt(t, i, h))} />
     </div>
   );
 }
