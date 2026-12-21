@@ -5,6 +5,7 @@ os.environ["LANGSMITH_TRACING"] = "false"  # 테스트는 바깥으로 기록을
 os.environ["MODEL"] = ""
 os.environ["MODEL_LIGHT"] = ""  # 테스트는 실제 모델을 부르지 않는다
 os.environ["SEARCH_METHOD"] = "keyword"  # 테스트는 OpenAI 임베딩을 부르지 않는다
+os.environ["RAG_EMBEDDINGS"] = "0"  # 내 자료 RAG도 키워드로만 찾는다
 os.environ["DRAFT_CHECK"] = "0"  # 결과물 검사는 모델을 더 부르므로 정해진 답을 내는 가짜 모델과 맞지 않는다(test_draft_check.py에서 켠다)
 os.environ["MODEL_EFFORT"] = ""
 

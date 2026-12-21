@@ -30,7 +30,7 @@ export function readiness(m: MatchResult, profile: CareerProfile, careerMin = 0)
 }
 
 /* ── 2. 요구사항별 비교 ── */
-export interface CompareRow { kind: "필수" | "우대"; text: string; status: Status; have: string[]; lack: string; prep: string; comp?: CompetencyKey }
+export interface CompareRow { kind: "필수" | "우대"; text: string; status: Status; have: string[]; lack: string; prep: string; comp?: CompetencyKey; reason?: string; quotes?: { title: string; text: string }[] }
 
 export function compareRows(m: MatchResult, projects: Project[], profile: CareerProfile): CompareRow[] {
   const byId = new Map(projects.map((p) => [p.id, p]));
@@ -41,11 +41,12 @@ export function compareRows(m: MatchResult, projects: Project[], profile: Career
     const have = r.evidence.map((e) => { const p = byId.get(e.projectId); return p ? `${p.name} — ${p.quantitative[0] ?? p.outcome ?? "성과 미기재"}` : e.why; });
     if (yr !== null) have.unshift(`내 경력 ${profile.totalYears}년`);
     let lack = "—", prep = "근거 프로젝트를 지원서 앞쪽에 배치하기";
-    if (yr !== null && profile.totalYears < yr) { lack = `요구 경력보다 ${yr - profile.totalYears}년 부족해요`; prep = "부족한 기간을 맡은 일의 범위와 숫자로 된 성과로 보완하기"; }
-    else if (r.status === "미충족") { lack = guide?.lack ?? "관련 근거가 없어요"; prep = guide?.prep ?? "관련 경험을 프로젝트로 정리하기"; }
+    if (yr !== null && profile.totalYears < yr) { lack = `요구 경력보다 ${Math.round((yr - profile.totalYears) * 10) / 10}년 부족해요`; prep = "부족한 기간을 맡은 일의 범위와 숫자로 된 성과로 보완하기"; }
+    else if (r.status === "미충족") { lack = guide?.lack ?? "관련 근거가 없어요"; prep = guide?.prep ?? "해당하는 경험이나 자격이 있으면 내 경험·내 프로필에 적기"; }
     else if (r.status === "부분 충족") { lack = guide ? `일부만 근거가 있어요 · ${guide.lack}` : "일부만 근거가 있어요"; prep = guide?.prep ?? "부족한 부분을 보완할 경험 정리하기"; }
+    else if (r.status === "확인 필요" && !r.evidence.length) { lack = "낱말만으로는 판단할 수 없는 요건이에요"; prep = "이 요건에 맞는 경험이나 자격이 있는지 확인하고 내 경험에 적기"; }
     else if (r.status === "확인 필요") { lack = "근거는 있지만 맡은 역할·성과 수치·근거 자료 중 빠진 게 있어요"; prep = "해당 프로젝트에 역할·숫자·자료를 채우기"; }
-    return { kind, text: r.req.text, status: r.status, have: have.length ? have : ["관련 경력·프로젝트가 아직 없어요"], lack, prep, comp };
+    return { kind, text: r.req.text, status: r.status, have: have.length ? have : ["관련 경력·프로젝트가 아직 없어요"], lack, prep, comp, reason: r.reason, quotes: r.quotes };
   };
   return [...m.required.map((r) => row("필수", r)), ...m.preferred.map((r) => row("우대", r))];
 }
@@ -160,7 +161,7 @@ export function fitSummary(rows: CompareRow[], args: { companyName: string; resp
   for (const r of [...ok.filter((x) => x.kind === "필수"), ...ok.filter((x) => x.kind === "우대")]) {
     const key = r.comp ?? r.text;
     // 같은 프로젝트를 두 번 강점으로 쓰지 않게
-    const ev = r.have.find((h) => !h.startsWith("내 경력") && h !== NO_EVIDENCE && !usedProjects.has(h.split(" — ")[0]));
+    const ev = r.have.find((h) => !/^내 (경력|프로필)/.test(h) && h !== NO_EVIDENCE && !usedProjects.has(h.split(" — ")[0]));
     if (seen.has(key) || !ev || strengths.length >= 3) continue;
     seen.add(key);
     const [name, ...metric] = ev.split(" — ");

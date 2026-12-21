@@ -19,8 +19,10 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from 
 import { Sig } from "@/components/brand/sig";
 import { SignalDialog } from "@/components/agents/signal-detail";
 import { DECISION_COPY } from "@/features/agent/engine";
-import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, rephrase, type Block, type Change } from "@/features/resume";
+import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
+import { ragAsk, ragError } from "@/features/rag/client";
+import { careerDocs } from "@/features/rag/docs";
 import { latestVersion } from "@/features/agent/engine";
 import { exportDocx, exportPdf } from "@/lib/export";
 import { JOBS } from "@/mocks/jobs";
@@ -326,37 +328,54 @@ function ChatMode({ blocks, onApply, roleName }: { blocks: Block[]; onApply: (id
   const [target, setTarget] = React.useState(editable.find((b) => b.section === "Professional Summary")?.id ?? editable[0]?.id);
   const [msgs, setMsgs] = React.useState<{ id: string; role: "user" | "ai"; text: string; proposal?: { id: string; text: string } }[]>([{ id: "w", role: "ai", text: "수정하고 싶은 문장을 오른쪽에서 선택하고, 아래 명령어를 눌러 보세요. 등록된 경력 데이터 범위 안에서만 표현을 바꿔요." }]);
   const [input, setInput] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const list = React.useRef<HTMLDivElement>(null);
+  // 새 말풍선의 첫 줄이 보이게 내린다 (화면 전체는 움직이지 않는다)
+  React.useEffect(() => {
+    const box = list.current, last = box?.lastElementChild;
+    if (box && last && msgs.length > 1) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
+  }, [msgs.length, busy]);
   const tb = editable.find((b) => b.id === target);
-  const run = (cmd: string) => {
-    if (!tb) return;
-    const u = { id: uid("m"), role: "user" as const, text: cmd };
-    let reply: (typeof msgs)[number];
-    if (/과장/.test(cmd)) { const all = blocks.map((b) => ({ b, h: findHype(b.text) })).filter((x) => x.h.length); reply = { id: uid("m"), role: "ai", text: all.length ? all.map((x) => `• "${x.b.text.slice(0, 40)}…" → ${x.h.join(", ")}`).join("\n") : "문서 전체에서 과장으로 읽힐 표현(최고, 혁신적, 압도적 등)을 찾지 못했어요. 대신 '기여했습니다'처럼 범위가 모호한 표현은 수치로 구체화하면 좋아요." }; }
-    else if (/중복/.test(cmd)) { const seen = new Map<string, number>(); blocks.forEach((b) => { const k = b.text.replace(/\s/g, "").slice(0, 18); seen.set(k, (seen.get(k) ?? 0) + 1); }); const dups = [...seen.entries()].filter(([, n]) => n > 1); reply = { id: uid("m"), role: "ai", text: dups.length ? `비슷한 문장 ${dups.length}건을 찾았어요. 원본·수정본 비교 모드에서 삭제 제안을 확인하세요.` : "중복되는 문장을 찾지 못했어요." }; }
-    else if (/근거/.test(cmd)) { const p = d.projects.find((pp) => tb.text.includes(pp.name.slice(0, 6)) || pp.quantitative.some((q) => tb.text.includes(q.split(" ")[0]))) ?? d.projects[0]; reply = { id: uid("m"), role: "ai", text: `근거 프로젝트: ${p.name}\n• 문제: ${p.problem}\n• 과정: ${p.process}\n• 성과: ${p.quantitative.join(", ")}\n• 연결 자료: ${p.evidence.join(", ") || "없음 — 내 경험에 자료를 올려 주세요"}` }; }
-    else {
-      const style = /전문/.test(cmd) ? "전문적" : /컨설팅/.test(cmd) ? "컨설팅" : /성과/.test(cmd) ? "성과 중심" : /직무|제휴/.test(cmd) ? "직무 맞춤" : "간결";
-      const out = rephrase(tb.text, style as "전문적", roleName) ?? tb.text;
-      reply = { id: uid("m"), role: "ai", text: `'${style}' 기준으로 바꿔 봤어요.`, proposal: { id: tb.id, text: out } };
-    }
-    setMsgs((m) => [...m, u, reply]);
+  const run = async (cmd: string) => {
+    if (!tb || busy) return;
+    const say = (role: "user" | "ai", text: string, proposal?: { id: string; text: string }) => setMsgs((m) => [...m, { id: uid("m"), role, text, proposal }]);
+    say("user", cmd);
     setInput("");
+    if (/과장/.test(cmd)) { const all = blocks.map((b) => ({ b, h: findHype(b.text) })).filter((x) => x.h.length); return say("ai", all.length ? all.map((x) => `• "${x.b.text.slice(0, 40)}…" → ${x.h.join(", ")}`).join("\n") : "문서 전체에서 과장으로 읽힐 표현(최고, 혁신적, 압도적 등)을 찾지 못했어요. 대신 '기여했습니다'처럼 범위가 모호한 표현은 수치로 구체화하면 좋아요."); }
+    if (/중복/.test(cmd)) { const seen = new Map<string, number>(); blocks.forEach((b) => { const k = b.text.replace(/\s/g, "").slice(0, 18); seen.set(k, (seen.get(k) ?? 0) + 1); }); const dups = [...seen.entries()].filter(([, n]) => n > 1); return say("ai", dups.length ? `비슷한 문장 ${dups.length}건을 찾았어요. 원본·수정본 비교 모드에서 삭제 제안을 확인하세요.` : "중복되는 문장을 찾지 못했어요."); }
+    // 근거 찾기와 문장 고치기는 서버가 내 경험에서 찾아 답한다. 경력에 없는 내용이 섞이면 적용 버튼을 보여 주지 않는다
+    setBusy(true);
+    const find = /근거/.test(cmd);
+    const question = find
+      ? `내 경험 가운데 아래 문장을 뒷받침하는 내용을 찾아 줘. 뒷받침하는 내용이 없으면 없다고 답해 줘.\n문장: "${tb.text.slice(0, 300)}"`
+      : `지원서의 아래 문장 하나를 고쳐 줘. 요청: ${cmd.slice(0, 120)} (지원 직무: ${roleName})\n문장: "${tb.text.slice(0, 300)}"`;
+    try {
+      const a = await ragAsk({ question, documents: careerDocs(d.projects, d.profile), history: [], screen: "경력기술서" });
+      const quotes = a.refs.map((r) => `• ${r.title} — ${r.text}`).join("\n");
+      const doubt = a.unsupported?.length ? `\n\n※ 내 경력에서 확인하지 못한 내용이 있어 적용하지 않아요: ${a.unsupported.join(", ")}` : "";
+      const text = a.ai && a.answer ? a.answer : quotes ? "지금은 AI가 답하지 못해 찾은 내용만 보여 드려요." : "내 경험에서 이 문장의 근거를 찾지 못했어요.";
+      say("ai", `${text}${quotes ? `\n\n근거\n${quotes}` : ""}${doubt}`, !find && a.rewrite && !doubt ? { id: tb.id, text: a.rewrite.replace(/^["“]|["”]$/g, "").trim() } : undefined);
+    } catch (error) {
+      say("ai", ragError(error));
+    }
+    setBusy(false);
   };
   return (
     <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
       <Card className="flex h-[680px] flex-col">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3"><Sig size={28} mood="working" /><div className="text-[14px] font-semibold">헤드헌터 모드</div><SimBadge label="Mock 응답" /></div>
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scroll-thin">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3"><Sig size={28} mood="working" /><div className="text-[14px] font-semibold">헤드헌터 모드</div><span className="text-[12px] text-muted">내 경험에서 찾아 AI가 답해요</span></div>
+        <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scroll-thin">
           {msgs.map((m) => (
             <div key={m.id} className={cn("max-w-[92%] rounded-[12px] px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "ml-auto bg-fg text-bg" : "border border-border bg-surface-2")}>
               {m.text}
               {m.proposal && <div className="mt-2 rounded-[8px] border border-success/30 bg-success-surface p-2.5 text-fg">{m.proposal.text}<div className="mt-2 flex gap-1.5"><Button size="xs" onClick={() => onApply(m.proposal!.id, m.proposal!.text)}><Check />문서에 적용</Button></div></div>}
             </div>
           ))}
+          {busy && <div role="status" className="text-[13px] text-muted">내 경험에서 찾는 중이에요…</div>}
         </div>
         <div className="border-t border-border p-3">
-          <div className="mb-2 flex flex-wrap gap-1.5">{COMMANDS.map((c) => <button key={c} onClick={() => run(c)} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-fg-2 hover:border-primary hover:text-primary">{c.replace(/\.$/, "")}</button>)}</div>
-          <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) run(input); }} className="flex gap-2"><input value={input} onChange={(e) => setInput(e.target.value)} placeholder="예: 이 문장을 더 간결하게" className="h-10 flex-1 rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary" aria-label="명령 입력" /><Button size="icon" type="submit" aria-label="보내기"><ArrowUp /></Button></form>
+          <div className="mb-2 flex flex-wrap gap-1.5">{COMMANDS.map((c) => <button key={c} onClick={() => run(c)} disabled={busy} className="disabled:opacity-50 rounded-full border border-border px-2.5 py-1 text-[12px] text-fg-2 hover:border-primary hover:text-primary">{c.replace(/\.$/, "")}</button>)}</div>
+          <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) run(input); }} className="flex gap-2"><input value={input} onChange={(e) => setInput(e.target.value)} placeholder="예: 이 문장을 더 간결하게" className="h-10 flex-1 rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary" aria-label="명령 입력" /><Button size="icon" type="submit" aria-label="보내기" disabled={busy}><ArrowUp /></Button></form>
         </div>
       </Card>
       <Card className="h-[680px] overflow-y-auto p-8 scroll-thin">

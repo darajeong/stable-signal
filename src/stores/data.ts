@@ -16,7 +16,7 @@ import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
 import type { JobRecord } from "@/features/job-history";
 
-export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[] }
+export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[]; sources?: { title: string; text: string; href: string }[] }
 export interface PracticeSession { id: string; at: string; companyId?: string; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; followUp?: string }[]; total: number }
 
 export interface Settings {
