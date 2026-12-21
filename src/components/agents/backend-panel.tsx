@@ -3,6 +3,7 @@
  * /demo '실제 백엔드' 카드 (노션 12/17 다라 '사이트 → 백엔드 연결').
  * 목업 엔진 대신 파이썬 백엔드(LangGraph)로 공고 사건을 보내고, 판단·근거·결과물과 승인/거절을 보여 준다.
  * 백엔드가 꺼져 있으면 안내만 보이고, 아래 목업 시뮬레이터는 그대로 쓸 수 있다.
+ * 이 카드는 늘 예제 사용자(U1~U4)만 다룬다. 로그인한 사람은 계정 세션 대신 체험용 게스트 세션("demo")으로 부른다.
  */
 import * as React from "react";
 import { CheckCircle2, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
@@ -11,7 +12,7 @@ import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/compone
 import { Button } from "@/components/ui/button";
 import { ALL_REASONS } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
-import { recordSent } from "@/features/backend/use-backend";
+import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { DraftText } from "@/components/agents/draft-text";
 import {
   BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
@@ -38,6 +39,12 @@ function statusTone(status: string) {
 }
 
 export function BackendPanel() {
+  const accountId = useAccountId();
+  // 로그인·로그아웃하면 세션이 바뀌므로 카드를 처음부터 다시 연다(앞 세션의 실행이 남아 있지 않게).
+  return <Panel key={accountId ?? "guest"} loggedIn={accountId !== null} />;
+}
+
+function Panel({ loggedIn }: { loggedIn: boolean }) {
   const { user } = useUserData();
   const screenUserId = useData((s) => s.currentUserId);
   const update = useData((s) => s.update);
@@ -56,7 +63,7 @@ export function BackendPanel() {
 
   const refresh = React.useCallback(async (uid: string) => {
     try {
-      const s = await readState(uid);
+      const s = await readState(uid, "demo");
       setState(s);
       setError(null);
       return s;
@@ -71,7 +78,7 @@ export function BackendPanel() {
   React.useEffect(() => {
     let alive = true;
     wakeBackend(() => { if (alive) setWaking(true); })
-      .then(() => readState(userId))
+      .then(() => readState(userId, "demo"))
       .then((s) => { if (alive) { setState(s); setError(null); } })
       .catch((e) => { if (alive) { setState(null); setError(e instanceof Error ? e.message : String(e)); } })
       .finally(() => { if (alive) setWaking(false); });
@@ -85,10 +92,10 @@ export function BackendPanel() {
     try {
       // 사건 5(서류 합격)는 지원 상태를 먼저 바꾼다. 이미 그 상태면 서버가 그대로 둔다.
       const ev = state?.events.find((e) => e.event_id === id);
-      if (ev?.event_type === "STAGE_CHANGED" && ev.to) await changeStatus(userId, ev.job_id, ev.to);
-      const started = await sendEvent(userId, id);
+      if (ev?.event_type === "STAGE_CHANGED" && ev.to) await changeStatus(userId, ev.job_id, ev.to, "demo");
+      const started = await sendEvent(userId, id, "demo");
       setRun(started);
-      const done = await waitRun(started.id, setRun);
+      const done = await waitRun(started.id, setRun, undefined, "demo");
       const d = done.result.decision;
       if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(`${d.action} · ${d.reason_code}`, { description: d.reason });
       else if (done.status === "실패") toast.error("실행이 실패했어요.", { description: done.result.error });
@@ -118,7 +125,7 @@ export function BackendPanel() {
     if (!run) return;
     setBusy(true);
     try {
-      const next = await decideRun(run.id, approved);
+      const next = await decideRun(run.id, approved, "demo");
       setRun(next);
       recordSent(update, next, next.result.draft ?? run.result.draft);
       // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
@@ -136,7 +143,7 @@ export function BackendPanel() {
   const reset = async () => {
     setBusy(true);
     try {
-      await resetSession();
+      await resetSession("demo");
       setRun(null);
       await refresh(userId);
       toast("이 게스트 세션을 처음 상태로 돌렸어요.", { description: "기록만 지웠어요. 체험 횟수는 그대로예요." });
@@ -168,7 +175,8 @@ export function BackendPanel() {
         <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
           <div className="space-y-3">
             <div><Label>사용자 (가상)</Label><NativeSelect value={userId} onChange={(e) => { setUserId(e.target.value); setRun(null); }}>{USERS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</NativeSelect>
-              <p className="mt-1 text-[12px] text-muted">화면 사용자 {user?.name ?? screenUserId} → {linkedId}{userId !== linkedId ? ` (지금은 ${userId}를 직접 고름)` : ""}</p></div>
+              <p className="mt-1 text-[12px] text-muted">화면 사용자 {user?.name ?? screenUserId} → {linkedId}{userId !== linkedId ? ` (지금은 ${userId}를 직접 고름)` : ""}</p>
+              {loggedIn && <p className="mt-1 text-[12px] text-muted">로그인 중이어도 여기서는 예제 사용자로 체험해요. 내 계정 자료와 기록은 쓰지 않아요.</p>}</div>
             <div><Label>보낼 공고 사건</Label>
               <NativeSelect value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
                 {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{ev.event_id}</option>)}
