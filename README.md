@@ -222,12 +222,14 @@ R01, R06, R07은 실제 모델로 돌린 기록입니다. R01은 서버 검사�
 | 판단·효율 측정 (기본 = 12/16 첫 그래프, 개선 = 지금, 사례 20개 × 3번) | 행동 일치율 기본 18/20 → 개선 20/20, 응답 시간 중앙값 0.03초, 토큰 0(모델 없이 판단). [표](data/eval/judgment_efficiency.md), [실패 분석 A11](data/eval/failure_analysis.md) | `python -m evals.judgment --repetitions 3` (LangSmith 실험) |
 | 필수 시나리오 S01~S07 (정상·중복·정정·근거 부족·개인화·승인·거절) | 7/7 통과 | `python -m evals.scenarios` |
 | Deep Agents 결과물: 필수 조건(완료·꾸민 문장 0·없는 숫자 0·작업 이름 노출 0·필수 요건 누락 0·형식·공고 변경 반영)을 모두 지켰나 (사례 7개 × 3번, 같은 모델 luna) | 하네스 고치기 전 2/21 → 후 19/21, 다른 회사 모델(Claude) 블라인드 채점까지 함께 통과 2/21 → 18/21. 꾸민 문장 100문장당 3.4 → 0.9, 평균 토큰 14.1만 → 10.6만, 통과 1건당 비용 $0.185 → $0.016. [기록](data/eval/agent_quality.md) (검사 끈 비교, 추론 강도 비교 포함) | `python -m evals.agent_quality --repeat 3` |
-| 근거 검색 Hit@3 (질문 20개) | 서버 기본 키워드 검색 9/20 (12/19). 벡터 10/20 (12/18, 비교 실험) | `python -m evals.graph_hit_at_3`, [검색기 8가지 비교](data/eval/hit_at_3.md) |
+| 근거 검색 Hit@3 (질문 20개) | 서버 기본 키워드 검색 9/20 (12/19). 벡터 10/20 (12/18, 비교 실험). 첫 단계만 잰 값이고, 배포 서버처럼 AI 재확인과 근거 찾기까지 거치면 20문항 모두 정답 문단이 근거에 들어감(12/21, 두 번) | `python -m evals.graph_hit_at_3`, [검색기 8가지 비교](data/eval/hit_at_3.md) |
 | 근거 판정: 없는 경험에 근거가 붙지 않나 (새 문항 40개, 미리 정한 기준으로 한 번만 잼) | 가짜 근거 17/24 → 5/24, 있는 경험이 HOLD로 바뀐 것 1/16 ([기록](data/eval/evidence_rules.md)) | `python -m evals.evidence_check --split all` |
 | 근거 판정, 남이 만든 문항 48개 (규칙을 안 본 다른 모델이 씀, 한 번만 잼) | 가짜 근거 17/24 → 9/24(기준 8 이하에 1개 미달), 있는 경험 정답 문단 16/24 → 제목 낱말 뒤 18/24 ([기록](data/eval/evidence_rules.md) 3차) | `python -m evals.evidence_check --split indep` |
 | 근거 판정 + AI 재확인(`EVIDENCE_JUDGE=1`, luna), 또 다른 독립 문항 48개 (한 번만 잼) | 가짜 근거 8/23 → 0/23, 정답 문단 18/24 → 20/24, 근거 없음 3 → 4. 켠 상태 행동 사례 30/30·근거 8/9라 코드 기본은 꺼 둠, 배포 서버는 12/21부터 켬 ([기록](data/eval/evidence_rules.md) 4차) | `python -m evals.evidence_check --split indep2 --judge` |
 | 근거 판정 + AI 재확인 + **AI 근거 찾기**(`EVIDENCE_FALLBACK=1`), 경력 문서와 다른 말로 쓴 독립 문항 48개 (한 번만 잼) | 재확인만 켠 것과 비교: 근거 없음(HOLD) 4/24 → 0/24, 정답 문단 19/24 → 23/24, 가짜 근거 0/24 그대로. 켠 상태 행동 사례 30/30·시나리오 7/7. 코드 기본은 꺼 둠, 배포 서버는 12/21부터 켬 ([기록](data/eval/evidence_rules.md) 5차) | `python -m evals.evidence_check --split indep3 --judge --fallback` |
 | 내 자료 RAG(나와의 적합도·AI 매니저, luna): A = 고치며 본 예시 경력, B = 보고도 고치지 않은 가상 경력 (각 3번) | 경력에 없는 요건을 '충족'이라고 함 0/42·0/30(고치기 전 방식은 A 요건 14개 중 12개), 정답과 같은 판단 78/78·57/60, 맞는 프로젝트를 출처로 댐 24/24·15/15 ([기록](data/eval/career_rag.md)) | `python -m evals.career_rag --repeat 3` |
+| **배포 서버 RAG 점검** (12/21, 사이트에 올라간 그대로) | 새로 쓴 공고 요건 26개 52/52, 새 질문 20개 40/40, 돌려 말한 질문 32개 64/64 (각 두 번). 없는 경험을 있다고 한 답 0건. 모두 가상 경력 ([기록](data/eval/rag_live.md)) | `python -m evals.rag_live` (모델 키 없이) |
+| 배포 서버와 같은 설정으로 다시 잰 근거 판정 (독립 문항 세 벌, 12/21) | 가짜 근거 0/71, 정답 문단 70/72, 근거 없음 1/72. 켠 상태 행동 사례 두 번 60/60, 근거 16/18 ([기록](data/eval/rag_live.md)) | `python -m evals.evidence_check --split indep2 --judge --fallback` |
 | 백엔드 테스트 | 428개 통과, 3개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
 | 화면 테스트 | 183개 통과 | `npm test` |
 
