@@ -59,7 +59,7 @@ export function AlertFeed() {
           <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" /><span className="relative size-2 rounded-full bg-success" /></span>
           내가 접속하지 않은 동안 챙긴 일
         </span>
-        <span className="text-muted">모든 판단은 LangSmith에 기록돼요</span>
+        <span className="text-muted">판단 과정을 기록으로 남겨요</span>
       </div>
       <ol className="space-y-2" aria-live="off">
         {shown.map(({ key, a }, i) => {
