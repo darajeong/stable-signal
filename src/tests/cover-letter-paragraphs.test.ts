@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { draftCoverLetter, fitLength, paragraphsOf, removeSentences } from "@/features/cover-letter";
+import { draftCoverLetter, fitLength, lengthOf, paragraphsOf, removeSentences, setParagraphHeadlines } from "@/features/cover-letter";
 import { applyHeadlineAt, joinParagraphs, paragraphHeadlines, splitParagraphs } from "@/features/headlines";
 import { COMPANIES } from "@/mocks/companies";
 import { PROJECTS } from "@/mocks/users";
@@ -63,5 +63,35 @@ describe("문단마다 소제목", () => {
     const firsts = out.map((c) => core(c[0].text));
     expect(new Set(firsts).size).toBe(firsts.length);
     out.forEach((c) => expect(new Set(c.map((h) => core(h.text))).size).toBe(c.length));
+  });
+});
+
+describe("글자 수·중복·소제목을 초안에서 바로", () => {
+  const base = { company, jobTitle: "제휴마케팅", question: "", emphasis: "데이터로 설득하는 실행력", project, tone: "진정성 있는" as const };
+  it("공백 제외 기준이면 공백을 빼고 센 글자 수에 맞춘다", () => {
+    for (const limit of [250, 300, 400]) {
+      const t = draftCoverLetter({ ...base, limit, basis: "withoutSpace" });
+      expect(lengthOf(t, "withoutSpace")).toBeLessThanOrEqual(limit);
+    }
+  });
+  it("소제목을 켜면 문단마다 [소제목]이 붙고, 소제목까지 글자 수 안에 든다", () => {
+    for (const limit of [800, 450, 350]) {
+      const t = draftCoverLetter({ ...base, limit, headlines: true, seed: 3 });
+      const ps = splitParagraphs(t);
+      expect(ps.length).toBeGreaterThanOrEqual(2);
+      expect(ps.every((p) => p.headline)).toBe(true);
+      expect(t.length).toBeLessThanOrEqual(limit);
+    }
+  });
+  it("소제목을 끄면 모두 빠지고 본문은 그대로", () => {
+    const plain = draftCoverLetter({ ...base, limit: 3000 });
+    const on = setParagraphHeadlines(plain, true, { limit: 3000 });
+    expect(splitParagraphs(on).every((p) => p.headline)).toBe(true);
+    expect(setParagraphHeadlines(on, false, { limit: 3000 })).toBe(plain);
+  });
+  it("초안에는 중복 문장이 없다", () => {
+    const t = draftCoverLetter({ ...base, limit: 3000 });
+    const sents = t.split(/(?<=[.!?다])\s+/);
+    expect(new Set(sents).size).toBe(sents.length);
   });
 });
