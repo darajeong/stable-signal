@@ -2,11 +2,11 @@
 /**
  * 프로젝트 가져오기: MY 커리어 > 내 경험에 등록한 프로젝트 중 이 문항에 쓸 것을 여러 개 고른다.
  * 공고와 잘 맞는 프로젝트는 'AI 추천'으로 위에 올리고 이유를 보여 준다. 다른 문항에 쓴 프로젝트는 표시만 한다.
- * 고른 순서대로 번호가 붙고, 초안은 앞에서부터 쓴다.
+ * 고른 순서는 상관없다. 초안은 고른 것 중 공고와 잘 맞는 것부터 쓴다.
  */
 import * as React from "react";
 import Link from "next/link";
-import { Search, Sparkles } from "lucide-react";
+import { Check, Search, Sparkles } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Badge, Input } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -44,13 +44,12 @@ function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onAppl
 
   const row = (p: Project, rec?: { n: number; reason: string }) => {
     const used = usedIn(p.id);
-    const order = picked.indexOf(p.id);
-    const on = order >= 0;
+    const on = picked.includes(p.id);
     return (
       <li key={p.id}>
         <button type="button" onClick={() => toggle(p.id)} aria-pressed={on}
           className={cn("flex w-full items-start gap-3 rounded-[12px] border p-3.5 text-left transition", on ? "border-primary bg-primary-surface/60" : "border-border hover:bg-surface-2/60")}>
-          <span className={cn("num mt-0.5 grid size-5 shrink-0 place-items-center rounded-[6px] border text-[11px] font-semibold", on ? "border-primary bg-primary text-primary-fg" : "border-border")}>{on ? order + 1 : ""}</span>
+          <span className={cn("mt-0.5 grid size-5 shrink-0 place-items-center rounded-[6px] border", on ? "border-primary bg-primary text-primary-fg" : "border-border")}>{on && <Check className="size-3.5" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-[14px] font-semibold">{p.name}</span>
@@ -67,7 +66,7 @@ function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onAppl
   };
 
   return (
-    <DialogContent title="프로젝트 가져오기" desc="MY 커리어 > 내 경험에 등록한 프로젝트에서 여러 개 고를 수 있어요. 고른 순서대로 초안에 써요." size="lg"
+    <DialogContent title="프로젝트 가져오기" desc="MY 커리어 > 내 경험에 등록한 프로젝트에서 여러 개 고를 수 있어요. 초안에는 이 공고와 잘 맞는 것부터 써요." size="lg"
       footer={<div className="flex w-full flex-wrap items-center gap-2">
         <Link href="/career/experience" className="mr-auto text-[13px] font-medium text-primary underline-offset-2 hover:underline">내 경험에서 프로젝트 추가</Link>
         <Button variant="ghost" size="sm" onClick={() => { onApply([]); onOpenChange(false); }}>AI가 알아서 고르기</Button>

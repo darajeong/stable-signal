@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, FileText, FolderOpen, ListPlus, Plus, Search, Trash2, Wand2, X } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, CloudDownload, FileText, FolderOpen, Link2, Link2Off, ListPlus, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { useData, useUserData, type UserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import { latestVersion } from "@/features/agent/engine";
 import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type DraftCompany, type Tone } from "@/features/cover-letter";
 import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, projectIdsOf, type QuestionKind } from "@/features/cover-letter-questions";
 import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
+import { isUrlOnly } from "@/components/dashboard/analyze-input";
+import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 import type { Company, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
@@ -150,8 +152,9 @@ function Inner() {
     const it = cur;
     const kind = kindOf(it);
     const usesProject = QUESTION_KINDS[kind].usesProject;
-    // 고른 프로젝트를 앞에서부터 쓰고, 모자라면 AI 추천으로 채운다
-    const chosen = projectIdsOf(it);
+    // 고른 프로젝트 중 이 공고와 더 잘 맞는 것부터 쓰고(고른 순서와 상관없이), 모자라면 AI 추천으로 채운다
+    const rank = (id: string) => { const r = m.topProjects.findIndex((t) => t.project.id === id); return r < 0 ? 99 : r; };
+    const chosen = [...projectIdsOf(it)].sort((a, b) => rank(a) - rank(b));
     const pool = [...chosen, ...recommendFor(it).map((t) => t.project.id), ...m.topProjects.map((t) => t.project.id)];
     const pid = usesProject ? pool[0] : undefined;
     const p = d.projects.find((x) => x.id === pid);
@@ -192,7 +195,7 @@ function Inner() {
               </div>
             ) : (
               <button type="button" onClick={() => setJdOpen(true)} className="flex w-full items-center gap-2 rounded-[10px] border border-dashed border-border px-3 py-2.5 text-left text-[13px] font-medium text-fg-2 hover:bg-surface-2/60">
-                <FileText className="size-4 text-primary" />목록에 없으면 공고(JD) 직접 붙여넣기
+                <FileText className="size-4 text-primary" />목록에 없으면 공고(JD) URL·본문 넣기
               </button>
             )}
             {coName && !company && !jd && (
@@ -330,21 +333,21 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
           <div><Label>활용할 경험</Label>
             <div className="rounded-[10px] border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="mr-auto text-[13px] text-muted">{chosen.length ? `고른 프로젝트 ${chosen.length}개 · 고른 순서대로 써요` : `AI가 알아서 골라요${recommended[0] ? ` (지금은 '${recommended[0].project.name}')` : ""}`}</div>
+                <div className="mr-auto text-[13px] text-muted">{chosen.length ? `고른 프로젝트 ${chosen.length}개 · 이 공고와 잘 맞는 것부터 써요` : `AI가 알아서 골라요${recommended[0] ? ` (지금은 '${recommended[0].project.name}')` : ""}`}</div>
                 <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)} aria-haspopup="dialog"><FolderOpen />프로젝트 가져오기</Button>
               </div>
               {chosen.length > 0 && (
                 <ol className="mt-2.5 space-y-1.5">
-                  {chosen.map((p, k) => (
+                  {chosen.map((p) => (
                     <li key={p.id} className="flex items-center gap-2.5 rounded-[8px] bg-surface-2/70 px-2.5 py-2">
-                      <span className="num grid size-5 shrink-0 place-items-center rounded-[6px] bg-primary text-[11px] font-semibold text-primary-fg">{k + 1}</span>
+                      <Check className="size-4 shrink-0 text-primary" />
                       <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{p.name}</span><span className="block truncate text-[12px] text-muted">{p.org} · {p.quantitative.join(" / ") || p.outcome}</span></span>
                       <Button size="icon-sm" variant="ghost" onClick={() => setIds(ids.filter((x) => x !== p.id))} aria-label={`${p.name} 빼기`}><X /></Button>
                     </li>
                   ))}
                 </ol>
               )}
-              {chosen.length > 2 && <p className="mt-1.5 text-[12px] text-muted">초안 본문에는 앞의 2개를 쓰고, 나머지는 직접 보태거나 순서를 바꿔 써 보세요.</p>}
+              {chosen.length > 2 && <p className="mt-1.5 text-[12px] text-muted">초안 본문에는 이 중 공고와 가장 잘 맞는 2개를 써요.</p>}
             </div>
             {recommended.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -423,13 +426,42 @@ function JdDialog({ open, onOpenChange, initial, onApply }: { open: boolean; onO
 }
 function JdBody({ initial, onClose, onApply }: { initial: string; onClose: () => void; onApply: (text: string) => void }) {
   const [text, setText] = React.useState(initial);
-  const pj = text.trim().length > 20 ? parseJD(text) : null;
+  const [busy, setBusy] = React.useState(false);
+  const [source, setSource] = React.useState<string | null>(null);
+  // 공고 직접 분석과 같은 규칙: Greenhouse·Lever 채용 페이지 URL은 본문을 불러오고, 그 밖의 URL은 본문을 붙여넣어 달라고 한다
+  const urlOnly = !!text.trim() && isUrlOnly(text);
+  const importable = urlOnly && !/\s/.test(text.trim()) && !!parseJobUrl(text);
+  const pj = !urlOnly && text.trim().length > 20 ? parseJD(text) : null;
+  const onImport = async () => {
+    if (busy || !importable) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/job-import?url=${encodeURIComponent(text.trim())}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { toast.error(data.detail ?? "공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." }); return; }
+      const job = data as ImportedJob;
+      setText(job.text);
+      setSource(`${job.source} · ${job.company}`);
+      toast.success(`${job.company} · ${job.title}`, { description: `${job.source} 공개 API에서 실제 공고를 불러왔어요.` });
+    } catch {
+      toast.error("공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." });
+    } finally { setBusy(false); }
+  };
   return (
-    <DialogContent title="공고(JD) 직접 붙여넣기" desc="채용 사이트의 공고 내용을 그대로 붙여넣으면 회사·직무·자격 요건을 알아내서 경험 추천과 초안에 써요." size="lg"
-      footer={<><Button variant="ghost" size="sm" onClick={onClose}>취소</Button><Button size="sm" disabled={!pj} onClick={() => { onApply(text); onClose(); }}>이 공고로 쓰기</Button></>}>
+    <DialogContent title="공고(JD) 넣기" desc="채용 페이지 URL이나 공고 본문을 붙여넣으면 회사·직무·자격 요건을 알아내서 경험 추천과 초안에 써요." size="lg"
+      footer={<><Button variant="ghost" size="sm" onClick={onClose}>취소</Button>
+        {importable ? <Button size="sm" loading={busy} onClick={() => void onImport()}><CloudDownload />공고 불러오기</Button>
+          : <Button size="sm" disabled={!pj} onClick={() => { onApply(text); onClose(); }}>이 공고로 쓰기</Button>}</>}>
       <div className="space-y-3 p-6">
-        <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} autoFocus aria-label="공고 본문" className="resize-none"
-          placeholder={"예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />
+        <p className={cn("flex items-start gap-1.5 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")} aria-live="polite">
+          {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" /> : <Link2Off className="mt-0.5 size-4 shrink-0" />}
+          {source ? `${source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 '이 공고로 쓰기'를 눌러 주세요.`
+            : importable ? "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+              : urlOnly ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
+                : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
+        </p>
+        <Textarea rows={12} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setSource(null); }} autoFocus aria-label="공고 URL 또는 본문" className="resize-none" disabled={busy}
+          placeholder={"채용 페이지 URL이나 공고 본문을 붙여넣어 주세요.\n\n예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />
         {pj && (
           <div className="rounded-[10px] bg-surface-2 p-3 text-[13px]">
             <div className="font-semibold">이렇게 알아들었어요</div>
