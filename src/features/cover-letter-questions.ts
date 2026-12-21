@@ -6,6 +6,9 @@
  * - crossOverlaps: 문항끼리 같은 경험·수치·문장이 겹치는지
  */
 
+import type { RoleKey } from "@/types";
+import { ROLES } from "@/mocks/roles";
+
 export type QuestionKind =
   | "motivation" | "contribution" | "competency" | "achievement" | "hardship"
   | "personality" | "growth" | "book" | "issue" | "general";
@@ -152,4 +155,17 @@ export function crossOverlaps(target: QuestionItemLike, others: QuestionItemLike
     if (w.length) { out.push({ kind: "문장", value: `${s.raw.slice(0, 28)}…`, with: w }); break; }
   }
   return out;
+}
+
+/** 직접 입력한 직무 이름으로 직무 유형을 짐작한다 (경험 추천·점검 키워드에 쓴다) */
+export function guessRoleKey(title: string): RoleKey {
+  const t = title.replace(/\s+/g, "").toLowerCase();
+  let best: RoleKey = "partner-mkt";
+  let top = -1;
+  for (const r of Object.values(ROLES)) {
+    const words = [r.name, ...r.titles, ...r.keywords].map((w) => w.replace(/\s+/g, "").toLowerCase());
+    const score = words.reduce((n, w) => n + (w && (t.includes(w) || (w.includes(t) && t.length >= 2)) ? (w === r.name.replace(/\s+/g, "").toLowerCase() ? 3 : 2) : 0), 0);
+    if (score > top) { top = score; best = r.key; }
+  }
+  return best;
 }

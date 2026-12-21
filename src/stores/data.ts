@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
-  AppStage, Application, CalendarEvent, CareerDocument, CareerProfile, FortuneResult, InterviewRecord, JobEvent, Offer, Project, Resume, ResumeVersion, ValueAnswer,
+  AppStage, Application, CalendarEvent, CareerDocument, CareerProfile, FortuneResult, InterviewRecord, JobEvent, Offer, Project, Resume, ResumeVersion, RoleKey, ValueAnswer,
 } from "@/types";
 import { type EngineState, approve as engineApprove, reject as engineReject, snooze as engineSnooze, processEvent, makeEvent, latestVersion } from "@/features/agent/engine";
 import { buildSeedState } from "@/features/agent/seed";
@@ -59,6 +59,8 @@ export interface UserData extends EngineState {
   coverLetters: {
     id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string;
     jobId?: string; basis?: "withSpace" | "withoutSpace"; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
+    /** 직접 입력한 회사·직무 (기업 분석 목록에 없을 때). companyId는 'custom:회사명' */
+    companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
   }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];

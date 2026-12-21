@@ -17,8 +17,10 @@ import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { matchJob } from "@/features/analysis";
 import { latestVersion } from "@/features/agent/engine";
-import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type Tone } from "@/features/cover-letter";
-import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, type QuestionKind } from "@/features/cover-letter-questions";
+import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type DraftCompany, type Tone } from "@/features/cover-letter";
+import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, type QuestionKind } from "@/features/cover-letter-questions";
+import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
+import type { Company, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { HeadlinePanel } from "@/components/studio/headline-panel";
@@ -37,6 +39,12 @@ export default function CoverLetterPage() {
   return <React.Suspense><Inner /></React.Suspense>;
 }
 
+/** 공고 버전이 없는 직무(직접 입력)는 직무 유형의 기본 자격요건으로 경험을 맞춰 본다 */
+const roleVersion = (k: RoleKey) => ({
+  required: ROLES[k].required.map((r, i) => ({ id: `${k}-r${i}`, text: r.text, competencies: r.c })),
+  preferred: ROLES[k].preferred.map((r, i) => ({ id: `${k}-p${i}`, text: r.text, competencies: r.c })),
+});
+
 const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question);
 
 function Inner() {
@@ -44,11 +52,30 @@ function Inner() {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const opened = d.coverLetters.find((c) => c.id === sp.get("id"));
-  const [companyId, setCompanyId] = React.useState(opened?.companyId ?? sp.get("company") ?? "lg");
-  const jobsOf = JOBS.filter((j) => j.companyId === companyId);
-  const [jobId, setJobId] = React.useState(opened?.jobId ?? sp.get("job") ?? jobsOf[0].id);
-  const job = jobsOf.find((j) => j.id === jobId) ?? jobsOf[0];
-  const company = COMPANIES.find((c) => c.id === companyId)!;
+  // 회사·직무: 목록에서 고르거나 직접 입력. 기업 분석 목록에 없는 회사는 companyId가 'custom:회사명'
+  const startId = opened?.companyId ?? sp.get("company") ?? "lg";
+  const [companyName, setCompanyName] = React.useState(opened?.companyName ?? COMPANIES.find((c) => c.id === startId)?.name ?? (startId.startsWith("custom:") ? startId.slice(7) : "LG전자"));
+  const coName = companyName.trim();
+  const company = COMPANIES.find((c) => c.name === coName);
+  const companyId = company ? company.id : `custom:${coName}`;
+  const jobsOf = company ? JOBS.filter((j) => j.companyId === company.id) : [];
+  const history = (d.jobHistory ?? []).filter((r) => r.companyName === coName);
+  const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? "");
+  const job = jobsOf.find((j) => j.title === jobTitle.trim());
+  const rec = history.find((r) => r.title === jobTitle.trim());
+  const [roleOverride, setRoleOverride] = React.useState<RoleKey | null>(opened?.roleKey ?? null);
+  const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? guessRoleKey(jobTitle);
+  const [need, setNeed] = React.useState(opened?.need ?? "");
+  const draftCompany: Company | DraftCompany = company ?? { name: coName || "지원 회사", known: false, themes: [], products: [], need: need.trim() || undefined };
+  const title = jobTitle.trim() || ROLES[roleKey].name;
+  const companyOptions: ComboOption[] = [
+    ...COMPANIES.map((c) => ({ value: c.id, label: c.name, hint: "기업 분석" })),
+    ...[...new Set([...(d.jobHistory ?? []).map((r) => r.companyName), ...d.coverLetters.map((c) => c.companyName ?? "")])].filter((n) => n && !COMPANIES.some((c) => c.name === n)).map((n) => ({ value: `custom:${n}`, label: n, hint: "직접 입력" })),
+  ];
+  const jobOptions: ComboOption[] = [
+    ...jobsOf.map((j) => ({ value: j.id, label: j.title, hint: "공고" })),
+    ...history.filter((r) => !jobsOf.some((j) => j.title === r.title)).map((r) => ({ value: r.id, label: r.title, hint: "분석한 공고" })),
+  ];
   const [emphasis, setEmphasis] = React.useState("데이터로 설득하는 제휴 실행력");
   const [tone, setTone] = React.useState<Tone>("진정성 있는");
 
@@ -66,9 +93,18 @@ function Inner() {
   const [pasteOpen, setPasteOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
+  const pickCompany = (name: string) => {
+    setCompanyName(name);
+    const known = COMPANIES.find((c) => c.name === name);
+    const firstJob = known ? JOBS.find((j) => j.companyId === known.id)?.title : (d.jobHistory ?? []).find((r) => r.companyName === name)?.title;
+    setJobTitle(firstJob ?? "");
+    setRoleOverride(null);
+    setSelId(null);
+    setReview(null);
+  };
 
-  const m = matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: latestVersion(d, job.id), projects: d.projects, profile: d.profile });
-  const keywords = ROLES[job.roleKey].keywords.slice(0, 5);
+  const m = matchJob({ jobId: job?.id ?? "custom", userId: d.userId, roleKey, version: (job && latestVersion(d, job.id)) || roleVersion(roleKey), projects: d.projects, profile: d.profile });
+  const keywords = ROLES[roleKey].keywords.slice(0, 5);
   const projectName = (id: string) => d.projects.find((p) => p.id === id)?.name;
 
   /* ── 저장 ── */
@@ -76,7 +112,7 @@ function Inner() {
   const patch = (id: string, p: Partial<Item>) => update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, ...p, updatedAt: now() } : c)) }));
   const addItems = (qs: NewQuestion[]) => {
     const base = items.length;
-    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, jobId: job.id, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
+    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, companyName: coName, jobId: job?.id, jobTitle: title, roleKey, need: need.trim() || undefined, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
     update((dd) => ({ coverLetters: [...dd.coverLetters, ...fresh] }));
     setSelId(fresh[0].id);
     setPasteOpen(false);
@@ -99,14 +135,17 @@ function Inner() {
     const usesProject = QUESTION_KINDS[kind].usesProject;
     const pid = usesProject ? (it.projectId || recommendFor(it)[0]?.project.id || m.topProjects[0]?.project.id) : undefined;
     const p = d.projects.find((x) => x.id === pid);
+    const p2id = usesProject ? [...recommendFor(it), ...m.topProjects].map((t) => t.project.id).find((id) => id !== pid) : undefined;
+    const p2 = d.projects.find((x) => x.id === p2id);
     setBusy(true);
     setTimeout(() => {
-      const text = draftAnswer({ kind, company, jobTitle: job.title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis, project: p, tone, headlines: withHeadlines, seed: Date.now() % 1000, notes: it.notes });
-      patch(it.id, { text, projectId: pid, jobId: job.id });
+      const text = draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis, project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: withHeadlines, seed: Date.now() % 1000, notes: it.notes });
+      patch(it.id, { text, projectId: pid, jobId: job?.id, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined });
       setBusy(false);
       setReview(null);
       const blanks = blanksIn(text).length;
-      toast.success("초안을 만들었어요.", { description: blanks ? `채울 빈칸이 ${blanks}개 있어요. 위 질문에 답하고 다시 만들면 채워져요.` : `${it.limit.toLocaleString()}자 안에 맞췄어요.` });
+      const pct = Math.round((lengthOf(text, it.basis) / it.limit) * 100);
+      toast.success("초안을 만들었어요.", { description: blanks ? `채울 빈칸이 ${blanks}개 있어요. 위 질문에 답하고 다시 만들면 채워져요.` : `${it.limit.toLocaleString()}자 중 ${pct}%를 채웠어요.` });
     }, 600);
   };
 
@@ -117,10 +156,18 @@ function Inner() {
       <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
         <div className="space-y-4">
           <Card className="space-y-4 p-5">
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>기업명</Label><NativeSelect value={companyId} onChange={(e) => { setCompanyId(e.target.value); setSelId(null); setReview(null); }}>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div>
-              <div><Label>직무</Label><NativeSelect value={job.id} onChange={(e) => setJobId(e.target.value)}>{jobsOf.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}</NativeSelect></div>
-            </div>
+            <div><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { setCompanyName(t); setSelId(null); setReview(null); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
+            <div><Label htmlFor="cl-job">직무</Label><ComboInput id="cl-job" value={jobTitle} onChange={(t) => { setJobTitle(t); setRoleOverride(null); }} onPick={(o) => { setJobTitle(o.label); setRoleOverride(null); }} options={jobOptions} placeholder="직무 이름을 고르거나 입력" /></div>
+            {coName && !company && (
+              <div className="rounded-[10px] bg-surface-2 p-3">
+                <p className="text-[12px] leading-relaxed text-muted">기업 분석에 없는 회사예요. 회사에 대한 사실은 지어내지 않고, 아래에 적은 내용만 반영해요.</p>
+                <Label htmlFor="cl-need" className="mt-2">공고에서 강조한 역량 <span className="font-normal text-muted">(선택)</span></Label>
+                <Input id="cl-need" value={need} onChange={(e) => setNeed(e.target.value)} placeholder="예: 파트너십 협상·데이터 분석" />
+              </div>
+            )}
+            {jobTitle.trim() && !job && !rec && (
+              <div><Label>직무 유형</Label><NativeSelect value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
+            )}
             <div><Label>강조 역량</Label><Input value={emphasis} onChange={(e) => setEmphasis(e.target.value)} /></div>
             <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text) { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{["진정성 있는", "논리적인", "열정적인", "간결한"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
             <div className="rounded-[10px] border border-border px-3 py-2.5">
@@ -185,7 +232,7 @@ function Inner() {
             <div className="flex items-start gap-3">
               <ListPlus className="mt-0.5 size-6 shrink-0 text-primary" />
               <div>
-                <div className="text-[16px] font-semibold">{company.name}에 낼 자기소개서 문항을 넣어 주세요</div>
+                <div className="text-[16px] font-semibold">{coName || "지원 회사"}에 낼 자기소개서 문항을 넣어 주세요</div>
                 <p className="mt-1 text-[13px] leading-relaxed text-muted">받은 문항을 그대로 붙여넣으면 문항마다 나눠서 종류(지원 동기, 장단점, 영향을 준 책 …)와 글자 수를 알아봐요.</p>
               </div>
             </div>
@@ -271,7 +318,6 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={onGen} loading={busy}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
-          <Button variant="secondary" onClick={onReview} disabled={!it.text.trim()}><Search />논리·직무 관련성·과장 점검</Button>
           {withHeadlines && it.text.trim() && <Button variant="ghost" onClick={onPickHeadlines} aria-haspopup="dialog"><Heading />다른 소제목 고르기</Button>}
         </div>
       </Card>
@@ -285,6 +331,9 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
         <Textarea rows={14} value={it.text} onChange={(e) => patch({ text: e.target.value })} placeholder="초안을 만들거나, 이미 쓴 답변을 붙여넣어 고칠 수 있어요." className="text-[15px] leading-[1.8]" aria-label="자기소개서 본문" />
         {over && <Callout tone="error" className="mt-3"><div className="flex flex-wrap items-center gap-2"><span className="mr-auto">지금 글이 글자 수를 {count - it.limit}자 넘어요.</span><Button size="xs" variant="secondary" onClick={() => patch({ text: fitLength(it.text, it.limit, basis) })}>뒤 문장부터 줄이기</Button></div></Callout>}
         {blanks.length > 0 && <Callout tone="warning" className="mt-3">채울 빈칸 {blanks.length}개: {blanks.join(", ")}. 위 질문에 답하고 &lsquo;다시 작성&rsquo;을 누르거나, 답변에서 직접 고쳐 주세요.</Callout>}
+        {it.text.trim() && !over && blanks.length === 0 && count < it.limit * 0.85 && (
+          <Callout tone="info" className="mt-3">글자 수의 {Math.round((count / it.limit) * 100)}%예요. 등록된 경험이 적어 더 채우지 못했어요. 경험을 더 등록하거나 직접 보태 주세요.</Callout>
+        )}
         {overlaps.length > 0 && (
           <Callout tone="info" className="mt-3" title="다른 문항과 겹쳐요">
             <ul className="space-y-0.5">
@@ -295,6 +344,9 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
             <p className="mt-1 text-[12px]">같은 회사에 내는 문항끼리는 다른 경험과 수치를 쓰는 게 좋아요.</p>
           </Callout>
         )}
+        <div className="mt-4 border-t border-border pt-4">
+          <Button variant="secondary" onClick={onReview} disabled={!it.text.trim()}><Search />논리·직무 관련성·과장 점검</Button>
+        </div>
       </Card>
 
       {review && (

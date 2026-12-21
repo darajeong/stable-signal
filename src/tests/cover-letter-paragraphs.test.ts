@@ -2,31 +2,39 @@ import { describe, expect, it } from "vitest";
 import { draftCoverLetter, fitLength, lengthOf, paragraphsOf, removeSentences, setParagraphHeadlines } from "@/features/cover-letter";
 import { applyHeadlineAt, joinParagraphs, paragraphHeadlines, splitParagraphs } from "@/features/headlines";
 import { COMPANIES } from "@/mocks/companies";
-import { PROJECTS } from "@/mocks/users";
+import { PROFILES, PROJECTS } from "@/mocks/users";
 
 const company = COMPANIES.find((c) => c.id === "lg")!;
 const project = PROJECTS.find((p) => p.quantitative.length && p.qualitative.length)!;
 const draft = (limit: number) => draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "지원 동기", limit, emphasis: "데이터로 설득하는 실행력", project, tone: "진정성 있는" });
 
 describe("자기소개서 초안: 여러 문단", () => {
-  it("문단 수는 고정하지 않는다: 2~4문단, 마지막은 입사 후 문단", () => {
-    for (const limit of [3000, 800, 500, 350]) {
+  it("문단 수는 고정하지 않는다: 600자 이하는 한 문단, 그보다 길면 2~4문단, 마무리는 기여 다짐", () => {
+    for (const limit of [500, 350]) expect(paragraphsOf(draft(limit))).toHaveLength(1);
+    for (const limit of [3000, 1000, 800]) {
       const ps = paragraphsOf(draft(limit));
       expect(ps.length).toBeGreaterThanOrEqual(2);
       expect(ps.length).toBeLessThanOrEqual(4);
-      expect(ps[ps.length - 1]).toContain("입사 후");
+      expect(ps[ps.length - 1]).toContain("기여하겠습니다");
+    }
+  });
+  it("글자 수 한도에 가깝게 채운다 (경험·프로필·직무 정보가 있으면 90% 이상, 넘지는 않음)", () => {
+    const second = PROJECTS.find((p) => p.id === "p-data")!;
+    for (const limit of [500, 800, 1000]) {
+      const n = draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "", limit, emphasis: "데이터로 설득하는 실행력", project, project2: second, profile: PROFILES.dara, roleKey: "partner-mkt", tone: "진정성 있는" }).length;
+      expect(n).toBeLessThanOrEqual(limit);
+      expect(n / limit).toBeGreaterThanOrEqual(0.9);
     }
   });
   it("프로젝트마다 내용 길이가 달라 문단 수도 달라질 수 있다", () => {
-    const counts = new Set(PROJECTS.map((p) => paragraphsOf(draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "", limit: 3000, emphasis: "실행력", project: p, tone: "간결한" })).length));
+    const counts = new Set(PROJECTS.map((p) => paragraphsOf(draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "", limit: 1000, emphasis: "실행력", project: p, tone: "간결한" })).length));
     counts.forEach((n) => expect(n).toBeGreaterThanOrEqual(2));
   });
   it("글자 수를 줄여도 문단 나눔과 마지막(입사 후) 문단은 남긴다", () => {
-    const full = draft(3000);
-    const short = draft(Math.floor(full.length * 0.7));
-    expect(short.length).toBeLessThanOrEqual(Math.floor(full.length * 0.7));
+    const short = draft(700);
+    expect(short.length).toBeLessThanOrEqual(700);
     expect(paragraphsOf(short).length).toBeGreaterThanOrEqual(2);
-    expect(short).toContain("입사 후");
+    expect(short).toContain("기여하겠습니다");
   });
   it("글자 수 조정은 문단 맨 위 [소제목] 줄을 지우지 않는다", () => {
     const t = "[첫 소제목]\n첫 문장입니다. 둘째 문장입니다.\n\n[둘째 소제목]\n셋째 문장입니다. 넷째 문장입니다.";
@@ -75,10 +83,10 @@ describe("글자 수·중복·소제목을 초안에서 바로", () => {
     }
   });
   it("소제목을 켜면 문단마다 [소제목]이 붙고, 소제목까지 글자 수 안에 든다", () => {
-    for (const limit of [800, 450, 350]) {
+    for (const limit of [1000, 800, 450, 350]) {
       const t = draftCoverLetter({ ...base, limit, headlines: true, seed: 3 });
       const ps = splitParagraphs(t);
-      expect(ps.length).toBeGreaterThanOrEqual(2);
+      expect(ps.length).toBeGreaterThanOrEqual(limit > 600 ? 2 : 1);
       expect(ps.every((p) => p.headline)).toBe(true);
       expect(t.length).toBeLessThanOrEqual(limit);
     }

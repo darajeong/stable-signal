@@ -42,13 +42,13 @@ describe("문항 종류별 초안", () => {
     expect(t).toContain("완벽하게 준비하려다");
     expect(t).toContain("데이터로 설득하는 실행력");
   });
-  it("모든 종류가 글자 수 안, 2문단 이상, 문단 사이 소제목도 지원", () => {
+  it("모든 종류가 글자 수 안, 600자 이하는 한 문단(입사 후 기여는 첫째·둘째로 나눔), 소제목도 지원", () => {
     for (const kind of ["contribution", "competency", "achievement", "hardship", "personality", "growth", "book", "issue", "general"] as const) {
       for (const limit of [800, 400]) {
         const t = draftAnswer({ ...base, kind, limit, basis: "withoutSpace", headlines: true, seed: 2 });
         expect(lengthOf(t, "withoutSpace")).toBeLessThanOrEqual(limit);
         const ps = splitParagraphs(t);
-        expect(ps.length).toBeGreaterThanOrEqual(2);
+        expect(ps.length).toBeGreaterThanOrEqual(limit > 600 || kind === "contribution" ? 2 : 1);
         expect(ps.every((p) => p.headline)).toBe(true);
       }
     }
@@ -63,5 +63,35 @@ describe("문항 사이 겹침", () => {
     const out = crossOverlaps(a, [a, b, c], () => "OTT 제휴");
     expect(out.find((o) => o.kind === "경험")?.with).toEqual(["b"]);
     expect(out.find((o) => o.kind === "수치")).toMatchObject({ value: "+38%", with: ["b"] });
+  });
+});
+
+describe("조사·직접 입력한 회사·직무", () => {
+  it("'을(를)' 같은 표시를 앞 글자 받침에 맞춘다", async () => {
+    const { fixJosa } = await import("@/features/cover-letter");
+    expect(fixJosa("LG전자은(는) 'Excel, SQL'을(를) 서울(으)로 1년(으)로 0건(이)라는 +12%(이)라는 매출을(를)")).toBe("LG전자는 'Excel, SQL'을 서울로 1년으로 0건이라는 +12%라는 매출을");
+  });
+  it("직무 이름으로 직무 유형을 짐작한다", async () => {
+    const { guessRoleKey } = await import("@/features/cover-letter-questions");
+    expect(guessRoleKey("퍼포먼스 마케터")).toBe("digital-mkt");
+    expect(guessRoleKey("VOC 분석 담당")).toBe("customer-insight");
+    expect(guessRoleKey("CRM 마케터")).toBe("crm-mkt");
+  });
+  it("기업 분석에 없는 회사는 회사 사실을 지어내지 않고, 적어 준 강조 역량만 쓴다", () => {
+    const t = draftAnswer({ kind: "motivation", company: { name: "가나다전자", known: false, themes: [], products: [], need: "파트너십 협상" }, jobTitle: "제휴 기획", question: "", limit: 800, emphasis: "실행력", project: PROJECTS.find((p) => p.id === "p-ott")!, tone: "진정성 있는" });
+    expect(t).toContain("가나다전자의 제휴 기획 직무는 파트너십 협상 역량이 무엇보다 중요하다고 생각합니다");
+    expect(t).not.toMatch(/가나다전자는 지금/);
+  });
+});
+
+describe("문제 메모를 문장에 붙이기", () => {
+  it("'~됨' '~낮음' 같은 끝을 '~되는 문제'로 바꾼다", async () => {
+    const { problemOf } = await import("@/features/cover-letter");
+    expect(problemOf("협상이 반복됨")).toBe("협상이 반복되는 문제");
+    expect(problemOf("효율이 낮음")).toBe("효율이 낮은 문제");
+    expect(problemOf("비교하기 어려움")).toBe("비교하기 어려운 문제");
+    expect(problemOf("감정·주제를 놓침")).toBe("감정·주제를 놓치는 문제");
+    expect(problemOf("이탈률 72%")).toBe("이탈률 72%(이)라는 문제");
+    expect(problemOf("CP 부족")).toBe("CP 부족 문제");
   });
 });
