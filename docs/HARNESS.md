@@ -5,13 +5,13 @@
 ```
 사건 ─▶ ① 규칙 판단 ─(ACTION만)─▶ ② 역할·권한이 나뉜 Deep Agent 팀 ─▶ ④ 서버 검사·고치기 ─▶ ⑤ 사람 승인 ─▶ ⑥ 발송 직전 재확인 ─▶ 모의 발송함
              │                         ③ 비용 상한·승격                     │ 없는 출처가 남으면 HOLD
-             └─ SILENT·HOLD는 모델을 부르지 않고 끝                           (승인 요청 안 만듦)
+             └─ SILENT·HOLD는 글을 쓰지 않고 끝                               (승인 요청 안 만듦)
                      ⑦ 전 과정 기록: LangSmith Trace + 실행 진행 기록(SSE)
 ```
 
 | | 장치 | 무엇을 막나 | 어떻게 | 증거 |
 | --- | --- | --- | --- | --- |
-| ① | **판단은 규칙** | 모델이 보낼지 말지를 정하면 같은 입력에도 결과가 바뀐다 | LangGraph 노드(compare·extract·search·hold·accept, 사건별 retry·stage·eve·market·consistency)가 ACTION/SILENT/HOLD와 사유 코드를 정한다. 모델은 ACTION일 때 결과물 쓰기에만 쓴다 | 행동 사례 30건 30/30. 그중 20건은 세 번씩 돌려도 20/20, 판단 토큰 0 ([표](../data/eval/judgment_efficiency.md)) |
+| ① | **판단은 규칙** | 모델이 보낼지 말지를 정하면 같은 입력에도 결과가 바뀐다 | LangGraph 노드(compare·extract·search·hold·accept, 사건별 retry·stage·eve·market·consistency)가 ACTION/SILENT/HOLD와 사유 코드를 정한다. 모델은 ACTION일 때 결과물 쓰기에 쓰고, 재확인을 켠 서버에서는 경력 문단이 근거가 되는지 답하는 데도 쓴다 | 행동 사례 30건 30/30. 그중 20건은 세 번씩 돌려도 20/20, 판단 토큰 0 ([표](../data/eval/judgment_efficiency.md)) |
 | ② | **역할과 쓰기 권한** | 에이전트 하나가 아무 파일이나 고치거나, 맡지 않은 일을 한다 | 팀장(coordinator) 아래 팀원 3명. posting-analyst는 공고 읽기 도구 3개와 `/work/requirements.md`만, career-matcher는 내 경력 검색과 `/work/matching.json`만, writer는 도구 없이 `/result.md`만 쓴다. 그 밖의 경로는 쓰기 거부(`FilesystemPermission`) | `tests/test_agent.py`: 권한 밖 파일은 남지 않음, 팀원은 읽기 도구만, 공고 도구는 지금 버전만 |
 | ③ | **비용 상한과 승격** | 끝없이 돌며 토큰을 쓰거나, 싼 모델의 실수가 그대로 나간다 | 팀원에게는 가벼운 모델(`MODEL_LIGHT`)을 따로 줄 수 있다. 그렇게 쓴 글이 출처 검사에 떨어지면 상위 모델로 **딱 한 번** 다시 쓴다. 지금 배포 서버는 모든 역할이 gpt-6-luna다. 실행 하나가 200,000토큰을 넘으면 멈춘다. 역할별 비용 장부를 남긴다 | `tests/test_model_roles.py`: 승격, 토큰 상한에서 멈춤. R01: 모델 24번, 129,247토큰 |
 | ④ | **서버 검사와 고치기** | 경력을 지어내거나, 출처와 다른 내용을 쓰거나, 다른 사람의 경력을 쓴다 | 글이 나오면 서버가 문장마다 붙은 `[U1/P-03#2]` 같은 출처 문단과 대조한다(규칙 + 모델). 틀린 문장을 집어 writer 모델에게 고치게 하고, 문제가 더 적어진 글만 받는다(최대 두 번). 끝으로 출처가 본인 경력에 실제로 있는지 규칙으로 다시 보고, 없는 출처가 남으면 **HOLD**(승인 요청을 만들지 않음). 로그인 계정은 자기 계정 출처만 통과 | `tests/test_draft_check.py`, `test_unknown_source_holds`, `test_hold_when_sources_still_fail_after_escalation`, `tests/test_account_careers.py` |
