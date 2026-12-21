@@ -4,7 +4,9 @@
  * 위쪽 '내 사주 정보'는 생일을 이 브라우저에만 저장해 띠·시진을 함께 보여 준다(서버로 보내지 않음).
  */
 import * as React from "react";
-import { Check, Pencil, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, MessageCircleQuestion, Mic, Pencil, Sparkles, Sun } from "lucide-react";
+import { ELEMENT_HANJA, expectedQuestion, sajuReading } from "@/features/fortune-saju";
 import { useData, useUserData } from "@/stores/data";
 import { TAROT } from "@/mocks/personal";
 import { TarotArt, TarotBack } from "@/components/brand/tarot-art";
@@ -59,6 +61,8 @@ export default function FortunePage() {
   const result = saved ? TAROT.find((t) => t.id === saved.cardId) ?? null : null;
   const picked = saved?.pickedIndex ?? flipping;
   const dateLabel = format(new Date(), "M월 d일 EEEE", { locale: ko });
+  const saju = birth ? sajuReading(birth, today) : null;
+  const eq = result ? expectedQuestion(result.id, d.projects, hashString(`${userId}:${today}:q`)) : null;
 
   return (
     <div>
@@ -127,6 +131,52 @@ export default function FortunePage() {
             <Card className="p-5"><div className="text-[12px] font-medium text-primary">오늘의 면접 미션</div><div className="mt-1 text-[15px] font-semibold">{result.mission}</div><Button size="sm" variant={saved.missionDone ? "primary" : "secondary"} className="mt-3" onClick={() => update((dd) => ({ fortunes: dd.fortunes.map((f) => (f.date === today && f.userId === userId ? { ...f, missionDone: !f.missionDone } : f)) }))}><Check />{saved.missionDone ? "미션 완료!" : "미션 완료하기"}</Button></Card>
             <Card className="flex items-center gap-3 p-4"><Sig size={48} mood={saved.missionDone ? "cheer" : "wink"} /><p className="text-[14px] text-fg-2">{saved.missionDone ? "멋져요! 오늘의 준비는 이미 충분해요. 응원할게요 ✦" : `${d.profile.currentRole}로 쌓아 온 시간이 오늘 빛날 거예요. 숨 한 번 고르고 들어가요!`}</p></Card>
           </div>
+        </div>
+      )}
+
+      {result && saved && eq && (
+        <div className="mt-4 grid gap-4 animate-slide-up md:grid-cols-2">
+          {/* 사주로 보는 오늘의 면접 기운 */}
+          <Card className="p-6">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><Sun className="size-3.5" />사주로 보는 오늘의 면접 기운</div>
+            {saju ? (
+              <>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+                  <Badge tone="outline">나 · {saju.myStem} {saju.me}의 기운</Badge>
+                  <span className="text-muted">×</span>
+                  <Badge tone="outline">오늘 · {saju.todayStem} {saju.today}의 기운</Badge>
+                  <Badge tone="primary">{saju.relation}</Badge>
+                </div>
+                <div className="mt-3 flex items-end justify-between gap-3">
+                  <div className="text-[20px] font-bold tracking-[-0.02em]">{saju.title}</div>
+                  <div className="shrink-0 text-right"><div className="num text-[26px] leading-none font-bold text-primary">{saju.score}</div><div className="text-[11px] text-muted">오늘의 기운</div></div>
+                </div>
+                <p className="mt-2 text-[14px] leading-relaxed text-fg-2">{saju.line}</p>
+                <div className="mt-4 space-y-2 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed">
+                  <div><span className="font-semibold">내 기운({ELEMENT_HANJA[saju.me]}) · {saju.trait}</span> <span className="text-fg-2">{saju.shine} 가장 빛나요.</span></div>
+                  <div><span className="font-semibold">오늘의 팁</span> <span className="text-fg-2">{saju.tip}</span></div>
+                </div>
+                <p className="mt-2 text-[11px] text-muted">태어난 해(입춘 기준)와 오늘 일진의 오행으로 본 재미용 해석이에요.</p>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 text-[16px] font-semibold">생일을 넣으면 오늘의 기운을 볼 수 있어요</div>
+                <p className="mt-1 text-[13px] text-fg-2">태어난 해의 오행과 오늘 일진의 오행을 견줘, 오늘 면접에서 어떤 모습이 빛나는지 알려 드려요.</p>
+                <Button size="sm" variant="secondary" className="mt-3" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil />내 사주 정보 넣기</Button>
+              </>
+            )}
+          </Card>
+
+          {/* 오늘의 예상 질문 */}
+          <Card className="flex flex-col p-6">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><MessageCircleQuestion className="size-3.5" />오늘의 예상 질문</div>
+            <div className="mt-3 text-[19px] leading-snug font-bold tracking-[-0.02em]">&ldquo;{eq.question}&rdquo;</div>
+            <p className="mt-2 text-[13px] text-muted">{eq.why}{eq.project ? ` 내 프로젝트 '${eq.project.name}'로 물어볼 수 있어요.` : ""}</p>
+            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{eq.tip}</span></div>
+            <div className="mt-auto flex justify-end pt-4">
+              <Link href={eq.project ? `/interview/practice?mode=projects&projects=${eq.project.id}` : "/interview/practice"} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-fg transition hover:bg-primary-hover"><Mic className="size-4" />이 질문으로 모의 면접</Link>
+            </div>
+          </Card>
         </div>
       )}
     </div>
