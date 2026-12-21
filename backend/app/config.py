@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     evidence_fallback: bool = False  # 규칙이 근거를 못 찾은 요건을 AI가 전체 경력에서 한 번 더 찾는다(5차, 기본 꺼짐)
     run_token_limit: int = 200_000  # 실행 하나가 쓸 수 있는 토큰(재시도 포함). 0이면 상한 없음.
     run_limit: int = 30  # 게스트 세션 하나가 실행할 수 있는 횟수
+    # 나와의 적합도·AI 매니저(app/career_rag.py)를 하루에 쓸 수 있는 횟수. 세션 하나, 그리고 서버 전체(비용 보호).
+    rag_limit: int = 80
+    rag_limit_total: int = 2000
     approval_ttl_hours: int = 72
     allowed_origins: str = "http://localhost:3000"
     # 슬랙 시연 채널 알림(노션 9. 알림 정책, app/notify.py). 평소에는 false, 발표 때만 켠다.

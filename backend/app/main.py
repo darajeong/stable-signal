@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from . import auth, data, notify, private_notes, store as st
+from . import auth, career_rag, data, notify, private_notes, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -206,6 +206,25 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             return interpret(body, model, settings.run_token_limit)
         except Exception:
             raise HTTPException(502, "운세를 완성하지 못했어요. 다시 시도해 주세요.") from None
+
+    rag_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+
+    @app.post("/rag/match")
+    def rag_match(body: career_rag.MatchBody, service: ServiceDep, session_id: SessionDep):
+        """공고 요건마다 화면이 보낸 내 경험에서 근거를 찾아 판단한다. 보낸 글은 저장하지 않는다."""
+        if not rag_limit.use(session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 분석 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        return career_rag.match(body, service.model_light or service.model, settings.run_token_limit, career_rag.embeddings())
+
+    @app.post("/rag/ask")
+    def rag_ask(body: career_rag.AskBody, service: ServiceDep, session_id: SessionDep):
+        """AI 매니저: 화면이 보낸 내 경험·공고·기업 글에서 찾아 출처와 함께 답한다. 보낸 글은 저장하지 않는다."""
+        if not rag_limit.use(session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 질문 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            return career_rag.ask(body, service.model_light or service.model, settings.run_token_limit, career_rag.embeddings())
+        except Exception:
+            raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     @app.get("/state")
     def read_state(user_id: str, service: ServiceDep, access: AccessDep):

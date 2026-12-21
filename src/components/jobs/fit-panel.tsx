@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { Building2, CircleCheck, FileText, Mic, PenLine, ShieldCheck, Sparkles } from "lucide-react";
+import { Building2, CircleCheck, FileSearch, FileText, LoaderCircle, Mic, PenLine, RotateCw, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import type { MatchResult, RoleKey } from "@/types";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { compareRows, fitSummary, type CompareRow } from "@/features/fit";
 import { ROLE_STRATEGY } from "@/mocks/role-insight";
 import { JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CompetencyRadar } from "@/components/jobs/analysis";
+import type { RagMatchState } from "@/features/rag/use-rag-match";
 
 export const FIT_SECTIONS: SecDef[] = [
   { id: "fit-overall", label: "종합 적합도", kind: "ai", desc: "내 경험으로 이 공고의 요건을 얼마나 채우는지" },
@@ -41,7 +42,39 @@ const FILTERS = [
 type Filter = (typeof FILTERS)[number]["v"];
 const inFilter = (r: CompareRow, f: Filter) => f === "all" || (f === "ok" ? r.status === "충족" : f === "fix" ? r.status === "미충족" || r.status === "부분 충족" : r.status === "확인 필요");
 
-export function FitPanel({ m, jobId, companyId, companyName, title, roleKey, responsibilities, careerMin = 0 }: { m: MatchResult; jobId?: string; companyId?: string; companyName: string; title: string; roleKey: RoleKey; responsibilities: string[]; careerMin?: number }) {
+/** 같은 프로젝트에서 나온 근거 문장은 제목 하나로 묶는다 (문장은 3개까지) */
+const groupQuotes = (quotes: { title: string; text: string }[]) => {
+  const map = new Map<string, string[]>();
+  for (const q of quotes.slice(0, 3)) map.set(q.title, [...(map.get(q.title) ?? []), q.text]);
+  return [...map.entries()];
+};
+
+/** 지금 보이는 판단이 어디서 온 것인지: 찾는 중 → 근거를 찾아 판단함 / 1차 결과만 */
+function JudgeStatus({ m, state, onRetry }: { m: MatchResult; state: RagMatchState; onRetry: () => void }) {
+  const box = "mb-6 flex items-start gap-2 rounded-[12px] px-4 py-3 text-[13px] leading-relaxed [&>svg]:mt-[3px] [&>span]:min-w-0 [&>span]:flex-1";
+  if (state.status === "loading") return (
+    <div role="status" className={cn(box, "bg-primary-surface text-fg")}>
+      <LoaderCircle className="size-4 shrink-0 animate-spin text-primary" aria-hidden />
+      <span><b className="font-semibold">내 경험에서 요건별 근거를 찾고 있어요.</b> {state.waking ? "서버를 깨우는 중이라 1분쯤 걸려요." : "10초쯤 걸려요."} 지금 보이는 건 낱말로 맞춘 1차 결과예요.</span>
+    </div>
+  );
+  if (state.status === "error" || (state.status === "done" && !state.result.ai)) return (
+    <div role="status" className={cn(box, "bg-warning-surface/60")}>
+      <TriangleAlert className="size-4 shrink-0 text-warning" aria-hidden />
+      <span>{state.status === "error" ? state.message : "지금은 AI가 판단하지 못해 찾은 문단만 보여 드려요."} 충족 여부는 직접 확인해 주세요.</span>
+      <button type="button" onClick={onRetry} className="inline-flex shrink-0 items-center gap-1 font-semibold text-primary hover:underline"><RotateCw className="size-3.5" aria-hidden />다시 찾기</button>
+    </div>
+  );
+  if (state.status !== "done" || !m.judgedBy) return null;
+  return (
+    <div role="status" className={cn(box, "bg-surface-2")}>
+      <FileSearch className="size-4 shrink-0 text-primary" aria-hidden />
+      <span>내 경험 문단 {state.result.searched}개에서 근거를 찾아 판단했어요. 근거 문장이 없으면 충족으로 세지 않아요. 보낸 글은 서버에 저장하지 않아요.</span>
+    </div>
+  );
+}
+
+export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title, roleKey, responsibilities, careerMin = 0 }: { m: MatchResult; rag: RagMatchState; onRetry: () => void; jobId?: string; companyId?: string; companyName: string; title: string; roleKey: RoleKey; responsibilities: string[]; careerMin?: number }) {
   const { d } = useUserData();
   const rows = compareRows(m, d.projects.filter((p) => !p.archived), d.profile);
   const sum = fitSummary(rows, { companyName, responsibilities, yearsGap: Math.max(0, careerMin - d.profile.totalYears) });
@@ -52,7 +85,8 @@ export function FitPanel({ m, jobId, companyId, companyName, title, roleKey, res
   return (
     <div>
       <JumpBar items={FIT_SECTIONS} />
-      <div className="space-y-12 pt-6">
+      <div className="pt-6"><JudgeStatus m={m} state={rag} onRetry={onRetry} /></div>
+      <div className="space-y-12">
         {/* ① 종합 적합도 + 역량별 비교 */}
         <Sec s={FIT_SECTIONS[0]}>
           <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
@@ -90,7 +124,12 @@ export function FitPanel({ m, jobId, companyId, companyName, title, roleKey, res
                     <td className="px-5 py-3.5"><Badge tone={r.kind === "필수" ? "dark" : "outline"} size="sm">{r.kind}</Badge></td>
                     <td className="px-3 py-3.5 font-medium">{r.text}</td>
                     <td className="px-3 py-3.5"><Badge tone={j.tone}>{j.t}</Badge></td>
-                    <td className="px-5 py-3.5 text-[13px] text-fg-2">{ev === "관련 경력·프로젝트가 아직 없어요" ? "관련 경험 미등록" : ev.split(" — ")[0]}</td>
+                    <td className="px-5 py-3.5 text-[13px] text-fg-2">
+                      {r.quotes ? (<>
+                        <div className="text-fg">{r.reason}</div>
+                        {groupQuotes(r.quotes).map(([title, texts]) => <div key={title} className="mt-1.5 border-l-2 border-primary/40 pl-2 text-[12px] leading-relaxed"><b className="font-semibold">{title}</b>{texts.map((t) => <div key={t}>{t}</div>)}</div>)}
+                      </>) : ev === "관련 경력·프로젝트가 아직 없어요" ? (r.status === "확인 필요" ? "낱말만으로는 판단할 수 없어요" : "관련 경험 미등록") : ev.split(" — ")[0]}
+                    </td>
                   </tr>
                 ); })}
                 {!shown.length && <tr><td colSpan={4} className="px-5 py-6 text-center text-[13px] text-muted">해당하는 요건이 없어요.</td></tr>}

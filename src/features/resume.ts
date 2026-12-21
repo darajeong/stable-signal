@@ -191,15 +191,3 @@ export function applyChanges(blocks: Block[], changes: Change[], mode: "accepted
   }
   return out;
 }
-
-/** 다른 표현 생성 (규칙 기반 시뮬레이션) */
-export function rephrase(text: string, style: "전문적" | "성과 중심" | "컨설팅" | "간결" | "직무 맞춤", roleName = "제휴마케팅") {
-  const t = text.replace(/했습니다/g, "함").replace(/\.$/, "");
-  switch (style) {
-    case "전문적": return text.replace(/운영했습니다|운영/g, "기획·운영").replace(/도왔습니다|기여했습니다/g, "주도했습니다");
-    case "성과 중심": { const num = text.match(/[+-]?\d[\d,.]*\s?(%|%p|명|건|배|시간)/g); return num ? `${num.join(" · ")} 달성 — ${t}` : `${t} (정량 성과 보완 필요)`; }
-    case "컨설팅": return `[문제] 성과 기준 부재 → [가설] 동일 기준 비교 시 협상 효율 개선 → [실행] ${t}`;
-    case "간결": return t.length > 40 ? t.slice(0, 40).replace(/\s\S*$/, "") + "…" : t;
-    case "직무 맞춤": return `${roleName} 관점: ${t}`;
-  }
-}

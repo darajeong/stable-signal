@@ -5,9 +5,11 @@ import { usePathname } from "next/navigation";
 import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, Trash2, X } from "lucide-react";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
-import { contextFromPath, respond, suggestions } from "@/features/ai-chat";
+import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
+import { askDocs } from "@/features/rag/docs";
+import { ragAsk, ragError } from "@/features/rag/client";
 import { Sig } from "@/components/brand/sig";
-import { Badge, SimBadge } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/primitives";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -19,27 +21,33 @@ export function AIChat({ compact }: { compact?: boolean }) {
   const update = useData((s) => s.update);
   const ctx = contextFromPath(path, data);
   const [input, setInput] = React.useState("");
-  const [typing, setTyping] = React.useState(false);
+  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "깨우는 중">(false);
   const listRef = React.useRef<HTMLDivElement>(null);
   const draft = useUI((s) => s.aiDraft);
   const consume = useUI((s) => s.consumeDraft);
   const chat = data?.chat ?? [];
 
   const send = React.useCallback((text: string) => {
-    if (!text.trim() || !data) return;
+    if (!text.trim() || !data || typing) return;
+    const userId = data.userId;
     const u: ChatMessage = { id: uid("msg"), role: "user", text, at: new Date().toISOString(), context: ctx.label };
+    const before = data.chat.slice(-6).map((c) => ({ role: c.role, text: c.text.slice(0, 800) }));
+    // 답을 기다리는 동안 데모 사용자를 바꿨으면 다른 사람의 대화에 넣지 않는다
+    const reply = (a: ChatMessage) => {
+      if (useData.getState().currentUserId === userId) update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label }].slice(-60) }));
+      setTyping(false);
+    };
     update((d) => ({ chat: [...d.chat, u].slice(-60) }));
     setInput("");
-    setTyping(true);
-    setTimeout(() => {
-      const d = useData.getState().byUser[useData.getState().currentUserId];
-      const a = respond(text, ctx, d, user.name);
-      update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label }].slice(-60) }));
-      setTyping(false);
-    }, 650 + Math.random() * 500);
-  }, [ctx, data, update, user.name]);
+    const local = respond(text, ctx, data, user.name);
+    if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
+    setTyping("찾는 중");
+    ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
+      .then((a) => reply(fromServer(a, ctx)))
+      .catch((error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() }));
+  }, [ctx, data, path, typing, update, user.name]);
 
-  React.useEffect(() => { if (draft) { const d = consume(); if (d) send(d); } }, [draft, consume, send]);
+  React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
   React.useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [chat.length, typing]);
 
   return (
@@ -77,6 +85,14 @@ export function AIChat({ compact }: { compact?: boolean }) {
             {m.role === "assistant" && <Sig size={28} mood="calm" className="mt-0.5 shrink-0" />}
             <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-primary text-primary-fg" : "border border-border bg-surface-2 text-fg")}>
               {m.text}
+              {m.sources?.length ? (
+                <details className="mt-2.5 rounded-[9px] bg-surface px-2.5 py-1.5 text-[12px] whitespace-normal">
+                  <summary className="cursor-pointer font-medium text-fg-2">근거 문장 {m.sources.length}개 보기</summary>
+                  <ul className="mt-1.5 space-y-1.5 pb-1">
+                    {m.sources.map((x) => <li key={x.title + x.text} className="border-l-2 border-primary/40 pl-2 leading-relaxed"><b className="font-semibold">{x.title}</b><br /><span className="text-fg-2">{x.text}</span></li>)}
+                  </ul>
+                </details>
+              ) : null}
               {(m.actions?.length || m.evidence?.length) ? (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {m.actions?.map((a) => (
@@ -93,8 +109,9 @@ export function AIChat({ compact }: { compact?: boolean }) {
         {typing && (
           <div className="flex items-center gap-2.5">
             <Sig size={28} mood="working" />
-            <div className="flex gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
+            <div role="status" className="flex items-center gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
               {[0, 1, 2].map((i) => <span key={i} className="size-1.5 rounded-full bg-muted animate-pulse-dot" style={{ animationDelay: `${i * 0.18}s` }} />)}
+              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : "내 자료에서 찾는 중"}</span>}
             </div>
           </div>
         )}
@@ -107,10 +124,10 @@ export function AIChat({ compact }: { compact?: boolean }) {
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2 rounded-[12px] border border-border bg-surface p-1.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
           <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} rows={compact ? 1 : 2} placeholder="시그에게 물어보세요" className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] outline-none placeholder:text-muted" aria-label="메시지 입력" />
-          <button type="submit" disabled={!input.trim()} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
+          <button type="submit" disabled={!input.trim() || !!typing} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
         </form>
         <div className="mt-2 flex items-center justify-between">
-          <SimBadge label="Mock 응답 · LLM 미연결" />
+          <span className="text-[11px] text-muted">내 자료에서 찾아 AI가 답해요 · 서버에 저장 안 함</span>
           {chat.length > 0 && <button onClick={() => update(() => ({ chat: [] }))} className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"><Trash2 className="size-3" />대화 지우기</button>}
         </div>
       </div>

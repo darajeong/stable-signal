@@ -21,6 +21,8 @@ import { JobGlance, PastedOriginal, PostingVersions, Tasks, ToolsNeeded } from "
 import { AiBadge, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CareerGrowth, CareerTracks, MyDay, SolveProblem } from "@/components/jobs/role-preview";
 import { matchJob } from "@/features/analysis";
+import { applyRagMatch } from "@/features/rag/match";
+import { useRagMatch } from "@/features/rag/use-rag-match";
 import { makeAnalysisRun } from "@/features/agent/display-run";
 import { ROLES } from "@/mocks/roles";
 import { COMPANIES } from "@/mocks/companies";
@@ -92,7 +94,16 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
     else if (job) start({ jobId: job });
   }, [sp, start, jobId]);
 
-  const match: MatchResult | null = React.useMemo(() => res ? matchJob({ jobId: res.job?.id ?? "custom", userId: d.userId, roleKey: res.roleKey, version: res.version, projects: d.projects, profile: d.profile }) : null, [res, d]);
+  const first: MatchResult | null = React.useMemo(() => res ? matchJob({ jobId: res.job?.id ?? "custom", userId: d.userId, roleKey: res.roleKey, version: res.version, projects: d.projects, profile: d.profile }) : null, [res, d]);
+
+  // 1차 결과(역량 낱말) 위에, 서버가 내 경험 글에서 근거를 찾아 판단한 결과를 덮어쓴다
+  const { state: rag, retry: ragRetry } = useRagMatch(res?.version ?? null, d.projects, d.profile);
+  const match = React.useMemo(() => first && rag.status === "done" ? applyRagMatch(first, rag.result, d.projects) : first, [first, rag, d.projects]);
+  const met = match?.judgedBy === "ai" ? match.requiredMet : null;
+  React.useEffect(() => {
+    if (met === null || !recId) return;
+    update((dd) => ({ jobHistory: (dd.jobHistory ?? []).map((r) => (r.id === recId && r.requiredMet !== met ? { ...r, requiredMet: met } : r)) }));
+  }, [met, recId, update]);
 
   // 예전 탭 링크(?tab=req, ?tab=kpi …)는 공고 분석 안의 그 항목으로 내려 준다
   React.useEffect(() => {
@@ -156,7 +167,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
             </TabsContent>
             <TabsContent value="match">
               {res.job && <BackendResultCard view="match" className="mt-4 p-5" />}
-              <FitPanel m={match} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
+              <FitPanel m={match} rag={rag} onRetry={ragRetry} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
             </TabsContent>
           </div>
         </Tabs>
