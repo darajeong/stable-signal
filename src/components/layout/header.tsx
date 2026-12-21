@@ -57,10 +57,15 @@ export function Header() {
   const { setCmd, setMobileMenu } = useUI();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
-      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-        <button className="rounded-[8px] p-1.5 text-fg-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴"><Menu className="size-5" /></button>
-        <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+      {/* 한 줄: 로고 | 상단 메뉴(가운데, PC만) | 검색·알림·프로필. 양옆 칸 너비가 같아 메뉴가 정확히 가운데에 온다.
+          relative: 상단 메뉴의 전체 메뉴판이 이 줄 바로 아래 전체 폭으로 펼쳐지는 기준 */}
+      <div className="relative grid h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
+        <div className="flex min-w-0 items-center gap-3">
+          <button className="rounded-[8px] p-1.5 text-fg-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴"><Menu className="size-5" /></button>
+          <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
+        </div>
+        <div className="h-full"><TopNav className="hidden lg:block" /></div>
+        <div className="flex shrink-0 items-center justify-end gap-1">
           <Tip content="통합 검색 (⌘K)">
             <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="통합 검색"><Search className="size-[18px]" /></button>
           </Tip>
@@ -68,7 +73,6 @@ export function Header() {
           <div className="ml-1"><UserMenu compact /></div>
         </div>
       </div>
-      <TopNav className="h-11 px-1 md:px-3" />
     </header>
   );
 }
