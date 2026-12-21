@@ -356,7 +356,7 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
             <p className="mt-1 text-[12px]">같은 회사에 내는 문항끼리는 다른 경험과 수치를 쓰는 게 좋아요.</p>
           </Callout>
         )}
-        <div className="mt-4 border-t border-border pt-4">
+        <div className="mt-4 flex justify-end border-t border-border pt-4">
           <Button variant="secondary" onClick={onReview} disabled={!it.text.trim()}><Search />논리·직무 관련성·과장 점검</Button>
         </div>
       </Card>
