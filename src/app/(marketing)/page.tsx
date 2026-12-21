@@ -24,14 +24,6 @@ const FEATURES = [
   { icon: Radar, title: "채용공고가 바뀌면 AI가 먼저 대응", desc: "관심 공고의 신규·변경을 감지하고, 필요한 경우에만 승인 요청을 만들어요. 나머지는 조용히 기록만 남겨요." },
 ];
 
-const CHAIN = [
-  { icon: Compass, t: "공고 분석" },
-  { icon: Building2, t: "기업 분석" },
-  { icon: PenLine, t: "지원서 작성" },
-  { icon: Mic, t: "AI 면접" },
-  { icon: Handshake, t: "처우·입사 준비" },
-];
-const WATCH = ["새로운 공고", "공고 변경", "재도전 기회", "기업 공시", "지원 마감", "면접 일정"];
 
 /** 기업 분석 결과를 지원에 쓰는 예시 (삼성전자) */
 function useCompanyUseExamples() {
