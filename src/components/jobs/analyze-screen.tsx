@@ -67,8 +67,8 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       setRes(r);
       setRawText(input.text ?? "");
       setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: user.name.slice(1) }));
-      // 실제 분석 기록이 있는 공고만 다시 실행 과정을 생략한다. 관심 공고로 저장만 한 경우에는 첫 분석 과정을 보여 준다.
-      const seen = (d.jobHistory ?? []).some((h) => h.id === recordId({ jobId: r.job?.id, text: input.text }));
+      // 한 번 분석한 공고(기록이 있거나 저장한 공고)는 분석 과정을 다시 보여 주지 않고 결과로 바로
+      const seen = (d.jobHistory ?? []).some((h) => h.id === recordId({ jobId: r.job?.id, text: input.text })) || (!!r.job && d.favoriteJobs.includes(r.job.id));
       setPhase(instant || seen ? "done" : "running");
       // 분석 기록에 남긴다 (같은 공고·같은 본문은 한 줄로 합쳐 맨 위로)
       const m = matchJob({ jobId: r.job?.id ?? "custom", userId: d.userId, roleKey: r.roleKey, version: r.version, projects: d.projects, profile: d.profile });
