@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { blanksIn, classifyQuestion, crossOverlaps, splitQuestions } from "@/features/cover-letter-questions";
+import { draftAnswer, lengthOf } from "@/features/cover-letter";
+import { splitParagraphs } from "@/features/headlines";
+import { COMPANIES } from "@/mocks/companies";
+import { PROJECTS } from "@/mocks/users";
+
+// 실제로 받은 문항 (줄바꿈 없이 이어 붙은 그대로)
+const RAW = "귀하가 겪었던 가장 어려운 일이 무엇이었고, 이를 어떻게 극복했는지 서술하여 주십시오. 본인의 삶에 가장 큰 영향을 준 책에 대하여 서술하여 주십시오.본인의 성격상 장단점을 서술하여 주십시오. 단점의 경우 아직 극복하지 않았거나, 못했다고 생각하는 점에 대하여 서술하여 주십시오.지원한 이유와 입사 후 회사에서 이루고 싶은 꿈을 기술하십시오. 본인의 성장과정을 간략히 기술하되 현재의 자신에게 가장 큰 영향을 끼친 사건, 인물 등을 포함하여 기술하시기 바랍니다.최근 사회이슈 중 중요하다고 생각되는 한가지를 선택하고 이에 관한 자신의 견해를 기술해 주시기 바랍니다.경력사항을 중심으로 성취와 실패경험에 대하여 관련 경력분야에서 성취 및 실패의 경험을 1개이상 나열하고, 본인이 배운점 또는 극복과정을 기술해주십시오.입사 후 기여할 수 있는 부분에 대하여 입사후 지원한 모집분야에서 기여할 수 있는 부분을 관련지식, 프로젝트경험 및 기타역량을 기반으로 기술해주십시오. 지원한 분야에 대한 본인의 핵심역량과 열정에 대하여본인이 지원한 직무와 관련된 지식, 프로젝트경험 및 기타역량을 기술해 주십시오.(구체적으로 작성해주시고, 근거 및 사례를 포함해 주십시오.";
+
+describe("문항 나누기·종류", () => {
+  it("이어 붙은 9개 문항을 나누고, 보충 설명(단점의 경우…, (구체적으로…)은 앞 문항에 붙인다", () => {
+    const qs = splitQuestions(RAW);
+    expect(qs.map((q) => classifyQuestion(q.question))).toEqual(["hardship", "book", "personality", "motivation", "growth", "issue", "achievement", "contribution", "competency"]);
+    expect(qs[2].question).toContain("단점의 경우");
+    expect(qs[8].question).toContain("(구체적으로");
+  });
+  it("번호와 글자 수 표시는 떼고 글자 수는 따로 가져온다, 줄마다 새 문항", () => {
+    expect(splitQuestions("1. 지원 동기 (500자)\n2. 입사 후 포부 800자 이내\n③ 책임감을 발휘한 경험을 쓰시오.")).toEqual([
+      { question: "지원 동기", limit: 500 },
+      { question: "입사 후 포부", limit: 800 },
+      { question: "책임감을 발휘한 경험을 쓰시오.", limit: undefined },
+    ]);
+  });
+  it("'책임'은 책 문항이 아니다", () => {
+    expect(classifyQuestion("책임감을 발휘한 경험을 쓰시오.")).not.toBe("book");
+  });
+});
+
+describe("문항 종류별 초안", () => {
+  const company = COMPANIES.find((c) => c.id === "lg")!;
+  const project = PROJECTS.find((p) => p.id === "p-ott")!;
+  const base = { company, jobTitle: "제휴마케팅", question: "", limit: 800, emphasis: "데이터로 설득하는 실행력", project, tone: "진정성 있는" as const };
+  it("데이터에 없는 내용(책)은 지어내지 않고 빈칸으로 남긴다", () => {
+    const t = draftAnswer({ ...base, kind: "book" });
+    expect(blanksIn(t).length).toBe(3);
+    expect(t).not.toContain(project.name); // 책 문항에는 프로젝트를 끌어오지 않는다
+  });
+  it("사용자가 답을 적으면 빈칸 대신 그 답으로 쓴다", () => {
+    const t = draftAnswer({ ...base, kind: "personality", notes: { weakness: "완벽하게 준비하려다 시작이 늦어지는 점", effort: "중간 공유 날짜를 먼저 정하는 습관" } });
+    expect(blanksIn(t)).toEqual([]);
+    expect(t).toContain("완벽하게 준비하려다");
+    expect(t).toContain("데이터로 설득하는 실행력");
+  });
+  it("모든 종류가 글자 수 안, 2문단 이상, 문단 사이 소제목도 지원", () => {
+    for (const kind of ["contribution", "competency", "achievement", "hardship", "personality", "growth", "book", "issue", "general"] as const) {
+      for (const limit of [800, 400]) {
+        const t = draftAnswer({ ...base, kind, limit, basis: "withoutSpace", headlines: true, seed: 2 });
+        expect(lengthOf(t, "withoutSpace")).toBeLessThanOrEqual(limit);
+        const ps = splitParagraphs(t);
+        expect(ps.length).toBeGreaterThanOrEqual(2);
+        expect(ps.every((p) => p.headline)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("문항 사이 겹침", () => {
+  it("같은 경험·같은 수치를 찾아 다른 문항 번호를 알려 준다", () => {
+    const a = { id: "a", text: "매출 +38%를 만들었습니다.", projectId: "p-ott" };
+    const b = { id: "b", text: "그 결과 +38% 성과를 냈습니다.", projectId: "p-ott" };
+    const c = { id: "c", text: "전혀 다른 이야기입니다.", projectId: "p-card" };
+    const out = crossOverlaps(a, [a, b, c], () => "OTT 제휴");
+    expect(out.find((o) => o.kind === "경험")?.with).toEqual(["b"]);
+    expect(out.find((o) => o.kind === "수치")).toMatchObject({ value: "+38%", with: ["b"] });
+  });
+});

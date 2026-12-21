@@ -1,21 +1,32 @@
 "use client";
+/**
+ * 자기소개서 작성: 공고(회사) 하나에 자기소개서 하나, 그 안에 문항 여러 개.
+ * - 왼쪽: 공고·공통 설정(강조 역량, 문체, 소제목) + 문항 목록
+ * - 오른쪽: 고른 문항의 답변. 문항 종류에 맞는 구조로 초안을 쓰고, 데이터에 없는 내용은 짧게 물어본다
+ * - 문항은 바로 저장된다(문항 하나 = coverLetters 한 줄, 같은 회사 문항끼리 한 자기소개서)
+ */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, Heading, Save, Search, Sparkles, Wand2 } from "lucide-react";
-import { useData, useUserData } from "@/stores/data";
+import { AlertTriangle, Check, ClipboardCopy, Heading, ListPlus, Plus, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { useData, useUserData, type UserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { matchJob } from "@/features/analysis";
 import { latestVersion } from "@/features/agent/engine";
-import { changeTone, draftCoverLetter, fitLength, reviewCoverLetter, setParagraphHeadlines, type Tone } from "@/features/cover-letter";
+import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type Tone } from "@/features/cover-letter";
+import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, type QuestionKind } from "@/features/cover-letter-questions";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { HeadlinePanel } from "@/components/studio/headline-panel";
+import { QuestionPaste, type NewQuestion } from "@/components/studio/question-paste";
 import { applyHeadlineAt, splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
+
+type Item = UserData["coverLetters"][number];
 
 function JourneyTop() {
   const j = useJourney();
@@ -25,80 +36,275 @@ function JourneyTop() {
 export default function CoverLetterPage() {
   return <React.Suspense><Inner /></React.Suspense>;
 }
+
+const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question);
+
 function Inner() {
   const sp = useSearchParams();
   const { d } = useUserData();
   const update = useData((s) => s.update);
-  const existing = d.coverLetters.find((c) => c.id === sp.get("id"));
-  const [companyId, setCompanyId] = React.useState(existing?.companyId ?? sp.get("company") ?? "lg");
+  const opened = d.coverLetters.find((c) => c.id === sp.get("id"));
+  const [companyId, setCompanyId] = React.useState(opened?.companyId ?? sp.get("company") ?? "lg");
   const jobsOf = JOBS.filter((j) => j.companyId === companyId);
-  const [jobId, setJobId] = React.useState(sp.get("job") ?? jobsOf[0].id);
-  const [question, setQuestion] = React.useState(existing?.question ?? "지원 동기와 입사 후 포부를 작성해 주세요.");
-  const [limit, setLimit] = React.useState(existing?.limit ?? 800);
-  const [basis, setBasis] = React.useState<"withSpace" | "withoutSpace">("withSpace");
-  const [emphasis, setEmphasis] = React.useState("데이터로 설득하는 제휴 실행력");
-  const [projectId, setProjectId] = React.useState("");
-  const [tone, setTone] = React.useState<Tone>("진정성 있는");
-  const [text, setText] = React.useState(existing?.text ?? "");
-  const [review, setReview] = React.useState<ReturnType<typeof reviewCoverLetter> | null>(null);
-  const [busy, setBusy] = React.useState(false);
-  const [id] = React.useState(existing?.id ?? uid("cl"));
-  const [headlineOpen, setHeadlineOpen] = React.useState(false);
-  // 문단마다 소제목 넣기 (예전 소제목 주소 ?headlines=1 로 오면 켜진 채로 시작)
-  const [withHeadlines, setWithHeadlines] = React.useState(sp.get("headlines") === "1" || (existing ? splitParagraphs(existing.text).some((p) => p.headline) : false));
-  React.useEffect(() => { if (!jobsOf.some((j) => j.id === jobId)) setJobId(jobsOf[0].id); }, [companyId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const job = JOBS.find((j) => j.id === jobId) ?? jobsOf[0];
+  const [jobId, setJobId] = React.useState(opened?.jobId ?? sp.get("job") ?? jobsOf[0].id);
+  const job = jobsOf.find((j) => j.id === jobId) ?? jobsOf[0];
   const company = COMPANIES.find((c) => c.id === companyId)!;
-  const m = React.useMemo(() => matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: latestVersion(d, job.id), projects: d.projects, profile: d.profile }), [job, d]);
-  const recommended = m.topProjects.slice(0, 3);
-  const cc = charCount(text);
-  const count = basis === "withSpace" ? cc.withSpace : cc.withoutSpace;
-  const over = count > limit;
-  const keywords = ROLES[job.roleKey].keywords.slice(0, 5);
+  const [emphasis, setEmphasis] = React.useState("데이터로 설득하는 제휴 실행력");
+  const [tone, setTone] = React.useState<Tone>("진정성 있는");
 
-  const gen = () => { setBusy(true); setTimeout(() => { const p = d.projects.find((x) => x.id === (projectId || recommended[0]?.project.id)); setText(draftCoverLetter({ company, jobTitle: job.title, question, limit, emphasis, project: p, tone, basis, headlines: withHeadlines, seed: Date.now() % 1000 })); setBusy(false); setReview(null); toast.success("초안을 만들었어요.", { description: `등록된 프로젝트 사실만 쓰고, ${limit.toLocaleString()}자(${basis === "withSpace" ? "공백 포함" : "공백 제외"}) 안에 맞췄어요.` }); }, 800); };
-  const save = () => { update((dd) => ({ coverLetters: dd.coverLetters.some((c) => c.id === id) ? dd.coverLetters.map((c) => (c.id === id ? { ...c, companyId, question, limit, text, updatedAt: new Date().toISOString() } : c)) : [{ id, companyId, question, limit, text, updatedAt: new Date().toISOString() }, ...dd.coverLetters] })); toast.success("저장했어요."); };
+  const items = d.coverLetters
+    .filter((c) => c.companyId === companyId)
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (a.c.order ?? a.i) - (b.c.order ?? b.i))
+    .map((x) => x.c);
+  const [selId, setSelId] = React.useState<string | null>(opened?.id ?? null);
+  const cur = items.find((i) => i.id === selId) ?? items[0];
+  const curIndex = cur ? items.indexOf(cur) : -1;
+
+  const [withHeadlines, setWithHeadlines] = React.useState(sp.get("headlines") === "1" || items.some((i) => splitParagraphs(i.text).some((p) => p.headline)));
+  const [headlineOpen, setHeadlineOpen] = React.useState(false);
+  const [pasteOpen, setPasteOpen] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
+
+  const m = matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: latestVersion(d, job.id), projects: d.projects, profile: d.profile });
+  const keywords = ROLES[job.roleKey].keywords.slice(0, 5);
+  const projectName = (id: string) => d.projects.find((p) => p.id === id)?.name;
+
+  /* ── 저장 ── */
+  const now = () => new Date().toISOString();
+  const patch = (id: string, p: Partial<Item>) => update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, ...p, updatedAt: now() } : c)) }));
+  const addItems = (qs: NewQuestion[]) => {
+    const base = items.length;
+    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, jobId: job.id, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
+    update((dd) => ({ coverLetters: [...dd.coverLetters, ...fresh] }));
+    setSelId(fresh[0].id);
+    setPasteOpen(false);
+    toast.success(`문항 ${qs.length}개를 추가했어요.`, { description: "문항을 하나씩 골라 초안을 만들어 보세요." });
+  };
+  const removeItem = (id: string) => {
+    if (!window.confirm("이 문항과 답변을 지울까요?")) return;
+    update((dd) => ({ coverLetters: dd.coverLetters.filter((c) => c.id !== id) }));
+    setSelId(null);
+    toast("문항을 지웠어요.");
+  };
+
+  /* ── 문항 하나의 초안 ── */
+  const usedElsewhere = (it: Item) => items.filter((o) => o.id !== it.id && o.projectId).map((o) => o.projectId!);
+  const recommendFor = (it: Item) => m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3);
+  const gen = () => {
+    if (!cur) return;
+    const it = cur;
+    const kind = kindOf(it);
+    const usesProject = QUESTION_KINDS[kind].usesProject;
+    const pid = usesProject ? (it.projectId || recommendFor(it)[0]?.project.id || m.topProjects[0]?.project.id) : undefined;
+    const p = d.projects.find((x) => x.id === pid);
+    setBusy(true);
+    setTimeout(() => {
+      const text = draftAnswer({ kind, company, jobTitle: job.title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis, project: p, tone, headlines: withHeadlines, seed: Date.now() % 1000, notes: it.notes });
+      patch(it.id, { text, projectId: pid, jobId: job.id });
+      setBusy(false);
+      setReview(null);
+      const blanks = blanksIn(text).length;
+      toast.success("초안을 만들었어요.", { description: blanks ? `채울 빈칸이 ${blanks}개 있어요. 위 질문에 답하고 다시 만들면 채워져요.` : `${it.limit.toLocaleString()}자 안에 맞췄어요.` });
+    }, 600);
+  };
+
   return (
     <div>
       <JourneyTop />
-      <PageHeader title="자기소개서 작성" desc="문항과 글자 수를 정하면 실제 경험으로 글자 수에 맞는 초안을 만들고, 논리 비약·과장 표현을 점검해요." actions={<Button size="sm" onClick={save}><Save />저장</Button>} />
-      <div className="grid gap-5 xl:grid-cols-[400px_1fr]">
-        <Card className="h-fit space-y-4 p-5">
-          <div className="grid grid-cols-2 gap-3"><div><Label>기업명</Label><NativeSelect value={companyId} onChange={(e) => setCompanyId(e.target.value)}>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div><div><Label>직무</Label><NativeSelect value={job.id} onChange={(e) => setJobId(e.target.value)}>{jobsOf.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}</NativeSelect></div></div>
-          <div><Label>문항</Label><Textarea rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} /></div>
-          <div className="grid grid-cols-2 gap-3"><div><Label>글자 수</Label><Input type="number" value={limit} onChange={(e) => setLimit(Number(e.target.value) || 0)} /></div><div><Label>기준</Label><Segmented value={basis} onChange={setBasis} options={[{ value: "withSpace", label: "공백 포함" }, { value: "withoutSpace", label: "공백 제외" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div></div>
-          <div><Label>강조 역량</Label><Input value={emphasis} onChange={(e) => setEmphasis(e.target.value)} /></div>
-          <div><Label>활용할 경험</Label><NativeSelect value={projectId} onChange={(e) => setProjectId(e.target.value)}><option value="">AI 추천 경험 사용</option>{d.projects.filter((p) => !p.archived).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>
-            <div className="mt-2 space-y-1">{recommended.map((t) => <button key={t.project.id} onClick={() => setProjectId(t.project.id)} className={cn("flex w-full items-center gap-2 rounded-[8px] border px-2.5 py-1.5 text-left text-[12px]", projectId === t.project.id ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}><Sparkles className="size-3.5 text-primary" /><span className="flex-1 truncate">{t.project.name}</span><span className="text-muted">추천 {t.rank}</span></button>)}</div></div>
-          <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (text) { setText(fitLength(changeTone(text, t), limit, basis)); toast(`'${t}' 문체로 바꿨어요.`); } }}>{["진정성 있는", "논리적인", "열정적인", "간결한"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
-          <div className="rounded-[10px] border border-border px-3 py-2.5">
-            <label className="flex cursor-pointer items-center gap-2 text-[14px] font-medium">
-              <input type="checkbox" checked={withHeadlines} onChange={(e) => { const on = e.target.checked; setWithHeadlines(on); if (text) { setText(setParagraphHeadlines(text, on, { limit, basis, seed: Date.now() % 1000 })); toast(on ? "문단마다 소제목을 넣었어요." : "소제목을 모두 뺐어요."); } }} className="size-4 accent-[var(--primary)]" />
-              문단마다 소제목 넣기
-            </label>
-            <p className="mt-1 pl-6 text-[12px] text-muted">문단 내용에 맞춰 [소제목]을 달고, 소제목까지 글자 수에 포함해요.</p>
-            {withHeadlines && text && <button type="button" onClick={() => setHeadlineOpen(true)} aria-haspopup="dialog" className="mt-1.5 ml-6 inline-flex items-center gap-1 text-[12px] font-medium text-primary hover:underline"><Heading className="size-3.5" />다른 소제목 고르기</button>}
-          </div>
-          <Button className="w-full" onClick={gen} loading={busy}><Wand2 />{text ? "처음부터 다시 작성" : "처음부터 작성"}</Button>
-          <Button className="w-full" variant="secondary" onClick={() => setReview(reviewCoverLetter(text, keywords))} disabled={!text}><Search />논리·직무 관련성·과장 점검</Button>
-        </Card>
+      <PageHeader title="자기소개서 작성" desc="받은 문항을 붙여넣으면 문항마다 종류에 맞는 구조로, 글자 수에 맞는 초안을 만들어요. 쓴 내용은 바로 저장돼요." />
+      <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
         <div className="space-y-4">
-          <Card className="p-5">
-            <div className="mb-2 flex flex-wrap items-center gap-2"><div className="mr-auto text-[14px] font-semibold">{question}</div><span className={cn("num text-[13px] font-semibold", over ? "text-error" : "text-fg-2")}>{count.toLocaleString()} / {limit.toLocaleString()}자 <span className="font-normal text-muted">({basis === "withSpace" ? "공백 포함" : "공백 제외"} · 반대 기준 {(basis === "withSpace" ? cc.withoutSpace : cc.withSpace).toLocaleString()}자)</span></span><Button size="xs" variant="ghost" disabled={!text} onClick={async () => { try { await navigator.clipboard.writeText(text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button></div>
-            <Textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} placeholder="기존 자기소개서를 붙여넣으면 수정·점검할 수 있어요." className="text-[15px] leading-[1.8]" aria-label="자기소개서 본문" />
-            {over && <Callout tone="error" className="mt-3"><div className="flex flex-wrap items-center gap-2"><span className="mr-auto">지금 글이 글자 수를 {count - limit}자 넘어요.</span><Button size="xs" variant="secondary" onClick={() => setText(fitLength(text, limit, basis))}>뒤 문장부터 줄이기</Button></div></Callout>}
-          </Card>
-          {review && (
-            <div className="grid gap-3 md:grid-cols-2">
-              <Card className="p-5"><div className="text-[14px] font-semibold">직무 관련성 <span className="num ml-1 text-primary">{review.relevance.score}%</span></div><div className="mt-2 flex flex-wrap gap-1">{review.relevance.hits.map((k) => <Badge key={k} tone="success" size="sm"><Check />{k}</Badge>)}{review.relevance.missing.map((k) => <Badge key={k} tone="outline" size="sm">{k}</Badge>)}</div><p className="mt-2 text-[12px] text-muted">공고 핵심 키워드 포함 여부 기준이에요.</p></Card>
-              <Card className="p-5"><div className="flex items-center gap-1.5 text-[14px] font-semibold"><AlertTriangle className="size-4 text-warning" />과장된 표현</div><p className="mt-2 text-[13px]">{review.hype.length ? review.hype.map((h) => `'${h}'`).join(", ") : "발견되지 않았어요."}</p></Card>
-              <Card className="p-5"><div className="text-[14px] font-semibold">논리적 비약</div><ul className="mt-2 space-y-1 text-[13px]">{review.leaps.length ? review.leaps.map((l) => <li key={l}>• {l} <span className="text-muted">→ 근거(수치·원인)를 앞에 두세요</span></li>) : <li className="text-muted">발견되지 않았어요.</li>}</ul></Card>
-              <Card className="p-5"><div className="text-[14px] font-semibold">중복 문장</div><ul className="mt-2 space-y-1 text-[13px]">{review.duplicates.length ? review.duplicates.map((l) => <li key={l}>• {l}</li>) : <li className="text-muted">발견되지 않았어요.</li>}</ul></Card>
+          <Card className="space-y-4 p-5">
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>기업명</Label><NativeSelect value={companyId} onChange={(e) => { setCompanyId(e.target.value); setSelId(null); setReview(null); }}>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div>
+              <div><Label>직무</Label><NativeSelect value={job.id} onChange={(e) => setJobId(e.target.value)}>{jobsOf.map((j) => <option key={j.id} value={j.id}>{j.title}</option>)}</NativeSelect></div>
             </div>
-          )}
+            <div><Label>강조 역량</Label><Input value={emphasis} onChange={(e) => setEmphasis(e.target.value)} /></div>
+            <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text) { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{["진정성 있는", "논리적인", "열정적인", "간결한"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
+            <div className="rounded-[10px] border border-border px-3 py-2.5">
+              <label className="flex cursor-pointer items-center gap-2 text-[14px] font-medium">
+                <input type="checkbox" checked={withHeadlines} onChange={(e) => {
+                  const on = e.target.checked;
+                  setWithHeadlines(on);
+                  const written = items.filter((i) => i.text.trim());
+                  written.forEach((i) => patch(i.id, { text: setParagraphHeadlines(i.text, on, { limit: i.limit, basis: i.basis, seed: Date.now() % 1000 }) }));
+                  if (written.length) toast(on ? `작성한 문항 ${written.length}개에 문단마다 소제목을 넣었어요.` : "소제목을 모두 뺐어요.");
+                }} className="size-4 accent-[var(--primary)]" />
+                문단마다 소제목 넣기
+              </label>
+              <p className="mt-1 pl-6 text-[12px] text-muted">문단 내용에 맞춰 [소제목]을 달고, 소제목까지 글자 수에 포함해요.</p>
+            </div>
+          </Card>
+
+          <Card className="p-0">
+            <div className="flex items-center justify-between border-b border-border px-5 py-3">
+              <div className="text-[14px] font-semibold">문항 {items.length}개 <span className="font-normal text-muted">· 작성 {items.filter((i) => i.text.trim()).length}개</span></div>
+              {items.length > 0 && <Button size="xs" variant="ghost" onClick={() => setPasteOpen(true)}><ListPlus />문항 추가</Button>}
+            </div>
+            {items.length === 0 ? (
+              <p className="px-5 py-4 text-[13px] text-muted">아직 문항이 없어요. 오른쪽에 받은 문항을 붙여넣어 주세요.</p>
+            ) : (
+              <ol className="divide-y divide-border">
+                {items.map((it, n) => {
+                  const kind = kindOf(it);
+                  const len = lengthOf(it.text, it.basis);
+                  const blanks = blanksIn(it.text).length;
+                  const overlap = crossOverlaps(it, items, projectName).length > 0;
+                  return (
+                    <li key={it.id}>
+                      <button type="button" onClick={() => { setSelId(it.id); setReview(null); }} aria-current={it.id === cur?.id} className={cn("flex w-full items-start gap-2.5 px-5 py-3 text-left transition", it.id === cur?.id ? "bg-primary-surface/60" : "hover:bg-surface-2/60")}>
+                        <span className={cn("num mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold", it.text.trim() ? "bg-primary text-primary-fg" : "bg-surface-2 text-muted")}>{it.text.trim() ? <Check className="size-3" /> : n + 1}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 text-[13px] leading-snug font-medium">{it.question}</span>
+                          <span className="mt-1 flex flex-wrap items-center gap-1">
+                            <Badge size="sm" tone="outline">{QUESTION_KINDS[kind].label}</Badge>
+                            {!it.text.trim() ? <span className="text-[11px] text-muted">작성 전 · {it.limit.toLocaleString()}자</span>
+                              : <span className={cn("num text-[11px]", len > it.limit ? "font-semibold text-error" : "text-muted")}>{len.toLocaleString()}/{it.limit.toLocaleString()}자</span>}
+                            {blanks > 0 && <Badge size="sm" tone="warning">빈칸 {blanks}</Badge>}
+                            {overlap && <Badge size="sm" tone="info">겹침</Badge>}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </Card>
         </div>
+
+        {cur ? (
+          <Editor key={cur.id} it={cur} n={curIndex + 1} items={items} busy={busy} onGen={gen} patch={(p) => patch(cur.id, p)} onRemove={() => removeItem(cur.id)}
+            recommended={recommendFor(cur)} projects={d.projects.filter((p) => !p.archived)} projectName={projectName}
+            review={review?.id === cur.id ? review.r : null} onReview={() => setReview({ id: cur.id, r: reviewCoverLetter(cur.text, keywords) })}
+            withHeadlines={withHeadlines} onPickHeadlines={() => setHeadlineOpen(true)} onSelect={setSelId} />
+        ) : (
+          <Card className="h-fit p-6">
+            <div className="flex items-start gap-3">
+              <ListPlus className="mt-0.5 size-6 shrink-0 text-primary" />
+              <div>
+                <div className="text-[16px] font-semibold">{company.name}에 낼 자기소개서 문항을 넣어 주세요</div>
+                <p className="mt-1 text-[13px] leading-relaxed text-muted">받은 문항을 그대로 붙여넣으면 문항마다 나눠서 종류(지원 동기, 장단점, 영향을 준 책 …)와 글자 수를 알아봐요.</p>
+              </div>
+            </div>
+            <div className="mt-5"><QuestionPaste onAdd={addItems} /></div>
+            <div className="mt-4 border-t border-border pt-4">
+              <Button size="sm" variant="ghost" onClick={() => addItems([{ question: "지원 동기와 입사 후 포부를 작성해 주세요.", limit: 800 }])}><Plus />예시 문항 하나로 시작</Button>
+            </div>
+          </Card>
+        )}
       </div>
-      <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={text} onApplyAt={(i, h) => setText((t) => fitLength(applyHeadlineAt(t, i, h), limit, basis))} />
+
+      <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
+        <DialogContent title="문항 추가" desc="받은 문항을 붙여넣으면 나눠서 보여 드려요. 하나만 넣어도 돼요." size="lg">
+          <div className="p-6"><QuestionPaste onAdd={addItems} autoFocus /></div>
+        </DialogContent>
+      </Dialog>
+      {cur && <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={cur.text} onApplyAt={(i, h) => patch(cur.id, { text: fitLength(applyHeadlineAt(cur.text, i, h), cur.limit, cur.basis) })} />}
+    </div>
+  );
+}
+
+/* ── 오른쪽: 문항 하나 ── */
+function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, projects, projectName, review, onReview, withHeadlines, onPickHeadlines, onSelect }: {
+  it: Item; n: number; items: Item[]; busy: boolean; onGen: () => void; patch: (p: Partial<Item>) => void; onRemove: () => void;
+  recommended: ReturnType<typeof matchJob>["topProjects"]; projects: UserData["projects"]; projectName: (id: string) => string | undefined;
+  review: ReturnType<typeof reviewCoverLetter> | null; onReview: () => void; withHeadlines: boolean; onPickHeadlines: () => void; onSelect: (id: string) => void;
+}) {
+  const kind = kindOf(it);
+  const meta = QUESTION_KINDS[kind];
+  const basis: Basis = it.basis ?? "withSpace";
+  const cc = charCount(it.text);
+  const count = basis === "withSpace" ? cc.withSpace : cc.withoutSpace;
+  const over = count > it.limit;
+  const blanks = blanksIn(it.text);
+  const overlaps = crossOverlaps(it, items, projectName);
+  const numOf = (id: string) => items.findIndex((x) => x.id === id) + 1;
+  const notes = it.notes ?? {};
+  const unanswered = meta.asks.filter((a) => !(notes[a.key] ?? "").trim()).length;
+
+  return (
+    <div className="space-y-4">
+      <Card className="space-y-4 p-5">
+        <div className="flex items-start gap-3">
+          <span className="num mt-1.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-fg">{n}</span>
+          <div className="min-w-0 flex-1">
+            <Textarea rows={2} value={it.question} onChange={(e) => patch({ question: e.target.value })} className="text-[15px] font-semibold leading-snug" aria-label="문항" />
+          </div>
+          <Button size="icon-sm" variant="ghost" onClick={onRemove} aria-label="이 문항 지우기"><Trash2 /></Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_120px_180px]">
+          <div><Label>문항 종류</Label>
+            <NativeSelect value={kind} onChange={(e) => patch({ kind: e.target.value })}>{(Object.keys(QUESTION_KINDS) as QuestionKind[]).map((k) => <option key={k} value={k}>{QUESTION_KINDS[k].label}</option>)}</NativeSelect>
+            <p className="mt-1 text-[12px] text-muted">이렇게 써요: {meta.hint}</p>
+          </div>
+          <div><Label>글자 수</Label><Input type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
+          <div><Label>기준</Label><Segmented value={basis} onChange={(v) => patch({ basis: v })} options={[{ value: "withSpace", label: "공백 포함" }, { value: "withoutSpace", label: "공백 제외" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div>
+        </div>
+
+        {meta.usesProject && (
+          <div><Label>활용할 경험</Label>
+            <NativeSelect value={it.projectId ?? ""} onChange={(e) => patch({ projectId: e.target.value || undefined })}><option value="">AI 추천 경험 사용</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>
+            {recommended.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {recommended.map((t, k) => <button key={t.project.id} type="button" onClick={() => patch({ projectId: t.project.id })} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]", it.projectId === t.project.id ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}><Sparkles className="size-3 text-primary" /><span className="truncate">{t.project.name}</span><span className="text-muted">추천 {k + 1}</span></button>)}
+              </div>
+            )}
+            <p className="mt-1 text-[12px] text-muted">다른 문항에 쓴 경험은 빼고 추천해요.</p>
+          </div>
+        )}
+
+        {meta.asks.length > 0 && (
+          <div className="rounded-[12px] bg-surface-2 p-3.5">
+            <div className="text-[13px] font-semibold">이 문항은 등록된 경험만으로 쓸 수 없어요</div>
+            <p className="mt-0.5 text-[12px] text-muted">지어내지 않도록 짧게 적어 주세요. 비워 두면 초안에 〔빈칸〕으로 남겨요.</p>
+            <div className="mt-3 space-y-2.5">
+              {meta.asks.map((a) => (
+                <div key={a.key}><Label htmlFor={`ask-${a.key}`}>{a.label}</Label><Input id={`ask-${a.key}`} value={notes[a.key] ?? ""} onChange={(e) => patch({ notes: { ...notes, [a.key]: e.target.value } })} placeholder={a.placeholder} /></div>
+              ))}
+            </div>
+            {unanswered > 0 && <p className="mt-2 text-[12px] text-muted">질문 {meta.asks.length}개 중 {unanswered}개가 비어 있어요.</p>}
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={onGen} loading={busy}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
+          <Button variant="secondary" onClick={onReview} disabled={!it.text.trim()}><Search />논리·직무 관련성·과장 점검</Button>
+          {withHeadlines && it.text.trim() && <Button variant="ghost" onClick={onPickHeadlines} aria-haspopup="dialog"><Heading />다른 소제목 고르기</Button>}
+        </div>
+      </Card>
+
+      <Card className="p-5">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <div className="mr-auto text-[14px] font-semibold">답변</div>
+          <span className={cn("num text-[13px] font-semibold", over ? "text-error" : "text-fg-2")}>{count.toLocaleString()} / {it.limit.toLocaleString()}자 <span className="font-normal text-muted">({basis === "withSpace" ? "공백 포함" : "공백 제외"} · 반대 기준 {(basis === "withSpace" ? cc.withoutSpace : cc.withSpace).toLocaleString()}자)</span></span>
+          <Button size="xs" variant="ghost" disabled={!it.text} onClick={async () => { try { await navigator.clipboard.writeText(it.text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button>
+        </div>
+        <Textarea rows={14} value={it.text} onChange={(e) => patch({ text: e.target.value })} placeholder="초안을 만들거나, 이미 쓴 답변을 붙여넣어 고칠 수 있어요." className="text-[15px] leading-[1.8]" aria-label="자기소개서 본문" />
+        {over && <Callout tone="error" className="mt-3"><div className="flex flex-wrap items-center gap-2"><span className="mr-auto">지금 글이 글자 수를 {count - it.limit}자 넘어요.</span><Button size="xs" variant="secondary" onClick={() => patch({ text: fitLength(it.text, it.limit, basis) })}>뒤 문장부터 줄이기</Button></div></Callout>}
+        {blanks.length > 0 && <Callout tone="warning" className="mt-3">채울 빈칸 {blanks.length}개: {blanks.join(", ")}. 위 질문에 답하고 &lsquo;다시 작성&rsquo;을 누르거나, 답변에서 직접 고쳐 주세요.</Callout>}
+        {overlaps.length > 0 && (
+          <Callout tone="info" className="mt-3" title="다른 문항과 겹쳐요">
+            <ul className="space-y-0.5">
+              {overlaps.map((o) => (
+                <li key={o.kind + o.value}>같은 {o.kind} &lsquo;{o.value}&rsquo; · {o.with.map((id) => <button key={id} type="button" onClick={() => onSelect(id)} className="mr-1 font-medium underline underline-offset-2">문항 {numOf(id)}</button>)}</li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[12px]">같은 회사에 내는 문항끼리는 다른 경험과 수치를 쓰는 게 좋아요.</p>
+          </Callout>
+        )}
+      </Card>
+
+      {review && (
+        <div className="grid gap-3 md:grid-cols-2">
+          <Card className="p-5"><div className="text-[14px] font-semibold">직무 관련성 <span className="num ml-1 text-primary">{review.relevance.score}%</span></div><div className="mt-2 flex flex-wrap gap-1">{review.relevance.hits.map((k) => <Badge key={k} tone="success" size="sm"><Check />{k}</Badge>)}{review.relevance.missing.map((k) => <Badge key={k} tone="outline" size="sm">{k}</Badge>)}</div><p className="mt-2 text-[12px] text-muted">공고 핵심 키워드 포함 여부 기준이에요.</p></Card>
+          <Card className="p-5"><div className="flex items-center gap-1.5 text-[14px] font-semibold"><AlertTriangle className="size-4 text-warning" />과장된 표현</div><p className="mt-2 text-[13px]">{review.hype.length ? review.hype.map((h) => `'${h}'`).join(", ") : "발견되지 않았어요."}</p></Card>
+          <Card className="p-5"><div className="text-[14px] font-semibold">논리적 비약</div><ul className="mt-2 space-y-1 text-[13px]">{review.leaps.length ? review.leaps.map((l) => <li key={l}>• {l} <span className="text-muted">→ 근거(수치·원인)를 앞에 두세요</span></li>) : <li className="text-muted">발견되지 않았어요.</li>}</ul></Card>
+          <Card className="p-5"><div className="text-[14px] font-semibold">중복 문장</div><ul className="mt-2 space-y-1 text-[13px]">{review.duplicates.length ? review.duplicates.map((l) => <li key={l}>• {l}</li>) : <li className="text-muted">발견되지 않았어요.</li>}</ul></Card>
+        </div>
+      )}
     </div>
   );
 }

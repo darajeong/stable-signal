@@ -52,7 +52,14 @@ export interface UserData extends EngineState {
   onboarded: boolean;
   checklist90: Record<string, boolean>;
   interviewChecklist: Record<string, boolean>;
-  coverLetters: { id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string }[];
+  /**
+   * 자기소개서 문항 하나 = 한 줄. 같은 회사(companyId)의 문항들이 한 자기소개서다.
+   * 뒤의 값들은 예전에 저장된 데이터에는 없을 수 있다.
+   */
+  coverLetters: {
+    id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string;
+    jobId?: string; basis?: "withSpace" | "withoutSpace"; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
+  }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];
   /** 나와의 적합도 › 객관적 준비사항: 사용자가 직접 고친 현재 수준 (항목 id → 1~5) */
