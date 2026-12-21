@@ -1,11 +1,12 @@
 "use client";
 /**
  * 대시보드 상단 메뉴 8개. 메뉴 구성은 lib/nav.ts의 NAV.
- * - PC(lg 이상)에서만 보인다. 헤더 한 줄의 가운데(로고와 검색·알림·프로필 사이). 휴대폰은 햄버거 메뉴.
+ * - PC(lg 이상)에서만 보인다. 헤더 한 줄에서 로고 바로 옆(원티드처럼 왼쪽에 붙임). 휴대폰은 햄버거 메뉴.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
  * - 마우스를 올리면 헤더 바로 아래에 흰 전체 메뉴판이 펼쳐진다. 하위 탭 줄은 없고, 하위 화면은 이 메뉴판으로 간다.
  *   상단 메뉴 하나가 그 메뉴 바로 아래 한 칸(맨 위 검정 제목은 누르지 않는 글자 + 하위 메뉴 세로 목록).
- *   칸 너비(--col)는 상단 메뉴 한 칸과 같고, 둘 다 헤더 가운데 기준이라 칸이 메뉴 바로 아래에 맞는다.
+ *   칸 너비(--col)는 상단 메뉴 한 칸과 같고, 메뉴판을 열 때 상단 메뉴 목록의 왼쪽 위치를 재서 같은 곳에서 칸을 시작한다.
+ *   그래서 칸 제목·하위 메뉴 글자의 왼쪽 끝이 위 상단 메뉴 글자의 왼쪽 끝과 같다.
  *   하위 메뉴는 회색, 마우스를 올린 항목만 검정 굵게. 지금 페이지 항목도 검정 굵게(목록 위에 마우스가 있으면 양보).
  *   터치 화면은 첫 탭에 메뉴판을 열고 같은 메뉴를 한 번 더 누르면 이동. 키보드는 초점이 들어오면 열리고 Esc로 닫는다.
  * - 메뉴판은 헤더 한 줄(position: relative)을 기준으로 놓인다. 이 nav에는 position을 주지 않는다.
@@ -40,6 +41,9 @@ export function TopNav({ className }: { className?: string }) {
   const path = usePathname();
   const current = navSection(path);
   const rootRef = React.useRef<HTMLElement>(null);
+  const listRef = React.useRef<HTMLUListElement>(null);
+  /** 메뉴판 칸이 시작할 위치(헤더 왼쪽 끝에서 상단 메뉴 목록까지의 거리, px) */
+  const [left, setLeft] = React.useState(0);
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pointer = React.useRef("mouse");
   const panelId = React.useId();
@@ -47,7 +51,13 @@ export function TopNav({ className }: { className?: string }) {
   /** 마우스가 올라간 메뉴(상단 메뉴 또는 메뉴판의 칸). 그 상단 메뉴 글자를 검정으로 */
   const [hot, setHot] = React.useState<string | null>(null);
   const close = () => { clearTimeout(timer.current); setOpen(false); setHot(null); };
-  const show = (label?: string) => { clearTimeout(timer.current); setOpen(true); if (label) setHot(label); };
+  const show = (label?: string) => {
+    clearTimeout(timer.current);
+    const ul = listRef.current, header = rootRef.current?.closest("header");
+    if (ul && header) setLeft(Math.round(ul.getBoundingClientRect().left - header.getBoundingClientRect().left));
+    setOpen(true);
+    if (label) setHot(label);
+  };
   const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(close, CLOSE_DELAY); };
 
   // 페이지가 바뀌면 닫는다
@@ -68,18 +78,18 @@ export function TopNav({ className }: { className?: string }) {
     <nav
       ref={rootRef}
       aria-label="주요 메뉴"
-      // --col: 상단 메뉴 한 칸 = 메뉴판 한 칸. 화면 폭에 맞춰 76~144px (양옆 로고·아이콘 자리를 뺀 나머지를 8등분)
-      className={cn("h-full [--col:clamp(76px,calc((100vw_-_420px)/8),144px)]", className)}
+      // --col: 상단 메뉴 한 칸 = 메뉴판 한 칸. 화면 폭에 맞춰 84~116px (로고·아이콘·여백 자리를 뺀 나머지를 8등분)
+      className={cn("h-full [--col:clamp(84px,calc((100vw_-_400px)/8),116px)]", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}
       onBlur={(e) => { if (!rootRef.current?.contains(e.relatedTarget as Node)) hideSoon(); }}
     >
-      <ul className="flex h-full items-stretch">
+      <ul ref={listRef} className="flex h-full items-stretch">
         {NAV_ITEMS.map((item) => {
           const on = current?.label === item.label;
           return (
-            <li key={item.label} className="flex w-(--col) justify-center" onPointerEnter={(e) => { if (e.pointerType === "mouse") show(item.label); }}>
+            <li key={item.label} className="flex w-(--col)" onPointerEnter={(e) => { if (e.pointerType === "mouse") show(item.label); }}>
               <Link
                 href={item.href}
                 data-top
@@ -108,12 +118,13 @@ export function TopNav({ className }: { className?: string }) {
 
       {/* 전체 메뉴판: 헤더 바로 아래 전체 폭, 흰 바탕. 칸마다 위 상단 메뉴와 같은 너비·위치 */}
       <div id={panelId} className={cn("absolute inset-x-0 top-full z-40 animate-fade-in border-y border-border bg-surface shadow-pop", !open && "hidden")}>
-        <div className="grid grid-cols-[repeat(8,var(--col))] justify-center py-6">
+        <div className="grid grid-cols-[repeat(8,var(--col))] py-6" style={{ paddingLeft: left }}>
           {NAV_ITEMS.map((item) => (
             <div
               key={item.label}
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setHot(item.label); }}
-              className="min-w-0 border-l border-border px-1.5 text-center first:border-l-0"
+              // 세로 구분선은 글자에 붙지 않게 칸 왼쪽 바깥(-12px)에
+              className="relative min-w-0 pr-3 before:absolute before:inset-y-0 before:-left-3 before:w-px before:bg-border first:before:hidden"
             >
               {/* 칸 제목: 누르는 곳이 아니라 검정 글자로 고정 */}
               <div className="text-[14px] font-medium text-fg select-none">{item.label}</div>
