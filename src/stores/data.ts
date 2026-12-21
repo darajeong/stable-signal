@@ -61,6 +61,8 @@ export interface UserData extends EngineState {
     jobId?: string; basis?: "withSpace" | "withoutSpace"; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
     /** 직접 입력한 회사·직무 (기업 분석 목록에 없을 때). companyId는 'custom:회사명' */
     companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
+    /** 이 문항에 문단마다 소제목을 넣을지 */
+    headlines?: boolean;
   }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];

@@ -1,13 +1,13 @@
 "use client";
 /**
  * 자기소개서 작성: 공고(회사) 하나에 자기소개서 하나, 그 안에 문항 여러 개.
- * - 왼쪽: 공고·공통 설정(강조 역량, 문체, 소제목) + 문항 목록
- * - 오른쪽: 고른 문항의 답변. 문항 종류에 맞는 구조로 초안을 쓰고, 데이터에 없는 내용은 짧게 물어본다
+ * - 왼쪽: 공고·공통 설정(회사, 직무, 문체) + 문항 목록
+ * - 오른쪽: 고른 문항의 답변. 문항을 읽고 알맞은 구조로 초안을 쓰고(소제목은 문항마다 켜고 끔), 데이터에 없는 내용은 짧게 물어본다
  * - 문항은 바로 저장된다(문항 하나 = coverLetters 한 줄, 같은 회사 문항끼리 한 자기소개서)
  */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, Heading, ListPlus, Plus, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, FolderOpen, ListPlus, Plus, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
 import { useData, useUserData, type UserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -23,9 +23,9 @@ import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
 import type { Company, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
-import { HeadlinePanel } from "@/components/studio/headline-panel";
+import { ProjectPicker } from "@/components/studio/project-picker";
 import { QuestionPaste, type NewQuestion } from "@/components/studio/question-paste";
-import { applyHeadlineAt, splitParagraphs } from "@/features/headlines";
+import { splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
 
 type Item = UserData["coverLetters"][number];
@@ -46,6 +46,9 @@ const roleVersion = (k: RoleKey) => ({
 });
 
 const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question);
+/** 소제목은 문항마다 켜고 끈다. 따로 정하지 않았으면 지금 답변에 소제목이 있는지로 본다 */
+const headlinesOn = (it: Item) => it.headlines ?? splitParagraphs(it.text).some((p) => p.headline);
+const TONES: Tone[] = ["기본", "진정성 있는", "논리적인", "열정적인", "간결한"];
 
 function Inner() {
   const sp = useSearchParams();
@@ -76,8 +79,7 @@ function Inner() {
     ...jobsOf.map((j) => ({ value: j.id, label: j.title, hint: "공고" })),
     ...history.filter((r) => !jobsOf.some((j) => j.title === r.title)).map((r) => ({ value: r.id, label: r.title, hint: "분석한 공고" })),
   ];
-  const [emphasis, setEmphasis] = React.useState("데이터로 설득하는 제휴 실행력");
-  const [tone, setTone] = React.useState<Tone>("진정성 있는");
+  const [tone, setTone] = React.useState<Tone>("기본");
 
   const items = d.coverLetters
     .filter((c) => c.companyId === companyId)
@@ -88,8 +90,6 @@ function Inner() {
   const cur = items.find((i) => i.id === selId) ?? items[0];
   const curIndex = cur ? items.indexOf(cur) : -1;
 
-  const [withHeadlines, setWithHeadlines] = React.useState(sp.get("headlines") === "1" || items.some((i) => splitParagraphs(i.text).some((p) => p.headline)));
-  const [headlineOpen, setHeadlineOpen] = React.useState(false);
   const [pasteOpen, setPasteOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
@@ -139,7 +139,7 @@ function Inner() {
     const p2 = d.projects.find((x) => x.id === p2id);
     setBusy(true);
     setTimeout(() => {
-      const text = draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis, project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: withHeadlines, seed: Date.now() % 1000, notes: it.notes });
+      const text = draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis: "", project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: headlinesOn(it), seed: Date.now() % 1000, notes: it.notes });
       patch(it.id, { text, projectId: pid, jobId: job?.id, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined });
       setBusy(false);
       setReview(null);
@@ -168,20 +168,8 @@ function Inner() {
             {jobTitle.trim() && !job && !rec && (
               <div><Label>직무 유형</Label><NativeSelect value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
             )}
-            <div><Label>강조 역량</Label><Input value={emphasis} onChange={(e) => setEmphasis(e.target.value)} /></div>
-            <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text) { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{["진정성 있는", "논리적인", "열정적인", "간결한"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
-            <div className="rounded-[10px] border border-border px-3 py-2.5">
-              <label className="flex cursor-pointer items-center gap-2 text-[14px] font-medium">
-                <input type="checkbox" checked={withHeadlines} onChange={(e) => {
-                  const on = e.target.checked;
-                  setWithHeadlines(on);
-                  const written = items.filter((i) => i.text.trim());
-                  written.forEach((i) => patch(i.id, { text: setParagraphHeadlines(i.text, on, { limit: i.limit, basis: i.basis, seed: Date.now() % 1000 }) }));
-                  if (written.length) toast(on ? `작성한 문항 ${written.length}개에 문단마다 소제목을 넣었어요.` : "소제목을 모두 뺐어요.");
-                }} className="size-4 accent-[var(--primary)]" />
-                문단마다 소제목 넣기
-              </label>
-              <p className="mt-1 pl-6 text-[12px] text-muted">문단 내용에 맞춰 [소제목]을 달고, 소제목까지 글자 수에 포함해요.</p>
+            <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text && t !== "기본") { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{TONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
+              {tone === "기본" && <p className="mt-1 text-[12px] text-muted">꾸밈 없이 사실 위주로 써요.</p>}
             </div>
           </Card>
 
@@ -226,7 +214,7 @@ function Inner() {
           <Editor key={cur.id} it={cur} n={curIndex + 1} items={items} busy={busy} onGen={gen} patch={(p) => patch(cur.id, p)} onRemove={() => removeItem(cur.id)}
             recommended={recommendFor(cur)} projects={d.projects.filter((p) => !p.archived)} projectName={projectName}
             review={review?.id === cur.id ? review.r : null} onReview={() => setReview({ id: cur.id, r: reviewCoverLetter(cur.text, keywords) })}
-            withHeadlines={withHeadlines} onPickHeadlines={() => setHeadlineOpen(true)} onSelect={setSelId} />
+            onSelect={setSelId} />
         ) : (
           <Card className="h-fit p-6">
             <div className="flex items-start gap-3">
@@ -249,16 +237,15 @@ function Inner() {
           <div className="p-6"><QuestionPaste onAdd={addItems} autoFocus /></div>
         </DialogContent>
       </Dialog>
-      {cur && <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={cur.text} onApplyAt={(i, h) => patch(cur.id, { text: fitLength(applyHeadlineAt(cur.text, i, h), cur.limit, cur.basis) })} />}
     </div>
   );
 }
 
 /* ── 오른쪽: 문항 하나 ── */
-function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, projects, projectName, review, onReview, withHeadlines, onPickHeadlines, onSelect }: {
+function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, projects, projectName, review, onReview, onSelect }: {
   it: Item; n: number; items: Item[]; busy: boolean; onGen: () => void; patch: (p: Partial<Item>) => void; onRemove: () => void;
   recommended: ReturnType<typeof matchJob>["topProjects"]; projects: UserData["projects"]; projectName: (id: string) => string | undefined;
-  review: ReturnType<typeof reviewCoverLetter> | null; onReview: () => void; withHeadlines: boolean; onPickHeadlines: () => void; onSelect: (id: string) => void;
+  review: ReturnType<typeof reviewCoverLetter> | null; onReview: () => void; onSelect: (id: string) => void;
 }) {
   const kind = kindOf(it);
   const meta = QUESTION_KINDS[kind];
@@ -271,6 +258,11 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
   const numOf = (id: string) => items.findIndex((x) => x.id === id) + 1;
   const notes = it.notes ?? {};
   const unanswered = meta.asks.filter((a) => !(notes[a.key] ?? "").trim()).length;
+  const [kindOpen, setKindOpen] = React.useState(false);
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const withHeadlines = headlinesOn(it);
+  const chosen = projects.find((p) => p.id === it.projectId);
+  const usedIn = (pid: string) => items.filter((o) => o.id !== it.id && o.projectId === pid).map((o) => items.indexOf(o) + 1);
 
   return (
     <div className="space-y-4">
@@ -278,28 +270,49 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
         <div className="flex items-start gap-3">
           <span className="num mt-1.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-fg">{n}</span>
           <div className="min-w-0 flex-1">
-            <Textarea rows={2} value={it.question} onChange={(e) => patch({ question: e.target.value })} className="text-[15px] font-semibold leading-snug" aria-label="문항" />
+            <Textarea rows={2} value={it.question} onChange={(e) => patch({ question: e.target.value })} className="resize-none text-[15px] font-semibold leading-snug" aria-label="문항" />
           </div>
           <Button size="icon-sm" variant="ghost" onClick={onRemove} aria-label="이 문항 지우기"><Trash2 /></Button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_120px_180px]">
-          <div><Label>문항 종류</Label>
-            <NativeSelect value={kind} onChange={(e) => patch({ kind: e.target.value })}>{(Object.keys(QUESTION_KINDS) as QuestionKind[]).map((k) => <option key={k} value={k}>{QUESTION_KINDS[k].label}</option>)}</NativeSelect>
-            <p className="mt-1 text-[12px] text-muted">이렇게 써요: {meta.hint}</p>
-          </div>
+        <div className="grid gap-3 sm:grid-cols-[120px_180px_1fr] sm:items-end">
           <div><Label>글자 수</Label><Input type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
           <div><Label>기준</Label><Segmented value={basis} onChange={(v) => patch({ basis: v })} options={[{ value: "withSpace", label: "공백 포함" }, { value: "withoutSpace", label: "공백 제외" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div>
+          <label className="flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 text-[14px] font-medium">
+            <input type="checkbox" checked={withHeadlines} onChange={(e) => {
+              const on = e.target.checked;
+              patch({ headlines: on, ...(it.text.trim() ? { text: setParagraphHeadlines(it.text, on, { limit: it.limit, basis, seed: Date.now() % 1000 }) } : {}) });
+              if (it.text.trim()) toast(on ? "문단마다 소제목을 넣었어요." : "소제목을 뺐어요.");
+            }} className="size-4 accent-[var(--primary)]" />
+            문단마다 소제목 넣기
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+          <span>문항을 읽고 <span className="font-medium text-fg-2">&lsquo;{meta.label}&rsquo;</span> 흐름으로 써요: {meta.hint}</span>
+          {!kindOpen ? <button type="button" onClick={() => setKindOpen(true)} className="font-medium text-primary underline-offset-2 hover:underline">잘못 알아들었다면 바꾸기</button>
+            : <NativeSelect value={kind} onChange={(e) => { patch({ kind: e.target.value }); setKindOpen(false); }} className="h-8 w-auto text-[12px]" aria-label="문항 종류">{(Object.keys(QUESTION_KINDS) as QuestionKind[]).map((k) => <option key={k} value={k}>{QUESTION_KINDS[k].label}</option>)}</NativeSelect>}
         </div>
 
         {meta.usesProject && (
           <div><Label>활용할 경험</Label>
-            <NativeSelect value={it.projectId ?? ""} onChange={(e) => patch({ projectId: e.target.value || undefined })}><option value="">AI 추천 경험 사용</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</NativeSelect>
+            <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border px-3.5 py-2.5">
+              <div className="min-w-0 flex-1">
+                {chosen ? <>
+                  <div className="truncate text-[14px] font-semibold">{chosen.name}</div>
+                  <div className="truncate text-[12px] text-muted">{chosen.org} · {chosen.quantitative.join(" / ") || chosen.outcome}</div>
+                </> : <>
+                  <div className="text-[14px] font-medium">AI가 알아서 고르기</div>
+                  <div className="text-[12px] text-muted">{recommended[0] ? `지금은 '${recommended[0].project.name}'을(를) 써요.` : "등록된 프로젝트가 없어요."}</div>
+                </>}
+              </div>
+              <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)} aria-haspopup="dialog"><FolderOpen />프로젝트 가져오기</Button>
+            </div>
             {recommended.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {recommended.map((t, k) => <button key={t.project.id} type="button" onClick={() => patch({ projectId: t.project.id })} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]", it.projectId === t.project.id ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}><Sparkles className="size-3 text-primary" /><span className="truncate">{t.project.name}</span><span className="text-muted">추천 {k + 1}</span></button>)}
               </div>
             )}
-            <p className="mt-1 text-[12px] text-muted">다른 문항에 쓴 경험은 빼고 추천해요.</p>
+            <p className="mt-1 text-[12px] text-muted">AI 추천은 이 공고와 비슷한 경험이에요. 다른 문항에 쓴 경험은 빼고 추천해요.</p>
+            <ProjectPicker open={pickerOpen} onOpenChange={setPickerOpen} projects={projects} recommended={recommended.map((t) => ({ project: t.project, reason: t.reason }))} selectedId={it.projectId} usedIn={usedIn} onPick={(id) => patch({ projectId: id })} />
           </div>
         )}
 
@@ -318,7 +331,6 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
 
         <div className="flex flex-wrap gap-2">
           <Button onClick={onGen} loading={busy}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
-          {withHeadlines && it.text.trim() && <Button variant="ghost" onClick={onPickHeadlines} aria-haspopup="dialog"><Heading />다른 소제목 고르기</Button>}
         </div>
       </Card>
 

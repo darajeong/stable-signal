@@ -95,3 +95,13 @@ describe("문제 메모를 문장에 붙이기", () => {
     expect(problemOf("CP 부족")).toBe("CP 부족 문제");
   });
 });
+
+describe("강점 문구를 따로 적지 않을 때", () => {
+  it("고른 경험의 역량으로 강점을 정하고, '기본' 문체로도 초안을 만든다", async () => {
+    const { autoStrength } = await import("@/features/cover-letter");
+    const ott = PROJECTS.find((p) => p.id === "p-ott")!;
+    expect(autoStrength(ott)).not.toBe("");
+    const t = draftAnswer({ kind: "motivation", company: { name: "가나다전자", known: false, themes: [], products: [] }, jobTitle: "제휴 기획", question: "", limit: 800, project: ott, tone: "기본" });
+    expect(t).toContain(`제가 가장 자신 있는 역량은 ${autoStrength(ott)}입니다`);
+  });
+});

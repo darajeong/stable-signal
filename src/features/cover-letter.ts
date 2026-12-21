@@ -1,4 +1,4 @@
-import type { CareerProfile, Company, Project, RoleKey } from "@/types";
+import type { CareerProfile, Company, CompetencyKey, Project, RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
 import { findHype } from "./resume";
 import { applyHeadlineAt, paragraphHeadlines, splitParagraphs, joinParagraphs } from "./headlines";
@@ -8,9 +8,10 @@ export type Basis = "withSpace" | "withoutSpace";
 /** 글자 수 (공백 포함 / 공백 제외) */
 export const lengthOf = (text: string, basis: Basis = "withSpace") => (basis === "withSpace" ? text.length : text.replace(/\s/g, "").length);
 
-export type Tone = "진정성 있는" | "논리적인" | "열정적인" | "간결한";
+export type Tone = "기본" | "진정성 있는" | "논리적인" | "열정적인" | "간결한";
 
 const OPENERS: Record<Tone, (v: string) => string> = {
+  "기본": (v) => `제가 가장 자신 있는 역량은 ${v}입니다.`,
   "진정성 있는": (v) => `제가 일하며 가장 소중히 여겨 온 것은 ${v}입니다.`,
   "논리적인": (v) => `${v}은(는) 문제를 정의하고 근거로 설득하는 과정에서 증명된다고 생각합니다.`,
   "열정적인": (v) => `${v}을(를) 증명할 수 있는 순간을 늘 기다려 왔습니다.`,
@@ -22,6 +23,29 @@ const OPENERS: Record<Tone, (v: string) => string> = {
  * 글자 수 한도에 가깝게 될 때까지 우선순위 순서대로 채운다(합격 자소서처럼 한도의 90% 이상이 목표).
  * 등록된 프로젝트·프로필·공고 사실과 사용자가 직접 적은 답만 쓰고, 없는 내용은 〔빈칸〕으로 남긴다.
  */
+
+/** 강점 문구를 따로 적지 않았을 때: 경험의 역량과 직무에서 정한다 (예: '데이터로 근거를 만들어 설득하는 힘') */
+const STRENGTH_BY_COMP: Partial<Record<CompetencyKey, string>> = {
+  partnership: "파트너와 조건을 맞춰 끝까지 성사시키는 실행력",
+  negotiation: "서로의 기준을 맞춰 합의를 이끄는 협상력",
+  data: "데이터로 근거를 만들어 설득하는 힘",
+  sql: "데이터로 근거를 만들어 설득하는 힘",
+  performance: "숫자를 보고 빠르게 고쳐 성과를 올리는 힘",
+  campaign: "캠페인을 기획부터 성과까지 책임지는 실행력",
+  crm: "고객을 나눠 보고 다시 찾게 만드는 힘",
+  strategy: "문제를 구조로 나눠 방향을 잡는 기획력",
+  newbiz: "새 사업의 숫자를 따져 길을 여는 기획력",
+  research: "고객과 시장에서 근거를 찾는 힘",
+  global: "시장마다 다른 조건을 읽고 맞추는 힘",
+  ai: "새 기술을 실무 성과로 연결하는 힘",
+  pm: "여러 팀을 한 목표로 모아 끝까지 해내는 힘",
+  communication: "이해관계자를 한 방향으로 모으는 소통력",
+};
+export function autoStrength(p?: Project, roleKey?: RoleKey): string {
+  for (const c of p?.competencies ?? []) if (STRENGTH_BY_COMP[c]) return STRENGTH_BY_COMP[c];
+  const role = roleKey ? ROLES[roleKey] : undefined;
+  return role ? `${role.name} 업무를 숫자로 끝까지 해내는 실행력` : "끝까지 해내는 실행력";
+}
 
 /** 초안에 쓰는 회사 정보: 목록에 있는 회사(known)면 채용 테마를, 직접 입력한 회사면 이름과(있으면) 공고에서 강조한 내용만 */
 export interface DraftCompany { name: string; known: boolean; themes: { change: string; need: string; strategy: string }[]; products: string[]; need?: string }
@@ -45,7 +69,9 @@ function fillSections(secs: Slot[][], budget: number, basis: Basis): string[] {
 }
 
 export interface DraftArgs {
-  company: Company | DraftCompany; jobTitle: string; question: string; limit: number; emphasis: string;
+  company: Company | DraftCompany; jobTitle: string; question: string; limit: number;
+  /** 강조할 강점. 비우면 고른 경험과 직무에서 알아서 정한다 */
+  emphasis?: string;
   project?: Project; project2?: Project; profile?: CareerProfile; roleKey?: RoleKey;
   tone: Tone; basis?: Basis; headlines?: boolean; seed?: number; notes?: Record<string, string>;
 }
@@ -65,7 +91,7 @@ export function draftAnswer(args: DraftArgs & { kind: QuestionKind }) {
   const p2 = usesProject && args.project2 && args.project2.id !== p?.id ? args.project2 : undefined;
   const role = args.roleKey ? ROLES[args.roleKey] : undefined;
   const prof = args.profile;
-  const strength = args.emphasis || "끝까지 해내는 실행력";
+  const strength = args.emphasis?.trim() || autoStrength(args.project, args.roleKey);
   const notes = args.notes ?? {};
   const t0 = co.themes[0];
   const need = co.need || t0?.need || (role ? role.keywords.slice(0, 2).join("·") : jobTitle);
