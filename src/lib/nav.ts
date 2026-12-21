@@ -58,8 +58,8 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       ] },
       { label: "알림·승인", href: "/inbox", match: /^\/inbox(\/|$)/, icon: BellRing },
       { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, hoverMenu: true, children: [
-        { label: "가치관 탐색", href: "/my/values" },
         { label: "강점과 약점 분석", href: "/my/strengths" },
+        { label: "가치관 탐색", href: "/my/values" },
         { label: "오늘의 면접 운세", href: "/my/fortune" },
       ] },
     ],

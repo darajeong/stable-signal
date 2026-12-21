@@ -115,8 +115,8 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
   }, [phase, tabParam]);
 
   // 공고를 열고 들어온 경우엔 입력창을 잠깐도 보여 주지 않는다
-  if (phase === "input") return jobId || sp.get("job") ? null : <InputPhase />;
-  if (!res || !run || !match) return null;
+  if (phase === "input") return jobId || sp.get("job") ? <Loading /> : <InputPhase />;
+  if (!res || !run || !match) return <Loading />;
   const rt = ROLES[res.roleKey];
   const a = res.analysis;
   const jdText = rawText || [res.title, ...a.responsibilities.map((r) => r.text), ...a.required.map((r) => r.text), ...a.preferred.map((r) => r.text)].join("\n");
@@ -172,6 +172,22 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
           </div>
         </Tabs>
       )}
+    </div>
+  );
+}
+
+/** 공고를 불러오는 아주 짧은 사이: 빈 화면 대신 결과 화면 모양의 자리를 먼저 보여 준다 */
+function Loading() {
+  return (
+    <div className="space-y-6" role="status" aria-label="공고를 불러오는 중">
+      <div className="space-y-3 pt-2">
+        <div className="h-5 w-40 animate-pulse rounded-full bg-surface-2" />
+        <div className="h-8 w-2/3 max-w-[520px] animate-pulse rounded-[10px] bg-surface-2" />
+        <div className="h-4 w-full max-w-[720px] animate-pulse rounded-full bg-surface-2" />
+      </div>
+      <div className="flex gap-2">{[0, 1, 2].map((i) => <div key={i} className="h-9 w-28 animate-pulse rounded-[10px] bg-surface-2" />)}</div>
+      <div className="grid gap-4 md:grid-cols-2">{[0, 1].map((i) => <div key={i} className="h-40 animate-pulse rounded-[16px] bg-surface-2" />)}</div>
+      <span className="sr-only">공고를 불러오고 있어요.</span>
     </div>
   );
 }
