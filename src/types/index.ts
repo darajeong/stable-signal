@@ -79,6 +79,8 @@ export interface Project {
   aiTags: string[];
   archived?: boolean;
   starred?: boolean;
+  /** 자료를 올려 AI가 새로 만든 프로젝트 (한 번 열어 보면 꺼진다) */
+  fresh?: boolean;
   updatedAt: string;
 }
 
@@ -254,8 +256,8 @@ export interface JobAnalysis {
 export interface MatchResult {
   jobId: ID;
   userId: ID;
-  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[] }[];
-  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[] }[];
+  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
+  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
   radar: { axis: string; me: number; job: number }[];
   gaps: string[];
   toConfirm: string[];
@@ -264,6 +266,8 @@ export interface MatchResult {
   checklist: { text: string; done: boolean }[];
   requiredMet: number;
   requiredTotal: number;
+  /** 서버가 내 경험 글에서 근거를 찾아 판단한 결과면 ai(모델 판단) 또는 search(찾기만). 없으면 화면의 1차 결과 */
+  judgedBy?: "ai" | "search";
 }
 
 export type AppStage =
@@ -356,7 +360,7 @@ export interface InterviewQuestion {
   interviewer: Interviewer;
   question: string;
   intent: string;
-  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록"; text: string }[];
+  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록" | "내 프로필"; text: string }[];
   companyId?: ID;
   roleKey?: RoleKey;
   projectId?: ID;

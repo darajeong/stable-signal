@@ -179,6 +179,13 @@ body {
   border-radius: 8px;
 }
 
+:root { --app-header: 101px; }
+
+@keyframes flow-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 8px; }

@@ -47,6 +47,9 @@ export function buildBaseResumeHtml(profile: CareerProfile, name: string, projec
   h.push(`<h2>Education</h2><p>OO대학교 경영학과 졸업 (2016)</p><p>KAIST 기업 분석 과정 수료 (2025)</p>`);
   h.push(`<h2>Certificates</h2><ul>${profile.certificates.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
   h.push(`<h2>Skills</h2><p>${esc(profile.skills.join(" · "))}</p>`);
+  // 내 프로필의 어학·수상 (자료에서 채웠거나 직접 적은 값). 비어 있으면 넣지 않는다
+  if (profile.languages?.length) h.push(`<h2>Languages</h2><ul>${profile.languages.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
+  if (profile.awards?.length) h.push(`<h2>Awards &amp; Training</h2><ul>${profile.awards.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
   return h.join("");
 }
 
@@ -187,16 +190,4 @@ export function applyChanges(blocks: Block[], changes: Change[], mode: "accepted
     for (const c of active) if (c.type === "추가" && c.anchor?.id === b.id && c.anchor.where === "after") out.push(...(c.addBlocks ?? []));
   }
   return out;
-}
-
-/** 다른 표현 생성 (규칙 기반 시뮬레이션) */
-export function rephrase(text: string, style: "전문적" | "성과 중심" | "컨설팅" | "간결" | "직무 맞춤", roleName = "제휴마케팅") {
-  const t = text.replace(/했습니다/g, "함").replace(/\.$/, "");
-  switch (style) {
-    case "전문적": return text.replace(/운영했습니다|운영/g, "기획·운영").replace(/도왔습니다|기여했습니다/g, "주도했습니다");
-    case "성과 중심": { const num = text.match(/[+-]?\d[\d,.]*\s?(%|%p|명|건|배|시간)/g); return num ? `${num.join(" · ")} 달성 — ${t}` : `${t} (정량 성과 보완 필요)`; }
-    case "컨설팅": return `[문제] 성과 기준 부재 → [가설] 동일 기준 비교 시 협상 효율 개선 → [실행] ${t}`;
-    case "간결": return t.length > 40 ? t.slice(0, 40).replace(/\s\S*$/, "") + "…" : t;
-    case "직무 맞춤": return `${roleName} 관점: ${t}`;
-  }
 }

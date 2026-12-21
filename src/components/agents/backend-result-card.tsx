@@ -11,6 +11,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ExternalLink, Server } from "lucide-react";
 import { Badge, Card } from "@/components/ui/primitives";
+import { cn } from "@/lib/utils";
 import { latestWithDraft, traceUrl, useBackendState } from "@/features/backend/use-backend";
 import { DraftText } from "@/components/agents/draft-text";
 
@@ -29,14 +30,27 @@ function changes(requirements?: string): string | null {
 }
 
 export function BackendResultCard({ view, className }: { view: View; className?: string }) {
-  const { userId, state } = useBackendState();
-  const run = latestWithDraft(state);
+  const { userId, state, error, waking, loading } = useBackendState();
+  // 적합도 화면은 적합도 결과가 있는 가장 최근 실행을 쓴다 (가장 최근 실행이 다른 종류여도 사라지지 않게)
+  const run = view === "match" ? state?.runs.find((r) => r.result.draft && r.result.matching) ?? latestWithDraft(state) : latestWithDraft(state);
+  // 적합도 화면에서는 카드가 갑자기 없어 보이지 않게, 불러오는 중·연결 실패·결과 없음도 알려 준다
+  if (view === "match" && (!state || !run || !run.result.matching)) {
+    const msg = loading || waking ? "실제 백엔드(Deep Agents)에서 적합도 결과를 불러오는 중이에요. 서버가 잠들어 있었다면 1~2분 걸릴 수 있어요."
+      : error ? "실제 백엔드에 연결하지 못했어요. 아래는 목업 데이터로 계산한 결과예요."
+      : "아직 실제 백엔드가 적합도를 계산한 실행이 없어요. 실행 기록에서 예제 공고를 실행하면 여기에 결과가 보여요.";
+    return (
+      <Card className={className ?? "mb-5 p-5"}>
+        <div className="flex flex-wrap items-center gap-2 text-[14px] font-semibold"><Server className={cn("size-4", loading || waking ? "animate-pulse text-primary" : "text-muted")} />{TITLE.match}<Badge tone="primary" size="sm">Deep Agents</Badge>
+          <Link href="/inbox?tab=activity" className="ml-auto text-[12px] font-normal text-primary hover:underline">실행 기록 →</Link></div>
+        <p className="mt-1 text-[13px] text-muted">{msg}</p>
+      </Card>
+    );
+  }
   if (!state || !run) return null;
   const draft = run.result.draft!;
   const matching = run.result.matching;
   const trace = traceUrl(state, run);
   const diff = changes(draft.files?.["/work/requirements.md"]);
-  if (view === "match" && !matching) return null;
 
   return (
     <Card className={className ?? "mb-5 p-5"}>

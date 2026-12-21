@@ -24,7 +24,14 @@ export function CommandPalette() {
     return () => window.removeEventListener("keydown", fn);
   }, [setCmd]);
   const go = (href: string) => { setCmd(false); router.push(href); };
-  const pages = NAV.flatMap((s) => s.items.flatMap((i) => (i.children ? i.children.map((c) => ({ label: `${i.label} › ${c.label}`, href: c.href })) : [{ label: i.label, href: i.href }])));
+  const pages = [
+    { label: "홈", href: "/dashboard" },
+    ...NAV.flatMap((s) => s.items.flatMap((i) => (i.children ? i.children.map((c) => ({ label: `${i.label} › ${c.label}`, href: c.href })) : [{ label: i.label, href: i.href }]))),
+    // 상단 메뉴에는 없지만 찾아 들어갈 수 있는 화면
+    { label: "MY 커리어 › 내 경험 (자료·프로젝트)", href: "/career/experience" },
+    { label: "환경설정", href: "/settings" },
+    { label: "데모 시뮬레이터", href: "/demo" },
+  ];
   const item = "flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] text-fg aria-selected:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted";
   return (
     <D.Root open={cmdOpen} onOpenChange={setCmd}>
@@ -54,7 +61,7 @@ export function CommandPalette() {
                 {COMPANIES.map((c) => <Command.Item key={c.id} value={`${c.name} ${c.nameEn} ${c.industry}`} className={item} onSelect={() => go(`/companies/${c.id}`)}><Building2 />{c.name}<span className="ml-auto text-[12px] text-muted">{c.industry}</span></Command.Item>)}
               </Command.Group>
               <Command.Group heading="채용공고 (가상)" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
-                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; return <Command.Item key={j.id} value={`${co.name} ${j.title} ${j.keywords.join(" ")}`} className={item} onSelect={() => go(`/jobs/${j.id}/preview`)}><Briefcase />{co.name} · {j.title}</Command.Item>; })}
+                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; return <Command.Item key={j.id} value={`${co.name} ${j.title} ${j.keywords.join(" ")}`} className={item} onSelect={() => go(`/jobs/${j.id}`)}><Briefcase />{co.name} · {j.title}</Command.Item>; })}
               </Command.Group>
             </Command.List>
           </Command>

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, Ruler, Save, Search, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, Heading, Ruler, Save, Search, Sparkles, Wand2 } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,14 @@ import { latestVersion } from "@/features/agent/engine";
 import { changeTone, draftCoverLetter, fitLength, reviewCoverLetter, type Tone } from "@/features/cover-letter";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
+import { HeadlinePanel } from "@/components/studio/headline-panel";
+import { applyHeadline, currentHeadline } from "@/features/headlines";
+import { JourneyBar, useJourney } from "@/components/journey/journey";
+
+function JourneyTop() {
+  const j = useJourney();
+  return j ? <JourneyBar j={j} current="docs" /> : null;
+}
 
 export default function CoverLetterPage() {
   return <React.Suspense><Inner /></React.Suspense>;
@@ -35,6 +43,9 @@ function Inner() {
   const [review, setReview] = React.useState<ReturnType<typeof reviewCoverLetter> | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [id] = React.useState(existing?.id ?? uid("cl"));
+  // 예전 소제목 생성 주소(/studio/headlines)로 오면 패널이 열린 상태로 시작
+  const [headlineOpen, setHeadlineOpen] = React.useState(sp.get("headlines") === "1");
+  const headline = currentHeadline(text);
   React.useEffect(() => { if (!jobsOf.some((j) => j.id === jobId)) setJobId(jobsOf[0].id); }, [companyId]); // eslint-disable-line react-hooks/exhaustive-deps
   const job = JOBS.find((j) => j.id === jobId) ?? jobsOf[0];
   const company = COMPANIES.find((c) => c.id === companyId)!;
@@ -49,6 +60,7 @@ function Inner() {
   const save = () => { update((dd) => ({ coverLetters: dd.coverLetters.some((c) => c.id === id) ? dd.coverLetters.map((c) => (c.id === id ? { ...c, companyId, question, limit, text, updatedAt: new Date().toISOString() } : c)) : [{ id, companyId, question, limit, text, updatedAt: new Date().toISOString() }, ...dd.coverLetters] })); toast.success("저장했어요."); };
   return (
     <div>
+      <JourneyTop />
       <PageHeader title="자기소개서 작성" desc="문항과 글자 수를 정하면 실제 경험으로 초안을 만들고, 중복·논리 비약·과장 표현을 점검해요." actions={<Button size="sm" onClick={save}><Save />저장</Button>} />
       <div className="grid gap-5 xl:grid-cols-[400px_1fr]">
         <Card className="h-fit space-y-4 p-5">
@@ -70,7 +82,8 @@ function Inner() {
               <Button size="xs" variant="secondary" onClick={() => { setText(fitLength(text, limit)); toast("글자 수에 맞게 문장 단위로 줄였어요."); }}><Ruler />글자 수 조정</Button>
               <Button size="xs" variant="secondary" onClick={() => { const r = reviewCoverLetter(text, keywords); if (!r.duplicates.length) { toast("중복 문장이 없어요."); return; } let t = text; r.duplicates.forEach((s) => (t = t.replace(s, ""))); setText(t.replace(/\s{2,}/g, " ").trim()); toast(`중복 문장 ${r.duplicates.length}개를 제거했어요.`); }}>중복 문장 제거</Button>
               <Button size="xs" onClick={() => setReview(reviewCoverLetter(text, keywords))} disabled={!text}><Search />논리·직무 관련성·과장 점검</Button>
-              <Button size="xs" variant="ghost" onClick={async () => { try { await navigator.clipboard.writeText(text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button>
+              <Button size="xs" variant={headlineOpen ? "soft" : "secondary"} onClick={() => setHeadlineOpen(true)} aria-haspopup="dialog"><Heading />{headline ? "소제목 바꾸기" : "소제목 만들기"}</Button>
+              <Button size="xs" variant="ghost" className="ml-auto" onClick={async () => { try { await navigator.clipboard.writeText(text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button>
             </div>
             {over && <Callout tone="error" className="mt-3">글자 수를 {count - limit}자 초과했어요. &lsquo;글자 수 조정&rsquo;을 눌러 문장 단위로 줄일 수 있어요.</Callout>}
           </Card>
@@ -84,6 +97,7 @@ function Inner() {
           )}
         </div>
       </div>
+      <HeadlinePanel open={headlineOpen} onOpenChange={setHeadlineOpen} body={text} emphasis={emphasis} onApply={(h) => setText((t) => applyHeadline(t, h))} />
     </div>
   );
 }

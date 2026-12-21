@@ -18,7 +18,7 @@ export default function InboxPage() {
   return <React.Suspense><Inner /></React.Suspense>;
 }
 
-/** 알림·발송 — 받은 알림 · 승인 대기 · 보낸 기록 · 전체 처리 기록을 한 화면에서 */
+/** 알림·승인 — 받은 알림 · 승인 대기 · 보낸 기록 · 전체 처리 기록을 한 화면에서 */
 function Inner() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -35,7 +35,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="알림·발송" desc="AI가 보낸 알림을 확인하고, 결과물을 승인·거절하고, 승인된 것만 발송 기록에 남아요. 실제 이메일·외부 발송은 일어나지 않아요." eyebrow={<SimBadge />} />
+      <PageHeader title="알림·승인" desc="AI가 보낸 알림을 확인하고, 결과물을 승인·거절하고, 승인된 것만 발송 기록에 남아요. 실제 이메일·외부 발송은 일어나지 않아요." eyebrow={<SimBadge />} />
       <Tabs value={tab} onValueChange={(v) => go(v)}>
         <TabsList>
           <TabsTrigger value="notifications"><Bell className="mr-1.5 size-4" />받은 알림{count(unread, "primary")}</TabsTrigger>

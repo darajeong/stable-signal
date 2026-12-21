@@ -15,6 +15,8 @@ import { Sig } from "@/components/brand/sig";
 import { supabase } from "@/lib/supabase";
 import { enterAccount, setTraceConsent } from "@/features/backend/account";
 import { useData } from "@/stores/data";
+import { PENDING_ANALYZE_KEY } from "@/components/auth/auth-dialog";
+import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -26,6 +28,15 @@ export default function AuthCallbackPage() {
   const started = React.useRef(false);
 
   const finish = React.useCallback(() => {
+    // 첫 화면에서 공고를 넣고 로그인했다면 그 공고 분석으로 이어 간다
+    const pendingJob = sessionStorage.getItem(PENDING_ANALYZE_KEY);
+    if (pendingJob) {
+      sessionStorage.removeItem(PENDING_ANALYZE_KEY);
+      sessionStorage.setItem(ANALYZE_KEY, pendingJob);
+      toast.success("로그인했어요.", { description: "붙여넣은 공고를 분석할게요." });
+      router.replace(`/jobs/analyze?t=${Date.now()}`);
+      return;
+    }
     toast.success("로그인했어요.", { description: "MY > 프로필에서 내 경력을 넣으면 내 경력으로 판단해요." });
     router.replace("/career/profile");
   }, [router]);

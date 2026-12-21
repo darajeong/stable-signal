@@ -218,6 +218,7 @@ R01, R06, R07은 실제 모델로 돌린 기록입니다. R01은 서버 검사�
 | 근거 판정, 남이 만든 문항 48개 (규칙을 안 본 다른 모델이 씀, 한 번만 잼) | 가짜 근거 17/24 → 9/24(기준 8 이하에 1개 미달), 있는 경험 정답 문단 16/24 → 제목 낱말 뒤 18/24 ([기록](data/eval/evidence_rules.md) 3차) | `python -m evals.evidence_check --split indep` |
 | 근거 판정 + AI 재확인(`EVIDENCE_JUDGE=1`, luna), 또 다른 독립 문항 48개 (한 번만 잼) | 가짜 근거 8/23 → 0/23, 정답 문단 18/24 → 20/24, 근거 없음 3 → 4. 켠 상태 행동 사례 30/30·근거 8/9라 기본은 꺼 둠 ([기록](data/eval/evidence_rules.md) 4차) | `python -m evals.evidence_check --split indep2 --judge` |
 | 근거 판정 + AI 재확인 + **AI 근거 찾기**(`EVIDENCE_FALLBACK=1`), 경력 문서와 다른 말로 쓴 독립 문항 48개 (한 번만 잼) | 재확인만 켠 것과 비교: 근거 없음(HOLD) 4/24 → 0/24, 정답 문단 19/24 → 23/24, 가짜 근거 0/24 그대로. 켠 상태 행동 사례 30/30·시나리오 7/7. 기본은 꺼 둠 ([기록](data/eval/evidence_rules.md) 5차) | `python -m evals.evidence_check --split indep3 --judge --fallback` |
+| 내 자료 RAG(나와의 적합도·AI 매니저, luna): A = 고치며 본 예시 경력, B = 보고도 고치지 않은 가상 경력 (각 3번) | 경력에 없는 요건을 '충족'이라고 함 0/42·0/30(고치기 전 방식은 A 요건 14개 중 12개), 정답과 같은 판단 78/78·57/60, 맞는 프로젝트를 출처로 댐 24/24·15/15 ([기록](data/eval/career_rag.md)) | `python -m evals.career_rag --repeat 3` |
 | 백엔드 테스트 | 407개 통과, 3개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
 | 화면 테스트 | 56개 통과 | `npm test` |
 

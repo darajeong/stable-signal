@@ -62,7 +62,7 @@ function Inner() {
                         <div><div className="text-[12px] font-semibold text-muted">예상 꼬리 질문</div><ul className="mt-1.5 space-y-1 text-[13px]">{q.followUps.map((f) => <li key={f}>↳ {f}</li>)}</ul></div>
                         <div><div className="flex items-center gap-1 text-[12px] font-semibold text-muted"><ShieldX className="size-3.5" />피해야 할 표현</div><ul className="mt-1.5 space-y-1 text-[13px]">{q.avoid.map((f) => <li key={f}>✕ {f}</li>)}</ul></div>
                       </div>
-                    </>) : <div className="text-[13px] text-muted">연결할 프로젝트가 없어요. 프로젝트 보관함에 경험을 등록하면 개인 맞춤 답변이 만들어져요.</div>}
+                    </>) : <div className="text-[13px] text-muted">연결할 프로젝트가 없어요. 내 경험에 경험을 등록하면 개인 맞춤 답변이 만들어져요.</div>}
                   </div>
                 )}
               </Card>

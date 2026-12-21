@@ -51,7 +51,7 @@ export function ApprovalActions({ a, compact }: { a: ApprovalRequest; compact?: 
   const disclosure = a.signal?.type === "disclosure" ? DISCLOSURES.find((x) => x.id === (a.signal as { disclosureId: string }).disclosureId) : undefined;
   const openResult = () => (a.signal ? (a.status === "승인" && a.applicationId && (a.signal.type === "retry" || a.signal.type === "disclosure") ? router.push(`/applications/${a.applicationId}${a.signal.type === "disclosure" ? "?tab=company" : ""}`) : setDlg("signal")) : router.push(resultHref));
   const hasSource = !a.signal || a.signal.type === "retry" || a.signal.type === "disclosure";
-  const resultHref = a.kind === "경력기술서 수정안" ? `/studio/resume?doc=resume-${d.userId}-lg&mode=compare&job=${a.jobId}` : a.kind === "면접 준비 자료" ? `/interview?company=${a.companyId}` : a.applicationId ? `/applications/${a.applicationId}` : `/jobs/${a.jobId}/match`;
+  const resultHref = a.kind === "경력기술서 수정안" ? `/studio/resume?doc=resume-${d.userId}-lg&mode=compare&job=${a.jobId}` : a.kind === "면접 준비 자료" ? `/interview?company=${a.companyId}` : a.applicationId ? `/applications/${a.applicationId}` : `/jobs/${a.jobId}?tab=match`;
   return (
     <>
       <div className={cn("flex flex-wrap items-center gap-1.5", compact && "justify-end")}>
@@ -93,7 +93,7 @@ export function ApprovalActions({ a, compact }: { a: ApprovalRequest; compact?: 
             <pre className="font-sans text-[14px] leading-relaxed whitespace-pre-wrap text-fg">{disclosure.body}</pre>
           </DialogContent>
         ) : (
-          <DialogContent title="채용공고 원문 (가상)" desc="실제 기업명을 사용한 가상 공고 · Mock Adapter" size="lg" footer={<Link href={`/jobs/${a.jobId}/preview`} className="text-[13px] text-primary">직무 분석 열기 →</Link>}>
+          <DialogContent title="채용공고 원문 (가상)" desc="실제 기업명을 사용한 가상 공고 · Mock Adapter" size="lg" footer={<Link href={`/jobs/${a.jobId}`} className="text-[13px] text-primary">직무 분석 열기 →</Link>}>
             <pre className="font-sans text-[14px] leading-relaxed whitespace-pre-wrap text-fg">{job ? jobToText({ ...job, versions, currentVersion: a.jobVersion }) : "공고 원문을 찾을 수 없어요."}</pre>
           </DialogContent>
         )}

@@ -2,12 +2,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUp, ExternalLink, FileInput, Trash2, X } from "lucide-react";
+import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, Trash2, X } from "lucide-react";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
-import { contextFromPath, respond, suggestions } from "@/features/ai-chat";
+import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
+import { askDocs } from "@/features/rag/docs";
+import { ragAsk, ragError } from "@/features/rag/client";
 import { Sig } from "@/components/brand/sig";
-import { Badge, SimBadge } from "@/components/ui/primitives";
+import { Badge } from "@/components/ui/primitives";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -19,27 +21,33 @@ export function AIChat({ compact }: { compact?: boolean }) {
   const update = useData((s) => s.update);
   const ctx = contextFromPath(path, data);
   const [input, setInput] = React.useState("");
-  const [typing, setTyping] = React.useState(false);
+  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "깨우는 중">(false);
   const listRef = React.useRef<HTMLDivElement>(null);
   const draft = useUI((s) => s.aiDraft);
   const consume = useUI((s) => s.consumeDraft);
   const chat = data?.chat ?? [];
 
   const send = React.useCallback((text: string) => {
-    if (!text.trim() || !data) return;
+    if (!text.trim() || !data || typing) return;
+    const userId = data.userId;
     const u: ChatMessage = { id: uid("msg"), role: "user", text, at: new Date().toISOString(), context: ctx.label };
+    const before = data.chat.slice(-6).map((c) => ({ role: c.role, text: c.text.slice(0, 800) }));
+    // 답을 기다리는 동안 데모 사용자를 바꿨으면 다른 사람의 대화에 넣지 않는다
+    const reply = (a: ChatMessage) => {
+      if (useData.getState().currentUserId === userId) update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label }].slice(-60) }));
+      setTyping(false);
+    };
     update((d) => ({ chat: [...d.chat, u].slice(-60) }));
     setInput("");
-    setTyping(true);
-    setTimeout(() => {
-      const d = useData.getState().byUser[useData.getState().currentUserId];
-      const a = respond(text, ctx, d, user.name);
-      update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label }].slice(-60) }));
-      setTyping(false);
-    }, 650 + Math.random() * 500);
-  }, [ctx, data, update, user.name]);
+    const local = respond(text, ctx, data, user.name);
+    if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
+    setTyping("찾는 중");
+    ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
+      .then((a) => reply(fromServer(a, ctx)))
+      .catch((error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() }));
+  }, [ctx, data, path, typing, update, user.name]);
 
-  React.useEffect(() => { if (draft) { const d = consume(); if (d) send(d); } }, [draft, consume, send]);
+  React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
   React.useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [chat.length, typing]);
 
   return (
@@ -51,17 +59,40 @@ export function AIChat({ compact }: { compact?: boolean }) {
       </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scroll-thin">
         {chat.length === 0 && (
-          <div className="flex flex-col items-center pt-6 text-center">
-            <Sig size={72} mood="happy" animate />
-            <div className="mt-3 text-[15px] font-semibold">안녕하세요, {user.name.slice(1)}님. 시그예요.</div>
-            <p className="mt-1 max-w-[280px] text-[13px] text-muted">지금 보고 있는 화면의 기업·직무·문서를 이해하고 도와드릴게요.</p>
+          <div className="flex flex-col pt-2">
+            <div className="flex gap-2.5">
+              <Sig size={28} mood="happy" className="mt-0.5 shrink-0" />
+              <div className="max-w-[85%] rounded-[14px] border border-border bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
+                안녕하세요, {user.name.slice(1)}님. AI 매니저 시그예요.<br />지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 화면을 이해하고 도와드릴게요.
+              </div>
+            </div>
+            <div className="mt-4 pl-[38px]">
+              <div className="mb-1.5 text-[11px] font-medium text-muted">이런 걸 물어볼 수 있어요</div>
+              <ul className="space-y-1.5">
+                {suggestions(ctx).slice(0, 4).map((q) => (
+                  <li key={q}>
+                    <button type="button" onClick={() => send(q)} className="flex w-full items-center gap-2 rounded-[12px] border border-primary/25 bg-primary-surface/50 px-3 py-2 text-left text-[13px] text-primary transition hover:border-primary/50 hover:bg-primary-surface">
+                      <MessageCircleQuestion className="size-3.5 shrink-0" />{q}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         )}
         {chat.map((m) => (
           <div key={m.id} className={cn("flex gap-2.5", m.role === "user" && "flex-row-reverse")}>
             {m.role === "assistant" && <Sig size={28} mood="calm" className="mt-0.5 shrink-0" />}
-            <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-fg text-bg" : "border border-border bg-surface-2 text-fg")}>
+            <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-primary text-primary-fg" : "border border-border bg-surface-2 text-fg")}>
               {m.text}
+              {m.sources?.length ? (
+                <details className="mt-2.5 rounded-[9px] bg-surface px-2.5 py-1.5 text-[12px] whitespace-normal">
+                  <summary className="cursor-pointer font-medium text-fg-2">근거 문장 {m.sources.length}개 보기</summary>
+                  <ul className="mt-1.5 space-y-1.5 pb-1">
+                    {m.sources.map((x) => <li key={x.title + x.text} className="border-l-2 border-primary/40 pl-2 leading-relaxed"><b className="font-semibold">{x.title}</b><br /><span className="text-fg-2">{x.text}</span></li>)}
+                  </ul>
+                </details>
+              ) : null}
               {(m.actions?.length || m.evidence?.length) ? (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {m.actions?.map((a) => (
@@ -78,24 +109,25 @@ export function AIChat({ compact }: { compact?: boolean }) {
         {typing && (
           <div className="flex items-center gap-2.5">
             <Sig size={28} mood="working" />
-            <div className="flex gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
+            <div role="status" className="flex items-center gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
               {[0, 1, 2].map((i) => <span key={i} className="size-1.5 rounded-full bg-muted animate-pulse-dot" style={{ animationDelay: `${i * 0.18}s` }} />)}
+              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : "내 자료에서 찾는 중"}</span>}
             </div>
           </div>
         )}
       </div>
       <div className="border-t border-border p-3">
-        <div className="mb-2 flex gap-1.5 overflow-x-auto scroll-thin">
+        <div className={cn("mb-2 flex gap-1.5 overflow-x-auto scroll-thin", chat.length === 0 && "hidden")}>
           {suggestions(ctx).map((s) => (
             <button key={s} onClick={() => send(s)} className="h-7 shrink-0 rounded-full border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:border-primary hover:text-primary">{s}</button>
           ))}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2 rounded-[12px] border border-border bg-surface p-1.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
           <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} rows={compact ? 1 : 2} placeholder="시그에게 물어보세요" className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] outline-none placeholder:text-muted" aria-label="메시지 입력" />
-          <button type="submit" disabled={!input.trim()} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
+          <button type="submit" disabled={!input.trim() || !!typing} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
         </form>
         <div className="mt-2 flex items-center justify-between">
-          <SimBadge label="Mock 응답 · LLM 미연결" />
+          <span className="text-[11px] text-muted">내 자료에서 찾아 AI가 답해요 · 서버에 저장 안 함</span>
           {chat.length > 0 && <button onClick={() => update(() => ({ chat: [] }))} className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"><Trash2 className="size-3" />대화 지우기</button>}
         </div>
       </div>
@@ -103,20 +135,96 @@ export function AIChat({ compact }: { compact?: boolean }) {
   );
 }
 
+const HELLO_KEY = "ss-ai-hello-seen";
+
+/** 처음 들어온 사람에게 한 번만 보이는 말풍선 (브라우저마다 한 번) */
+function useHelloBubble(blocked: boolean) {
+  const [show, setShow] = React.useState(false);
+  React.useEffect(() => {
+    if (blocked) return;
+    let seen = true;
+    try { seen = localStorage.getItem(HELLO_KEY) === "1"; } catch { /* 저장소를 못 쓰면 보여 주지 않는다 */ }
+    if (seen) return;
+    const t1 = setTimeout(() => setShow(true), 1600);
+    const t2 = setTimeout(() => setShow(false), 11000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [blocked]);
+  const dismiss = React.useCallback(() => {
+    setShow(false);
+    try { localStorage.setItem(HELLO_KEY, "1"); } catch { /* 무시 */ }
+  }, []);
+  return { show: show && !blocked, dismiss };
+}
+
+/** AI 매니저: 오른쪽 아래 보라색 버튼을 누르면 채팅 창이 뜬다 (휴대폰은 하단 메뉴의 AI 매니저 버튼, 창은 전체 화면) */
 export function AIPanel() {
   const { aiPanelOpen, setAiPanel } = useUI();
-  if (!aiPanelOpen) return null;
+  const { user } = useMe();
+  const hello = useHelloBubble(aiPanelOpen);
+  const dismissHello = hello.dismiss;
+  React.useEffect(() => {
+    if (!aiPanelOpen) return;
+    dismissHello(); // 한 번 열어 봤으면 말풍선은 다시 띄우지 않는다
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAiPanel(false); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [aiPanelOpen, setAiPanel, dismissHello]);
+  const launcher = "fixed right-6 bottom-6 z-[61] hidden items-center rounded-full bg-gradient-to-br from-[#7c6cf6] via-primary to-[#4338ca] text-white shadow-[0_12px_32px_-10px_rgba(79,70,229,0.75)] outline-offset-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-10px_rgba(79,70,229,0.85)] active:translate-y-0 lg:inline-flex";
   return (
-    <aside className="fixed top-0 right-0 z-[60] flex h-full w-full flex-col border-l border-border bg-surface shadow-pop sm:w-[400px] xl:top-16 xl:z-20 xl:h-[calc(100%-64px)] xl:shadow-none" aria-label="AI 매니저">
-      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
-        <Sig size={30} mood="happy" />
-        <div className="flex-1">
-          <div className="text-[14px] font-semibold">AI 커리어 매니저 시그</div>
-          <div className="text-[11px] text-muted">이전 대화가 유지돼요</div>
+    <>
+      {hello.show && (
+        <div className="fixed right-6 bottom-[92px] z-[61] hidden w-[280px] animate-slide-up lg:block" role="status">
+          <div className="relative rounded-[16px] border border-border bg-surface p-3.5 pr-8 shadow-pop">
+            <button type="button" onClick={hello.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="안내 닫기"><X className="size-3.5" /></button>
+            <button type="button" onClick={() => { hello.dismiss(); setAiPanel(true); }} className="flex items-start gap-2.5 text-left">
+              <Sig size={32} mood="wink" className="shrink-0" />
+              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{user.name.slice(1)}님, 안녕하세요!</b><br />보고 있는 화면의 공고·기업·문서에 대해 무엇이든 물어보세요.</span>
+            </button>
+            <span className="absolute -bottom-1.5 right-10 size-3 rotate-45 border-r border-b border-border bg-surface" aria-hidden />
+          </div>
         </div>
-        <button onClick={() => setAiPanel(false)} className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="패널 닫기"><X className="size-4" /></button>
-      </div>
-      <div className="min-h-0 flex-1"><AIChat /></div>
-    </aside>
+      )}
+      <button
+        type="button"
+        onClick={() => setAiPanel(!aiPanelOpen)}
+        aria-expanded={aiPanelOpen}
+        aria-controls="ai-manager"
+        aria-label={aiPanelOpen ? "AI 매니저 닫기" : "AI 매니저 열기"}
+        className={cn(launcher, aiPanelOpen ? "size-14 justify-center" : "h-14 gap-2.5 pr-5 pl-1.5")}
+      >
+        {aiPanelOpen ? (
+          <ChevronDown className="size-6" />
+        ) : (
+          <>
+            <span className="relative flex size-11 items-center justify-center rounded-full bg-white">
+              <Sig size={36} mood="happy" />
+              <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />
+            </span>
+            <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>
+          </>
+        )}
+      </button>
+      {aiPanelOpen && (
+        <section
+          id="ai-manager"
+          role="dialog"
+          aria-label="AI 매니저"
+          className="fixed inset-0 z-[60] flex animate-slide-up flex-col overflow-hidden bg-surface shadow-pop sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[400px] sm:rounded-[22px] sm:border sm:border-border max-lg:sm:bottom-[88px]"
+        >
+          <div className="relative flex items-center gap-3 bg-gradient-to-br from-[#7c6cf6] via-primary to-[#4338ca] px-4 pt-4 pb-4 text-white">
+            <span className="relative flex size-11 shrink-0 items-center justify-center rounded-full bg-white">
+              <Sig size={36} mood="happy" />
+              <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저 시그</div>
+              <div className="mt-0.5 text-[12px] text-white/75">지금 보는 화면을 이해하고 답해요 · 대화가 유지돼요</div>
+            </div>
+            <button onClick={() => setAiPanel(false)} className="rounded-[8px] p-1.5 text-white/80 hover:bg-white/15 hover:text-white" aria-label="닫기"><X className="size-4" /></button>
+          </div>
+          <div className="min-h-0 flex-1"><AIChat /></div>
+        </section>
+      )}
+    </>
   );
 }

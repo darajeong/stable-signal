@@ -170,7 +170,7 @@ export function handleRetry(state: EngineState, event: JobEvent, job: JobPosting
     steps: [
       look,
       step("Job Analyst", "지난 직무와 새 직무 요건 비교", "두 직무의 필수·우대요건을 비교했어요.", 1400, [`${signal.prevTitle} 공고 원문`, `${title} 공고 원문`], [{ name: "jobs.diff_roles", input: `${prevJob.id} → ${job.id}`, output: signal.rows.map((r) => `${r.label}: ${r.prev} → ${r.now}`).join(" / ") }]),
-      step("Career Matcher", "지난 약점과 내 경력 근거 연결", "지난 약점을 보완할 근거를 찾았어요.", 1700, ["지원 이력 메모", "프로젝트 보관함"], [{ name: "career.search_evidence", input: (prevApp.outcome?.weakComps ?? []).map(compLabel).join(", ") || "-", output: `${signal.evidence.length}건` }], { name: "retry_compare.json", content: JSON.stringify({ prevReason: signal.prevReason, rows: signal.rows }, null, 2) }),
+      step("Career Matcher", "지난 약점과 내 경력 근거 연결", "지난 약점을 보완할 근거를 찾았어요.", 1700, ["지원 이력 메모", "내 경험"], [{ name: "career.search_evidence", input: (prevApp.outcome?.weakComps ?? []).map(compLabel).join(", ") || "-", output: `${signal.evidence.length}건` }], { name: "retry_compare.json", content: JSON.stringify({ prevReason: signal.prevReason, rows: signal.rows }, null, 2) }),
       step("Career Manager", "재도전 전략서 작성·승인 요청", "재도전 전략서를 만들고 승인 요청을 올렸어요.", 900, ["retry_compare.json"], [{ name: "approval.create", input: "ttl=7d", output: "대기" }], { name: "retry_strategy.md", content: `# retry_strategy.md\n${signal.strategy.map((s, i) => `${i + 1}. ${s}`).join("\n")}` }),
     ],
   });
@@ -299,14 +299,14 @@ export function handleResumeSaved(state: EngineState, event: JobEvent, nowIso: s
   const items = analyzeConsistency(resumes, savedId, state.projects);
   const compare = step("Career Matcher", "다른 지원서와 프로젝트 비교", items.length ? `프로젝트 ${items.length}건이 지원서마다 다르게 적혀 있어요.` : "같은 프로젝트의 수치·내용이 모두 같아요.", 900, resumes.map((r) => r.title), [{ name: "resume.compare_projects", input: `${saved?.title ?? "-"} vs ${others.length}개 문서`, output: items.length ? items.map((i) => i.projectName).join(", ") : "차이 없음" }]);
   if (!items.length) return finishSignal(state, event, nowIso, { code: "CONSISTENCY_OK", title, job, steps: [compare] });
-  const source = step("Career Matcher", "원본 자료와 대조", items.every((i) => i.recommendedLine) ? "원본 자료와 일치하는 문장을 찾았어요." : "원본 자료에서도 확인되지 않는 수치가 있어요.", 800, ["프로젝트 보관함(원본)"], items.map((i) => ({ name: "project.get_source", input: i.projectName, output: i.recommendedLine ? `원본 일치: ${i.recommendedLine.slice(0, 40)}` : `원본 수치: ${i.sourceValues.join(", ") || "없음"}` })), { name: "consistency.json", content: JSON.stringify(items.map((i) => ({ project: i.projectName, entries: i.entries.map((e) => ({ doc: e.resumeTitle, values: e.values })), source: i.sourceValues })), null, 2) });
+  const source = step("Career Matcher", "원본 자료와 대조", items.every((i) => i.recommendedLine) ? "원본 자료와 일치하는 문장을 찾았어요." : "원본 자료에서도 확인되지 않는 수치가 있어요.", 800, ["내 경험(원본)"], items.map((i) => ({ name: "project.get_source", input: i.projectName, output: i.recommendedLine ? `원본 일치: ${i.recommendedLine.slice(0, 40)}` : `원본 수치: ${i.sourceValues.join(", ") || "없음"}` })), { name: "consistency.json", content: JSON.stringify(items.map((i) => ({ project: i.projectName, entries: i.entries.map((e) => ({ doc: e.resumeTitle, values: e.values })), source: i.sourceValues })), null, 2) });
   const invalidated = state.approvals.filter((a) => a.kind === "일관성 수정안" && (a.status === "대기" || a.status === "나중에")).map((a) => a.id);
   const approvals = state.approvals.map((a) => (invalidated.includes(a.id) ? { ...a, status: "무효화" as const, decidedAt: nowIso } : a));
   const base = { ...state, approvals };
   if (items.some((i) => !i.recommendedLine)) {
     return finishSignal(base, event, nowIso, {
-      code: "CONSISTENCY_SOURCE_MISSING", title, job, steps: [compare, source], invalidated, holdHref: `/career/projects`,
-      reason: `${items.filter((i) => !i.recommendedLine).map((i) => i.projectName).join(", ")}: 지원서마다 수치가 다르고 원본 자료에서도 확인되지 않아요. 프로젝트 보관함에 실제 수치를 기록해 주세요.`,
+      code: "CONSISTENCY_SOURCE_MISSING", title, job, steps: [compare, source], invalidated, holdHref: `/career/experience`,
+      reason: `${items.filter((i) => !i.recommendedLine).map((i) => i.projectName).join(", ")}: 지원서마다 수치가 다르고 원본 자료에서도 확인되지 않아요. 내 경험에 실제 수치를 기록해 주세요.`,
     });
   }
   const signal: ConsistencySignal = { type: "consistency", savedResumeId: savedId, items };
@@ -382,11 +382,11 @@ export function handleMarket(state: EngineState, event: JobEvent, nowIso: string
   const job = r.window[0] ?? fallback;
   const title = `숨은 강점 · 최근 공고 ${r.window.length}건`;
   const scan = step("Job Analyst", `최근 관심 직무 공고 ${r.window.length}건 요건 집계`, r.top.length ? `자주 나오는 요건: ${r.top.slice(0, 3).map((t) => `${compLabel(t.comp)} ${t.hits}/${r.window.length}`).join(", ")}` : "두드러지게 반복되는 요건이 없어요.", 1300, r.window.map((j) => `${coName(j.companyId)} ${j.title}`), [{ name: "jobs.count_requirements", input: `window=${MARKET_WINDOW}, min=${MARKET_MIN_HITS}`, output: r.top.map((t) => `${t.comp}:${t.hits}`).join(", ") || "-" }]);
-  const place = step("Career Matcher", "경력기술서 위치 확인", r.signal ? `'${r.signal.projectName}'이(가) ${r.signal.fromIndex < 0 ? "경력기술서에 없어요" : `${r.signal.fromIndex + 1}번째에 있어요`}.` : "자주 찾는 경험이 이미 앞쪽에 있거나 경력에 없어요.", 700, [resume.title, "프로젝트 보관함"], [{ name: "resume.project_order", input: resume.title, output: projectOrder(resume.html).slice(0, 3).join(" / ") || "-" }]);
+  const place = step("Career Matcher", "경력기술서 위치 확인", r.signal ? `'${r.signal.projectName}'이(가) ${r.signal.fromIndex < 0 ? "경력기술서에 없어요" : `${r.signal.fromIndex + 1}번째에 있어요`}.` : "자주 찾는 경험이 이미 앞쪽에 있거나 경력에 없어요.", 700, [resume.title, "내 경험"], [{ name: "resume.project_order", input: resume.title, output: projectOrder(resume.html).slice(0, 3).join(" / ") || "-" }]);
   if (r.code !== "MARKET_BURIED" && r.code !== "MARKET_PROOF_MISSING") return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place] });
   const s = r.signal!;
   if (r.code === "MARKET_PROOF_MISSING") {
-    return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place], holdHref: `/career/projects`, reason: `'${s.projectName}'은(는) 요즘 ${s.label} 요건(${s.hits}/${s.window}건)과 맞지만 성과 수치·역할이 비어 있어요. 이 프로젝트에서 어떤 결과를 냈나요?` });
+    return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place], holdHref: `/career/experience`, reason: `'${s.projectName}'은(는) 요즘 ${s.label} 요건(${s.hits}/${s.window}건)과 맞지만 성과 수치·역할이 비어 있어요. 이 프로젝트에서 어떤 결과를 냈나요?` });
   }
   const dupKey = `${state.userId}:market:${hash(`${s.competency}|${s.jobIds.join(",")}|${s.beforeOrder.join("|")}`)}`;
   if (state.processedKeys.includes(dupKey)) return finishSignal(state, event, nowIso, { code: "SIGNAL_DUPLICATE", title, job, steps: [scan], reason: "같은 공고 흐름과 같은 경력기술서로 이미 제안했어요. 추가 작업이 없어요." });

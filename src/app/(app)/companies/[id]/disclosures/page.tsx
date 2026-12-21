@@ -17,6 +17,7 @@ import { DisclosureBackendCard } from "@/components/agents/disclosure-backend-ca
 import { DISCLOSURE_SENT_EVENT } from "@/features/backend/disclosure";
 import type { DisclosureType } from "@/types";
 import { CompanyHeader } from "@/components/companies/company-header";
+import { CompanyNextStepFor } from "@/components/journey/journey";
 import { Badge, Callout, Card, Chip, Empty, MockBadge, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
@@ -95,6 +96,7 @@ function Inner() {
           </Card>
         )}
       </div>
+      <CompanyNextStepFor companyId={c.id} />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CircleHelp, FileInput, Mail, Plus, Send, Trash2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -45,7 +46,9 @@ function Inner() {
   const variable = (o: Offer) => o.bonus + o.signing;
   const total = (o: Offer) => fixed(o) + variable(o) + o.welfare;
   const cur = offers.find((o) => o.isCurrent);
-  const draft = target ? { 협상: `안녕하세요, ${target.company} 채용 담당자님.\n\n좋은 제안에 감사드립니다. 제안해 주신 조건을 신중히 검토했습니다.\n현재 기본 연봉(${cur?.base.toLocaleString() ?? "-"}만원)과 역할 범위를 고려해, 기본 연봉 ${Math.round(target.base * 1.06).toLocaleString()}만원 수준으로 조정이 가능할지 여쭙고 싶습니다.\n아울러 ${target.unknown.slice(0, 2).join(", ") || "세부 조건"}에 대해서도 안내 부탁드립니다.\n\n${user.name} 드림`, 수락: `안녕하세요, ${target.company} 채용 담당자님.\n\n제안해 주신 조건을 감사히 수락하겠습니다. 입사 예정일(${target.startDate})에 맞춰 준비하겠습니다.\n필요한 서류와 절차를 안내해 주시면 감사하겠습니다.\n\n${user.name} 드림`, 거절: `안녕하세요, ${target.company} 채용 담당자님.\n\n귀한 제안에 진심으로 감사드립니다. 오랜 고민 끝에 이번에는 제안을 정중히 고사하기로 결정했습니다.\n전형 과정에서 보여주신 배려에 감사드리며, 좋은 인연으로 다시 뵙기를 바랍니다.\n\n${user.name} 드림` }[kind] : "";
+  // 내 프로필 › 희망 조건의 희망 연봉 (협상 기준선)
+  const want = d.profile.desiredSalary;
+  const draft = target ? { 협상: `안녕하세요, ${target.company} 채용 담당자님.\n\n좋은 제안에 감사드립니다. 제안해 주신 조건을 신중히 검토했습니다.\n현재 기본 연봉(${cur?.base.toLocaleString() ?? "-"}만원)과 역할 범위를 고려해, 기본 연봉 ${Math.max(Math.round(target.base * 1.06), want).toLocaleString()}만원 수준으로 조정이 가능할지 여쭙고 싶습니다.\n아울러 ${target.unknown.slice(0, 2).join(", ") || "세부 조건"}에 대해서도 안내 부탁드립니다.\n\n${user.name} 드림`, 수락: `안녕하세요, ${target.company} 채용 담당자님.\n\n제안해 주신 조건을 감사히 수락하겠습니다. 입사 예정일(${target.startDate})에 맞춰 준비하겠습니다.\n필요한 서류와 절차를 안내해 주시면 감사하겠습니다.\n\n${user.name} 드림`, 거절: `안녕하세요, ${target.company} 채용 담당자님.\n\n귀한 제안에 진심으로 감사드립니다. 오랜 고민 끝에 이번에는 제안을 정중히 고사하기로 결정했습니다.\n전형 과정에서 보여주신 배려에 감사드리며, 좋은 인연으로 다시 뵙기를 바랍니다.\n\n${user.name} 드림` }[kind] : "";
   const [body, setBody] = React.useState(draft);
   React.useEffect(() => setBody(draft), [kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const reqs = d.approvals.filter((a) => a.kind === "HR 메일 발송" && a.title.includes("처우"));
@@ -70,6 +73,7 @@ function Inner() {
                 {rows.map(([l, fn, k]) => <tr key={l} className="border-b border-border"><td className="px-4 py-2.5">{l}</td><td className="px-2 py-2.5"><Badge size="sm" tone={k === "확정" ? "success" : k === "변동" ? "warning" : "outline"}>{k}</Badge></td>{offers.map((o) => { const v = fn(o); return <td key={o.id} className={cn("num px-4 py-2.5", v === "확인 필요" && "text-warning")}>{v}</td>; })}</tr>)}
                 <tr className="border-b border-border bg-surface-2/60 font-semibold"><td className="px-4 py-2.5" colSpan={2}>확정 보상 합계</td>{offers.map((o) => <td key={o.id} className="num px-4 py-2.5">{(fixed(o) + o.welfare).toLocaleString()}만</td>)}</tr>
                 <tr className="bg-surface-2/60 font-semibold"><td className="px-4 py-2.5" colSpan={2}>총보상 (변동 포함 추정)</td>{offers.map((o) => <td key={o.id} className="num px-4 py-2.5">{total(o).toLocaleString()}만{cur && !o.isCurrent && <span className={cn("ml-1 text-[12px]", total(o) >= total(cur) ? "text-success" : "text-error")}>({total(o) >= total(cur) ? "+" : ""}{(((total(o) - total(cur)) / total(cur)) * 100).toFixed(1)}%)</span>}</td>)}</tr>
+                {want > 0 && <tr className="border-t border-border"><td className="px-4 py-2.5" colSpan={2}><Link href="/career/profile#prefs" className="hover:underline">희망 연봉 대비 기본 연봉</Link><div className="text-[11.5px] text-muted">내 프로필 · 희망 {want.toLocaleString()}만{d.profile.currentSalary > 0 ? ` · 현재 ${d.profile.currentSalary.toLocaleString()}만` : ""}</div></td>{offers.map((o) => { const gap = o.base - want; return <td key={o.id} className={cn("num px-4 py-2.5 font-medium", gap >= 0 ? "text-success" : "text-error")}>{gap >= 0 ? "+" : ""}{gap.toLocaleString()}만<span className="ml-1 text-[12px] font-normal">({gap >= 0 ? "+" : ""}{((gap / want) * 100).toFixed(1)}%)</span></td>; })}</tr>}
               </tbody>
             </table>
           </Card>

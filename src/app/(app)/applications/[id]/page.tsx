@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { ApprovalActions, ApprovalStatusBadge, DiffTable, useApprovalActions } from "@/components/agents/approval-actions";
 import { DayTimeline, LeaderView, MatchPanel } from "@/components/jobs/analysis";
+import { PostingVersions } from "@/components/jobs/posting-sections";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
 import { Sig } from "@/components/brand/sig";
 import { co, job as getJob } from "@/lib/lookup";
@@ -52,7 +53,6 @@ function Inner() {
   const job = getJob(app.jobId);
   const versions = d.jobVersions[app.jobId];
   const v = latestVersion(d, app.jobId);
-  const prev = versions.find((x) => x.version === v.version - 1);
   const a = analyzeVersion(job.roleKey, v, c.name, v.title);
   const m = matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: v, projects: d.projects, profile: d.profile });
   const approvals = d.approvals.filter((x) => x.jobId === app.jobId);
@@ -156,19 +156,7 @@ function Inner() {
           </TabsContent>
 
           <TabsContent value="posting">
-            <div className="grid gap-4 lg:grid-cols-2">
-              {[prev, v].filter(Boolean).map((ver) => (
-                <Card key={ver!.id} className={cn("p-6", ver!.version === v.version && prev && "border-primary/40")}>
-                  <div className="flex items-center gap-2"><Badge tone={ver!.version === v.version ? "primary" : "neutral"}>v{ver!.version} {ver!.version === v.version ? "현재" : "이전"}</Badge><span className="text-[12px] text-muted">{fmtDateTime(ver!.publishedAt)}</span></div>
-                  {ver!.changeNote && <div className="mt-3 rounded-[10px] bg-warning-surface px-3 py-2 text-[13px] text-warning">{ver!.changeNote}</div>}
-                  <div className="mt-4 text-[12px] font-semibold text-muted">주요 업무</div><ul className="mt-1 space-y-1 text-[14px]">{ver!.responsibilities.map((x) => <li key={x}>• {x}</li>)}</ul>
-                  <div className="mt-4 text-[12px] font-semibold text-muted">자격 요건</div><ul className="mt-1 space-y-1 text-[14px]">{ver!.required.map((x) => <li key={x.id} className={cn(prev && ver!.version === v.version && !prev.required.some((p) => p.text === x.text) && "rounded bg-success-surface px-1 font-medium text-success")}>• {x.text}</li>)}</ul>
-                  <div className="mt-4 text-[12px] font-semibold text-muted">우대 사항</div><ul className="mt-1 space-y-1 text-[14px]">{ver!.preferred.map((x) => <li key={x.id} className={cn(prev && ver!.version === prev.version && !v.preferred.some((p) => p.text === x.text) && "text-fg-2 line-through decoration-error/50")}>• {x.text}</li>)}</ul>
-                  <div className="mt-4 text-[12px] font-semibold text-muted">제출 서류</div><div className="mt-1 text-[14px]">{ver!.documents?.join(", ") ?? <span className="text-warning">표기 없음</span>}</div>
-                </Card>
-              ))}
-            </div>
-            <p className="mt-3 text-[12px] text-muted">출처 · {job.source} · 실제 기업명을 사용한 가상 공고입니다.</p>
+            <PostingVersions versions={versions} current={v.version} source={job.source} job={job} />
           </TabsContent>
 
           <TabsContent value="job"><div className="space-y-8"><DayTimeline a={a} /><div><div className="mb-3 text-[16px] font-semibold">팀장의 시선</div><LeaderView a={a} companyName={c.name} title={v.title} /></div></div></TabsContent>
