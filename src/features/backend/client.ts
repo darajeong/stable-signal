@@ -210,9 +210,12 @@ export const decideRun = (runId: string, approved: boolean, session?: SessionKin
 
 export const resetSession = (session?: SessionKind) => api<{ ok: boolean }>("reset", { method: "POST", session });
 
-/** '처리 중'이 끝날 때까지 1초마다 다시 읽는다(모델을 쓰면 1~2분). */
+/** 사건 하나를 최대 5분 기다린다. 12/21 배포 서버: 공고 하나는 144초, 두 개를 같이 돌리면 174초까지 걸려 3분으로는 빠듯했다. */
+export const RUN_WAIT_MS = 300_000;
+
+/** '처리 중'이 끝날 때까지 1초마다 다시 읽는다(모델을 쓰면 1~3분). */
 export async function waitRun(
-  runId: string, onTick?: (run: BackendRun) => void, timeoutMs = 180_000, session?: SessionKind,
+  runId: string, onTick?: (run: BackendRun) => void, timeoutMs = RUN_WAIT_MS, session?: SessionKind,
 ): Promise<BackendRun> {
   const started = Date.now();
   for (;;) {
