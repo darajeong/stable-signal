@@ -2,18 +2,37 @@
 /**
  * 대시보드 상단 메뉴 8개(헤더 둘째 줄)와 그 아래 하위 탭 줄. 메뉴 구성은 lib/nav.ts의 NAV.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
- * - 더보기(hoverMenu)만 마우스를 올리면 하위 항목이 더보기 가운데 아래에 가로로 뜬다.
- *   글자는 진한 회색, 마우스를 올린 항목만 검정. 지금 페이지 항목은 굵게(목록 위에 마우스가 있으면 색은 회색으로 양보).
- *   휴대폰에서는 탭으로 열고 닫고, 키보드는 초점이 들어오면 열리고 Esc로 닫는다.
+ * - PC에서 상단 메뉴 어디에든 마우스를 올리면 헤더 바로 아래에 흰 전체 메뉴판이 펼쳐진다.
+ *   상단 메뉴 하나가 한 칸(맨 위 회색 제목 + 하위 메뉴 세로 목록).
+ *   하위 메뉴는 회색, 마우스를 올린 항목만 검정 굵게. 지금 페이지 항목도 검정 굵게(목록 위에 마우스가 있으면 양보).
+ *   휴대폰에서는 더보기를 탭하면 열고 닫고, 키보드는 초점이 들어오면 열리고 Esc로 닫는다.
  */
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS, navChild, navSection, type NavItem } from "@/lib/nav";
+import { NAV_ITEMS, navChild, navSection, type NavChild, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 const underline = "after:absolute after:bottom-0 after:h-[2px] after:rounded-full after:bg-fg after:transition-opacity";
 const CLOSE_DELAY = 140;
+
+/** 하위 탭 줄이 없는 메뉴도 메뉴판에는 갈 곳을 보여 준다 (nav.ts의 children에 넣으면 하위 탭 줄이 생겨서 여기 따로 둔다) */
+const PANEL_ONLY: Record<string, NavChild[]> = {
+  "기업 분석": [{ label: "기업 탐색", href: "/companies" }],
+  "알림·승인": [
+    { label: "받은 알림", href: "/inbox?tab=notifications" },
+    { label: "승인 대기", href: "/inbox?tab=approvals" },
+    { label: "보낸 기록", href: "/inbox?tab=outbox" },
+    { label: "전체 처리 기록", href: "/inbox?tab=activity" },
+  ],
+};
+const panelItems = (item: NavItem) => item.children ?? PANEL_ONLY[item.label] ?? [];
+
+/** 메뉴판에서 지금 페이지 항목. 주소 뒤 ?tab= 같은 값으로만 나뉘는 항목은 표시하지 않는다 */
+function isHere(path: string, item: NavItem, c: NavChild) {
+  if (item.children) return navChild(path, item)?.href === c.href;
+  return !c.href.includes("?") && (path === c.href || path.startsWith(c.href + "/"));
+}
 
 function topClass(on: boolean) {
   return cn(
@@ -23,26 +42,34 @@ function topClass(on: boolean) {
   );
 }
 
-/** 더보기: 마우스를 올리면 바로 아래에 하위 항목이 가로로 뜬다 */
-function HoverMenu({ item, on }: { item: NavItem; on: boolean }) {
+export function TopNav({ className }: { className?: string }) {
   const path = usePathname();
-  const [open, setOpen] = React.useState(false);
+  const current = navSection(path);
+  const listRef = React.useRef<HTMLUListElement>(null);
+  const rootRef = React.useRef<HTMLElement>(null);
   const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const rootRef = React.useRef<HTMLLIElement>(null);
   const pointer = React.useRef("mouse");
   const panelId = React.useId();
-  const here = navChild(path, item)?.href;
-  const show = () => { clearTimeout(timer.current); setOpen(true); };
-  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), CLOSE_DELAY); };
+  const [open, setOpen] = React.useState(false);
+  /** 마우스가 올라간 메뉴(상단 메뉴 또는 메뉴판의 칸). 그 상단 메뉴 글자를 검정으로 */
+  const [hot, setHot] = React.useState<string | null>(null);
+  const close = () => { clearTimeout(timer.current); setOpen(false); setHot(null); };
+  const show = (label?: string) => { clearTimeout(timer.current); setOpen(true); if (label) setHot(label); };
+  const hideSoon = () => { clearTimeout(timer.current); timer.current = setTimeout(close, CLOSE_DELAY); };
+
+  // 좁은 화면에서 옆으로 밀리는 줄이면, 지금 메뉴가 보이게 맞춰 둔다
+  React.useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [path]);
 
   // 페이지가 바뀌면 닫는다
   const [lastPath, setLastPath] = React.useState(path);
-  if (lastPath !== path) { setLastPath(path); setOpen(false); }
+  if (lastPath !== path) { setLastPath(path); setOpen(false); setHot(null); }
 
   React.useEffect(() => {
     if (!open) return;
-    const onDown = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); rootRef.current?.querySelector<HTMLElement>("[data-top]")?.focus(); } };
+    const onDown = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) close(); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { close(); rootRef.current?.querySelector<HTMLElement>("[data-top][aria-current=page], [data-top]")?.focus(); } };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
@@ -50,77 +77,78 @@ function HoverMenu({ item, on }: { item: NavItem; on: boolean }) {
   React.useEffect(() => () => clearTimeout(timer.current), []);
 
   return (
-    <li
+    <nav
       ref={rootRef}
-      className="flex lg:relative"
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") show(); }}
+      aria-label="주요 메뉴"
+      className={cn("relative", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}
       onBlur={(e) => { if (!rootRef.current?.contains(e.relatedTarget as Node)) hideSoon(); }}
     >
-      <Link
-        href={item.href}
-        data-top
-        aria-current={on ? "page" : undefined}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className={cn(topClass(on), open && "text-fg")}
-        onPointerDown={(e) => { pointer.current = e.pointerType; }}
-        onClick={(e) => {
-          // 휴대폰(탭)에서는 첫 탭에 목록을 열고, 한 번 더 누르면 닫는다
-          if (pointer.current !== "mouse") { e.preventDefault(); setOpen((v) => !v); }
-        }}
-      >
-        {item.label}
-      </Link>
-      {/* PC: 더보기 바로 아래. 휴대폰: 메뉴 줄이 옆으로 밀리는 칸이라 헤더 바로 아래 전체 폭 (헤더의 흐림 효과가 위치 기준이 된다) */}
-      <div id={panelId} className={cn("z-40 pt-1.5 max-lg:fixed max-lg:inset-x-3 max-lg:top-full lg:absolute lg:top-full lg:left-1/2 lg:-translate-x-1/2", !open && "hidden")}>
-        <ul className="group/menu flex animate-fade-in flex-wrap items-center gap-0.5 rounded-[12px] border border-border bg-surface p-1.5 shadow-pop lg:flex-nowrap" aria-label={`${item.label} 메뉴`}>
-          {item.children!.map((c) => {
-            const cur = here === c.href;
-            return (
-              <li key={c.href}>
-                <Link
-                  href={c.href}
-                  aria-current={cur ? "page" : undefined}
-                  className={cn(
-                    "block rounded-[8px] px-3 py-1.5 text-[14px] whitespace-nowrap transition-colors outline-offset-[-2px]",
-                    "text-fg-2 group-hover/menu:text-fg-2 hover:!text-fg focus-visible:!text-fg",
-                    cur && "font-semibold text-fg",
-                  )}
-                >
-                  {c.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-    </li>
-  );
-}
-
-export function TopNav({ className }: { className?: string }) {
-  const path = usePathname();
-  const current = navSection(path);
-  const listRef = React.useRef<HTMLUListElement>(null);
-  // 좁은 화면에서 옆으로 밀리는 줄이면, 지금 메뉴가 보이게 맞춰 둔다
-  React.useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>("[aria-current=page]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [path]);
-  return (
-    <nav aria-label="주요 메뉴" className={className}>
       <ul ref={listRef} className="no-scrollbar flex h-full items-stretch overflow-x-auto lg:overflow-visible">
         {NAV_ITEMS.map((item) => {
           const on = current?.label === item.label;
-          if (item.hoverMenu && item.children) return <HoverMenu key={item.label} item={item} on={on} />;
           return (
-            <li key={item.label} className="flex">
-              <Link href={item.href} aria-current={on ? "page" : undefined} className={topClass(on)}>{item.label}</Link>
+            <li key={item.label} className="flex" onPointerEnter={(e) => { if (e.pointerType === "mouse") show(item.label); }}>
+              <Link
+                href={item.href}
+                data-top
+                aria-current={on ? "page" : undefined}
+                aria-expanded={open}
+                aria-controls={panelId}
+                className={cn(topClass(on), open && hot === item.label && "text-fg")}
+                onPointerDown={(e) => { pointer.current = e.pointerType; }}
+                onClick={(e) => {
+                  // 휴대폰(탭): 더보기는 하위 탭 줄이 없어서 첫 탭에 메뉴판을 열고, 한 번 더 누르면 닫는다
+                  if (item.hoverMenu && pointer.current !== "mouse") { e.preventDefault(); if (open) close(); else show(item.label); return; }
+                  close();
+                }}
+              >
+                {item.label}
+              </Link>
             </li>
           );
         })}
       </ul>
+
+      {/* 전체 메뉴판: 헤더 바로 아래 전체 폭, 흰 바탕 */}
+      <div id={panelId} className={cn("absolute inset-x-0 top-full z-40 animate-fade-in border-y border-border bg-surface shadow-pop", !open && "hidden")}>
+        <div className="mx-auto grid max-w-[1440px] grid-cols-2 gap-y-6 px-2 py-6 max-lg:max-h-[70vh] max-lg:overflow-y-auto sm:grid-cols-4 md:px-6 xl:grid-cols-8">
+          {NAV_ITEMS.map((item) => (
+            <div
+              key={item.label}
+              onPointerEnter={(e) => { if (e.pointerType === "mouse") setHot(item.label); }}
+              className="min-w-0 px-4 sm:border-l sm:border-border sm:[&:nth-child(4n+1)]:border-l-0 xl:[&:nth-child(4n+1)]:border-l xl:first:!border-l-0"
+            >
+              <Link href={item.href} onClick={close} className="block text-[14px] text-muted transition-colors hover:text-fg outline-offset-2">
+                {item.label}
+              </Link>
+              <ul className="group/menu mt-4 space-y-3" aria-label={`${item.label} 메뉴`}>
+                {panelItems(item).map((c) => {
+                  const cur = isHere(path, item, c);
+                  return (
+                    <li key={c.href}>
+                      <Link
+                        href={c.href}
+                        onClick={close}
+                        aria-current={cur ? "page" : undefined}
+                        className={cn(
+                          "block text-[14px] break-keep text-fg-2 transition-colors outline-offset-2",
+                          "group-hover/menu:font-normal group-hover/menu:text-fg-2 hover:!font-bold hover:!text-fg focus-visible:!font-bold focus-visible:!text-fg",
+                          cur && "font-bold text-fg",
+                        )}
+                      >
+                        {c.label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </div>
     </nav>
   );
 }
