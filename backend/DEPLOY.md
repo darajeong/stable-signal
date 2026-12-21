@@ -35,6 +35,7 @@
    | --- | --- |
    | `ALLOWED_ORIGINS` | `https://stable-signal.vercel.app` |
    | `MODEL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
+   | `EVIDENCE_JUDGE`, `EVIDENCE_FALLBACK` | 둘 다 `1` (12/21부터 켜 둠). AI 재확인과 AI 근거 찾기이고 같이 켠다. 끄려면 두 줄을 지운다. 기록: `data/eval/evidence_rules.md` 4·5차 |
    | `DATABASE_URL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
    | `LANGSMITH_TRACING` | `false` (기록을 켜려면 `true`와 `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT=stable-signal`) |
    | `SLACK_ENABLED` | 발표 때만 `true`. 평소에는 넣지 않는다(아래 '슬랙 시연 알림') |
