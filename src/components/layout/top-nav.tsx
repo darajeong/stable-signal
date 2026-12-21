@@ -2,8 +2,9 @@
 /**
  * 대시보드 상단 메뉴 8개(헤더 둘째 줄)와 그 아래 하위 탭 줄. 메뉴 구성은 lib/nav.ts의 NAV.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
+ * - PC에서 상단 메뉴는 가운데 정렬, 메뉴마다 같은 너비의 칸.
  * - PC에서 상단 메뉴 어디에든 마우스를 올리면 헤더 바로 아래에 흰 전체 메뉴판이 펼쳐진다.
- *   상단 메뉴 하나가 한 칸(맨 위 회색 제목 + 하위 메뉴 세로 목록).
+ *   상단 메뉴 하나가 그 메뉴 바로 아래 한 칸(맨 위 검정 제목은 누르지 않는 글자 + 하위 메뉴 세로 목록).
  *   하위 메뉴는 회색, 마우스를 올린 항목만 검정 굵게. 지금 페이지 항목도 검정 굵게(목록 위에 마우스가 있으면 양보).
  *   휴대폰에서는 더보기를 탭하면 열고 닫고, 키보드는 초점이 들어오면 열리고 Esc로 닫는다.
  */
@@ -36,8 +37,8 @@ function isHere(path: string, item: NavItem, c: NavChild) {
 
 function topClass(on: boolean) {
   return cn(
-    "relative flex shrink-0 items-center px-3 text-[14px] font-medium whitespace-nowrap transition-colors outline-offset-[-2px]",
-    underline, "after:inset-x-3",
+    "relative flex shrink-0 items-center px-3 text-[14px] font-medium whitespace-nowrap transition-colors outline-offset-[-2px] lg:px-0",
+    underline, "after:inset-x-3 lg:after:inset-x-0",
     on ? "text-fg after:opacity-100" : "text-fg-2 after:opacity-0 hover:text-fg",
   );
 }
@@ -80,17 +81,18 @@ export function TopNav({ className }: { className?: string }) {
     <nav
       ref={rootRef}
       aria-label="주요 메뉴"
-      className={cn("relative", className)}
+      // --col: PC에서 상단 메뉴 한 칸 = 메뉴판 한 칸의 너비. 둘 다 가운데 정렬이라 칸이 메뉴 바로 아래에 맞는다
+      className={cn("relative [--col:120px] xl:[--col:144px]", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}
       onBlur={(e) => { if (!rootRef.current?.contains(e.relatedTarget as Node)) hideSoon(); }}
     >
-      <ul ref={listRef} className="no-scrollbar flex h-full items-stretch overflow-x-auto lg:overflow-visible">
+      <ul ref={listRef} className="no-scrollbar flex h-full items-stretch overflow-x-auto lg:justify-center lg:overflow-visible">
         {NAV_ITEMS.map((item) => {
           const on = current?.label === item.label;
           return (
-            <li key={item.label} className="flex" onPointerEnter={(e) => { if (e.pointerType === "mouse") show(item.label); }}>
+            <li key={item.label} className="flex shrink-0 lg:w-(--col) lg:px-3 xl:px-4" onPointerEnter={(e) => { if (e.pointerType === "mouse") show(item.label); }}>
               <Link
                 href={item.href}
                 data-top
@@ -112,18 +114,17 @@ export function TopNav({ className }: { className?: string }) {
         })}
       </ul>
 
-      {/* 전체 메뉴판: 헤더 바로 아래 전체 폭, 흰 바탕 */}
+      {/* 전체 메뉴판: 헤더 바로 아래 전체 폭, 흰 바탕. PC에서는 칸마다 위 상단 메뉴와 같은 너비·위치 */}
       <div id={panelId} className={cn("absolute inset-x-0 top-full z-40 animate-fade-in border-y border-border bg-surface shadow-pop", !open && "hidden")}>
-        <div className="mx-auto grid max-w-[1440px] grid-cols-2 gap-y-6 px-2 py-6 max-lg:max-h-[70vh] max-lg:overflow-y-auto sm:grid-cols-4 md:px-6 xl:grid-cols-8">
+        <div className="grid grid-cols-2 gap-y-6 px-1 py-6 max-lg:max-h-[70vh] max-lg:overflow-y-auto sm:grid-cols-4 md:px-3 lg:grid-cols-[repeat(8,var(--col))] lg:justify-center">
           {NAV_ITEMS.map((item) => (
             <div
               key={item.label}
               onPointerEnter={(e) => { if (e.pointerType === "mouse") setHot(item.label); }}
-              className="min-w-0 px-4 sm:border-l sm:border-border sm:[&:nth-child(4n+1)]:border-l-0 xl:[&:nth-child(4n+1)]:border-l xl:first:!border-l-0"
+              className="min-w-0 px-3 xl:px-4 lg:border-l lg:border-border lg:first:border-l-0"
             >
-              <Link href={item.href} onClick={close} className="block text-[14px] text-muted transition-colors hover:text-fg outline-offset-2">
-                {item.label}
-              </Link>
+              {/* 칸 제목: 누르는 곳이 아니라 검정 글자로 고정 */}
+              <div className="text-[14px] font-medium text-fg select-none">{item.label}</div>
               <ul className="group/menu mt-4 space-y-3" aria-label={`${item.label} 메뉴`}>
                 {panelItems(item).map((c) => {
                   const cur = isHere(path, item, c);
