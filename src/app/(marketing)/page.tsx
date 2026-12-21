@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Building2, CalendarClock, Check, FileDiff, Layers, Radar, Target } from "lucide-react";
+import { ArrowRight, BellRing, Building2, CalendarClock, Check, Compass, FileDiff, Handshake, Layers, Mic, PenLine, Radar, Target } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ import { ChartTooltip, axisProps, gridProps } from "@/components/charts/chart-ki
 import { AlertFeed } from "@/components/landing/alert-feed";
 import { SignalSection } from "@/components/landing/signal-section";
 import { COMPANY_USES, FlowShowcase } from "@/components/landing/flow-showcase";
-import { ScenarioSection } from "@/components/landing/scenario-section";
 
 const FEATURES = [
   { icon: CalendarClock, title: "내가 어떤 일을 하게 될지 미리 확인", desc: "공고 한 장에서 하루 일과, 3개월·1년·3년 차의 업무와 필요한 성장 역량을 시뮬레이션해요." },
@@ -24,6 +23,14 @@ const FEATURES = [
   { icon: Radar, title: "채용공고가 바뀌면 AI가 먼저 대응", desc: "관심 공고의 신규·변경을 감지하고, 필요한 경우에만 승인 요청을 만들어요. 나머지는 조용히 기록만 남겨요." },
 ];
 
+const CHAIN = [
+  { icon: Compass, t: "공고 분석" },
+  { icon: Building2, t: "기업 분석" },
+  { icon: PenLine, t: "지원서 작성" },
+  { icon: Mic, t: "AI 면접" },
+  { icon: Handshake, t: "처우·입사 준비" },
+];
+const WATCH = ["새로운 공고", "공고 변경", "재도전 기회", "기업 공시", "지원 마감", "면접 일정"];
 
 /** 기업 분석 결과를 지원에 쓰는 예시 (삼성전자) */
 function useCompanyUseExamples() {
@@ -63,8 +70,27 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 핵심 차별점: 상황별 자동 대응 */}
-      <ScenarioSection />
+      {/* WHY: 두 가지 차별점 */}
+      <section id="why" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 pb-24">
+        <div className="grid gap-4 md:grid-cols-2">
+          <a href="#flow" className="group rounded-[20px] border border-border bg-surface p-7 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]">
+            <div className="num text-[13px] font-semibold text-primary">01</div>
+            <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-[-0.03em]">공고 하나로 취업 준비의<br />전 과정을 연결해요.</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-fg-2">공고를 넣는 순간부터 면접 준비까지, 같은 정보를 반복해서 입력할 필요가 없어요.</p>
+            <ol className="mt-5 flex flex-wrap items-center gap-1.5 text-[12.5px]">
+              {CHAIN.map((c, i) => <li key={c.t} className="flex items-center gap-1.5"><span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium"><c.icon className="size-3.5 text-primary" />{c.t}</span>{i < CHAIN.length - 1 && <ArrowRight className="size-3 text-muted" />}</li>)}
+            </ol>
+            <span className="mt-6 inline-flex items-center gap-1 text-[13px] font-semibold text-primary group-hover:underline">삼성전자 공고로 따라가 보기<ArrowRight className="size-3.5" /></span>
+          </a>
+          <a href="#how" className="group rounded-[20px] border border-border bg-surface p-7 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]">
+            <div className="num text-[13px] font-semibold text-primary">02</div>
+            <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-[-0.03em]">접속하지 않는 동안에도<br />필요한 변화를 감지해요.</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-fg-2">변화를 감지하면 할 일이 있는지 판단하고, 필요한 결과물을 먼저 만들어 승인을 기다려요.</p>
+            <ul className="mt-5 flex flex-wrap gap-1.5 text-[12.5px]">{WATCH.map((w) => <li key={w} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium"><BellRing className="size-3.5 text-primary" />{w}</li>)}</ul>
+            <span className="mt-6 inline-flex items-center gap-1 text-[13px] font-semibold text-primary group-hover:underline">알림·승인이 움직이는 방식<ArrowRight className="size-3.5" /></span>
+          </a>
+        </div>
+      </section>
 
       {/* 알림·승인 깊게 */}
       <SignalSection />
