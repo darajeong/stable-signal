@@ -9,14 +9,23 @@ const project = PROJECTS.find((p) => p.quantitative.length && p.qualitative.leng
 const draft = (limit: number) => draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "지원 동기", limit, emphasis: "데이터로 설득하는 실행력", project, tone: "진정성 있는" });
 
 describe("자기소개서 초안: 여러 문단", () => {
-  it("넉넉한 글자 수면 문단 4개로 만든다", () => {
-    expect(paragraphsOf(draft(3000))).toHaveLength(4);
+  it("문단 수는 고정하지 않는다: 2~4문단, 마지막은 입사 후 문단", () => {
+    for (const limit of [3000, 800, 500, 350]) {
+      const ps = paragraphsOf(draft(limit));
+      expect(ps.length).toBeGreaterThanOrEqual(2);
+      expect(ps.length).toBeLessThanOrEqual(4);
+      expect(ps[ps.length - 1]).toContain("입사 후");
+    }
+  });
+  it("프로젝트마다 내용 길이가 달라 문단 수도 달라질 수 있다", () => {
+    const counts = new Set(PROJECTS.map((p) => paragraphsOf(draftCoverLetter({ company, jobTitle: "제휴마케팅", question: "", limit: 3000, emphasis: "실행력", project: p, tone: "간결한" })).length));
+    counts.forEach((n) => expect(n).toBeGreaterThanOrEqual(2));
   });
   it("글자 수를 줄여도 문단 나눔과 마지막(입사 후) 문단은 남긴다", () => {
     const full = draft(3000);
     const short = draft(Math.floor(full.length * 0.7));
     expect(short.length).toBeLessThanOrEqual(Math.floor(full.length * 0.7));
-    expect(paragraphsOf(short).length).toBeGreaterThanOrEqual(3);
+    expect(paragraphsOf(short).length).toBeGreaterThanOrEqual(2);
     expect(short).toContain("입사 후");
   });
   it("글자 수 조정은 문단 맨 위 [소제목] 줄을 지우지 않는다", () => {
@@ -47,9 +56,9 @@ describe("문단마다 소제목", () => {
     const firsts = out.map((c) => c[0].text);
     expect(new Set(firsts).size).toBe(firsts.length);
   });
-  it("실제 초안 4문단에도 문단마다 후보가 3개씩 나온다", () => {
+  it("실제 초안에도 문단마다 후보가 3개씩 나온다", () => {
     const out = paragraphHeadlines(draft(3000), { exclude: [], mood: "담백한", lang: "ko", useQuote: false, styles: ["진중함", "은유적"], seed: 1 });
-    expect(out.map((c) => c.length)).toEqual([3, 3, 3, 3]);
+    expect(out.every((c) => c.length === 3)).toBe(true);
     const core = (t: string) => t.replace(/^그날, /, "").split(/[,?—]/)[0].trim();
     const firsts = out.map((c) => core(c[0].text));
     expect(new Set(firsts).size).toBe(firsts.length);
