@@ -63,6 +63,10 @@ export interface UserData extends EngineState {
     companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
     /** 이 문항에 문단마다 소제목을 넣을지 */
     headlines?: boolean;
+    /** 이 문항에 쓸 프로젝트 여러 개 (앞에서부터 초안에 씀) */
+    projectIds?: string[];
+    /** 직접 붙여넣은 공고(JD) 본문 */
+    jdText?: string;
   }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];

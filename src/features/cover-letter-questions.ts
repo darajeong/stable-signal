@@ -131,7 +131,9 @@ export function splitQuestions(raw: string): { question: string; limit?: number 
 export const BLANK_RE = /〔[^〕]+〕/g;
 export const blanksIn = (text: string) => text.match(BLANK_RE) ?? [];
 
-export interface QuestionItemLike { id: string; text: string; projectId?: string }
+export interface QuestionItemLike { id: string; text: string; projectId?: string; projectIds?: string[] }
+/** 문항에 고른 프로젝트들 (예전 데이터는 projectId 하나) */
+export const projectIdsOf = (it: QuestionItemLike): string[] => it.projectIds?.length ? it.projectIds : it.projectId ? [it.projectId] : [];
 export interface Overlap { kind: "경험" | "수치" | "문장"; value: string; with: string[] }
 
 const numbersIn = (t: string) => [...new Set(t.match(/[+-]?\d[\d,.]*\s?(%|%p|명|만 명|억|만|배|곳|건|개월|주)/g) ?? [])].map((x) => x.replace(/\s/g, ""));
@@ -141,9 +143,9 @@ const sentencesIn = (t: string) => t.split(/(?<=[.!?다])\s+/).map((s) => ({ raw
 export function crossOverlaps(target: QuestionItemLike, others: QuestionItemLike[], projectName: (id: string) => string | undefined): Overlap[] {
   const out: Overlap[] = [];
   const rest = others.filter((o) => o.id !== target.id && o.text.trim());
-  if (target.projectId) {
-    const same = others.filter((o) => o.id !== target.id && o.projectId === target.projectId).map((o) => o.id);
-    if (same.length) out.push({ kind: "경험", value: projectName(target.projectId) ?? target.projectId, with: same });
+  for (const pid of projectIdsOf(target)) {
+    const same = others.filter((o) => o.id !== target.id && projectIdsOf(o).includes(pid)).map((o) => o.id);
+    if (same.length) out.push({ kind: "경험", value: projectName(pid) ?? pid, with: same });
   }
   for (const n of numbersIn(target.text)) {
     const w = rest.filter((o) => numbersIn(o.text).includes(n)).map((o) => o.id);

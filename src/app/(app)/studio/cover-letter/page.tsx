@@ -7,7 +7,7 @@
  */
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, FolderOpen, ListPlus, Plus, Search, Sparkles, Trash2, Wand2 } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, FileText, FolderOpen, ListPlus, Plus, Search, Trash2, Wand2, X } from "lucide-react";
 import { useData, useUserData, type UserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -15,10 +15,11 @@ import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
-import { matchJob } from "@/features/analysis";
+import { matchJob, parseJD } from "@/features/analysis";
+import { compLabel } from "@/mocks/competencies";
 import { latestVersion } from "@/features/agent/engine";
 import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type DraftCompany, type Tone } from "@/features/cover-letter";
-import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, type QuestionKind } from "@/features/cover-letter-questions";
+import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, projectIdsOf, type QuestionKind } from "@/features/cover-letter-questions";
 import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
 import type { Company, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
@@ -67,9 +68,25 @@ function Inner() {
   const job = jobsOf.find((j) => j.title === jobTitle.trim());
   const rec = history.find((r) => r.title === jobTitle.trim());
   const [roleOverride, setRoleOverride] = React.useState<RoleKey | null>(opened?.roleKey ?? null);
-  const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? guessRoleKey(jobTitle);
+  // 공고(JD)를 직접 붙여넣으면 그 공고의 자격요건으로 경험을 맞추고, 직무 유형도 공고에서 정한다
+  const [jdText, setJdText] = React.useState(opened?.jdText ?? d.coverLetters.find((c) => c.companyId === startId && c.jdText)?.jdText ?? "");
+  const jd = jdText.trim() ? parseJD(jdText) : null;
+  const [jdOpen, setJdOpen] = React.useState(false);
+  const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? jd?.roleKey ?? guessRoleKey(jobTitle);
   const [need, setNeed] = React.useState(opened?.need ?? "");
-  const draftCompany: Company | DraftCompany = company ?? { name: coName || "지원 회사", known: false, themes: [], products: [], need: need.trim() || undefined };
+  const jdNeed = jd?.detected.length ? jd.detected.slice(0, 2).map((c) => compLabel(c.key)).join("·") : undefined;
+  const draftCompany: Company | DraftCompany = company ?? { name: coName || "지원 회사", known: false, themes: [], products: [], need: need.trim() || jdNeed };
+  const applyJd = (text: string) => {
+    const pj = parseJD(text);
+    if (pj.companyName) setCompanyName(pj.companyName);
+    // '퍼포먼스 마케터 (경력 5년 이상)'처럼 괄호 속 조건은 직무 이름에서 뺀다 (본문 문장에 그대로 들어가므로)
+    if (pj.title && pj.title !== "직접 입력한 채용공고") setJobTitle(pj.title.replace(/\s*[(\[（][^)\]）]*[)\]）]\s*/g, " ").trim() || pj.title);
+    setRoleOverride(pj.roleKey);
+    setJdText(text);
+    setSelId(null);
+    setReview(null);
+    toast.success("공고를 반영했어요.", { description: `필수 요건 ${pj.required.length}개 · 우대 ${pj.preferred.length}개로 경험을 추천해요.` });
+  };
   const title = jobTitle.trim() || ROLES[roleKey].name;
   const companyOptions: ComboOption[] = [
     ...COMPANIES.map((c) => ({ value: c.id, label: c.name, hint: "기업 분석" })),
@@ -103,7 +120,7 @@ function Inner() {
     setReview(null);
   };
 
-  const m = matchJob({ jobId: job?.id ?? "custom", userId: d.userId, roleKey, version: (job && latestVersion(d, job.id)) || roleVersion(roleKey), projects: d.projects, profile: d.profile });
+  const m = matchJob({ jobId: job?.id ?? "custom", userId: d.userId, roleKey, version: jd ? { required: jd.required, preferred: jd.preferred } : (job && latestVersion(d, job.id)) || roleVersion(roleKey), projects: d.projects, profile: d.profile });
   const keywords = ROLES[roleKey].keywords.slice(0, 5);
   const projectName = (id: string) => d.projects.find((p) => p.id === id)?.name;
 
@@ -112,7 +129,7 @@ function Inner() {
   const patch = (id: string, p: Partial<Item>) => update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, ...p, updatedAt: now() } : c)) }));
   const addItems = (qs: NewQuestion[]) => {
     const base = items.length;
-    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, companyName: coName, jobId: job?.id, jobTitle: title, roleKey, need: need.trim() || undefined, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
+    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, companyName: coName, jobId: job?.id, jobTitle: title, roleKey, need: need.trim() || undefined, jdText: jdText.trim() || undefined, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
     update((dd) => ({ coverLetters: [...dd.coverLetters, ...fresh] }));
     setSelId(fresh[0].id);
     setPasteOpen(false);
@@ -126,21 +143,24 @@ function Inner() {
   };
 
   /* ── 문항 하나의 초안 ── */
-  const usedElsewhere = (it: Item) => items.filter((o) => o.id !== it.id && o.projectId).map((o) => o.projectId!);
+  const usedElsewhere = (it: Item) => items.filter((o) => o.id !== it.id).flatMap((o) => projectIdsOf(o));
   const recommendFor = (it: Item) => m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3);
   const gen = () => {
     if (!cur) return;
     const it = cur;
     const kind = kindOf(it);
     const usesProject = QUESTION_KINDS[kind].usesProject;
-    const pid = usesProject ? (it.projectId || recommendFor(it)[0]?.project.id || m.topProjects[0]?.project.id) : undefined;
+    // 고른 프로젝트를 앞에서부터 쓰고, 모자라면 AI 추천으로 채운다
+    const chosen = projectIdsOf(it);
+    const pool = [...chosen, ...recommendFor(it).map((t) => t.project.id), ...m.topProjects.map((t) => t.project.id)];
+    const pid = usesProject ? pool[0] : undefined;
     const p = d.projects.find((x) => x.id === pid);
-    const p2id = usesProject ? [...recommendFor(it), ...m.topProjects].map((t) => t.project.id).find((id) => id !== pid) : undefined;
+    const p2id = usesProject ? (chosen.length ? chosen[1] : pool.find((id) => id !== pid)) : undefined;
     const p2 = d.projects.find((x) => x.id === p2id);
     setBusy(true);
     setTimeout(() => {
       const text = draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis: "", project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: headlinesOn(it), seed: Date.now() % 1000, notes: it.notes });
-      patch(it.id, { text, projectId: pid, jobId: job?.id, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined });
+      patch(it.id, { text, projectId: pid, jobId: job?.id, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined, jdText: jdText.trim() || undefined });
       setBusy(false);
       setReview(null);
       const blanks = blanksIn(text).length;
@@ -158,14 +178,31 @@ function Inner() {
           <Card className="space-y-4 p-5">
             <div><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { setCompanyName(t); setSelId(null); setReview(null); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
             <div><Label htmlFor="cl-job">직무</Label><ComboInput id="cl-job" value={jobTitle} onChange={(t) => { setJobTitle(t); setRoleOverride(null); }} onPick={(o) => { setJobTitle(o.label); setRoleOverride(null); }} options={jobOptions} placeholder="직무 이름을 고르거나 입력" /></div>
-            {coName && !company && (
+            {jd ? (
+              <div className="flex items-start gap-2.5 rounded-[10px] bg-primary-surface/60 p-3">
+                <FileText className="mt-0.5 size-4 shrink-0 text-primary" />
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13px] font-semibold">붙여넣은 공고로 써요</div>
+                  <div className="text-[12px] text-muted">필수 요건 {jd.required.length}개 · 우대 {jd.preferred.length}개{jdNeed ? ` · ${jdNeed}` : ""}</div>
+                  <div className="mt-1.5 flex gap-3 text-[12px] font-medium">
+                    <button type="button" onClick={() => setJdOpen(true)} className="text-primary underline-offset-2 hover:underline">공고 바꾸기</button>
+                    <button type="button" onClick={() => { setJdText(""); setRoleOverride(null); }} className="text-muted underline-offset-2 hover:underline">공고 빼기</button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button type="button" onClick={() => setJdOpen(true)} className="flex w-full items-center gap-2 rounded-[10px] border border-dashed border-border px-3 py-2.5 text-left text-[13px] font-medium text-fg-2 hover:bg-surface-2/60">
+                <FileText className="size-4 text-primary" />목록에 없으면 공고(JD) 직접 붙여넣기
+              </button>
+            )}
+            {coName && !company && !jd && (
               <div className="rounded-[10px] bg-surface-2 p-3">
                 <p className="text-[12px] leading-relaxed text-muted">기업 분석에 없는 회사예요. 회사에 대한 사실은 지어내지 않고, 아래에 적은 내용만 반영해요.</p>
                 <Label htmlFor="cl-need" className="mt-2">공고에서 강조한 역량 <span className="font-normal text-muted">(선택)</span></Label>
                 <Input id="cl-need" value={need} onChange={(e) => setNeed(e.target.value)} placeholder="예: 파트너십 협상·데이터 분석" />
               </div>
             )}
-            {jobTitle.trim() && !job && !rec && (
+            {jobTitle.trim() && !job && !rec && !jd && (
               <div><Label>직무 유형</Label><NativeSelect value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
             )}
             <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text && t !== "기본") { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{TONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
@@ -232,6 +269,7 @@ function Inner() {
         )}
       </div>
 
+      <JdDialog open={jdOpen} onOpenChange={setJdOpen} initial={jdText} onApply={applyJd} />
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
         <DialogContent title="문항 추가" desc="받은 문항을 붙여넣으면 나눠서 보여 드려요. 하나만 넣어도 돼요." size="lg">
           <div className="p-6"><QuestionPaste onAdd={addItems} autoFocus /></div>
@@ -258,11 +296,12 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
   const numOf = (id: string) => items.findIndex((x) => x.id === id) + 1;
   const notes = it.notes ?? {};
   const unanswered = meta.asks.filter((a) => !(notes[a.key] ?? "").trim()).length;
-  const [kindOpen, setKindOpen] = React.useState(false);
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const withHeadlines = headlinesOn(it);
-  const chosen = projects.find((p) => p.id === it.projectId);
-  const usedIn = (pid: string) => items.filter((o) => o.id !== it.id && o.projectId === pid).map((o) => items.indexOf(o) + 1);
+  const ids = projectIdsOf(it);
+  const chosen = ids.map((id) => projects.find((p) => p.id === id)).filter((p): p is UserData["projects"][number] => !!p);
+  const setIds = (next: string[]) => patch({ projectIds: next, projectId: next[0] });
+  const usedIn = (pid: string) => items.filter((o) => o.id !== it.id && projectIdsOf(o).includes(pid)).map((o) => items.indexOf(o) + 1);
 
   return (
     <div className="space-y-4">
@@ -277,7 +316,7 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
         <div className="grid gap-3 sm:grid-cols-[120px_180px_1fr] sm:items-end">
           <div><Label>글자 수</Label><Input type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
           <div><Label>기준</Label><Segmented value={basis} onChange={(v) => patch({ basis: v })} options={[{ value: "withSpace", label: "공백 포함" }, { value: "withoutSpace", label: "공백 제외" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div>
-          <label className="flex h-11 cursor-pointer items-center gap-2 rounded-[10px] border border-border px-3 text-[14px] font-medium">
+          <label className="flex h-11 cursor-pointer items-center gap-2 text-[14px] font-medium">
             <input type="checkbox" checked={withHeadlines} onChange={(e) => {
               const on = e.target.checked;
               patch({ headlines: on, ...(it.text.trim() ? { text: setParagraphHeadlines(it.text, on, { limit: it.limit, basis, seed: Date.now() % 1000 }) } : {}) });
@@ -286,33 +325,34 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
             문단마다 소제목 넣기
           </label>
         </div>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
-          <span>문항을 읽고 <span className="font-medium text-fg-2">&lsquo;{meta.label}&rsquo;</span> 흐름으로 써요: {meta.hint}</span>
-          {!kindOpen ? <button type="button" onClick={() => setKindOpen(true)} className="font-medium text-primary underline-offset-2 hover:underline">잘못 알아들었다면 바꾸기</button>
-            : <NativeSelect value={kind} onChange={(e) => { patch({ kind: e.target.value }); setKindOpen(false); }} className="h-8 w-auto text-[12px]" aria-label="문항 종류">{(Object.keys(QUESTION_KINDS) as QuestionKind[]).map((k) => <option key={k} value={k}>{QUESTION_KINDS[k].label}</option>)}</NativeSelect>}
-        </div>
 
         {meta.usesProject && (
           <div><Label>활용할 경험</Label>
-            <div className="flex flex-wrap items-center gap-3 rounded-[10px] border border-border px-3.5 py-2.5">
-              <div className="min-w-0 flex-1">
-                {chosen ? <>
-                  <div className="truncate text-[14px] font-semibold">{chosen.name}</div>
-                  <div className="truncate text-[12px] text-muted">{chosen.org} · {chosen.quantitative.join(" / ") || chosen.outcome}</div>
-                </> : <>
-                  <div className="text-[14px] font-medium">AI가 알아서 고르기</div>
-                  <div className="text-[12px] text-muted">{recommended[0] ? `지금은 '${recommended[0].project.name}'을(를) 써요.` : "등록된 프로젝트가 없어요."}</div>
-                </>}
+            <div className="rounded-[10px] border border-border p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="mr-auto text-[13px] text-muted">{chosen.length ? `고른 프로젝트 ${chosen.length}개 · 고른 순서대로 써요` : `AI가 알아서 골라요${recommended[0] ? ` (지금은 '${recommended[0].project.name}')` : ""}`}</div>
+                <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)} aria-haspopup="dialog"><FolderOpen />프로젝트 가져오기</Button>
               </div>
-              <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)} aria-haspopup="dialog"><FolderOpen />프로젝트 가져오기</Button>
+              {chosen.length > 0 && (
+                <ol className="mt-2.5 space-y-1.5">
+                  {chosen.map((p, k) => (
+                    <li key={p.id} className="flex items-center gap-2.5 rounded-[8px] bg-surface-2/70 px-2.5 py-2">
+                      <span className="num grid size-5 shrink-0 place-items-center rounded-[6px] bg-primary text-[11px] font-semibold text-primary-fg">{k + 1}</span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{p.name}</span><span className="block truncate text-[12px] text-muted">{p.org} · {p.quantitative.join(" / ") || p.outcome}</span></span>
+                      <Button size="icon-sm" variant="ghost" onClick={() => setIds(ids.filter((x) => x !== p.id))} aria-label={`${p.name} 빼기`}><X /></Button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              {chosen.length > 2 && <p className="mt-1.5 text-[12px] text-muted">초안 본문에는 앞의 2개를 쓰고, 나머지는 직접 보태거나 순서를 바꿔 써 보세요.</p>}
             </div>
             {recommended.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5">
-                {recommended.map((t, k) => <button key={t.project.id} type="button" onClick={() => patch({ projectId: t.project.id })} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]", it.projectId === t.project.id ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}><Sparkles className="size-3 text-primary" /><span className="truncate">{t.project.name}</span><span className="text-muted">추천 {k + 1}</span></button>)}
+                {recommended.map((t, k) => { const on = ids.includes(t.project.id); return <button key={t.project.id} type="button" aria-pressed={on} onClick={() => setIds(on ? ids.filter((x) => x !== t.project.id) : [...ids, t.project.id])} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]", on ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}>{on ? <Check className="size-3 text-primary" /> : <Plus className="size-3 text-primary" />}<span className="truncate">{t.project.name}</span><span className="text-muted">추천 {k + 1}</span></button>; })}
               </div>
             )}
             <p className="mt-1 text-[12px] text-muted">AI 추천은 이 공고와 비슷한 경험이에요. 다른 문항에 쓴 경험은 빼고 추천해요.</p>
-            <ProjectPicker open={pickerOpen} onOpenChange={setPickerOpen} projects={projects} recommended={recommended.map((t) => ({ project: t.project, reason: t.reason }))} selectedId={it.projectId} usedIn={usedIn} onPick={(id) => patch({ projectId: id })} />
+            <ProjectPicker open={pickerOpen} onOpenChange={setPickerOpen} projects={projects} recommended={recommended.map((t) => ({ project: t.project, reason: t.reason }))} selectedIds={ids} usedIn={usedIn} onApply={setIds} />
           </div>
         )}
 
@@ -329,7 +369,7 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
           </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onGen} loading={busy}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
         </div>
       </Card>
@@ -370,5 +410,37 @@ function Editor({ it, n, items, busy, onGen, patch, onRemove, recommended, proje
         </div>
       )}
     </div>
+  );
+}
+
+/* ── 공고(JD) 직접 붙여넣기 ── */
+function JdDialog({ open, onOpenChange, initial, onApply }: { open: boolean; onOpenChange: (v: boolean) => void; initial: string; onApply: (text: string) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {open && <JdBody initial={initial} onClose={() => onOpenChange(false)} onApply={onApply} />}
+    </Dialog>
+  );
+}
+function JdBody({ initial, onClose, onApply }: { initial: string; onClose: () => void; onApply: (text: string) => void }) {
+  const [text, setText] = React.useState(initial);
+  const pj = text.trim().length > 20 ? parseJD(text) : null;
+  return (
+    <DialogContent title="공고(JD) 직접 붙여넣기" desc="채용 사이트의 공고 내용을 그대로 붙여넣으면 회사·직무·자격 요건을 알아내서 경험 추천과 초안에 써요." size="lg"
+      footer={<><Button variant="ghost" size="sm" onClick={onClose}>취소</Button><Button size="sm" disabled={!pj} onClick={() => { onApply(text); onClose(); }}>이 공고로 쓰기</Button></>}>
+      <div className="space-y-3 p-6">
+        <Textarea rows={12} value={text} onChange={(e) => setText(e.target.value)} autoFocus aria-label="공고 본문" className="resize-none"
+          placeholder={"예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />
+        {pj && (
+          <div className="rounded-[10px] bg-surface-2 p-3 text-[13px]">
+            <div className="font-semibold">이렇게 알아들었어요</div>
+            <div className="mt-1 grid gap-0.5 text-fg-2">
+              <span>회사: {pj.companyName ?? <span className="text-muted">찾지 못함 (왼쪽 칸에 직접 입력)</span>}</span>
+              <span>직무: {pj.title !== "직접 입력한 채용공고" ? pj.title : <span className="text-muted">찾지 못함</span>} · {ROLES[pj.roleKey].name}</span>
+              <span>필수 요건 {pj.required.length}개 · 우대 {pj.preferred.length}개{pj.detected.length ? ` · ${pj.detected.slice(0, 3).map((c) => compLabel(c.key)).join(", ")}` : ""}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </DialogContent>
   );
 }

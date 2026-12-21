@@ -105,3 +105,13 @@ describe("강점 문구를 따로 적지 않을 때", () => {
     expect(t).toContain(`제가 가장 자신 있는 역량은 ${autoStrength(ott)}입니다`);
   });
 });
+
+describe("문항에 프로젝트 여러 개", () => {
+  it("예전 데이터(projectId 하나)도 읽고, 여러 개 중 겹치는 것도 찾는다", async () => {
+    const { projectIdsOf } = await import("@/features/cover-letter-questions");
+    expect(projectIdsOf({ id: "a", text: "", projectId: "p1" })).toEqual(["p1"]);
+    expect(projectIdsOf({ id: "a", text: "", projectId: "p1", projectIds: ["p2", "p3"] })).toEqual(["p2", "p3"]);
+    const o = crossOverlaps({ id: "a", text: "", projectIds: ["p2", "p3"] }, [{ id: "b", text: "", projectId: "p3" }], (id) => id);
+    expect(o).toEqual([{ kind: "경험", value: "p3", with: ["b"] }]);
+  });
+});
