@@ -21,7 +21,7 @@ import type { WorkspaceLocation } from "@/features/workspace-navigation";
 import type { JobRecord } from "@/features/job-history";
 
 export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; contextKey?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[]; sources?: { title: string; text: string; href: string }[] }
-export interface PracticeSession { id: string; at: string; companyId?: string; jobId?: string; jobVersion?: number; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; followUp?: string; basis?: import("@/types").InterviewQuestion["basis"] }[]; total: number }
+export interface PracticeSession { id: string; at: string; companyId?: string; jobId?: string; jobVersion?: number; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; /** AI가 채점했는지 */ ai?: boolean; followUp?: string; basis?: import("@/types").InterviewQuestion["basis"] }[]; total: number }
 
 export interface Settings {
   notifications: { action: boolean; hold: boolean; schedule: boolean; email: boolean; push: boolean };

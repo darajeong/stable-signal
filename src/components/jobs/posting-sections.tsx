@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Building2, ChevronDown, ChevronUp, Lightbulb, ListChecks, Sparkles } from "lucide-react";
 import type { JobAnalysis, JobPosting, JobVersion, Project, RoleKey } from "@/types";
 import { COMPANIES } from "@/mocks/companies";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Badge, Card, Skeleton } from "@/components/ui/primitives";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { jobPostingSections } from "@/mocks/jd-text";
 import { JD_DETAIL } from "@/mocks/jd-detail";
@@ -89,7 +89,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 /* ② 한눈에 보기: 왜 뽑을까 · 회사 특성 · 필수·우대 요건 · 요구 역량 */
-export function JobGlance({ roleKey, companyName, companyId, job, counts, competencies, required, preferred }: { roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; counts: { req: number; pref: number; met: number; total: number }; competencies: JobAnalysis["competencies"]; required: string[]; preferred: string[] }) {
+export function JobGlance({ why, roleKey, companyName, companyId, job, counts, competencies, required, preferred }: { /** AI가 쓴 채용 이유. 없으면 직무별로 준비한 글 */ why?: string; roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; counts: { req: number; pref: number; met: number; total: number }; competencies: { label: string; weight: number }[]; required: string[]; preferred: string[] }) {
   const pr = ROLE_PROFILE[roleKey];
   const co = companyId ? COMPANIES.find((c) => c.id === companyId) : undefined;
   // 회사 채용 배경 중 이 직무와 이어지는 것만 (엉뚱한 배경을 보여 주지 않게)
@@ -99,7 +99,7 @@ export function JobGlance({ roleKey, companyName, companyId, job, counts, compet
     <div className="space-y-4">
       <Card className="border-primary/30 bg-primary-surface/40 p-5 sm:p-6">
         <div className="flex items-center gap-2 text-[14px] font-semibold text-primary"><Lightbulb className="size-4" aria-hidden />왜 이런 사람을 뽑으려 할까?</div>
-        <p className="mt-2 text-[16px] leading-relaxed">{fillCo(pr.why, companyName)}</p>
+        <p className="mt-2 text-[16px] leading-relaxed">{why ?? fillCo(pr.why, companyName)}</p>
         {theme && <p className="mt-3 text-[13px] text-fg-2">회사 상황 · {theme.change} → 필요한 역량: <b className="font-semibold text-fg">{theme.need}</b> <span className="text-muted">· 출처: {theme.source}</span></p>}
       </Card>
       <div className="grid gap-4 lg:grid-cols-3">
@@ -126,8 +126,8 @@ export function JobGlance({ roleKey, companyName, companyId, job, counts, compet
         </Card>
         <Card className="p-5">
           <div className="text-[14px] font-semibold">요구 역량</div>
-          <ul className="mt-3 space-y-2.5">{competencies.slice(0, 6).map((c) => <li key={c.key} className="grid grid-cols-[104px_1fr_28px] items-center gap-2 text-[13px]"><span className="truncate">{c.label}</span><span className="h-1.5 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-primary" style={{ width: `${c.weight}%` }} /></span><span className="num text-right text-muted">{c.weight}</span></li>)}</ul>
-          <p className="mt-3 text-[11px] text-muted">필수 요건(가중치 2)·우대 사항(1)·직무 특성에서 계산한 상대 중요도예요.</p>
+          <ul className="mt-3 space-y-2.5">{competencies.slice(0, 6).map((c) => <li key={c.label} className="grid grid-cols-[104px_1fr_28px] items-center gap-2 text-[13px]"><span className="truncate">{c.label}</span><span className="h-1.5 overflow-hidden rounded-full bg-surface-3"><span className="block h-full rounded-full bg-primary" style={{ width: `${c.weight}%` }} /></span><span className="num text-right text-muted">{c.weight}</span></li>)}</ul>
+          <p className="mt-3 text-[11px] text-muted">{why ? "AI가 공고를 읽고 본 상대 중요도예요. 가장 중요한 역량이 100에 가까워요." : "필수 요건(가중치 2)·우대 사항(1)·직무 특성에서 계산한 상대 중요도예요."}</p>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             {[["필수", counts.req], ["우대", counts.pref], ["내 근거", `${counts.met}/${counts.total}`]].map(([k, v]) => <div key={k} className="rounded-[10px] bg-surface-2 py-2"><div className="num text-[16px] font-bold">{v}</div><div className="text-[11px] text-muted">{k}</div></div>)}
           </div>
@@ -151,7 +151,7 @@ const TASK_EXAMPLES: Record<string, Record<string, string>> = {
   },
 };
 
-export function Tasks({ a, jobId, projects = [], examplesOnly = false }: { a: JobAnalysis; jobId?: string; projects?: Project[]; examplesOnly?: boolean }) {
+export function Tasks({ a, jobId, projects = [], examplesOnly = false, meaning = "guide" }: { /** 업무 풀이를 누가 썼는지 */ meaning?: "ai" | "wait" | "guide"; a: JobAnalysis; jobId?: string; projects?: Project[]; examplesOnly?: boolean }) {
   const examples = jobId ? TASK_EXAMPLES[jobId] : undefined;
   const tasks = examplesOnly ? a.responsibilities.filter((task) => examples?.[task.text]) : a.responsibilities;
   return (
@@ -159,7 +159,7 @@ export function Tasks({ a, jobId, projects = [], examplesOnly = false }: { a: Jo
       const project = projects.find((item) => !item.archived && item.id === examples?.[r.text]);
       return (
       <li key={r.text}><Card className="h-full p-5"><div className="num text-[12px] font-semibold text-primary">업무 {i + 1}</div><div className="mt-1 text-[15px] font-semibold">{r.text}</div>
-        <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p>
+        {meaning === "wait" ? <Skeleton className="mt-2 h-10" /> : <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2">{meaning === "ai" && <Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />}{r.meaning}</p>}
         {project && <div className="mt-3 border-t border-border pt-3 text-sm">
           <p className="text-xs text-muted">연결해 볼 내 경험</p>
           <Link href={`/career/experience?open=${encodeURIComponent(project.id)}#project-archive`} className="font-medium text-primary hover:underline">{project.name}</Link>
@@ -171,10 +171,10 @@ export function Tasks({ a, jobId, projects = [], examplesOnly = false }: { a: Jo
 }
 
 /* ⑥ 필요한 기술과 도구 */
-export function ToolsNeeded({ roleKey, text }: { roleKey: RoleKey; text: string }) {
+export function ToolsNeeded({ ai, roleKey, text }: { ai?: { skills: string[]; tools: string[] } | null; roleKey: RoleKey; text: string }) {
   const low = text.toLowerCase();
   const inJd = (t: string) => t.replace(/\(.*\)/, "").split(/[·,]/).some((part) => { const k = part.trim().toLowerCase(); return k.length >= 2 && low.includes(k); });
-  const groups: [string, string[]][] = [["기술·지식", ROLE_TECH[roleKey]], ["도구", ROLE_PROFILE[roleKey].tools]];
+  const groups: [string, string[]][] = [["기술·지식", [...new Set(ai?.skills ?? ROLE_TECH[roleKey])]], ["도구", [...new Set(ai?.tools ?? ROLE_PROFILE[roleKey].tools)]]];
   return (
     <Card className="p-6">
       <div className="space-y-4">

@@ -1,17 +1,25 @@
 "use client";
 /**
  * 오늘의 면접 운세 (재미로 보는 콘텐츠): 카드 세 장 중 한 장을 고르면 오늘의 카드·점수·행운·미션을 보여 준다.
- * 위쪽 '내 사주 정보'는 생일을 이 브라우저에만 저장해 띠·시진을 함께 보여 준다(서버로 보내지 않음).
+ * 카드를 고르면 AI가 카드·생일·희망 직무로 오늘의 풀이를 쓰고(backend/app/fortune.py, 형준), 내 프로젝트로 예상 질문을 만든다.
+ * 생일은 이 브라우저에 저장하고, 카드를 골랐을 때 풀이를 만들려고 서버로 보낸다(서버에는 저장하지 않음).
+ * 점수·행운의 숫자·오행의 기운은 AI가 아니라 계산한 재미용 값이다.
  */
 import * as React from "react";
 import Link from "next/link";
 import { Check, MessageCircleQuestion, Mic, Pencil, Sparkles, Sun } from "lucide-react";
+import { AiStatus } from "@/components/ai/ai-status";
+import { AiBadge } from "@/components/jobs/sections";
+import { projectDoc } from "@/features/rag/docs";
+import { questionsBody } from "@/features/site-ai/interview";
+import type { FortuneAi, QuestionsAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
 import { ELEMENT_HANJA, expectedQuestion, sajuReading } from "@/features/fortune-saju";
 import { useData, useUserData } from "@/stores/data";
 import { TAROT } from "@/mocks/personal";
 import { TarotArt, TarotBack } from "@/components/brand/tarot-art";
 import { Sig } from "@/components/brand/sig";
-import { Badge, Card, Label, NativeSelect, PageHeader } from "@/components/ui/primitives";
+import { Badge, Card, Label, NativeSelect, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { cn, hashString, seeded } from "@/lib/utils";
 import { format } from "date-fns";
@@ -63,6 +71,17 @@ export default function FortunePage() {
   const dateLabel = format(new Date(), "M월 d일 EEEE", { locale: ko });
   const saju = birth ? sajuReading(birth, today) : null;
   const eq = result ? expectedQuestion(result.id, d.projects, hashString(`${userId}:${today}:q`)) : null;
+  // 같은 날 같은 카드면 다시 부르지 않는다 (day는 하루에 한 번 새로 쓰게 하는 값이라 서버로 보내는 글에는 넣지 않는다)
+  const short = (text: string | undefined, fallback: string) => (text?.trim() || fallback).slice(0, 80);
+  const reading = useSiteAi<FortuneAi>("fortune", result && birth && !editing ? {
+    birth_date: birth, birth_time: birthTime || null, card: short(result.name, "카드"), keyword: short(result.keyword, "준비"),
+    role: short(d.profile.currentRole, "구직자"), goal: short(d.profile.desiredRoles[0], "새로운 직무"), skills: d.profile.skills.filter((s) => s.trim()).slice(0, 3).map((s) => s.trim().slice(0, 80)),
+  } : null, 0, today);
+  // 카드의 기본 질문에 프로젝트가 없으면 오늘의 프로젝트 하나를 골라 묻는다
+  const live = d.projects.filter((p) => !p.archived);
+  const about = eq ? eq.project ?? live[hashString(`${userId}:${today}:p`) % Math.max(1, live.length)] : undefined;
+  const asked = useSiteAi<QuestionsAi>("questions", about ? questionsBody({ documents: [projectDoc(about)], count: 1, profile: d.profile, projectsOnly: true }) : null, 0, today);
+  const aiQ = asked.data?.questions[0];
 
   return (
     <div>
@@ -72,7 +91,7 @@ export default function FortunePage() {
         desc={`${dateLabel} · ${saved ? "오늘 고른 카드는 하루 동안 유지돼요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
       />
 
-      {/* 내 사주 정보: 이 브라우저에만 저장 */}
+      {/* 내 사주 정보: 이 브라우저에 저장 */}
       <Card className="mb-4 p-5">
         {editing ? (
           <BirthForm key={`${birth}:${birthTime}`} initialDate={birth} initialTime={birthTime} defaultYear={d.profile.birthYear} today={today} canCancel={!!birth}
@@ -84,7 +103,7 @@ export default function FortunePage() {
               <div className="mt-0.5 text-[15px] font-semibold text-fg">{birthLabel(birth, birthTime)} · {zodiacOf(birth)}</div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="hidden text-[12px] text-muted sm:inline">이 브라우저에만 저장돼요</span>
+              <span className="hidden text-[12px] text-muted sm:inline">이 브라우저에 저장돼요</span>
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil />수정</Button>
             </div>
           </div>
@@ -134,6 +153,22 @@ export default function FortunePage() {
         </div>
       )}
 
+      {result && saved && birth && !editing && (
+        <Card className="mt-4 p-6 animate-slide-up">
+          <h2 className="flex items-center gap-2 text-[16px] font-semibold">AI가 풀어 본 오늘의 면접{reading.data && <AiBadge label="AI 풀이" />}</h2>
+          <AiStatus ai={reading} doing="AI가 카드와 사주를 함께 풀고 있어요." fallback="카드의 기본 풀이는 위에서 볼 수 있어요." className="mt-3" />
+          {reading.loading && <Skeleton className="mt-3 h-32" />}
+          {reading.data && (<>
+            <p className="mt-3 text-[16px] leading-relaxed font-medium">{reading.data.summary}</p>
+            <dl className="mt-4 grid gap-3 md:grid-cols-2">
+              {([["일과 커리어", reading.data.career], ["오늘의 면접", reading.data.interview], ["조심할 것", reading.data.caution], ["해 볼 일", reading.data.mission]] as const).map(([k, v]) => (
+                <div key={k} className="rounded-[12px] bg-surface-2/70 p-3.5"><dt className="text-[13px] font-semibold">{k}</dt><dd className="mt-1 text-[13px] leading-relaxed text-fg-2">{v}</dd></div>
+              ))}
+            </dl>
+          </>)}
+        </Card>
+      )}
+
       {result && saved && eq && (
         <div className="mt-4 grid gap-4 animate-slide-up md:grid-cols-2">
           {/* 사주로 보는 오늘의 면접 기운 */}
@@ -160,7 +195,7 @@ export default function FortunePage() {
               </>
             ) : (
               <>
-                <div className="mt-2 text-[16px] font-semibold">생일을 넣으면 오늘의 기운을 볼 수 있어요</div>
+                <div className="mt-2 text-[16px] font-semibold">생일을 넣으면 AI 풀이와 오늘의 기운을 볼 수 있어요</div>
                 <p className="mt-1 text-[13px] text-fg-2">태어난 해의 오행과 오늘 일진의 오행을 견줘, 오늘 면접에서 어떤 모습이 빛나는지 알려 드려요.</p>
                 <Button size="sm" variant="secondary" className="mt-3" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil />내 사주 정보 넣기</Button>
               </>
@@ -169,12 +204,14 @@ export default function FortunePage() {
 
           {/* 오늘의 예상 질문 */}
           <Card className="flex flex-col p-6">
-            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><MessageCircleQuestion className="size-3.5" />오늘의 예상 질문</div>
-            <div className="mt-3 text-[19px] leading-snug font-bold tracking-[-0.02em]">&ldquo;{eq.question}&rdquo;</div>
-            <p className="mt-2 text-[13px] text-muted">{eq.why}{eq.project ? ` 내 프로젝트 '${eq.project.name}'로 물어볼 수 있어요.` : ""}</p>
-            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{eq.tip}</span></div>
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><MessageCircleQuestion className="size-3.5" />오늘의 예상 질문{aiQ && <AiBadge label="AI 생성" />}</div>
+            {asked.loading ? <Skeleton className="mt-3 h-32" /> : (<>
+            <div className="mt-3 text-[19px] leading-snug font-bold tracking-[-0.02em]">&ldquo;{aiQ?.question ?? eq.question}&rdquo;</div>
+            <p className="mt-2 text-[13px] text-muted">{aiQ ? `질문 의도 · ${aiQ.intent.replace(/\.$/, "")}.` : eq.why}{(aiQ ? about : eq.project) ? ` 내 프로젝트 '${(aiQ ? about : eq.project)!.name}'로 물어볼 수 있어요.` : ""}</p>
+            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{aiQ ? `${aiQ.keywords.join(", ")}을(를) 넣어 답해 보세요. 피할 것: ${aiQ.avoid[0] ?? "근거 없는 말"}` : eq.tip}</span></div>
+            </>)}
             <div className="mt-auto flex justify-end pt-4">
-              <Link href={eq.project ? `/interview/practice?mode=projects&projects=${eq.project.id}` : "/interview/practice"} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-fg transition hover:bg-primary-hover"><Mic className="size-4" />이 질문으로 모의 면접</Link>
+              <Link href={about ? `/interview/practice?mode=projects&projects=${about.id}` : "/interview/practice"} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-fg transition hover:bg-primary-hover"><Mic className="size-4" />이 프로젝트로 모의 면접</Link>
             </div>
           </Card>
         </div>

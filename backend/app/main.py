@@ -3,6 +3,7 @@
 쓸 수 있는 사용자 id는 Access 하나로 정한다(형준 12/18): 게스트는 예제 사용자(U1~U4)만, 로그인 계정 세션은 자기 계정 id만.
 """
 import json
+import logging
 import os
 import time
 from contextlib import asynccontextmanager
@@ -11,12 +12,14 @@ from typing import Annotated, Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, data, notify, private_notes, store as st
+from . import auth, career_rag, data, notify, private_notes, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
+
+log = logging.getLogger(__name__)
 
 
 class RunEvent(BaseModel):
@@ -225,6 +228,26 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             return career_rag.ask(body, service.model_light or service.model, settings.run_token_limit, career_rag.embeddings())
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
+
+    ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+
+    @app.post("/ai/{task}")
+    def run_site_ai(task: str, body: dict, service: ServiceDep, session_id: SessionDep):
+        """화면의 AI 기능(app/site_ai.py). 보낸 글은 저장하지 않는다. 모델이 없으면 {"ai": false}."""
+        if task not in site_ai.TASKS:
+            raise HTTPException(404, "없는 AI 기능입니다.")
+        try:
+            checked = site_ai.TASKS[task][0].model_validate(body)
+        except ValidationError:  # 보낸 글이 오류 내용에 섞여 나가지 않게 이유만 짧게 알린다
+            raise HTTPException(422, "보낸 글이 너무 길거나 형식이 맞지 않아요.") from None
+        model = service.model_light or service.model
+        if model is not None and not ai_limit.use(session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            return site_ai.run(task, checked, model, settings.run_token_limit)
+        except Exception as error:  # noqa: BLE001 - 화면은 기본 결과로 돌아간다
+            log.warning("화면 AI 실패 %s: %s", task, type(error).__name__)
+            raise HTTPException(502, "AI가 결과를 완성하지 못했어요. 다시 시도해 주세요.") from None
 
     @app.get("/state")
     def read_state(user_id: str, service: ServiceDep, access: AccessDep):

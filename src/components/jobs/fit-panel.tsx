@@ -8,14 +8,18 @@ import * as React from "react";
 import Link from "next/link";
 import { Building2, CircleCheck, FileSearch, FileText, LoaderCircle, Mic, PenLine, RotateCw, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import type { MatchResult, RoleKey } from "@/types";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Badge, Card, Skeleton } from "@/components/ui/primitives";
 import { withJob } from "@/features/job-journey";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useUserData } from "@/stores/data";
 import { compareRows, fitSummary, type CompareRow } from "@/features/fit";
 import { ROLE_STRATEGY } from "@/mocks/role-insight";
-import { JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
+import { aiSec, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
+import { AiStatus } from "@/components/ai/ai-status";
+import { careerDocs } from "@/features/rag/docs";
+import type { AiPosting, StrategyAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
 import { CompetencyRadar } from "@/components/jobs/analysis";
 import type { RagMatchState } from "@/features/rag/use-rag-match";
 
@@ -75,13 +79,17 @@ function JudgeStatus({ m, state, onRetry }: { m: MatchResult; state: RagMatchSta
   );
 }
 
-export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title, roleKey, responsibilities, careerMin = 0 }: { m: MatchResult; rag: RagMatchState; onRetry: () => void; jobId?: string; companyId?: string; companyName: string; title: string; roleKey: RoleKey; responsibilities: string[]; careerMin?: number }) {
+export function FitPanel({ posting, m, rag, onRetry, jobId, companyId, companyName, title, roleKey, responsibilities, careerMin = 0 }: { posting: AiPosting; m: MatchResult; rag: RagMatchState; onRetry: () => void; jobId?: string; companyId?: string; companyName: string; title: string; roleKey: RoleKey; responsibilities: string[]; careerMin?: number }) {
   const { d } = useUserData();
   const projects = d.projects.filter((p) => p.userId === d.userId && !p.archived);
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const rows = compareRows(m, projects, d.profile);
   const sum = fitSummary(rows, { companyName, responsibilities, yearsGap: Math.max(0, careerMin - d.profile.totalYears) });
-  const strat = ROLE_STRATEGY[roleKey];
+  // 지원 전략은 AI가 공고와 내 경험을 함께 읽고 쓴다. 못 쓰면 직무별로 준비한 기본 안내
+  const plan = useSiteAi<StrategyAi>("strategy", projects.length ? { posting, documents: careerDocs(d.projects, d.profile) } : null);
+  const strat = plan.data ?? ROLE_STRATEGY[roleKey];
+  // 적합도·강점·부족한 역량은 요건별 판단을 모은 것이라, 그 판단을 AI가 했을 때만 'AI 분석'으로 표시한다
+  const judged = (i: number): SecDef => (m.judgedBy === "ai" ? { ...FIT_SECTIONS[i], kind: "ai" } : rag.status === "loading" ? { ...FIT_SECTIONS[i], kind: "wait" } : { ...FIT_SECTIONS[i], kind: undefined });
   const [filter, setFilter] = React.useState<Filter>("all");
   const shown = rows.filter((r) => inFilter(r, filter));
 
@@ -91,7 +99,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
       <div className="pt-6"><JudgeStatus m={m} state={rag} onRetry={onRetry} /></div>
       <div className="space-y-12">
         {/* ① 종합 적합도 + 역량별 비교 */}
-        <Sec s={FIT_SECTIONS[0]}>
+        <Sec s={judged(0)}>
           <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr]">
             <Card className="flex flex-col p-6">
               <div className="text-[18px] font-semibold tracking-tight">{companyName} | {title}</div>
@@ -102,7 +110,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
                 ))}
               </dl>
               <div className="mt-5 border-t border-border pt-4">
-                <div className="flex items-center gap-1.5 text-[14px] font-semibold"><Sparkles className="size-4 text-primary" aria-hidden />규칙 기반 적합도</div>
+                <div className="flex items-center gap-1.5 text-[14px] font-semibold"><Sparkles className="size-4 text-primary" aria-hidden />{m.judgedBy === "ai" ? "AI가 판단한 요건을 모은 적합도" : "낱말로 맞춘 1차 적합도"}</div>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-fg-2">{sum.judgment}</p>
               </div>
               <p className="mt-auto pt-4 text-[11px] text-muted">근거 없는 합격 확률은 표시하지 않아요. 등록된 프로젝트와 자료만 근거로 사용해요.</p>
@@ -111,8 +119,8 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
           </div>
         </Sec>
 
-        {/* ② 요건별 충족 여부 */}
-        <Sec s={FIT_SECTIONS[1]}>
+        {/* ② 요건별 충족 여부: AI가 근거를 읽고 판단했을 때만 'AI 분석'을 붙인다(찾는 중·실패일 때 보이는 낱말 비교 결과에는 붙이지 않는다) */}
+        <Sec s={m.judgedBy === "ai" ? { ...FIT_SECTIONS[1], kind: "ai" } : FIT_SECTIONS[1]}>
           <div className="mb-3 flex flex-wrap gap-1.5" role="tablist" aria-label="판단별 보기">
             {FILTERS.map((f) => { const n = rows.filter((r) => inFilter(r, f.v)).length; return (
               <button key={f.v} type="button" role="tab" aria-selected={filter === f.v} onClick={() => setFilter(f.v)} className={cn("rounded-full px-3.5 py-1.5 text-[13px] transition", filter === f.v ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:text-fg")}>{f.l} <span className="num text-[12px] opacity-70">{n}</span></button>
@@ -147,7 +155,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
         </Sec>
 
         {/* ③ 해당 공고에서 나의 강점 */}
-        <Sec s={FIT_SECTIONS[2]}>
+        <Sec s={judged(2)}>
           <Card className="divide-y divide-border">
             {sum.strengths.map((s) => (
               <div key={s.title} className="flex gap-3 px-6 py-4">
@@ -160,7 +168,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
         </Sec>
 
         {/* ④ 부족하거나 확인이 필요한 역량 */}
-        <Sec s={FIT_SECTIONS[3]}>
+        <Sec s={judged(3)}>
           {sum.gaps.length ? (
             <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
               <table className="w-full min-w-[560px] text-[14px]">
@@ -177,20 +185,21 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
         </Sec>
 
         {/* ⑤ 맞춤형 지원 전략 */}
-        <Sec s={FIT_SECTIONS[4]}>
-          <Card className="divide-y divide-border">
+        <Sec s={aiSec(FIT_SECTIONS[4], plan)}>
+          <AiStatus ai={plan} doing="AI가 공고와 내 경험을 함께 읽고 전략을 쓰고 있어요." fallback="지금 보이는 건 직무별로 준비한 기본 안내예요." className="mb-3" />
+          {plan.loading ? <Skeleton className="h-64" /> : <Card className="divide-y divide-border">
             {([
               [FileText, "경력기술서 강조 방향", strat.resume],
               [PenLine, "포트폴리오 강조 방향", strat.portfolio],
               [ShieldCheck, "지원 전 확인 사항", sum.checks.length ? sum.checks.join(" 및 ") : "제출 서류와 마감일만 확인하면 돼요"],
-              [Mic, "면접 핵심 메시지", `“${strat.interview}”`],
+              [Mic, "면접 핵심 메시지", plan.data ? strat.interview : `“${strat.interview}”`],
             ] as const).map(([Icon, k, v]) => (
               <div key={k} className="grid gap-1 px-6 py-4 sm:grid-cols-[190px_1fr] sm:gap-4">
                 <div className="flex items-center gap-2 text-[14px] font-semibold"><Icon className="size-4 text-primary" aria-hidden />{k}</div>
                 <p className="text-[14px] leading-relaxed">{v}</p>
               </div>
             ))}
-          </Card>
+          </Card>}
         </Sec>
 
         {/* ⑥ 지원서에 포함할 프로젝트 TOP 5 */}

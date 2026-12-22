@@ -23,11 +23,15 @@ import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setPar
 import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, projectIdsOf, type QuestionKind } from "@/features/cover-letter-questions";
 import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
 import { JdDialog, cleanJdTitle } from "@/components/studio/jd-dialog";
-import type { Company, RoleKey } from "@/types";
+import type { Company, Project, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProjectPicker } from "@/components/studio/project-picker";
 import { QuestionPaste, type NewQuestion } from "@/components/studio/question-paste";
+import { postingOf, siteAi, siteAiError, type CoverAi, type PicksAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { AiStatus } from "@/components/ai/ai-status";
+import { careerDocs, projectDoc } from "@/features/rag/docs";
 import { splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
 
@@ -62,6 +66,7 @@ const roleVersion = (k: RoleKey) => ({
 const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question);
 /** 소제목은 문항마다 켜고 끈다. 따로 정하지 않았으면 지금 답변에 소제목이 있는지로 본다 */
 const headlinesOn = (it: Item) => it.headlines ?? splitParagraphs(it.text).some((p) => p.headline);
+const newSeed = () => Date.now() % 1000;
 const TONES: Tone[] = ["기본", "진정성 있는", "논리적인", "열정적인", "간결한"];
 
 function Inner() {
@@ -122,7 +127,9 @@ function Inner() {
   const curIndex = cur ? items.indexOf(cur) : -1;
 
   const [pasteOpen, setPasteOpen] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+  /** AI 초안에서 내 자료로 확인하지 못한 표현 */
+  const [doubt, setDoubt] = React.useState<{ id: string; text: string; phrases: string[] } | null>(null);
   const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
   const pickCompany = (name: string) => {
     setCompanyName(name);
@@ -158,10 +165,22 @@ function Inner() {
 
   /* ── 문항 하나의 초안 ── */
   const usedElsewhere = (it: Item) => items.filter((o) => o.id !== it.id).flatMap((o) => projectIdsOf(o));
-  const recommendFor = (it: Item) => m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3);
+  // 공고: 붙여 넣은 공고 → 고른 공고 → 직무 유형의 일반 요건 순서로 쓴다
+  const jobVersion = job && latestVersion(d, job.id);
+  const posting = postingOf({
+    companyName: draftCompany.name, title, companyId: company?.id, text: jd ? jdText : need.trim() ? `공고에서 강조한 역량: ${need.trim()}` : undefined,
+    version: jd ?? jobVersion ?? { ...roleVersion(roleKey), responsibilities: ROLES[roleKey].responsibilities.map((r) => r.text) },
+  });
+  const applied = d.projects.filter((p) => !p.archived);
+  const asksProject = !!cur && QUESTION_KINDS[kindOf(cur)].usesProject && cur.question.trim().length > 1 && applied.length > 0;
+  // 문항에 맞는 프로젝트는 AI가 고른다. 문항이나 회사를 입력하는 동안에는 멈출 때까지 기다린다
+  const picks = useSiteAi<PicksAi>("picks", asksProject ? { posting, question: cur.question.slice(0, 1000), documents: applied.slice(0, 35).map(projectDoc), used: usedElsewhere(cur).slice(0, 40) } : null, 1200);
+  const recommendFor = (it: Item): { project: Project; reason: string }[] => (it.id === cur?.id && picks.data
+    ? picks.data.picks.flatMap((x) => { const project = applied.find((p) => p.id === x.id); return project ? [{ project, reason: x.reason }] : []; })
+    : m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3));
   /** 직접 고르지 않았을 때 AI가 쓸 프로젝트 2개: 다른 문항에 안 쓴 것 먼저, 모자라면 공고와 잘 맞는 순서로 */
   const autoFor = (it: Item) => [...new Set([...recommendFor(it), ...m.topProjects].map((t) => t.project.id))].slice(0, 2);
-  const gen = () => {
+  const gen = async () => {
     if (!cur) return;
     const it = cur;
     const kind = kindOf(it);
@@ -174,16 +193,30 @@ function Inner() {
     const p = d.projects.find((x) => x.id === pid);
     const p2id = usesProject ? chosen[1] : undefined;
     const p2 = d.projects.find((x) => x.id === p2id);
-    setBusy(true);
-    setTimeout(() => {
-      const text = draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis: it.basis ?? "withSpace", emphasis: it.emphasis ?? "", project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: headlinesOn(it), seed: Date.now() % 1000, notes: it.notes });
-      patch(it.id, { text, projectId: pid, ...(usesProject && auto ? { projectIds: chosen.filter((id) => text.includes(projectName(id) ?? "\u0000")), autoPicked: true } : {}), jobId: job?.id, postingVersion: job && !jd ? latestVersion(d, job.id)?.version : undefined, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined, jdText: jdText.trim() || undefined });
-      setBusy(false);
-      setReview(null);
-      const blanks = blanksIn(text).length;
-      const pct = Math.round((lengthOf(text, it.basis) / it.limit) * 100);
-      toast.success("초안을 만들었어요.", { description: blanks ? `채울 빈칸이 ${blanks}개 있어요. 위 질문에 답하고 다시 만들면 채워져요.` : `${it.limit.toLocaleString()}자 중 ${pct}%를 채웠어요.` });
-    }, 600);
+    const basis = it.basis ?? "withSpace";
+    setBusyId(it.id);
+    setDoubt(null);
+    let written: CoverAi | null = null;
+    let why = "지금은 AI가 꺼져 있어요.";
+    try {
+      written = await siteAi<CoverAi>("cover", {
+        posting, question: it.question.slice(0, 1000), guide: QUESTION_KINDS[kind].hint, limit: Math.min(5000, Math.max(100, it.limit)), count_spaces: basis === "withSpace",
+        tone, headlines: headlinesOn(it), emphasis: it.emphasis ?? "", documents: careerDocs([p, p2].filter((x): x is Project => !!x), d.profile),
+        notes: QUESTION_KINDS[kind].asks.map((a) => ({ label: a.label, value: (it.notes?.[a.key] ?? "").slice(0, 1000) })),
+      });
+    } catch (error) { why = siteAiError(error); }
+    // AI를 못 쓰면 규칙으로 만든 기본 초안
+    const text = written ? fitLength(written.answer, it.limit, basis) : draftAnswer({ kind, company: draftCompany, jobTitle: title, question: it.question, limit: it.limit, basis, emphasis: it.emphasis ?? "", project: p, project2: p2, profile: d.profile, roleKey, tone, headlines: headlinesOn(it), seed: newSeed(), notes: it.notes });
+    patch(it.id, { text, projectId: pid, ...(usesProject && auto ? { projectIds: written ? chosen : chosen.filter((id) => text.includes(projectName(id) ?? "\u0000")), autoPicked: true } : {}), jobId: job?.id, postingVersion: job && !jd ? jobVersion?.version : undefined, jobTitle: title, roleKey, companyName: coName, need: need.trim() || undefined, jdText: jdText.trim() || undefined });
+    setBusyId(null);
+    setReview(null);
+    const phrases = written ? [...new Set([...written.unverified, ...written.unsupported])].filter((x) => text.includes(x)) : [];
+    if (phrases.length) setDoubt({ id: it.id, text, phrases });
+    const blanks = blanksIn(text).length;
+    const pct = Math.round((lengthOf(text, it.basis) / it.limit) * 100);
+    const desc = blanks ? `채울 빈칸이 ${blanks}개 있어요. 위 질문에 답하고 다시 만들면 채워져요.` : `${it.limit.toLocaleString()}자 중 ${pct}%를 채웠어요.`;
+    if (written) toast.success("AI가 초안을 썼어요.", { description: desc });
+    else toast.warning("기본 문장으로 초안을 만들었어요.", { description: `${why} 잠시 뒤 다시 작성해 보세요.` });
   };
 
   return (
@@ -265,7 +298,7 @@ function Inner() {
         </div>
 
         {cur ? (
-          <Editor key={cur.id} it={cur} n={curIndex + 1} items={items} busy={busy} onGen={gen} patch={(p) => patch(cur.id, p)} onRemove={() => removeItem(cur.id)}
+          <Editor key={cur.id} it={cur} n={curIndex + 1} items={items} busy={busyId === cur.id} onGen={gen} picks={picks} doubt={doubt?.id === cur.id && doubt.text === cur.text ? doubt.phrases : []} patch={(p) => patch(cur.id, p)} onRemove={() => removeItem(cur.id)}
             recommended={recommendFor(cur)} autoIds={autoFor(cur)} projects={d.projects.filter((p) => !p.archived)} projectName={projectName}
             valueKeywords={d.valuesUseInApplications ? d.valueKeywords : []}
             review={review?.id === cur.id ? review.r : null} onReview={() => setReview({ id: cur.id, r: reviewCoverLetter(cur.text, keywords) })}
@@ -298,9 +331,10 @@ function Inner() {
 }
 
 /* ── 오른쪽: 문항 하나 ── */
-function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, recommended, autoIds, projects, projectName, review, onReview, onSelect }: {
+function Editor({ picks, doubt, valueKeywords, it, n, items, busy, onGen, patch, onRemove, recommended, autoIds, projects, projectName, review, onReview, onSelect }: {
+  picks: ReturnType<typeof useSiteAi<PicksAi>>; doubt: string[];
   valueKeywords: string[]; it: Item; n: number; items: Item[]; busy: boolean; onGen: () => void; patch: (p: Partial<Item>) => void; onRemove: () => void;
-  recommended: ReturnType<typeof matchJob>["topProjects"]; autoIds: string[]; projects: UserData["projects"]; projectName: (id: string) => string | undefined;
+  recommended: { project: Project; reason: string }[]; autoIds: string[]; projects: UserData["projects"]; projectName: (id: string) => string | undefined;
   review: ReturnType<typeof reviewCoverLetter> | null; onReview: () => void; onSelect: (id: string) => void;
 }) {
   const kind = kindOf(it);
@@ -350,14 +384,14 @@ function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, rec
           <div><Label>활용할 경험</Label>
             <div className="rounded-[10px] border border-border p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <div className="mr-auto text-[13px] text-muted">{!chosen.length ? "쓸 수 있는 프로젝트가 없어요" : auto ? <span className="inline-flex items-center gap-1.5"><Sparkles className="size-3.5 text-primary" />AI가 고른 프로젝트 {chosen.length}개 · 마음에 안 들면 바꿔 주세요</span> : `고른 프로젝트 ${chosen.length}개 · 이 공고와 잘 맞는 것부터 써요`}</div>
+                <div className="mr-auto text-[13px] text-muted">{!chosen.length ? "쓸 수 있는 프로젝트가 없어요" : auto && picks.loading ? "AI가 이 문항에 맞는 프로젝트를 고르고 있어요…" : auto ? <span className="inline-flex items-center gap-1.5">{picks.data && <Sparkles className="size-3.5 text-primary" />}{picks.data ? "AI가 고른" : "공고와 맞춰 고른"} 프로젝트 {chosen.length}개 · 마음에 안 들면 바꿔 주세요</span> : `고른 프로젝트 ${chosen.length}개 · 이 공고와 잘 맞는 것부터 써요`}</div>
                 <Button size="sm" variant="secondary" onClick={() => setPickerOpen(true)} aria-haspopup="dialog"><FolderOpen />프로젝트 가져오기</Button>
               </div>
-              {chosen.length > 0 && (
+              {chosen.length > 0 && !(auto && picks.loading) && (
                 <ol className="mt-2.5 space-y-1.5">
                   {chosen.map((p) => (
                     <li key={p.id} className="flex items-center gap-2.5 rounded-[8px] bg-surface-2/70 px-2.5 py-2">
-                      {auto ? <Sparkles className="size-4 shrink-0 text-primary" /> : <Check className="size-4 shrink-0 text-primary" />}
+                      {auto && picks.data ? <Sparkles className="size-4 shrink-0 text-primary" /> : <Check className="size-4 shrink-0 text-primary" />}
                       <span className="min-w-0 flex-1"><Link href={`/career/experience?open=${encodeURIComponent(p.id)}#project-archive`} className="block truncate text-[13px] font-semibold hover:text-primary hover:underline">{p.name}</Link><span className="block truncate text-[12px] text-muted">{p.org} · {p.quantitative.join(" / ") || p.outcome}</span></span>
                       <Button size="icon-sm" variant="ghost" onClick={() => setIds(ids.filter((x) => x !== p.id))} aria-label={`${p.name} 빼기`}><X /></Button>
                     </li>
@@ -367,13 +401,14 @@ function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, rec
               {chosen.length > 2 && <p className="mt-1.5 text-[12px] text-muted">초안 본문에는 이 중 공고와 가장 잘 맞는 2개까지 써요.</p>}
               {chosen.length === 2 && <p className="mt-1.5 text-[12px] text-muted">공고와 더 잘 맞는 경험을 중심으로 쓰고, 다른 하나는 글자 수가 남을 때 넣어요.</p>}
             </div>
-            {recommended.length > 0 && (
+            {picks.state.status === "off" && <AiStatus ai={picks} doing="" fallback="공고와 비슷한 낱말로 맞춰 골랐어요." className="mt-2" />}
+            {recommended.length > 0 && !picks.loading && (
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {recommended.map((t, k) => { const on = ids.includes(t.project.id); return <button key={t.project.id} type="button" aria-pressed={on} onClick={() => setIds(on ? ids.filter((x) => x !== t.project.id) : [...ids, t.project.id])} className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px]", on ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2")}>{on ? <Check className="size-3 text-primary" /> : <Plus className="size-3 text-primary" />}<span className="truncate">{t.project.name}</span><span className="text-muted">추천 {k + 1}</span></button>; })}
               </div>
             )}
-            <p className="mt-1 text-[12px] text-muted">AI 추천은 이 공고와 비슷한 경험이에요. 다른 문항에 쓴 경험은 빼고 추천해요.</p>
-            <ProjectPicker open={pickerOpen} onOpenChange={setPickerOpen} projects={projects} recommended={recommended.map((t) => ({ project: t.project, reason: t.reason }))} selectedIds={ids} usedIn={usedIn} onApply={setIds} />
+            <p className="mt-1 text-[12px] text-muted">{picks.data ? "AI가 문항과 공고를 읽고 고른 경험이에요." : "이 공고와 비슷한 경험을 추천해요."} 다른 문항에 쓴 경험은 빼고 추천해요.</p>
+            <ProjectPicker byAi={!!picks.data} open={pickerOpen} onOpenChange={setPickerOpen} projects={projects} recommended={picks.loading ? [] : recommended} selectedIds={ids} usedIn={usedIn} onApply={setIds} />
           </div>
         )}
 
@@ -398,7 +433,8 @@ function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, rec
         )}
 
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onGen} loading={busy}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
+          {busy && <span role="status" className="self-center text-[13px] text-muted">AI가 쓰고 있어요. 20초쯤 걸려요.</span>}
+          <Button onClick={onGen} loading={busy} disabled={busy || (auto && picks.loading)}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
         </div>
       </Card>
 
@@ -408,7 +444,8 @@ function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, rec
           <span className={cn("num text-[13px] font-semibold", over ? "text-error" : "text-fg-2")}>{count.toLocaleString()} / {it.limit.toLocaleString()}자 <span className="font-normal text-muted">({basis === "withSpace" ? "공백 포함" : "공백 제외"} · 반대 기준 {(basis === "withSpace" ? cc.withoutSpace : cc.withSpace).toLocaleString()}자)</span></span>
           <Button size="xs" variant="ghost" disabled={!it.text} onClick={async () => { try { await navigator.clipboard.writeText(it.text); toast.success("복사했어요."); } catch { toast.error("복사 권한이 없어요."); } }}><ClipboardCopy />복사</Button>
         </div>
-        <Textarea rows={14} value={it.text} onChange={(e) => patch({ text: e.target.value })} placeholder="초안을 만들거나, 이미 쓴 답변을 붙여넣어 고칠 수 있어요." className="text-[15px] leading-[1.8]" aria-label="자기소개서 본문" />
+        <Textarea rows={14} readOnly={busy} value={it.text} onChange={(e) => patch({ text: e.target.value })} placeholder="초안을 만들거나, 이미 쓴 답변을 붙여넣어 고칠 수 있어요." className="text-[15px] leading-[1.8]" aria-label="자기소개서 본문" />
+        {doubt.length > 0 && <Callout tone="warning" className="mt-3">내 자료에서 확인하지 못한 표현이 있어요: {doubt.map((x) => `‘${x}’`).join(", ")}. 사실이 아니면 고쳐 주세요.</Callout>}
         {over && <Callout tone="error" className="mt-3"><div className="flex flex-wrap items-center gap-2"><span className="mr-auto">지금 글이 글자 수를 {count - it.limit}자 넘어요.</span><Button size="xs" variant="secondary" onClick={() => patch({ text: fitLength(it.text, it.limit, basis) })}>뒤 문장부터 줄이기</Button></div></Callout>}
         {blanks.length > 0 && <Callout tone="warning" className="mt-3">채울 빈칸 {blanks.length}개: {blanks.join(", ")}. 위 질문에 답하고 &lsquo;다시 작성&rsquo;을 누르거나, 답변에서 직접 고쳐 주세요.</Callout>}
         {it.text.trim() && !over && blanks.length === 0 && count < it.limit * 0.85 && (

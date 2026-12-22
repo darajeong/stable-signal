@@ -179,7 +179,8 @@ body {
   border-radius: 8px;
 }
 
-:root { --app-header: 101px; }
+/* 상단 헤더 높이: 메뉴 한 줄 56px + 아래 선 1px (components/layout/header.tsx). 헤더 바로 아래에 붙는 막대가 이 값을 쓴다. */
+:root { --app-header: 57px; }
 
 @keyframes flow-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 

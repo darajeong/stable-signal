@@ -10,7 +10,7 @@ import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-
 import { AnalyzeInput, ANALYZE_KEY, type ImportSource } from "@/components/dashboard/analyze-input";
 import { jobInputError, JOB_TEXT_LIMIT } from "@/features/job-import/input";
 import { RunView } from "@/components/agents/run-view";
-import { Badge, MockBadge, PageHeader } from "@/components/ui/primitives";
+import { Badge, MockBadge, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { latestVersion } from "@/features/agent/engine";
 import { JOBS } from "@/mocks/jobs";
@@ -21,15 +21,19 @@ import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { FitPanel } from "@/components/jobs/fit-panel";
 import { JobGlance, PastedOriginal, PostingVersions, Tasks, ToolsNeeded } from "@/components/jobs/posting-sections";
-import { AiBadge, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
-import { CareerGrowth, CareerTracks, MyDay, SolveProblem } from "@/components/jobs/role-preview";
+import { aiSec, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
+import { CareerGrowth, CareerTracks, MyDay, SolveProblem, type CareerPreview, type DayPreview } from "@/components/jobs/role-preview";
+import { AiStatus } from "@/components/ai/ai-status";
+import { postingOf, type AiPosting, type PostingAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { ROLE_INSIGHT } from "@/mocks/role-insight";
 import { analyzeVersion, matchJob } from "@/features/analysis";
 import { applyRagMatch } from "@/features/rag/match";
 import { useRagMatch } from "@/features/rag/use-rag-match";
 import { makeAnalysisRun } from "@/features/agent/display-run";
 import { ROLES } from "@/mocks/roles";
 import { COMPANIES } from "@/mocks/companies";
-import type { AgentRun, MatchResult } from "@/types";
+import type { AgentRun, MatchResult, RoleKey } from "@/types";
 import { cn } from "@/lib/utils";
 
 type AnalysisInput = { text?: string; jobId?: string; segment?: "신입" | "경력"; source?: ImportSource; filename?: string };
@@ -138,6 +142,11 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
     update((dd) => ({ jobHistory: (dd.jobHistory ?? []).map((r) => (r.id === recId && r.requiredMet !== met ? { ...r, requiredMet: met } : r)) }));
   }, [met, recId, update]);
 
+  // 공고를 AI가 읽고 풀어 쓴 내용. 못 쓰면 직무별로 준비한 기본 안내를 보여 준다
+  const knownCompany = res ? res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id : undefined;
+  const posting = res ? postingOf({ companyName: res.companyName, title: res.title, version: { ...res.version, responsibilities: res.analysis.responsibilities.map((x) => x.text) }, companyId: knownCompany, text: rawText }) : null;
+  const read = useSiteAi<PostingAi>("posting", posting && { posting });
+
   // 예전 탭 링크(?tab=req, ?tab=kpi …)는 공고 분석 안의 그 항목으로 내려 준다
   React.useEffect(() => {
     const legacy: Record<string, string> = { overview: "glance", what: "glance", comp: "glance" };
@@ -151,18 +160,19 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
   if (error || (phase === "input" && !jobId && !sp.get("job"))) return <InputPhase error={error} initialValue={rawText} />;
   if (phase === "loading" || phase === "input" || !res || !run || !match) return <Loading />;
   const rt = ROLES[res.roleKey];
-  const a = res.analysis;
+  const a = read.data ? { ...res.analysis, overview: read.data.overview, responsibilities: res.analysis.responsibilities.map((x, i) => ({ ...x, meaning: read.data!.tasks[i] || x.meaning })) } : res.analysis;
+  const meaning = read.data ? "ai" : read.loading ? "wait" : "guide";
   const versions = res.job ? d.jobVersions[res.job.id] ?? res.job.versions : undefined;
   const isRepresentative = res.job?.id === "lg-tvod" || res.job?.id === "samsung-gbs";
   const previewSections = isRepresentative ? PREVIEW_SECTIONS : PREVIEW_SECTIONS.slice(1);
   const jdText = rawText || [res.title, ...a.responsibilities.map((r) => r.text), ...a.required.map((r) => r.text), ...a.preferred.map((r) => r.text)].join("\n");
-  const companyId = res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id;
+  const companyId = knownCompany;
 
   return (
     <div className="space-y-6">
       {sp.get("from") === "recommendations" && <Link href="/dashboard#recommended-jobs" className="inline-block text-sm text-primary hover:underline">맞춤 추천 공고로 돌아가기</Link>}
       <PageHeader
-        eyebrow={<><AiBadge label="공고 분석 · 시뮬레이션" />{res.job ? <MockBadge label="가상 공고" /> : source ? <a href={source.url} target="_blank" rel="noreferrer"><Badge tone="success">실제 공고 · 출처 {source.source}</Badge></a> : <Badge tone="outline">{filename ? `첨부 자료 · ${filename}` : "직접 입력한 공고"}</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
+        eyebrow={<><Badge tone="primary">공고 분석</Badge>{res.job ? <MockBadge label="가상 공고" /> : source ? <a href={source.url} target="_blank" rel="noreferrer"><Badge tone="success">실제 공고 · 출처 {source.source}</Badge></a> : <Badge tone="outline">{filename ? `첨부 자료 · ${filename}` : "직접 입력한 공고"}</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
         title={<span className="inline-flex flex-wrap items-center gap-x-2">{res.companyName} · {res.title}
           {(() => { const rec = { kind: (res.job ? "catalog" : "custom") as "catalog" | "custom", jobId: res.job?.id, id: recId, saved: (d.jobHistory ?? []).find((x) => x.id === recId)?.saved ?? false }; const on = isSaved(rec); return (
             <button type="button" onClick={() => toggleSave(rec)} aria-pressed={on} disabled={!recId} aria-label={on ? "관심 공고에서 빼기" : "관심 공고에 저장"} title={on ? "저장됨 · 직무 탐색 › 관심 공고에 있어요" : "관심 공고에 저장"}
@@ -189,32 +199,48 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
             {/* 공고 분석: 원문 → 한눈에 보기 → 업무 → 자격 요건 → 역량·도구 → 용어 → 과거 경험·KPI */}
             <TabsContent value="analysis">
               <JumpBar items={ANALYSIS_SECTIONS} />
+              <AiStatus ai={read} doing="AI가 공고를 읽고 풀어 쓰고 있어요." fallback="지금 보이는 풀이는 직무별로 준비한 기본 안내예요." className="mt-4" />
               <div className="space-y-12 pt-6">
                 <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={versions ?? res.job.versions} current={d.knownVersions[res.job.id] ?? res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
-                <Sec s={ANALYSIS_SECTIONS[1]}><JobGlance roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[3]}><ToolsNeeded roleKey={res.roleKey} text={jdText} /></Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[1], read)}>{read.loading ? <Skeleton className="h-64" /> : <JobGlance why={read.data?.why} roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={read.data?.competencies ?? a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} />}</Sec>
+                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} meaning={meaning} /></Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[3], read)}>{read.loading ? <Skeleton className="h-32" /> : <ToolsNeeded ai={read.data} roleKey={res.roleKey} text={jdText} />}</Sec>
               </div>
             </TabsContent>
             {/* 입사 후 미리보기: 하루 → 장기 업무 → 현직자의 시선 → 주요 업무 해석을 위에서 아래로 */}
             <TabsContent value="day">
               <JumpBar items={previewSections} />
               <div className="space-y-12 pt-6">
-                {isRepresentative && <Sec s={PREVIEW_SECTIONS[0]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} examplesOnly /></Sec>}
-                <Sec s={PREVIEW_SECTIONS[1]}><MyDay roleKey={res.roleKey} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[2]}><SolveProblem roleKey={res.roleKey} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[3]}><CareerGrowth roleKey={res.roleKey} companyName={res.companyName} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[4]}><CareerTracks roleKey={res.roleKey} companyName={res.companyName} /></Sec>
+                {isRepresentative && <Sec s={PREVIEW_SECTIONS[0]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} examplesOnly meaning={meaning} /></Sec>}
+                <Preview posting={posting!} roleKey={res.roleKey} companyName={res.companyName} />
               </div>
             </TabsContent>
             <TabsContent value="match">
               {res.job && <BackendResultCard view="match" jobId={res.job.id} className="mt-4 p-5" />}
-              <FitPanel m={match} rag={rag} onRetry={ragRetry} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
+              <FitPanel posting={posting!} m={match} rag={rag} onRetry={ragRetry} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
             </TabsContent>
           </div>
         </Tabs>
       )}
     </div>
+  );
+}
+
+/** 입사 후 미리보기: 이 탭을 열 때만 AI를 부른다. 하루·문제와 성장·확장 직무를 나눠 동시에 부른다 */
+function Preview({ posting, roleKey, companyName }: { posting: AiPosting; roleKey: RoleKey; companyName: string }) {
+  const day = useSiteAi<DayPreview>("preview", { posting, part: "day" });
+  const career = useSiteAi<CareerPreview>("preview", { posting, part: "career" });
+  const base = ROLE_INSIGHT[roleKey];
+  const wait = <Skeleton className="h-64" />;
+  const worst = [day, career].find((x) => x.state.status === "off") ?? [day, career].find((x) => x.loading) ?? day;
+  return (
+    <>
+      <AiStatus ai={worst} doing="AI가 이 공고로 입사했을 때의 모습을 그리고 있어요." fallback="'기본 안내' 표시가 붙은 항목은 직무별로 준비한 글이에요." />
+      <Sec s={aiSec(PREVIEW_SECTIONS[1], day)}>{day.loading ? wait : <MyDay ins={day.data ?? base} />}</Sec>
+      <Sec s={aiSec(PREVIEW_SECTIONS[2], day)}>{day.loading ? wait : <SolveProblem ins={day.data ?? base} />}</Sec>
+      <Sec s={aiSec(PREVIEW_SECTIONS[3], career)}>{career.loading ? wait : <CareerGrowth ins={career.data ?? base} companyName={companyName} />}</Sec>
+      <Sec s={aiSec(PREVIEW_SECTIONS[4], career)}>{career.loading ? wait : <CareerTracks ins={career.data ?? base} companyName={companyName} />}</Sec>
+    </>
   );
 }
 
@@ -292,12 +318,12 @@ function JobMeta({ jobId }: { jobId: string }) {
 const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "jd", label: "채용공고 원문", kind: "src", desc: "채용 사이트에 올라온 공고 그대로 · 바뀐 공고는 이전과 나란히 보여 드려요" },
   { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 회사 특성 · 필수·우대 요건 · 요구 역량" },
-  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지 (✦ AI 풀이)" },
+  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지" },
   { id: "tools", label: "필요한 기술과 도구", kind: "ai", desc: "이 일을 하려면 알아야 할 기술과 쓰게 될 도구" },
 ];
 const PREVIEW_SECTIONS: SecDef[] = [
   { id: "preview-evidence", label: "업무와 연결되는 내 경험", kind: "mine", desc: "예시 공고의 주요 업무와 관련 프로젝트를 나란히 볼 수 있어요." },
-  { id: "dayline", label: "입사 후 나의 하루", kind: "ai", desc: "직무 유형을 바탕으로 구성한 예시 일과예요." },
+  { id: "dayline", label: "입사 후 나의 하루", kind: "ai", desc: "공고를 바탕으로 그려 본 예시 일과예요." },
   { id: "solve", label: "내가 실제로 해결하게 될 문제", kind: "ai", desc: "이 자리에서 바꾸게 될 일의 예시예요." },
   { id: "growth", label: "입사 후 나의 커리어 성장", kind: "ai", desc: "1년 · 3년 · 5년 · 10년 뒤의 모습" },
   { id: "tracks", label: "향후 확장할 수 있는 직무", kind: "ai", desc: "이 경험으로 옮겨 갈 수 있는 길" },

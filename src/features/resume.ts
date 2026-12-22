@@ -6,7 +6,7 @@ import { currentVersion } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
 
 export type Block = { id: string; tag: "h1" | "h2" | "h3" | "p" | "li"; text: string; section: string };
-export type Change = SentenceChange & { /** 이 제안이 채우려는 역량 */ comp?: CompetencyKey; targets?: string[]; anchor?: { id: string; where: "before" | "after" }; addBlocks?: Omit<Block, "id" | "section">[] };
+export type Change = SentenceChange & { /** 이 제안이 채우려는 역량 */ comp?: CompetencyKey; /** AI 제안: 채우려는 핵심의 순서(0부터), 없으면 -1 */ focus?: number; targets?: string[]; anchor?: { id: string; where: "before" | "after" }; addBlocks?: Omit<Block, "id" | "section">[] };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
