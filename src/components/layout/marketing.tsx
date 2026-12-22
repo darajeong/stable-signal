@@ -69,9 +69,11 @@ export function MarketingNav() {
 /** 사이트 아래 정보. 대시보드 안(inApp)에서는 '데모 체험'이 게스트로 바꾸지 않고 시뮬레이터로 바로 간다 */
 export function MarketingFooter({ inApp = false, className }: { inApp?: boolean; className?: string }) {
   const start = useGuestStart();
+  // 앱 안에서는 헤더·본문(main)과 같은 폭·좌우 여백: 로고와 끝 열이 위쪽 화면의 왼쪽·오른쪽 끝에 맞는다
+  const wrap = inApp ? "max-w-[1440px] px-4 md:px-8" : "max-w-[1200px] px-5";
   return (
     <footer className={cn("border-t border-border bg-surface", className)}>
-      <div className="mx-auto grid max-w-[1200px] gap-8 px-5 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+      <div className={cn("mx-auto grid gap-8 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]", wrap)}>
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">당신의 경험을, 기업이 원하는 언어로. 지원하기 전에 먼저 일해보세요.</p>
@@ -90,7 +92,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
         </div>
       </div>
       <div className="border-t border-border">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-5 py-5 text-[12px] text-muted">
+        <div className={cn("mx-auto flex flex-wrap items-center justify-between gap-2 py-5 text-[12px] text-muted", wrap)}>
           <span>© 2026 Stable Signal. All rights reserved.</span>
         </div>
       </div>

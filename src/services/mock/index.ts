@@ -39,7 +39,8 @@ export const mockServices: Services = {
       return j;
     },
     async analyzeJob(input) {
-      await latency(400, 700);
+      // 목록에 있는 공고(예시 공고 포함)는 이미 가진 데이터라 기다리지 않고 바로 보여 준다
+      if (!input.jobId) await latency(400, 700);
       if (input.jobId) {
         const job = JOBS.find((j) => j.id === input.jobId)!;
         const co = COMPANIES.find((c) => c.id === job.companyId)!;

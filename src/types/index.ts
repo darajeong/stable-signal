@@ -333,6 +333,8 @@ export interface Resume {
   title: string;
   jobId?: ID;
   applicationId?: ID;
+  /** 공고 목록에 없어 직접 넣은 공고(회사·직무·JD 본문). jobId 대신 쓴다 */
+  custom?: { companyName: string; jobTitle: string; jdText?: string };
   kind: "경력기술서" | "자기소개서";
   html: string;
   updatedAt: string;

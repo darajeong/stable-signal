@@ -84,7 +84,7 @@ export function isUrlOnly(text: string) {
 /**
  * landing: 첫 화면 (타자 효과, + 는 계정 안내, Enter·보내기는 로그인)
  * hero: 공고 직접 분석 화면 — 첫 화면과 같은 모양, 고정 안내문, + 는 PDF 첨부, 신입·경력은 내 프로필을 따른다
- * bar: 대시보드
+ * bar: 홈(대시보드) — 공고 직접 분석과 같은 둥근 입력창, + 는 PDF 첨부, 예시 공고 버튼 있음
  */
 export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar" | "landing"; className?: string }) {
   const router = useRouter();
@@ -98,8 +98,8 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
   const importable = urlOnly && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
   const landing = variant === "landing";
-  // 첫 화면과 같은 둥근 입력창 모양 (첫 화면 + 공고 직접 분석)
-  const chat = landing || variant === "hero";
+  // 첫 화면과 같은 둥근 입력창 모양 (첫 화면 + 공고 직접 분석 + 홈)
+  const chat = true;
   const profileSegment = useData((s) => s.byUser[s.currentUserId]?.profile.segment);
   const speech = useSpeechInput((t) => { setValue(t); setSource(null); });
   const [focused, setFocused] = React.useState(false);
@@ -128,8 +128,8 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
-    // 공고 직접 분석 화면은 신입·경력 버튼 대신 내 프로필 값을 쓴다
-    const seg = variant === "hero" && profileSegment ? profileSegment : segment;
+    // 앱 안(공고 직접 분석·홈)은 신입·경력 버튼 대신 내 프로필 값을 쓴다
+    const seg = !landing && profileSegment ? profileSegment : segment;
     const input = jobId ? { jobId, segment: seg } : { text: value, segment: seg, source: source ?? undefined };
     sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input));
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
@@ -260,8 +260,8 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
               </Pop.Portal>
             </Pop.Root>
             )}
-            {/* 공고 직접 분석 화면은 붙여넣기·첨부만 (예시 공고 버튼은 첫 화면에만) */}
-            {landing && (
+            {/* 공고 직접 분석 화면은 붙여넣기·첨부만 (예시 공고 버튼은 첫 화면과 홈에만) */}
+            {(landing || compact) && (
               <Button type="button" variant="soft" size="sm" disabled={busy || speech.listening} onClick={() => submit("lg-tvod")}>
                 <FileText />예시 공고로 시작
               </Button>

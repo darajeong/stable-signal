@@ -20,7 +20,7 @@ export default function StudioHome() {
   const tools = [
     { href: "/studio/resume", icon: FileText, t: "경력기술서", desc: "AI 대화형 작성 · Notion 스타일 편집 · 원본/수정본 문장 단위 비교", badge: `${d.resumes.filter((r) => r.kind === "경력기술서").length}개 문서` },
     { href: "/studio/cover-letter", icon: PenLine, t: "자기소개서", desc: "문항·글자 수·문체를 정하고, 실제 경험으로 초안을 만들어요", badge: `${d.coverLetters.length}개 문항` },
-    { href: "/studio/cover-letter?headlines=1", icon: Heading, t: "소제목 만들기", desc: "자기소개서 화면에서 쓰고 있는 본문을 읽고, 소제목 후보를 골라 바로 넣어요", badge: "자기소개서 안 · 7가지 스타일" },
+    { href: "/studio/cover-letter?headlines=1", icon: Heading, t: "소제목 만들기", desc: "자기소개서 화면에서 '문단마다 소제목 넣기'를 켜면 문단 내용에 맞춘 소제목이 함께 들어가요", badge: "자기소개서 안 · 7가지 스타일" },
     { href: "/studio/documents", icon: FolderOpen, t: "문서 보관함", desc: "모든 지원 문서와 버전을 한곳에서 관리", badge: "다운로드 지원" },
   ];
   return (

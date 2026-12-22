@@ -2,7 +2,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
-  AppStage, Application, CalendarEvent, CareerDocument, CareerProfile, FortuneResult, InterviewRecord, JobEvent, Offer, Project, Resume, ResumeVersion, ValueAnswer,
+  AppStage, Application, CalendarEvent, CareerDocument, CareerProfile, FortuneResult, InterviewRecord, JobEvent, Offer, Project, Resume, ResumeVersion, RoleKey, ValueAnswer,
 } from "@/types";
 import { type EngineState, approve as engineApprove, reject as engineReject, snooze as engineSnooze, processEvent, makeEvent, latestVersion } from "@/features/agent/engine";
 import { buildSeedState } from "@/features/agent/seed";
@@ -52,7 +52,24 @@ export interface UserData extends EngineState {
   onboarded: boolean;
   checklist90: Record<string, boolean>;
   interviewChecklist: Record<string, boolean>;
-  coverLetters: { id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string }[];
+  /**
+   * 자기소개서 문항 하나 = 한 줄. 같은 회사(companyId)의 문항들이 한 자기소개서다.
+   * 뒤의 값들은 예전에 저장된 데이터에는 없을 수 있다.
+   */
+  coverLetters: {
+    id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string;
+    jobId?: string; basis?: "withSpace" | "withoutSpace"; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
+    /** 직접 입력한 회사·직무 (기업 분석 목록에 없을 때). companyId는 'custom:회사명' */
+    companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
+    /** 이 문항에 문단마다 소제목을 넣을지 */
+    headlines?: boolean;
+    /** 이 문항에 쓸 프로젝트 여러 개 (앞에서부터 초안에 씀) */
+    projectIds?: string[];
+    /** projectIds를 AI가 골랐는지 (다시 작성할 때 새로 고른다) */
+    autoPicked?: boolean;
+    /** 직접 붙여넣은 공고(JD) 본문 */
+    jdText?: string;
+  }[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];
   /** 나와의 적합도 › 객관적 준비사항: 사용자가 직접 고친 현재 수준 (항목 id → 1~5) */

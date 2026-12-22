@@ -1,4 +1,14 @@
 "use client";
+/**
+ * 지원서 작성 · 경력기술서
+ * - 위: 어느 공고에 낼지(기업명·직무·JD 직접 넣기)와 '내 자료에서 불러오기'. 공고마다 문서가 하나씩 있고,
+ *   처음 고르는 공고면 기본(마스터) 경력기술서를 복사해 만든다.
+ * - 그 아래 '이 공고의 핵심': 공고가 중점으로 보는 역량과 지금 문서의 근거(있음·약함·없음).
+ * - 가운데는 문서 하나. AI 수정 제안이 있는 문장만 색으로 표시하고, 누르면 이유·근거와 적용/거절이 펼쳐진다.
+ *   제안에는 어느 핵심을 위한 것인지 표시한다. '직접 고치기'를 누르면 같은 자리에서 편집기로 바뀐다.
+ * - 오른쪽은 AI 패널: [수정 제안] 목록 | [AI에게 부탁하기] 대화(형준 RAG: 내 경험에서 찾아 답함).
+ * - 사건 6(지원서끼리 숫자가 다름)은 발견됐을 때만 알림 한 줄 + [확인하기].
+ */
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { ConsistencyBackendCard } from "@/components/agents/consistency-backend-card";
 import { STUDIO_SAVED_EVENT } from "@/features/backend/consistency";
@@ -8,12 +18,12 @@ import type { Editor } from "@tiptap/react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileText, GripVertical, History, MessageSquareText, NotebookPen, PenLine, RotateCcw, Save, Sparkles, SplitSquareHorizontal, Wand2, X, Quote, FileSearch } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileSearch, FileText, GripVertical, History, MessageSquareText, NotebookPen, PenLine, Quote, RotateCcw, Save, Search, Sparkles, Wand2, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { RichEditor } from "@/components/editor/rich-editor";
 import { NotionExport } from "@/components/editor/notion-export";
 import { APPLY_EVENT } from "@/components/layout/ai-panel";
-import { Badge, Callout, Card, Empty, NativeSelect, Segmented, SimBadge, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, Empty, PageHeader, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
@@ -21,18 +31,23 @@ import { SignalDialog } from "@/components/agents/signal-detail";
 import { DECISION_COPY } from "@/features/agent/engine";
 import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
+import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, insertProjects } from "@/features/resume-focus";
+import { ResumeTarget, type Target } from "@/components/studio/resume-target";
+import { ResumeImport } from "@/components/studio/resume-import";
+import { FOCUS_NO, ResumeFocusPanel } from "@/components/studio/resume-focus-panel";
 import { ragAsk, ragError } from "@/features/rag/client";
 import { careerDocs } from "@/features/rag/docs";
 import { latestVersion } from "@/features/agent/engine";
 import { exportDocx, exportPdf } from "@/lib/export";
-import { JOBS } from "@/mocks/jobs";
+import { currentVersion, JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
-import { co } from "@/lib/lookup";
 import { cn, downloadText, fmtDateTime, uid } from "@/lib/utils";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
+import type { JobPosting, Resume } from "@/types";
 import { toast } from "sonner";
 
-type Mode = "chat" | "edit" | "compare";
+type Job = JobPosting;
+type Projects = ReturnType<typeof useUserData>["d"]["projects"];
 
 function JourneyTop() {
   const j = useJourney();
@@ -43,35 +58,42 @@ export default function ResumeStudioPage() {
   return <React.Suspense><Studio /></React.Suspense>;
 }
 
+const jobLabel = (j: Job) => `${companyNameOf(j)} · ${j.title}`;
+
 function Studio() {
   const sp = useSearchParams();
   const { d, user } = useUserData();
   const saveResume = useData((s) => s.saveResume);
+  const update = useData((s) => s.update);
   const checkConsistency = useData((s) => s.checkConsistency);
   const [consistencyOpen, setConsistencyOpen] = React.useState(false);
   const resumes = d.resumes.filter((r) => r.kind === "경력기술서");
-  const [docId, setDocId] = React.useState(sp.get("doc") ?? resumes.find((r) => r.jobId)?.id ?? resumes[0]?.id);
+  const master = resumes.find((r) => !r.jobId && !r.custom) ?? resumes[0];
+  const askedJob = sp.get("job");
+  const [docId, setDocId] = React.useState(sp.get("doc") ?? resumes.find((r) => askedJob && r.jobId === askedJob)?.id ?? resumes.find((r) => r.jobId)?.id ?? resumes[0]?.id);
   const doc = resumes.find((r) => r.id === docId) ?? resumes[0];
-  const [jobId, setJobId] = React.useState(sp.get("job") ?? doc?.jobId ?? "lg-tvod");
-  const [mode, setMode] = React.useState<Mode>((sp.get("mode") as Mode) ?? "compare");
   const [html, setHtml] = React.useState(doc?.html ?? "");
   const [savedAt, setSavedAt] = React.useState<string | null>(doc?.updatedAt ?? null);
   const [dirty, setDirty] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
+  const [imp, setImp] = React.useState<{ tab: "file" | "project"; preselect: string[] } | null>(null);
   const [notion, setNotion] = React.useState(false);
   const editorRef = React.useRef<Editor | null>(null);
   const printRef = React.useRef<HTMLDivElement>(null);
 
-  React.useEffect(() => { if (doc) { setHtml(doc.html); setSavedAt(doc.updatedAt); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [docId]);
+  // 다른 문서로 바뀌면 그 문서 내용을 보여 준다
+  const [shownId, setShownId] = React.useState(doc?.id);
+  if (doc && shownId !== doc.id) { setShownId(doc.id); setHtml(doc.html); setSavedAt(doc.updatedAt); setDirty(false); }
   // 자동 저장 (1.2초 디바운스)
   React.useEffect(() => {
     if (!dirty || !doc) return;
     const t = setTimeout(() => { saveResume(doc.id, html); setSavedAt(new Date().toISOString()); setDirty(false); }, 1200);
     return () => clearTimeout(t);
   }, [html, dirty, doc, saveResume]);
-  // AI 패널의 '현재 문서에 반영'
+  // AI 매니저 패널의 '현재 문서에 반영'
   React.useEffect(() => {
     const fn = (e: Event) => {
+      if (!doc) return;
       const text = (e as CustomEvent<string>).detail;
       const blocks = htmlToBlocks(html);
       const sum = blocks.find((b) => b.section === "Professional Summary" && b.tag === "p");
@@ -84,47 +106,101 @@ function Studio() {
   }, [html, doc, saveResume]);
 
   if (!doc) return <Empty icon={<Sig mood="thinking" size={56} />} title="경력기술서가 없어요." />;
-  const job = JOBS.find((j) => j.id === jobId)!;
-  const v = latestVersion(d, jobId);
-  const match = matchJob({ jobId, userId: d.userId, roleKey: job.roleKey, version: v, projects: d.projects, profile: d.profile });
-  const onEdit = (h: string) => { setHtml(h); setDirty(true); };
+  const job = doc.custom ? customPosting(doc.custom) : doc.jobId ? JOBS.find((j) => j.id === doc.jobId) : undefined;
+  const askedJobInfo = !job && askedJob ? JOBS.find((j) => j.id === askedJob) : undefined;
   const commit = (h: string, label: string, source: "AI 수정안 반영" | "직접 수정" | "복원") => { setHtml(h); saveResume(doc.id, h, label, source); setSavedAt(new Date().toISOString()); setDirty(false); };
 
+  /** 다른 문서로 옮기기 전에, 아직 자동 저장되지 않은 글을 저장한다 */
+  const flush = () => { if (dirty) { saveResume(doc.id, html); setDirty(false); } };
+  const openDoc = (id: string) => { flush(); setDocId(id); };
+  /** 기본 경력기술서를 복사해 그 공고용 문서를 만든다 */
+  const createFor = (companyName: string, jobTitle: string, target: Pick<Resume, "jobId" | "custom">) => {
+    if (!master) return;
+    flush();
+    const now = new Date().toISOString();
+    const base = master.id === doc.id ? html : master.html;
+    const fresh: Resume = { id: uid("resume"), userId: d.userId, title: `${companyName} ${jobTitle} 경력기술서`, ...target, kind: "경력기술서", html: base, updatedAt: now, versions: [{ id: uid("ver"), label: "기본 경력기술서에서 복사", createdAt: now, html: base, source: "원본" }] };
+    update((u) => ({ resumes: [fresh, ...u.resumes] }));
+    setDocId(fresh.id);
+    toast.success(`${companyName} 공고용 경력기술서를 만들었어요.`, { description: "기본 경력기술서를 복사했어요. '이 공고의 핵심'과 오른쪽 수정 제안을 확인하세요." });
+  };
+  const pickJob = (id: string) => {
+    const existing = resumes.find((r) => r.jobId === id);
+    if (existing) { openDoc(existing.id); return; }
+    const j = JOBS.find((x) => x.id === id);
+    if (j) createFor(companyNameOf(j), j.title, { jobId: id });
+  };
+  /** 기업명·직무(또는 직접 넣은 JD)로 문서를 연다. JD를 넣었으면 목록에 있는 공고라도 넣은 JD를 기준으로 한다 */
+  const openTarget = ({ companyName, jobTitle, jdText }: Target) => {
+    const same = resumes.find((r) => r.custom?.companyName === companyName && r.custom.jobTitle === jobTitle);
+    const listed = JOBS.find((j) => j.title === jobTitle && companyNameOf(j) === companyName);
+    const rec = (d.jobHistory ?? []).find((r) => r.companyName === companyName && r.title === jobTitle);
+    if (!jdText && listed) { pickJob(listed.id); return; }
+    if (same) {
+      if (jdText && jdText !== same.custom?.jdText) {
+        update((u) => ({ resumes: u.resumes.map((r) => (r.id === same.id ? { ...r, custom: { companyName, jobTitle, jdText } } : r)) }));
+        toast.success("공고를 바꿨어요.", { description: "바뀐 공고 기준으로 핵심과 수정 제안을 다시 만들었어요." });
+      }
+      openDoc(same.id);
+      return;
+    }
+    createFor(companyName, jobTitle, { custom: { companyName, jobTitle, jdText: jdText ?? rec?.text } });
+  };
+  const importFile = (h: string, name: string, alsoMaster: boolean) => {
+    // 바꾸기 직전 내용을 버전에 남긴 뒤 바꾼다
+    saveResume(doc.id, html, "불러오기 전 내용", "직접 수정");
+    commit(h, `내 자료에서 불러옴 · ${name}`, "직접 수정");
+    if (alsoMaster && master && master.id !== doc.id) {
+      saveResume(master.id, master.html, "불러오기 전 내용", "직접 수정");
+      saveResume(master.id, h, `내 자료에서 불러옴 · ${name}`, "직접 수정");
+    }
+    setImp(null);
+    toast.success("파일 내용을 불러왔어요.", { description: "이전 내용은 '버전'에서 되돌릴 수 있어요." });
+  };
+  const importProjects = (ids: string[]) => {
+    const chosen = ids.map((id) => d.projects.find((p) => p.id === id)).filter((p): p is Projects[number] => !!p);
+    commit(blocksToHtml(insertProjects(blocks, chosen)), `내 자료에서 프로젝트 ${chosen.length}개 추가`, "직접 수정");
+    setImp(null);
+    toast.success(`프로젝트 ${chosen.length}개를 문서에 넣었어요.`, { description: "Project Experience 맨 아래에 있어요. '직접 고치기'에서 순서를 바꿀 수 있어요." });
+  };
+
   const blocks = htmlToBlocks(html);
-  const title = `${user.name}_${co(job.companyId).name}_${ROLES[job.roleKey].name}_경력기술서`;
+  const title = `${user.name}_${job ? `${companyNameOf(job)}_${ROLES[job.roleKey].name}_` : ""}경력기술서`;
   const exp = {
     pdf: async () => { if (printRef.current) { await exportPdf(printRef.current, title); toast.success("PDF를 다운로드했어요."); } },
     docx: async () => { await exportDocx(title, blocks, title); toast.success("Word(.docx)를 다운로드했어요."); },
     md: () => { downloadText(blocksToMarkdown(blocks), `${title}.md`, "text/markdown;charset=utf-8"); toast.success("Markdown을 다운로드했어요."); },
     copy: async () => { try { await navigator.clipboard.writeText(blocksToMarkdown(blocks)); toast.success("클립보드에 복사했어요."); } catch { toast.error("클립보드 접근이 차단됐어요."); } },
   };
+  const saveVersion = () => {
+    saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); setDirty(false); setSavedAt(new Date().toISOString());
+    // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다 (화면 안 검사 + 실제 백엔드)
+    const r = checkConsistency(doc.id);
+    window.dispatchEvent(new Event(STUDIO_SAVED_EVENT));
+    if (r.decision === "ACTION") toast.warning("새 버전으로 저장했어요. 다른 지원서와 숫자가 다른 곳이 있어요.", { description: r.run.reason, action: { label: "확인하기", onClick: () => setConsistencyOpen(true) } });
+    else if (r.decision === "HOLD") toast.warning(`새 버전으로 저장했어요. ${DECISION_COPY.HOLD}`, { description: r.run.reason });
+    else toast.success("새 버전으로 저장했어요.", { description: r.reasonCode === "CONSISTENCY_OK" ? "다른 지원서와 같은 프로젝트의 숫자가 모두 같아요." : r.run.reason });
+  };
+  const localConflict = d.approvals.find((a) => a.signal?.type === "consistency" && (a.status === "대기" || a.status === "나중에"));
 
   return (
     <div className="-mx-4 md:-mx-8">
       <div className="px-4 md:px-8"><JourneyTop /></div>
-      {/* 상단 바 */}
-      <div className="border-b border-border px-4 pb-4 md:px-8">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted"><span>지원서 작성 · 경력기술서</span><span>·</span><span className={cn(dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span><span>· 버전 {doc.versions.length}개</span></div>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <NativeSelect value={doc.id} onChange={(e) => setDocId(e.target.value)} className="h-9 w-auto min-w-[240px] font-semibold" aria-label="문서 선택">{resumes.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}</NativeSelect>
-              <span className="text-[13px] text-muted">지원 대상</span>
-              <NativeSelect value={jobId} onChange={(e) => setJobId(e.target.value)} className="h-9 w-auto min-w-[260px]" aria-label="지원 공고">{JOBS.map((j) => <option key={j.id} value={j.id}>{co(j.companyId).name} · {j.title}</option>)}</NativeSelect>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented value={mode} onChange={setMode} options={[{ value: "chat", label: <><MessageSquareText />AI 대화형 작성</> }, { value: "edit", label: <><PenLine />문서 편집</> }, { value: "compare", label: <><SplitSquareHorizontal />원본·수정본 비교</> }]} />
-            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전</Button>
-            <Button variant="secondary" size="sm" onClick={() => {
-              saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); setDirty(false); setSavedAt(new Date().toISOString());
-              // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다
-              const r = checkConsistency(doc.id);
-              window.dispatchEvent(new Event(STUDIO_SAVED_EVENT)); // 같은 사건을 실제 백엔드에도 보낸다 (ConsistencyBackendCard)
-              if (r.decision === "ACTION") toast.warning("새 버전으로 저장했어요. 다른 지원서와 수치가 다른 곳이 있어요.", { description: r.run.reason, action: { label: "비교 보기", onClick: () => setConsistencyOpen(true) } });
-              else if (r.decision === "HOLD") toast.warning(`새 버전으로 저장했어요. ${DECISION_COPY.HOLD}`, { description: r.run.reason });
-              else toast.success("새 버전으로 저장했어요.", { description: r.reasonCode === "CONSISTENCY_OK" ? "다른 지원서와 같은 프로젝트의 수치가 모두 같아요." : r.run.reason });
-            }}><Save />버전 저장</Button>
+      {/* 상단: 이 문서가 어느 공고용인지 + 저장·내보내기 */}
+      <div className="px-4 md:px-8">
+        <PageHeader
+          title="경력기술서 작성"
+          desc="공고를 고르면 내 경력기술서에서 어디를 고치면 좋을지 알려 드려요. 쓴 내용은 바로 저장돼요."
+          actions={<>
+            <span className={cn("mr-1 text-[12px]", dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span>
+            <Dropdown>
+              <DropdownTrigger asChild><Button variant="secondary" size="sm"><FileText />{job ? "" : "기본 문서 · "}만든 문서 {resumes.length}개<ChevronDown /></Button></DropdownTrigger>
+              <DropdownContent>
+                {resumes.map((r) => <DropdownItem key={r.id} icon={r.id === doc.id ? <Check /> : <FileText />} onSelect={() => openDoc(r.id)}>{r.id === master?.id ? "기본 경력기술서" : r.title}</DropdownItem>)}
+              </DropdownContent>
+            </Dropdown>
+            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전 {doc.versions.length}개</Button>
+            <Button variant="secondary" size="sm" onClick={saveVersion}><Save />버전 저장</Button>
             <Dropdown>
               <DropdownTrigger asChild><Button size="sm"><Download />내보내기<ChevronDown /></Button></DropdownTrigger>
               <DropdownContent>
@@ -135,35 +211,57 @@ function Studio() {
                 <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>Notion 내보내기</DropdownItem>
               </DropdownContent>
             </Dropdown>
+          </>}
+        />
+      </div>
+
+      <div className="space-y-3 px-4 md:px-8">
+        <ResumeTarget key={doc.id} current={{ companyName: job ? companyNameOf(job) : "", jobTitle: job?.title ?? "", jdText: doc.custom?.jdText }} resumes={resumes} onOpen={openTarget} onImport={() => setImp({ tab: "file", preselect: [] })} />
+        {/* 사건 6: 숫자가 다른 곳이 있을 때만 알림 한 줄 */}
+        {localConflict && localConflict.signal?.type === "consistency" && (
+          <>
+            <NoticeBar onOpen={() => setConsistencyOpen(true)}>
+              다른 지원서와 숫자가 다른 곳이 <b className="font-semibold">{localConflict.signal.items.length}곳</b> 있어요 — {localConflict.signal.items.map((i) => i.projectName).join(", ")}
+            </NoticeBar>
+            <SignalDialog a={localConflict} open={consistencyOpen} onOpenChange={(o) => {
+              setConsistencyOpen(o);
+              // 승인으로 문서가 바뀌었으면 화면도 최신 내용으로 맞춘다
+              if (!o) { const st = useData.getState(); const fresh = st.byUser[st.currentUserId]?.resumes.find((r) => r.id === doc.id); if (fresh && fresh.html !== html) { setHtml(fresh.html); setSavedAt(fresh.updatedAt); setDirty(false); } }
+            }} />
+          </>
+        )}
+        <ConsistencyBackendCard />
+        {askedJobInfo && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-primary/30 bg-primary-surface/50 px-4 py-3 text-[13px]">
+            <span className="min-w-0 flex-1"><b className="font-semibold">{jobLabel(askedJobInfo)}</b>용 경력기술서가 아직 없어요. 기본 경력기술서를 복사해 만들 수 있어요.</span>
+            <Button size="sm" onClick={() => pickJob(askedJobInfo.id)}>이 공고용으로 만들기</Button>
           </div>
-        </div>
+        )}
       </div>
 
-      <div className="px-4 pt-5 md:px-8">
-        {(() => {
-          const ap = d.approvals.find((a) => a.signal?.type === "consistency" && (a.status === "대기" || a.status === "나중에"));
-          if (!ap || ap.signal?.type !== "consistency") return null;
-          return (
-            <>
-              <Callout tone="warning" className="mb-4" title={`일관성 경보 · 지원서마다 다르게 적힌 프로젝트 ${ap.signal.items.length}건`}>
-                <span>{ap.signal.items.map((i) => i.projectName).join(", ")} — 원본 자료 기준으로 통일할 수 있어요. </span>
-                <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => setConsistencyOpen(true)}>비교하고 통일하기</button>
-              </Callout>
-              <SignalDialog a={ap} open={consistencyOpen} onOpenChange={(o) => {
-                setConsistencyOpen(o);
-                // 승인으로 문서가 바뀌었으면 편집 중인 화면도 최신 내용으로 맞춘다
-                if (!o) { const st = useData.getState(); const fresh = st.byUser[st.currentUserId]?.resumes.find((r) => r.id === doc.id); if (fresh && fresh.html !== html) { setHtml(fresh.html); setSavedAt(fresh.updatedAt); setDirty(false); } }
-              }} />
-            </>
-          );
-        })()}
-        <ConsistencyBackendCard className="mb-4" />
-        {mode === "edit" && <EditMode html={html} onEdit={onEdit} editorRef={editorRef} onReorder={(h) => commit(h, "프로젝트 순서 변경", "직접 수정")} />}
-        {mode === "compare" && <div className="px-4 pt-4 md:px-8"><BackendResultCard view="revision" className="p-5" /></div>}
-        {mode === "compare" && <CompareMode key={doc.id + jobId + doc.versions.length} blocks={blocks} job={job} match={match} projects={d.projects} onCommit={(h, label) => commit(h, label, "AI 수정안 반영")} onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("원본으로 복구했어요."); }} />}
-        {mode === "chat" && <ChatMode blocks={blocks} onApply={(id, text) => { const h = blocksToHtml(blocks.map((b) => (b.id === id ? { ...b, text } : b))); commit(h, "AI 대화형 수정 반영", "AI 수정안 반영"); toast.success("문서에 반영했어요."); }} roleName={ROLES[job.roleKey].name} />}
+      <div className="px-4 pt-4 md:px-8">
+        <Workspace
+          key={doc.id}
+          doc={doc} job={job} html={html} blocks={blocks}
+          onEdit={(h) => { setHtml(h); setDirty(true); }}
+          onCommit={commit}
+          onPickJob={() => document.getElementById("rs-company")?.focus()}
+          onFill={(ids) => setImp({ tab: "project", preselect: ids })}
+          editorRef={editorRef}
+          onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("처음 상태로 되돌렸어요."); }}
+        />
+        {job && !doc.custom && (
+          <details className="group mt-5">
+            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12px] text-muted hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />AI 에이전트가 실제로 만든 수정안 원문 보기 (실행 기록)</summary>
+            <BackendResultCard view="revision" className="mt-3 p-5" />
+          </details>
+        )}
       </div>
 
+      <ResumeImport open={!!imp} tab={imp?.tab ?? "file"} preselect={imp?.preselect ?? []} documents={d.documents} projects={d.projects} blocks={blocks}
+        sampleHtml={master?.versions.find((v) => v.source === "원본")?.html}
+        recommended={job ? matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: (doc.custom ? undefined : latestVersion(d, job.id)) ?? currentVersion(job), projects: d.projects, profile: d.profile }).topProjects.map((t) => ({ id: t.project.id, reason: t.reason })) : []}
+        isMaster={doc.id === master?.id} docLabel={job ? jobLabel(job) : "기본 경력기술서"} onClose={() => setImp(null)} onFile={importFile} onProjects={importProjects} />
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen} title="문서 버전 관리" desc="버전을 선택해 이전 상태로 복원할 수 있어요.">
         <ul className="divide-y divide-border">
           {doc.versions.map((ver, i) => (
@@ -181,7 +279,222 @@ function Studio() {
   );
 }
 
-/* ── Mode B: 문서 편집 ── */
+/** 알림 한 줄: 무언가 확인할 게 있을 때만 */
+function NoticeBar({ children, onOpen, label = "확인하기" }: { children: React.ReactNode; onOpen: () => void; label?: string }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[12px] border border-warning/40 bg-warning-surface/60 px-4 py-2.5 text-[13px]">
+      <AlertTriangle className="size-4 shrink-0 text-warning" />
+      <span className="min-w-0 flex-1">{children}</span>
+      <button type="button" onClick={onOpen} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{label}<ArrowRight className="size-3.5" /></button>
+    </div>
+  );
+}
+
+/* ── 가운데 문서 + 오른쪽 AI 패널 ── */
+function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill, editorRef, onRestoreOriginal }: {
+  doc: Resume; job?: Job; html: string; blocks: Block[];
+  onEdit: (h: string) => void; onCommit: (h: string, label: string, source: "AI 수정안 반영" | "직접 수정" | "복원") => void;
+  onPickJob: () => void; onFill: (ids: string[]) => void; editorRef: React.MutableRefObject<Editor | null>; onRestoreOriginal: () => void;
+}) {
+  const { d } = useUserData();
+  const [editing, setEditing] = React.useState(false);
+  const [tab, setTab] = React.useState<"sug" | "chat">("sug");
+  const [open, setOpen] = React.useState<string | null>(null);
+  const [target, setTarget] = React.useState<string | undefined>(blocks.find((b) => b.section === "Professional Summary" && b.tag === "p")?.id);
+
+  // 수정 제안: 문서 버전이 바뀌면(반영·복원·저장) 다시 만든다
+  const version = job && ((doc.custom ? undefined : latestVersion(d, job.id)) ?? currentVersion(job));
+  const match = job && version && matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version, projects: d.projects, profile: d.profile });
+  const make = () => (job && match ? generateChanges({ blocks, job, match, projects: d.projects, version }) : []);
+  const sugKey = `${job?.id}|${doc.versions[0]?.id}|${doc.custom?.jdText ?? version?.id}`;
+  const [sug, setSug] = React.useState<{ key: string; list: Change[] }>(() => ({ key: sugKey, list: make() }));
+  if (sug.key !== sugKey) setSug({ key: sugKey, list: make() });
+  const changes = sug.list;
+  const set = (id: string, patch: Partial<Change>) => setSug((s) => ({ ...s, list: s.list.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
+  const counts = { 대기: changes.filter((c) => c.status === "대기").length, 적용: changes.filter((c) => c.status === "적용" || c.status === "직접 수정").length, 거절: changes.filter((c) => c.status === "거절").length };
+
+  // 이 공고의 핵심과, 제안마다 어느 핵심을 위한 것인지
+  const points = version ? focusPoints({ version, blocks, projects: d.projects }) : [];
+  const focusNo = (c: Change) => (version ? focusIndexOf(c, points, version, d.projects) : -1);
+
+  const applyAll = () => setSug((s) => ({ ...s, list: s.list.map((c) => (c.status === "대기" ? { ...c, status: "적용" } : c)) }));
+  const commitChanges = () => {
+    if (!job) return;
+    onCommit(blocksToHtml(applyChanges(blocks, changes)), `AI 수정안 반영 (${companyNameOf(job)}${doc.custom || !version ? "" : ` v${version.version}`}) · ${counts.적용}건 적용`, "AI 수정안 반영");
+    toast.success(`${counts.적용}건을 문서에 반영했어요.`, { description: "새 버전으로 저장했어요. 버전 기록에서 되돌릴 수 있어요." });
+  };
+  const focus = (id: string) => {
+    setOpen(id);
+    requestAnimationFrame(() => document.getElementById(`chg-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+  };
+
+  return (
+    <>
+    {job && version && match && (
+      <ResumeFocusPanel companyName={companyNameOf(job)} points={points} generic={!!doc.custom && !doc.custom.jdText?.trim()}
+        linked={points.map((_, i) => changes.find((c) => c.status !== "거절" && focusNo(c) === i)?.id)}
+        unread={version.required.filter((r) => !r.competencies.length).map((r) => r.text)}
+        order={match.topProjects.map((t) => ({ name: t.project.name, inDoc: inDocument(blocks, t.project) }))}
+        onSuggestion={(id) => { setEditing(false); setTab("sug"); focus(id); }}
+        onFill={(p) => onFill(p.candidateIds.slice(0, 1))} />
+    )}
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-[12px]">
+          {editing
+            ? <span className="flex-1 text-fg-2"><PenLine className="mr-1 inline size-3.5" />직접 고치는 중이에요. 쓰는 대로 자동 저장돼요.</span>
+            : <span className="flex-1 text-muted">{counts.대기 ? <>색칠된 문장이 AI 수정 제안이에요. 눌러서 적용하거나 거절하세요.</> : "문장을 누르면 오른쪽 'AI에게 부탁하기'로 그 문장을 고칠 수 있어요."}</span>}
+          <Button size="xs" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((e) => !e)}>{editing ? <><Check />고치기 끝</> : <><PenLine />직접 고치기</>}</Button>
+        </div>
+        {editing
+          ? <RichEditor html={html} onChange={onEdit} editorRef={editorRef} />
+          : <DocView blocks={blocks} changes={changes} open={open} target={target} projects={d.projects}
+              onOpen={(id) => setOpen(open === id ? null : id)}
+              onSelect={(id) => { setTarget(id); setOpen(null); }}
+              onSet={set} />}
+      </Card>
+
+      <aside className="xl:sticky xl:top-[72px]">
+        {editing ? <ProjectOrder html={html} onReorder={(h) => { onCommit(h, "프로젝트 순서 변경", "직접 수정"); }} /> : (
+          <Card className="flex flex-col overflow-hidden xl:max-h-[calc(100vh-96px)]">
+            <div className="flex border-b border-border" role="tablist" aria-label="AI 패널">
+              {([["sug", <><Wand2 />수정 제안{counts.대기 ? <Badge size="sm" tone="primary">{counts.대기}</Badge> : null}</>], ["chat", <><MessageSquareText />AI에게 부탁하기</>]] as const).map(([k, label]) => (
+                <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn("relative flex flex-1 items-center justify-center gap-1.5 py-3 text-[13px] font-medium [&_svg]:size-4", tab === k ? "text-fg after:absolute after:inset-x-4 after:bottom-0 after:h-[2px] after:rounded-full after:bg-fg" : "text-muted hover:text-fg")}>{label}</button>
+              ))}
+            </div>
+            {tab === "sug" ? (
+              !job ? (
+                <div className="p-6 text-center">
+                  <Sig size={44} mood="thinking" className="mx-auto" />
+                  <p className="mt-3 text-[14px] font-medium">공고를 고르면 그 공고에 맞춘 수정 제안을 만들어요.</p>
+                  <p className="mt-1 text-[12px] text-muted">기본 경력기술서는 그대로 두고, 공고용 복사본에서 고쳐요.</p>
+                  <Button size="sm" className="mt-4" onClick={onPickJob}><Search />공고 고르기</Button>
+                </div>
+              ) : (
+                <>
+                  <div className="border-b border-border px-4 py-3">
+                    <div className="text-[13px] font-semibold">{companyNameOf(job)} 공고 기준 수정 제안 {changes.length}건</div>
+                    <p className="mt-0.5 text-[12px] text-muted">내 프로젝트와 자료에 있는 내용만 써요. 하지 않은 일·없는 숫자는 넣지 않아요.</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-[12px]"><Badge tone="primary" size="sm">확인 전 {counts.대기}</Badge><Badge tone="success" size="sm">적용 {counts.적용}</Badge><Badge tone="neutral" size="sm">거절 {counts.거절}</Badge></div>
+                  </div>
+                  <ul className="min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto scroll-thin">
+                    {changes.length === 0 && <li className="p-5 text-[13px] text-muted">더 제안할 수정이 없어요. 지금 문서가 공고 요건을 잘 담고 있어요.</li>}
+                    {changes.map((c) => (
+                      <li key={c.id}>
+                        <button type="button" onClick={() => focus(c.id)} className={cn("w-full px-4 py-3 text-left hover:bg-surface-2/60", open === c.id && "bg-primary-surface/40")}>
+                          <div className="flex items-center gap-1.5"><KindBadge c={c} />{focusNo(c) >= 0 && <Badge size="sm" tone="primary" className="shrink-0">핵심 {FOCUS_NO[focusNo(c)]} {points[focusNo(c)].label}</Badge>}<span className="truncate text-[12px] text-muted">{c.reason}</span></div>
+                          <p className={cn("mt-1 line-clamp-2 text-[13px] leading-snug", c.status === "거절" && "text-muted line-through")}>{c.type === "삭제" ? "이 문장을 빼자는 제안" : c.after ?? c.addBlocks?.[0]?.text}</p>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="space-y-2 border-t border-border p-3">
+                    <div className="flex gap-2">
+                      <Button variant="secondary" size="sm" className="flex-1" onClick={applyAll} disabled={!counts.대기}><CheckCheck />모두 적용</Button>
+                      <Button size="sm" className="flex-1" onClick={commitChanges} disabled={!counts.적용}><Save />문서에 반영{counts.적용 ? ` (${counts.적용})` : ""}</Button>
+                    </div>
+                    <button type="button" onClick={onRestoreOriginal} className="flex w-full items-center justify-center gap-1 text-[12px] text-muted hover:text-fg"><RotateCcw className="size-3" />처음 상태로 되돌리기</button>
+                  </div>
+                </>
+              )
+            ) : (
+              <ChatPanel blocks={blocks} target={target} roleName={job ? ROLES[job.roleKey].name : "희망 직무"} onApply={(id, text) => { onCommit(blocksToHtml(blocks.map((b) => (b.id === id ? { ...b, text } : b))), "AI 대화형 수정 반영", "AI 수정안 반영"); toast.success("문서에 반영했어요."); }} />
+            )}
+          </Card>
+        )}
+      </aside>
+    </div>
+    </>
+  );
+}
+
+function KindBadge({ c }: { c: Change }) {
+  const st = c.status;
+  if (st !== "대기") return <Badge size="sm" tone={st === "거절" ? "neutral" : "success"}>{st}</Badge>;
+  return <Badge size="sm" tone={c.type === "삭제" ? "error" : c.type === "추가" ? "success" : "warning"}>{c.type}</Badge>;
+}
+
+/* ── 문서 한 장: 수정 제안이 있는 문장만 색칠 ── */
+function DocView({ blocks, changes, open, target, projects, onOpen, onSelect, onSet }: {
+  blocks: Block[]; changes: Change[]; open: string | null; target?: string; projects: Projects;
+  onOpen: (id: string) => void; onSelect: (id: string) => void; onSet: (id: string, patch: Partial<Change>) => void;
+}) {
+  const [editingId, setEditingId] = React.useState<{ id: string; text: string } | null>(null);
+  const typo = (tag: string) => tag === "h1" ? "text-[22px] font-bold" : tag === "h2" ? "mt-4 text-[17px] font-bold" : tag === "h3" ? "mt-2 text-[14.5px] font-semibold" : tag === "li" ? "pl-5 text-[14px] before:mr-2 before:content-['•']" : "text-[14px]";
+
+  const detail = (c: Change) => (
+    <div className="my-1.5 rounded-[12px] border border-primary/25 bg-surface p-4 shadow-[var(--shadow-sm)] animate-fade-in" onClick={(e) => e.stopPropagation()}>
+      {c.type === "변경" && c.targets?.[0] && <p className="mb-3 rounded-[8px] bg-surface-2 px-3 py-2 text-[12.5px] text-muted"><span className="font-medium text-fg-2">원래 문장 · </span>{blocks.find((b) => b.id === c.targets![0])?.text}</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div><div className="flex items-center gap-1 text-[12px] font-semibold text-primary"><Wand2 className="size-3.5" />바꾼 이유</div><p className="mt-1 text-[13px]">{c.reason}</p></div>
+        <div><div className="flex items-center gap-1 text-[12px] font-semibold text-muted"><Quote className="size-3.5" />공고 원문</div><p className="mt-1 text-[13px]">{c.jdQuote ? <span className="rounded bg-primary-surface px-1">&ldquo;{c.jdQuote}&rdquo;</span> : <span className="text-muted">해당 없음</span>}</p></div>
+        <div><div className="flex items-center gap-1 text-[12px] font-semibold text-muted"><FileSearch className="size-3.5" />내 경력 근거</div><p className="mt-1 text-[13px]">{projects.find((p) => p.id === c.evidence.projectId)?.name ?? ""} <span className="text-fg-2">— {c.evidence.text}</span></p></div>
+      </div>
+      {editingId?.id === c.id ? (
+        <div className="mt-3">
+          <Textarea rows={3} value={editingId.text} onChange={(e) => setEditingId({ ...editingId, text: e.target.value })} aria-label="직접 고치기" />
+          <div className="mt-2 flex gap-2">
+            <Button size="xs" onClick={() => { onSet(c.id, { status: "직접 수정", after: editingId.text, addBlocks: c.addBlocks?.map((ab, i) => (i === 0 && c.type === "추가" && ab.tag !== "h3" ? { ...ab, text: editingId.text } : ab)) }); setEditingId(null); }}>저장</Button>
+            <Button size="xs" variant="ghost" onClick={() => setEditingId(null)}>취소</Button>
+          </div>
+          {findHype(editingId.text).length > 0 && <div className="mt-1 text-[12px] text-warning">과장으로 읽힐 수 있는 표현: {findHype(editingId.text).join(", ")}</div>}
+        </div>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button size="xs" onClick={() => onSet(c.id, { status: "적용" })} disabled={c.status === "적용"}><Check />적용</Button>
+          <Button size="xs" variant="danger-soft" onClick={() => onSet(c.id, { status: "거절" })} disabled={c.status === "거절"}><X />거절</Button>
+          {c.type !== "삭제" && <Button size="xs" variant="secondary" onClick={() => setEditingId({ id: c.id, text: c.after ?? c.addBlocks?.[0]?.text ?? "" })}><PenLine />직접 고치기</Button>}
+          {c.alternatives.length > 0 && <Button size="xs" variant="secondary" onClick={() => { const alts = [...c.alternatives]; const next = alts.shift()!; onSet(c.id, { after: next, alternatives: [...alts, c.after ?? ""] }); toast("다른 표현으로 바꿨어요."); }}><Sparkles />다른 표현</Button>}
+          {c.status !== "대기" && <Button size="xs" variant="ghost" onClick={() => onSet(c.id, { status: "대기" })}>되돌리기</Button>}
+        </div>
+      )}
+    </div>
+  );
+
+  const out: React.ReactNode[] = [];
+  const addRows = (b: Block, where: "before" | "after") => changes.filter((c) => c.type === "추가" && c.anchor?.id === b.id && c.anchor.where === where).forEach((c) => {
+    if (c.status === "거절") return;
+    const pending = c.status === "대기";
+    out.push(
+      <div key={c.id} id={`chg-${c.id}`} onClick={() => onOpen(c.id)} className={cn("cursor-pointer rounded-[6px] px-2 py-1", pending ? "border-l-2 border-success bg-success-surface/70 hover:bg-success-surface" : "hover:bg-surface-2")}>
+        {c.addBlocks?.map((ab, i) => <div key={i} className={cn(typo(ab.tag), "leading-relaxed")}>{ab.text}{i === 0 && pending && <Badge size="sm" tone="success" className="ml-2 align-middle">추가 제안</Badge>}</div>)}
+      </div>,
+    );
+    if (open === c.id) out.push(<React.Fragment key={`${c.id}-d`}>{detail(c)}</React.Fragment>);
+  });
+  for (const b of blocks) {
+    addRows(b, "before");
+    const del = changes.find((c) => c.type === "삭제" && c.targets?.includes(b.id));
+    const chg = changes.find((c) => c.type === "변경" && c.targets?.includes(b.id));
+    const c = del ?? chg;
+    const can = b.tag === "p" || b.tag === "li";
+    if (c && !(c.status === "거절")) {
+      if (del && del.status !== "대기") { /* 빼기로 한 문장은 문서에서 숨긴다 */ }
+      else {
+        const pending = c.status === "대기";
+        const text = chg ? chg.after ?? b.text : b.text;
+        out.push(
+          <div key={b.id} id={c.targets?.[0] === b.id ? `chg-${c.id}` : undefined} onClick={() => onOpen(c.id)}
+            className={cn("cursor-pointer rounded-[6px] px-2 py-1 leading-relaxed", typo(b.tag),
+              pending && del && "border-l-2 border-error bg-error-surface/70 text-fg-2 line-through decoration-error/50 hover:bg-error-surface",
+              pending && chg && "border-l-2 border-warning bg-warning-surface/70 hover:bg-warning-surface",
+              !pending && "hover:bg-surface-2", open === c.id && "ring-1 ring-primary/40")}>
+            {text}{!pending && <Check className="ml-1.5 inline size-3.5 text-success" aria-label="적용함" />}
+          </div>,
+        );
+        if (open === c.id && c.targets?.[c.targets.length - 1] === b.id) out.push(<React.Fragment key={`${c.id}-d`}>{detail(c)}</React.Fragment>);
+      }
+    } else {
+      out.push(
+        <div key={b.id} onClick={() => can && onSelect(b.id)} className={cn("rounded-[6px] px-2 py-1 leading-relaxed transition", typo(b.tag), can && "cursor-pointer hover:bg-surface-2", target === b.id && "bg-primary-surface/60 ring-1 ring-primary/30")}>{b.text}</div>,
+      );
+    }
+    addRows(b, "after");
+  }
+  return <div className="space-y-0.5 p-6 md:p-8">{out}</div>;
+}
+
+/* ── 직접 고칠 때 오른쪽: 프로젝트 순서 ── */
 function SortableProject({ id, label }: { id: string; label: string }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
@@ -192,7 +505,7 @@ function SortableProject({ id, label }: { id: string; label: string }) {
   );
 }
 
-function EditMode({ html, onEdit, editorRef, onReorder }: { html: string; onEdit: (h: string) => void; editorRef: React.MutableRefObject<Editor | null>; onReorder: (h: string) => void }) {
+function ProjectOrder({ html, onReorder }: { html: string; onReorder: (h: string) => void }) {
   const blocks = htmlToBlocks(html);
   const groups: { head: Block; items: Block[] }[] = [];
   const before: Block[] = [], after: Block[] = [];
@@ -207,142 +520,49 @@ function EditMode({ html, onEdit, editorRef, onReorder }: { html: string; onEdit
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
     const from = groups.findIndex((g) => g.head.id === e.active.id), to = groups.findIndex((g) => g.head.id === e.over!.id);
-    const ng = arrayMove(groups, from, to);
-    onReorder(blocksToHtml([...before, ...ng.flatMap((g) => [g.head, ...g.items]), ...after]));
+    onReorder(blocksToHtml([...before, ...arrayMove(groups, from, to).flatMap((g) => [g.head, ...g.items]), ...after]));
     toast.success("프로젝트 순서를 바꿨어요.");
   };
   return (
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-      <Card className="overflow-hidden"><RichEditor html={html} onChange={onEdit} editorRef={editorRef} /></Card>
-      <aside className="space-y-4">
-        <Card className="p-4">
-          <div className="text-[14px] font-semibold">프로젝트 순서</div>
-          <p className="mt-0.5 mb-3 text-[12px] text-muted">끌어서 놓으면 문서의 Project Experience 순서가 바뀌어요.</p>
-          {groups.length ? (
-            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-              <SortableContext items={groups.map((g) => g.head.id)} strategy={verticalListSortingStrategy}>
-                <ul className="space-y-1.5">{groups.map((g) => <SortableProject key={g.head.id} id={g.head.id} label={g.head.text.replace(/\s\(.+\)$/, "")} />)}</ul>
-              </SortableContext>
-            </DndContext>
-          ) : <div className="text-[12px] text-muted">프로젝트 블록이 없어요.</div>}
-        </Card>
-        <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>수행 기간</li><li>핵심 성과</li><li>담당 역할</li><li>활용 기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
-      </aside>
-    </div>
-  );
-}
-
-/* ── Mode C: 원본·수정본 비교 ── */
-function CompareMode({ blocks, job, match, projects, onCommit, onRestoreOriginal }: { blocks: Block[]; job: (typeof JOBS)[number]; match: ReturnType<typeof matchJob>; projects: ReturnType<typeof useUserData>["d"]["projects"]; onCommit: (h: string, label: string) => void; onRestoreOriginal: () => void }) {
-  const [changes, setChanges] = React.useState<Change[]>(() => generateChanges({ blocks, job, match, projects }));
-  const [open, setOpen] = React.useState<string | null>(changes[0]?.id ?? null);
-  const [editing, setEditing] = React.useState<{ id: string; text: string } | null>(null);
-  const [side, setSide] = React.useState<"before" | "after">("after");
-  const set = (id: string, patch: Partial<Change>) => setChanges((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  const counts = { 대기: changes.filter((c) => c.status === "대기").length, 적용: changes.filter((c) => c.status === "적용" || c.status === "직접 수정").length, 거절: changes.filter((c) => c.status === "거절").length };
-  const v = job.versions[job.versions.length - 1];
-
-  type Row = { key: string; left?: Block; right?: { tag: Block["tag"]; text: string }; change?: Change; kind: "same" | "변경" | "삭제" | "추가" };
-  const rows: Row[] = [];
-  for (const b of blocks) {
-    changes.filter((c) => c.type === "추가" && c.anchor?.id === b.id && c.anchor.where === "before").forEach((c) => c.addBlocks?.forEach((ab, i) => rows.push({ key: `${c.id}-${i}`, right: ab, change: i === 0 ? c : undefined, kind: "추가" })));
-    const del = changes.find((c) => c.type === "삭제" && c.targets?.includes(b.id));
-    const chg = changes.find((c) => c.type === "변경" && c.targets?.includes(b.id));
-    if (del) rows.push({ key: b.id, left: b, change: del.targets?.[0] === b.id ? del : undefined, kind: "삭제" });
-    else if (chg) rows.push({ key: b.id, left: b, right: { tag: b.tag, text: chg.after ?? b.text }, change: chg, kind: "변경" });
-    else rows.push({ key: b.id, left: b, right: b, kind: "same" });
-    changes.filter((c) => c.type === "추가" && c.anchor?.id === b.id && c.anchor.where === "after").forEach((c) => c.addBlocks?.forEach((ab, i) => rows.push({ key: `${c.id}-${i}`, right: ab, change: i === 0 ? c : undefined, kind: "추가" })));
-  }
-  const rowChange = (r: Row) => r.change ?? (r.kind === "삭제" ? changes.find((c) => c.type === "삭제" && c.targets?.includes(r.left!.id)) : r.kind === "추가" ? changes.find((c) => c.type === "추가" && c.addBlocks?.some((ab) => ab.text === r.right?.text)) : undefined);
-  const text = (b: { tag: string; text: string }, cls?: string) => <div className={cn(b.tag === "h1" ? "text-[20px] font-bold" : b.tag === "h2" ? "pt-2 text-[16px] font-bold" : b.tag === "h3" ? "text-[14px] font-semibold" : b.tag === "li" ? "pl-4 text-[13.5px] before:mr-2 before:content-['•']" : "text-[13.5px]", "leading-relaxed", cls)}>{b.text}</div>;
-  const applyAll = () => { setChanges((cs) => cs.map((c) => (c.status === "대기" ? { ...c, status: "적용" } : c))); toast("대기 중인 수정안을 모두 적용 상태로 바꿨어요.", { description: "‘문서에 반영’을 눌러 확정하세요." }); };
-  const commit = () => {
-    const out = applyChanges(blocks, changes);
-    onCommit(blocksToHtml(out), `AI 수정안 반영 (${co(job.companyId).name} v${v.version}) · ${counts.적용}건 적용`);
-    toast.success(`${counts.적용}건을 문서에 반영했어요.`, { description: "새 버전으로 저장했어요. 버전 기록에서 되돌릴 수 있어요." });
-  };
-
-  return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 rounded-[14px] border border-border bg-surface p-4 md:flex-row md:items-center">
-        <Sig size={40} mood="working" />
-        <div className="min-w-0 flex-1"><div className="text-[14px] font-semibold">{co(job.companyId).name} {v.title} (v{v.version}) 기준 수정안 {changes.length}건</div><div className="text-[12px] text-muted">등록된 프로젝트와 자료만 근거로 사용했어요. 하지 않은 업무·없는 수치는 추가하지 않아요. <SimBadge label="규칙 기반 생성" /></div></div>
-        <div className="flex flex-wrap items-center gap-2 text-[12px]"><Badge tone="primary" size="sm">대기 {counts.대기}</Badge><Badge tone="success" size="sm">적용 {counts.적용}</Badge><Badge tone="neutral" size="sm">거절 {counts.거절}</Badge></div>
-        <div className="flex flex-wrap gap-2"><Button variant="secondary" size="sm" onClick={onRestoreOriginal}><RotateCcw />원본 복구</Button><Button variant="secondary" size="sm" onClick={applyAll}><CheckCheck />전체 적용</Button><Button size="sm" onClick={commit} disabled={!counts.적용}><Save />문서에 반영</Button></div>
-      </div>
-      {changes.length === 0 && <Callout tone="success" title="추가로 제안할 수정이 없어요.">현재 문서가 공고 요건을 잘 반영하고 있어요.</Callout>}
-      <div className="md:hidden"><Segmented value={side} onChange={setSide} options={[{ value: "before", label: "기존 경력기술서" }, { value: "after", label: "AI 수정안" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div>
-      <Card className="overflow-hidden">
-        <div className="grid grid-cols-1 border-b border-border bg-surface-2/60 text-[12px] font-semibold text-muted md:grid-cols-2"><div className={cn("px-5 py-2.5", side === "after" && "max-md:hidden")}>기존 경력기술서</div><div className={cn("border-border px-5 py-2.5 md:border-l", side === "before" && "max-md:hidden")}>AI 수정안</div></div>
-        <div className="divide-y divide-border/60">
-          {rows.map((r) => {
-            const c = rowChange(r);
-            const st = c?.status;
-            const rejected = st === "거절";
-            return (
-              <React.Fragment key={r.key}>
-                <div className={cn("grid grid-cols-1 md:grid-cols-2", r.change && "cursor-pointer hover:bg-surface-2/40", open === r.change?.id && "bg-primary-surface/30")} onClick={() => r.change && setOpen(open === r.change.id ? null : r.change.id)}>
-                  <div className={cn("px-5 py-2", side === "after" && "max-md:hidden", r.kind === "삭제" && !rejected && "bg-error-surface/70", r.kind === "변경" && !rejected && "bg-warning-surface/50")}>
-                    {r.left ? text(r.left, cn((r.kind === "삭제" || r.kind === "변경") && !rejected && "text-fg-2 line-through decoration-error/40")) : <div className="h-full text-[12px] text-muted/60">—</div>}
-                  </div>
-                  <div className={cn("relative border-border px-5 py-2 md:border-l", side === "before" && "max-md:hidden", r.kind === "추가" && !rejected && "bg-success-surface/70", r.kind === "변경" && !rejected && "bg-success-surface/50", rejected && "opacity-50")}>
-                    {r.right && !(r.kind === "추가" && rejected) ? text(rejected && r.kind === "변경" ? r.left! : r.right) : r.kind === "삭제" && !rejected ? <div className="text-[12px] text-error">삭제 제안</div> : r.left && rejected ? text(r.left) : null}
-                    {r.change && <span className="absolute top-2 right-3 flex items-center gap-1"><Badge size="sm" tone={st === "적용" || st === "직접 수정" ? "success" : st === "거절" ? "neutral" : r.kind === "삭제" ? "error" : r.kind === "추가" ? "success" : "warning"}>{st === "대기" ? r.kind : st}</Badge></span>}
-                  </div>
-                </div>
-                {r.change && open === r.change.id && (
-                  <div className="border-t border-primary/20 bg-primary-surface/20 px-5 py-4 animate-fade-in">
-                    <div className="grid gap-4 lg:grid-cols-3">
-                      <div><div className="flex items-center gap-1 text-[12px] font-semibold text-primary"><Wand2 className="size-3.5" />수정 이유</div><p className="mt-1 text-[13px]">{r.change.reason}</p></div>
-                      <div><div className="flex items-center gap-1 text-[12px] font-semibold text-muted"><Quote className="size-3.5" />관련 JD 원문</div><p className="mt-1 text-[13px]">{r.change.jdQuote ? <span className="rounded bg-primary-surface px-1">&ldquo;{r.change.jdQuote}&rdquo;</span> : <span className="text-muted">해당 없음</span>}</p></div>
-                      <div><div className="flex items-center gap-1 text-[12px] font-semibold text-muted"><FileSearch className="size-3.5" />실제 개인 경력 근거</div><p className="mt-1 text-[13px]">{projects.find((p) => p.id === r.change!.evidence.projectId)?.name ?? ""} <span className="text-fg-2">— {r.change.evidence.text}</span></p></div>
-                    </div>
-                    {editing?.id === r.change.id ? (
-                      <div className="mt-3"><Textarea rows={3} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} aria-label="직접 수정" /><div className="mt-2 flex gap-2"><Button size="xs" onClick={() => { const ch = r.change!; set(ch.id, { status: "직접 수정", after: editing.text, addBlocks: ch.addBlocks?.map((ab, i) => (i === 0 && ch.type === "추가" && ab.tag !== "h3" ? { ...ab, text: editing.text } : ab)) }); setEditing(null); }}>저장</Button><Button size="xs" variant="ghost" onClick={() => setEditing(null)}>취소</Button></div>{findHype(editing.text).length > 0 && <div className="mt-1 text-[12px] text-warning">과장으로 읽힐 수 있는 표현: {findHype(editing.text).join(", ")}</div>}</div>
-                    ) : (
-                      <div className="mt-4 flex flex-wrap items-center gap-2">
-                        <Button size="xs" onClick={() => set(r.change!.id, { status: "적용" })} disabled={st === "적용"}><Check />문장 적용</Button>
-                        <Button size="xs" variant="danger-soft" onClick={() => set(r.change!.id, { status: "거절" })} disabled={st === "거절"}><X />거절</Button>
-                        {r.change.type !== "삭제" && <Button size="xs" variant="secondary" onClick={() => setEditing({ id: r.change!.id, text: r.change!.after ?? "" })}><PenLine />직접 수정</Button>}
-                        {r.change.alternatives.length > 0 && <Button size="xs" variant="secondary" onClick={() => { const ch = r.change!; const alts = [...ch.alternatives]; const next = alts.shift()!; set(ch.id, { after: next, alternatives: [...alts, ch.after ?? ""] }); toast("다른 표현으로 바꿨어요."); }}><Sparkles />다른 표현 생성</Button>}
-                        {st !== "대기" && <Button size="xs" variant="ghost" onClick={() => set(r.change!.id, { status: "대기" })}>되돌리기</Button>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
+      <Card className="p-4">
+        <div className="text-[14px] font-semibold">프로젝트 순서</div>
+        <p className="mt-0.5 mb-3 text-[12px] text-muted">끌어서 놓으면 문서의 Project Experience 순서가 바뀌어요.</p>
+        {groups.length ? (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={groups.map((g) => g.head.id)} strategy={verticalListSortingStrategy}>
+              <ul className="space-y-1.5">{groups.map((g) => <SortableProject key={g.head.id} id={g.head.id} label={g.head.text.replace(/\s\(.+\)$/, "")} />)}</ul>
+            </SortableContext>
+          </DndContext>
+        ) : <div className="text-[12px] text-muted">프로젝트 블록이 없어요.</div>}
       </Card>
+      <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>수행 기간</li><li>핵심 성과</li><li>담당 역할</li><li>활용 기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
     </div>
   );
 }
 
-/* ── Mode A: AI 대화형 작성 ── */
-const COMMANDS = ["이 프로젝트를 더 전문적으로 표현해 줘.", "제휴마케팅 직무에 맞게 수정해 줘.", "컨설팅에서 사용하는 언어로 변경해 줘.", "성과 중심으로 정리해 줘.", "중복되는 내용을 제거해 줘.", "과장된 표현을 찾아줘.", "이 문장의 근거를 보여줘."];
+/* ── AI에게 부탁하기: 문서에서 고른 문장 하나를 내 경험 안에서 고친다 ── */
+const COMMANDS = ["이 프로젝트를 더 전문적으로 표현해 줘.", "지원 직무에 맞게 수정해 줘.", "성과 중심으로 정리해 줘.", "더 간결하게 줄여 줘.", "중복되는 내용을 찾아줘.", "과장된 표현을 찾아줘.", "이 문장의 근거를 보여줘."];
 
-function ChatMode({ blocks, onApply, roleName }: { blocks: Block[]; onApply: (id: string, text: string) => void; roleName: string }) {
+function ChatPanel({ blocks, target, onApply, roleName }: { blocks: Block[]; target?: string; onApply: (id: string, text: string) => void; roleName: string }) {
   const { d } = useUserData();
-  const editable = blocks.filter((b) => b.tag === "p" || b.tag === "li");
-  const [target, setTarget] = React.useState(editable.find((b) => b.section === "Professional Summary")?.id ?? editable[0]?.id);
-  const [msgs, setMsgs] = React.useState<{ id: string; role: "user" | "ai"; text: string; proposal?: { id: string; text: string } }[]>([{ id: "w", role: "ai", text: "수정하고 싶은 문장을 오른쪽에서 선택하고, 아래 명령어를 눌러 보세요. 등록된 경력 데이터 범위 안에서만 표현을 바꿔요." }]);
+  const [msgs, setMsgs] = React.useState<{ id: string; role: "user" | "ai"; text: string; proposal?: { id: string; text: string } }[]>([{ id: "w", role: "ai", text: "왼쪽 문서에서 고칠 문장을 누르고, 아래 부탁을 골라 보세요. 내 경력에 있는 내용 안에서만 표현을 바꿔요." }]);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const list = React.useRef<HTMLDivElement>(null);
-  // 새 말풍선의 첫 줄이 보이게 내린다 (화면 전체는 움직이지 않는다)
   React.useEffect(() => {
     const box = list.current, last = box?.lastElementChild;
     if (box && last && msgs.length > 1) box.scrollTop += last.getBoundingClientRect().top - box.getBoundingClientRect().top - 16;
   }, [msgs.length, busy]);
-  const tb = editable.find((b) => b.id === target);
+  const tb = blocks.find((b) => b.id === target && (b.tag === "p" || b.tag === "li"));
   const run = async (cmd: string) => {
-    if (!tb || busy) return;
+    if (busy) return;
     const say = (role: "user" | "ai", text: string, proposal?: { id: string; text: string }) => setMsgs((m) => [...m, { id: uid("m"), role, text, proposal }]);
+    if (/과장/.test(cmd)) { say("user", cmd); setInput(""); const all = blocks.map((b) => ({ b, h: findHype(b.text) })).filter((x) => x.h.length); return say("ai", all.length ? all.map((x) => `• "${x.b.text.slice(0, 40)}…" → ${x.h.join(", ")}`).join("\n") : "문서 전체에서 과장으로 읽힐 표현(최고, 혁신적, 압도적 등)을 찾지 못했어요. 대신 '기여했습니다'처럼 범위가 모호한 표현은 숫자로 구체화하면 좋아요."); }
+    if (/중복/.test(cmd)) { say("user", cmd); setInput(""); const seen = new Map<string, number>(); blocks.forEach((b) => { const k = b.text.replace(/\s/g, "").slice(0, 18); seen.set(k, (seen.get(k) ?? 0) + 1); }); const dups = [...seen.entries()].filter(([, n]) => n > 1); return say("ai", dups.length ? `비슷한 문장 ${dups.length}건을 찾았어요. '수정 제안' 탭의 빼기 제안을 확인하세요.` : "중복되는 문장을 찾지 못했어요."); }
+    if (!tb) { toast.message("왼쪽 문서에서 고칠 문장을 먼저 눌러 주세요."); return; }
     say("user", cmd);
     setInput("");
-    if (/과장/.test(cmd)) { const all = blocks.map((b) => ({ b, h: findHype(b.text) })).filter((x) => x.h.length); return say("ai", all.length ? all.map((x) => `• "${x.b.text.slice(0, 40)}…" → ${x.h.join(", ")}`).join("\n") : "문서 전체에서 과장으로 읽힐 표현(최고, 혁신적, 압도적 등)을 찾지 못했어요. 대신 '기여했습니다'처럼 범위가 모호한 표현은 수치로 구체화하면 좋아요."); }
-    if (/중복/.test(cmd)) { const seen = new Map<string, number>(); blocks.forEach((b) => { const k = b.text.replace(/\s/g, "").slice(0, 18); seen.set(k, (seen.get(k) ?? 0) + 1); }); const dups = [...seen.entries()].filter(([, n]) => n > 1); return say("ai", dups.length ? `비슷한 문장 ${dups.length}건을 찾았어요. 원본·수정본 비교 모드에서 삭제 제안을 확인하세요.` : "중복되는 문장을 찾지 못했어요."); }
     // 근거 찾기와 문장 고치기는 서버가 내 경험에서 찾아 답한다. 경력에 없는 내용이 섞이면 적용 버튼을 보여 주지 않는다
     setBusy(true);
     const find = /근거/.test(cmd);
@@ -361,30 +581,24 @@ function ChatMode({ blocks, onApply, roleName }: { blocks: Block[]; onApply: (id
     setBusy(false);
   };
   return (
-    <div className="grid gap-5 xl:grid-cols-[420px_1fr]">
-      <Card className="flex h-[680px] flex-col">
-        <div className="flex items-center gap-2 border-b border-border px-4 py-3"><Sig size={28} mood="working" /><div className="text-[14px] font-semibold">헤드헌터 모드</div><span className="text-[12px] text-muted">내 경험에서 찾아 AI가 답해요</span></div>
-        <div ref={list} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 scroll-thin">
-          {msgs.map((m) => (
-            <div key={m.id} className={cn("max-w-[92%] rounded-[12px] px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "ml-auto bg-fg text-bg" : "border border-border bg-surface-2")}>
-              {m.text}
-              {m.proposal && <div className="mt-2 rounded-[8px] border border-success/30 bg-success-surface p-2.5 text-fg">{m.proposal.text}<div className="mt-2 flex gap-1.5"><Button size="xs" onClick={() => onApply(m.proposal!.id, m.proposal!.text)}><Check />문서에 적용</Button></div></div>}
-            </div>
-          ))}
-          {busy && <div role="status" className="text-[13px] text-muted">내 경험에서 찾는 중이에요…</div>}
-        </div>
-        <div className="border-t border-border p-3">
-          <div className="mb-2 flex flex-wrap gap-1.5">{COMMANDS.map((c) => <button key={c} onClick={() => run(c)} disabled={busy} className="disabled:opacity-50 rounded-full border border-border px-2.5 py-1 text-[12px] text-fg-2 hover:border-primary hover:text-primary">{c.replace(/\.$/, "")}</button>)}</div>
-          <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) run(input); }} className="flex gap-2"><input value={input} onChange={(e) => setInput(e.target.value)} placeholder="예: 이 문장을 더 간결하게" className="h-10 flex-1 rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary" aria-label="명령 입력" /><Button size="icon" type="submit" aria-label="보내기" disabled={busy}><ArrowUp /></Button></form>
-        </div>
-      </Card>
-      <Card className="h-[680px] overflow-y-auto p-8 scroll-thin">
-        <div className="mb-4 text-[12px] text-muted">수정할 문장을 클릭해 선택하세요</div>
-        {blocks.map((b) => {
-          const sel = b.id === target; const can = b.tag === "p" || b.tag === "li";
-          return <div key={b.id} onClick={() => can && setTarget(b.id)} className={cn("rounded-[6px] px-2 py-1 transition", can && "cursor-pointer hover:bg-surface-2", sel && "bg-primary-surface ring-1 ring-primary/40", b.tag === "h1" ? "text-[22px] font-bold" : b.tag === "h2" ? "mt-3 text-[17px] font-bold" : b.tag === "h3" ? "mt-1 text-[14px] font-semibold" : b.tag === "li" ? "pl-5 text-[14px] before:mr-2 before:content-['•']" : "text-[14px]")}>{b.text}</div>;
-        })}
-      </Card>
+    <div className="flex min-h-0 flex-1 flex-col xl:h-[calc(100vh-150px)]">
+      <div className="border-b border-border px-4 py-2.5 text-[12px]">
+        <span className="text-muted">고칠 문장 · </span>
+        {tb ? <span className="line-clamp-2 text-fg">{tb.text}</span> : <span className="text-warning">왼쪽 문서에서 문장을 눌러 주세요</span>}
+      </div>
+      <div ref={list} className="min-h-[240px] flex-1 space-y-3 overflow-y-auto p-4 scroll-thin">
+        {msgs.map((m) => (
+          <div key={m.id} className={cn("max-w-[92%] rounded-[12px] px-3.5 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "ml-auto bg-fg text-bg" : "border border-border bg-surface-2")}>
+            {m.text}
+            {m.proposal && <div className="mt-2 rounded-[8px] border border-success/30 bg-success-surface p-2.5 text-fg">{m.proposal.text}<div className="mt-2 flex gap-1.5"><Button size="xs" onClick={() => onApply(m.proposal!.id, m.proposal!.text)}><Check />문서에 적용</Button></div></div>}
+          </div>
+        ))}
+        {busy && <div role="status" className="text-[13px] text-muted">내 경험에서 찾는 중이에요…</div>}
+      </div>
+      <div className="border-t border-border p-3">
+        <div className="mb-2 flex flex-wrap gap-1.5">{COMMANDS.map((c) => <button key={c} onClick={() => run(c)} disabled={busy} className="rounded-full border border-border px-2.5 py-1 text-[12px] text-fg-2 hover:border-primary hover:text-primary disabled:opacity-50">{c.replace(/\.$/, "")}</button>)}</div>
+        <form onSubmit={(e) => { e.preventDefault(); if (input.trim()) run(input); }} className="flex gap-2"><input value={input} onChange={(e) => setInput(e.target.value)} placeholder="예: 이 문장을 숫자 중심으로" className="h-10 flex-1 rounded-[10px] border border-border bg-surface px-3 text-[13px] outline-none focus:border-primary" aria-label="부탁 입력" /><Button size="icon" type="submit" aria-label="보내기" disabled={busy}><ArrowUp /></Button></form>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, Menu, Search, CheckCheck } from "lucide-react";
+import { Bell, Search, CheckCheck } from "lucide-react";
 import { cn, fromNow } from "@/lib/utils";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
@@ -54,21 +54,26 @@ export function NotificationCenter() {
 }
 
 export function Header() {
-  const { setCmd, setMobileMenu } = useUI();
+  const { setCmd } = useUI();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
-      <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-        <button className="rounded-[8px] p-1.5 text-fg-2 hover:bg-surface-2 lg:hidden" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴"><Menu className="size-5" /></button>
-        <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+      {/* 한 줄: 로고 · 상단 메뉴(로고 바로 옆, PC만) · 검색·알림·프로필(오른쪽 끝).
+          좁은 화면에서는 상단 메뉴를 숨기고(햄버거 버튼 없음) 아래쪽 하단 메뉴로 이동한다.
+          안쪽 폭과 좌우 여백은 본문(main)과 같아서 로고가 본문 왼쪽 끝, 아이콘이 오른쪽 끝에 맞는다.
+          바깥 relative: 상단 메뉴의 전체 메뉴판이 이 줄 바로 아래 전체 폭으로 펼쳐지는 기준 */}
+      <div className="relative h-14">
+        <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-3 px-4 md:px-8">
+          <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
+          <TopNav className="ml-6 hidden lg:block xl:ml-10" />
+          <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip content="통합 검색 (⌘K)">
             <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="통합 검색"><Search className="size-[18px]" /></button>
           </Tip>
           <NotificationCenter />
-          <div className="ml-1"><UserMenu compact /></div>
+            <div className="ml-1"><UserMenu compact /></div>
+          </div>
         </div>
       </div>
-      <TopNav className="h-11 px-1 md:px-3" />
     </header>
   );
 }
