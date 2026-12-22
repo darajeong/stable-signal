@@ -23,7 +23,7 @@ import { useData, useUserData } from "@/stores/data";
 import { RichEditor } from "@/components/editor/rich-editor";
 import { NotionExport } from "@/components/editor/notion-export";
 import { APPLY_EVENT } from "@/components/layout/ai-panel";
-import { Badge, Card, Empty, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, Empty, PageHeader, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
@@ -187,26 +187,19 @@ function Studio() {
     <div className="-mx-4 md:-mx-8">
       <div className="px-4 md:px-8"><JourneyTop /></div>
       {/* 상단: 이 문서가 어느 공고용인지 + 저장·내보내기 */}
-      <div className="border-b border-border px-4 pb-4 md:px-8">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
-              <span>지원서 작성 · 경력기술서</span><span>·</span>
-              <span className={cn(dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span>
-              <span>· 버전 {doc.versions.length}개</span>
-            </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">{job ? "경력기술서" : "기본 경력기술서"}</h1>
-              <Dropdown>
-                <DropdownTrigger asChild><Button variant="ghost" size="sm">만든 문서 {resumes.length}개<ChevronDown /></Button></DropdownTrigger>
-                <DropdownContent>
-                  {resumes.map((r) => <DropdownItem key={r.id} icon={r.id === doc.id ? <Check /> : <FileText />} onSelect={() => openDoc(r.id)}>{r.id === master?.id ? "기본 경력기술서" : r.title}</DropdownItem>)}
-                </DropdownContent>
-              </Dropdown>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전</Button>
+      <div className="px-4 md:px-8">
+        <PageHeader
+          title="경력기술서 작성"
+          desc="공고를 고르면 내 경력기술서에서 어디를 고치면 좋을지 알려 드려요. 쓴 내용은 바로 저장돼요."
+          actions={<>
+            <span className={cn("mr-1 text-[12px]", dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span>
+            <Dropdown>
+              <DropdownTrigger asChild><Button variant="secondary" size="sm"><FileText />{job ? "" : "기본 문서 · "}만든 문서 {resumes.length}개<ChevronDown /></Button></DropdownTrigger>
+              <DropdownContent>
+                {resumes.map((r) => <DropdownItem key={r.id} icon={r.id === doc.id ? <Check /> : <FileText />} onSelect={() => openDoc(r.id)}>{r.id === master?.id ? "기본 경력기술서" : r.title}</DropdownItem>)}
+              </DropdownContent>
+            </Dropdown>
+            <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전 {doc.versions.length}개</Button>
             <Button variant="secondary" size="sm" onClick={saveVersion}><Save />버전 저장</Button>
             <Dropdown>
               <DropdownTrigger asChild><Button size="sm"><Download />내보내기<ChevronDown /></Button></DropdownTrigger>
@@ -218,11 +211,11 @@ function Studio() {
                 <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>Notion 내보내기</DropdownItem>
               </DropdownContent>
             </Dropdown>
-          </div>
-        </div>
+          </>}
+        />
       </div>
 
-      <div className="space-y-3 px-4 pt-5 md:px-8">
+      <div className="space-y-3 px-4 md:px-8">
         <ResumeTarget key={doc.id} current={{ companyName: job ? companyNameOf(job) : "", jobTitle: job?.title ?? "", jdText: doc.custom?.jdText }} resumes={resumes} onOpen={openTarget} onImport={() => setImp({ tab: "file", preselect: [] })} />
         {/* 사건 6: 숫자가 다른 곳이 있을 때만 알림 한 줄 */}
         {localConflict && localConflict.signal?.type === "consistency" && (
