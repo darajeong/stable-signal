@@ -32,7 +32,7 @@
 
 ## 심사위원 3분 재현
 
-배포 사이트에서 설치 없이 확인할 수 있습니다. [`/demo`](https://stable-signal.vercel.app/demo)의 **실제 백엔드 실행 (LangGraph)** 카드를 씁니다.
+배포 사이트에서 설치 없이 확인할 수 있습니다. [`/demo`](https://stable-signal.vercel.app/demo)의 **AI 실제 실행 (LangGraph)** 카드를 씁니다.
 
 > `/demo` 아래쪽의 '필수 검증 시나리오' 표, '빠른 시뮬레이션'(LG전자·삼성전자 체험 포함), '4명 비교'와 홈의 '시그가 준비한 작업'은 브라우저 안에서 도는 체험용 시뮬레이션입니다. Deep Agents를 부르지 않습니다. 실제 에이전트는 이 카드와 '시그 레이더' 화면의 실제 백엔드 칸입니다.
 
@@ -374,7 +374,7 @@ backend/
   tests/                pytest
 data/                   예제 공고·사용자·이벤트·평가 데이터
 src/
-  app/(app)/demo/       데모 화면 ('실제 백엔드 실행' 카드)
+  app/(app)/demo/       데모 화면 ('AI 실제 실행' 카드)
   app/api/backend/      화면 → 백엔드 중계 (허용한 주소만 통과)
   components/agents/    실행 결과·승인 화면
   features/agent/       브라우저 시뮬레이션 엔진 (체험용)
