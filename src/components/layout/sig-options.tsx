@@ -1,15 +1,15 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { CHANNELS, readConnections, type Connections } from "@/features/backend/reminders";
 import { TONES } from "@/features/sig-actions";
 import { useData, useMe } from "@/stores/data";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
 
-/** 대화창 위 '말투' 글자를 누르면 열리는 작은 메뉴: 말투와 알림 받을 곳. 대화창 모양은 그대로 둔다 */
-export function SigOptions({ label, onLeave }: { label: string; onLeave: () => void }) {
+/** 대화창 위 '시그 설정'을 누르면 열리는 작은 메뉴: 말투와 알림 받을 곳. 대화창 모양은 그대로 둔다 */
+export function SigOptions({ onLeave }: { onLeave: () => void }) {
   const { data } = useMe();
   const update = useData((s) => s.update);
   const [open, setOpen] = React.useState(false);
@@ -27,7 +27,7 @@ export function SigOptions({ label, onLeave }: { label: string; onLeave: () => v
   return (
     <Popover open={open} onOpenChange={change}>
       <PopoverTrigger asChild>
-        <button type="button" className="ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-[6px] px-1 py-0.5 text-[11px] text-muted hover:bg-surface-2 hover:text-fg" aria-label="말투와 연결 바꾸기">말투 · {tone === TONES[0].id ? label : tone}<ChevronDown className="size-3" /></button>
+        <button type="button" className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-[6px] px-1 py-0.5 text-[11px] text-muted hover:bg-surface-2 hover:text-fg" ><SlidersHorizontal className="size-3" />시그 설정<ChevronDown className="size-3" /></button>
       </PopoverTrigger>
       <PopoverContent className="w-[232px] p-3">
         <div className="text-[11px] font-medium text-muted">말투</div>

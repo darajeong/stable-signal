@@ -83,7 +83,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
       <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
         <span className="text-[11px] text-muted">현재 맥락</span>
         <Badge tone="primary" size="sm" className="max-w-[220px] truncate">{ctx.label}</Badge>
-        <SigOptions label={ctx.tone} onLeave={() => closePanel(false)} />
+        <SigOptions onLeave={() => closePanel(false)} />
       </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scroll-thin">
         {chat.length === 0 && (
