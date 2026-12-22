@@ -262,6 +262,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                   </div>
                 )}
                 {!!run.result.wishes?.length && <Callout tone="info" title="기억한 부탁을 반영했어요">{run.result.wishes.join(" · ")}</Callout>}
+                {!!run.result.wishes_skipped?.length && <p className="text-[12px] text-muted">반영하지 않은 부탁: {run.result.wishes_skipped.join(" · ")} (경력에 없는 내용은 쓰지 않아요)</p>}
                 {[run.result.slack, run.result.slack_approved].map((sent, i) => sent && <p key={i} className="text-[12px] text-muted">{sent === "보냄" ? (i ? "지원 준비가 끝났다고 슬랙으로 알렸어요." : "슬랙으로 소식을 알렸어요.") : `슬랙 알림을 ${sent}`}</p>)}
                 {run.status === "승인 대기" && (rejecting === run.id && state?.memories ? (
                   <RejectBox busy={busy} onReject={(r) => void decide(false, r)} onCancel={() => setRejecting(null)} />

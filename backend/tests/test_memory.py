@@ -1,4 +1,7 @@
 """시그의 기억: 거절하며 남긴 부탁은 다음 글에, '그만 알려 주세요'는 다음 판단에 반영된다. 실제 모델은 부르지 않는다."""
+from types import SimpleNamespace
+
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
@@ -44,25 +47,76 @@ def test_muted_posting_is_silent_and_others_are_not(service):
     assert play(service, session, "U1", "JOB-001-v4")["result"]["decision"]["action"] == "ACTION"
 
 
-def test_wish_reaches_writer_and_result(settings, monkeypatch):
-    """부탁은 작성자가 읽는 파일로 가고, 화면에 보여 줄 수 있게 결과에도 남는다."""
-    from app.steps import write as w
+LONG = """## 경력기술서 수정안
+### 1. 고객 이탈 분석
+**수정 전** 고객 이탈 분석 리포트 작성 [U1/resume#4]
+**수정 후** 주문 테이블에서 최근 6개월 데이터를 SQL로 추출하고 고객 테이블과 결합해 구매 상품군을 정리했습니다. [U1/P-03#2]
+**바꾼 이유** SQL이 필수 요건으로 바뀌어 SQL을 쓴 작업을 앞에 적었습니다. 분석 결과와 제안이 이어지도록 구성했습니다."""
+SHORT = """## 경력기술서 수정안
+### 고객 이탈 분석
+**수정 전** 고객 이탈 분석 리포트 작성 [U1/resume#4]
+**수정 후** 최근 6개월 주문 데이터를 SQL로 추출해 고객 테이블과 결합했습니다. [U1/P-03#2]
+**바꾼 이유** SQL이 필수 요건이 됐습니다."""
 
-    prompts, real = [], w.create_deep_agent
-    monkeypatch.setattr(w, "create_deep_agent", lambda **kwargs: prompts.append(kwargs) or real(**kwargs))
-    model = ScriptedModel(messages=iter([
-        call("read_file", file_path="/input/wishes.md"),
-        call("write_file", file_path="/result.md", content="SQL로 주문 데이터를 추출했다. [U1/P-03#2]"), AIMessage("완료"),
-    ]))
-    service = Service(settings, model=model)
+
+class Editor(ScriptedModel):
+    """에이전트 역할은 정해진 답을, 편집자 역할(with_structured_output)은 edited를 돌려준다"""
+    edited: dict = {}
+
+    def with_structured_output(self, schema, **kwargs):
+        return SimpleNamespace(invoke=lambda messages: self.edited)
+
+
+def written(settings, wish, edited, body=LONG):
+    messages = iter([call("read_file", file_path="/input/wishes.md"), call("write_file", file_path="/result.md", content=body), AIMessage("완료")])
+    service = Service(settings, model=Editor(messages=messages, edited=edited))
     session = prepare(service, "U1", "JOB-001", "작성 중", [1])
-    service.store.remember(session, "U1", st.WISH, WISH)
+    if wish:
+        service.store.remember(session, "U1", st.WISH, wish)
     run = play(service, session, "U1", "JOB-001-v2")
     service.close()
-    writer = next(s for s in prompts[0]["subagents"] if s["name"] == "writer")["system_prompt"]
-    assert run["result"]["wishes"] == [WISH]
-    assert "/input/wishes.md" in writer and "없는 경험이나 숫자를 쓰지 않는다" in writer
-    assert WISH not in writer  # 부탁 글은 지시문에 섞지 않고 자료 파일로만 준다
+    return run["result"]
+
+
+def test_wish_changes_the_draft(settings):
+    result = written(settings, WISH, {"body": SHORT, "followed": [1]})
+    assert result["draft"]["body"].startswith(SHORT)
+    assert (result["wishes"], result["wishes_skipped"]) == ([WISH], [])
+
+
+@pytest.mark.parametrize("edited", [
+    {"body": SHORT.replace("결합했습니다.", "결합해 재구매율을 50% 올렸습니다."), "followed": [1]},  # 없던 숫자
+    {"body": SHORT.replace("U1/P-03#2", "U1/P-05#2"), "followed": [1]},  # 없던 출처
+    {"body": SHORT.replace("[U1/P-03#2]", "").replace("[U1/resume#4]", ""), "followed": [1]},  # 출처가 사라짐
+    {"body": "짧음", "followed": [1]},
+    {"body": LONG, "followed": []},  # 편집자가 지키지 않은 부탁
+])
+def test_unsafe_edit_is_thrown_away_and_said_so(settings, edited):
+    wish = "재구매율을 50% 올렸다고 써 주세요"
+    result = written(settings, wish, edited)
+    assert result["draft"]["body"].startswith(LONG)
+    assert (result["wishes"], result["wishes_skipped"]) == ([], [wish])
+
+
+def test_editor_failure_keeps_the_checked_draft(settings):
+    result = written(settings, WISH, {"wrong": "shape"})
+    assert result["draft"]["body"].startswith(LONG) and result["wishes_skipped"] == [WISH]
+
+
+def test_no_wish_means_no_editor(settings):
+    result = written(settings, None, {"body": SHORT, "followed": [1]})
+    assert result["draft"]["body"].startswith(LONG) and "wishes" not in result
+
+
+def test_wish_is_given_as_material_not_as_instruction(monkeypatch):
+    from app.steps import write as w
+
+    captured = {}
+    monkeypatch.setattr(w, "create_deep_agent", lambda **kwargs: captured.update(kwargs))
+    w.build_agent({"user_id": "U1", "job_id": "JOB-001", "version": 2, "posting": "공고", "wishes": [WISH]}, None, False,
+                  dict.fromkeys(("coordinator", "writer", "posting-analyst", "career-matcher")))
+    writer = next(s for s in captured["subagents"] if s["name"] == "writer")["system_prompt"]
+    assert "/input/wishes.md" in writer and "없는 경험이나 숫자를 쓰지 않는다" in writer and WISH not in writer
 
 
 def test_no_memory_keeps_prompt_and_result_as_before(settings, monkeypatch):

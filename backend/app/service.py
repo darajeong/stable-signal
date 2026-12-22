@@ -1,4 +1,5 @@
 """API와 그래프 사이. 실행을 기록하고, 승인과 거절을 그래프에 전달한다."""
+import json
 import logging
 import re
 import sqlite3
@@ -160,8 +161,9 @@ class Service:
             for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "retry",
                         "disclosure", "deadline_check", "draft", "usage")
         }
-        if (result["draft"] or {}).get("made_by") == "agent" and state.get("wishes"):
-            result["wishes"] = state["wishes"]  # 화면의 '기억한 부탁을 반영했어요'
+        wished = json.loads(((result["draft"] or {}).get("files") or {}).get("/plan.json", "{}")).get("wishes")
+        if wished:  # 화면의 '기억한 부탁을 반영했어요'. 지키지 않은 부탁은 따로 보여 준다
+            result["wishes"], result["wishes_skipped"] = wished["followed"], wished["skipped"]
         if claimed:
             # 접수가 끝난 공고(규칙 9)는 SILENT지만, 이전 버전의 승인 대기 수정안을 보내면 안 되므로 실질 변경으로 기록한다.
             # 그래서 지금 승인 대기인 것은 바로 무효가 되고, 아직 작성 중인 것도 승인 직전 재확인에서 막힌다.
