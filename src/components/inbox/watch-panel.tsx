@@ -86,7 +86,7 @@ export function WatchPanel() {
         </div>
       </Card>
       <Card>
-        <CardHeader title="마감 알림 시뮬레이션" desc="선택한 날짜에 현재 알림 조건을 적용해 봐요. 이 화면은 예약 실행을 설정하지 않아요." />
+        <CardHeader title="마감 알림 미리 보기" desc="날짜를 고르면 그날 마감 알림이 오는지 바로 볼 수 있어요. 실제 알림은 보내지 않아요." />
         <form className="space-y-3 px-5 pb-5" onSubmit={event => {
           event.preventDefault();
           const next = ingest(makeEvent(d.userId, "DEADLINE_CHECK", jobId, version.version, { deadlineAsOf: asOf }, "마감 알림 시뮬레이션"));

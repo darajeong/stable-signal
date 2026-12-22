@@ -68,8 +68,8 @@ export function AutoAlerts() {
     <Card className="mb-5 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[15px] font-semibold">슬랙 자동 알림<Badge size="sm" tone={on ? "success" : "outline"}>{on ? "켜짐" : "꺼짐"}</Badge></div>
-          <p className="mt-1 text-[13px] text-muted">매일 아침 새 공고, 마감일, 면접일을 확인해서 알려요. 서류 합격과 지원 준비 완료는 바로 알려요.</p>
+          <div className="flex items-center gap-2 text-[15px] font-semibold">실제 슬랙 알림<Badge size="sm" tone={on ? "success" : "outline"}>{on ? "켜짐" : "꺼짐"}</Badge></div>
+          <p className="mt-1 text-[13px] text-muted">실제 채용 공고와 내 일정을 매일 아침 확인해서 슬랙으로 보내요. 서류 합격과 지원 준비 완료는 바로 알려요.</p>
         </div>
         <div className="flex gap-2">
           {on && <Button size="sm" variant="secondary" disabled={busy} onClick={check}>{busy ? "확인 중…" : "지금 확인하기"}</Button>}

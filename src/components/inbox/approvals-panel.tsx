@@ -9,7 +9,7 @@ import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import type { ApprovalStatus } from "@/types";
-import { Card, Chip, Empty } from "@/components/ui/primitives";
+import { Card, Chip, Empty, SectionTitle, SimBadge } from "@/components/ui/primitives";
 import { ApprovalActions, ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
 import { ApprovalMark, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
 import { Sig } from "@/components/brand/sig";
@@ -30,7 +30,9 @@ export function ApprovalsPanel() {
   const counts = (s: ApprovalStatus) => approvals.filter((a) => a.status === s).length;
   return (
     <div>
-      <p className="mb-3 text-[13px] text-muted">AI가 준비한 결과물은 승인 전까지 아무 곳에도 반영되거나 발송되지 않아요. 승인 직전에 최신 공고 버전·권한·만료 여부를 다시 확인해요.</p>
+      <SectionTitle desc="예시 공고로 준비한 결과물이에요. 승인하기 전에는 아무 데도 보내지 않고, 승인할 때 공고가 또 바뀌지 않았는지 다시 확인해요.">
+        <span className="inline-flex items-center gap-2">예시 승인 요청<SimBadge label="예시" /></span>
+      </SectionTitle>
       <div className="mb-4 flex flex-wrap gap-1.5">{(["대기", "나중에", "승인", "거절", "무효화", "만료", "전체"] as const).map((s) => <Chip key={s} active={f === s} onClick={() => setF(s)}>{s === "무효화" ? "최신 변경으로 무효화" : s}{s !== "전체" && <span className="num text-[11px] opacity-70">{counts(s)}</span>}</Chip>)}</div>
       {list.length === 0 ? <Card><Empty icon={<Sig size={64} mood="calm" />} title="해당 상태의 승인 요청이 없어요." desc="새 공고 변화가 감지되면 여기로 모아 드릴게요." /></Card> : (
         <div className="space-y-3">

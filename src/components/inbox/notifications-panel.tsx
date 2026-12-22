@@ -8,7 +8,7 @@ import { useApprovalClock } from "./use-approval-clock";
 import { unreadNotificationCount } from "@/features/agent/briefing";
 import type { Notification } from "@/types";
 import { useData, useUserData } from "@/stores/data";
-import { Badge, Card, Chip, Empty } from "@/components/ui/primitives";
+import { Badge, Card, Chip, Empty, SectionTitle, SimBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
@@ -50,10 +50,10 @@ export function NotificationsPanel({ unreadOnly = false }: { unreadOnly?: boolea
 
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-muted">검토할 작업(ACTION)과 확인이 필요한 정보(HOLD)만 알림으로 와요. 추가 작업이 없는 결과(SILENT)는 알림 없이 &lsquo;전체 처리 기록&rsquo;에만 남아요.</p>
-        {unread > 0 && <Button size="xs" variant="ghost" onClick={() => markRead()}><CheckCheck />모두 읽음</Button>}
-      </div>
+      <SectionTitle desc="예시 공고로 만든 알림과 시그에게 부탁한 알림이에요. 챙길 일이 없으면 알리지 않고 ‘전체 처리 기록’에만 남겨요."
+        action={unread > 0 && <Button size="xs" variant="ghost" onClick={() => markRead()}><CheckCheck />모두 읽음</Button>}>
+        <span className="inline-flex items-center gap-2">시그 알림<SimBadge label="예시 포함" /></span>
+      </SectionTitle>
       <div className="mb-4 flex flex-wrap gap-1.5">{(["전체", "안 읽음", "ACTION", "HOLD"] as const).map((x) => <Chip key={x} active={f === x} onClick={() => { setF(x); setSel(null); }}>{x === "ACTION" ? "검토할 작업" : x === "HOLD" ? "확인 필요" : x}{x === "안 읽음" && <span className="num text-[11px] opacity-70">{unread}</span>}</Chip>)}</div>
       {d.notifications.length === 0 ? <Card><Empty icon={<Sig size={60} mood="calm" />} title="받은 알림이 없어요." desc="새 공고·공시·지원서 변화가 감지되면 여기로 알려 드릴게요." /></Card> : (
         <div className="grid gap-4 lg:grid-cols-[400px_1fr]">

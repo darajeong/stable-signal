@@ -55,8 +55,8 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.notify = el; }}>
             <div className="py-4 text-[16px] font-semibold">알림 받기</div>
-            <Row title="검토할 작업 (ACTION)" desc="새 승인 요청의 알림만 제어해요. 요청과 처리 기록은 계속 보관돼요."><Switch checked={s.notifications.action} onCheckedChange={(v) => set({ notifications: { ...s.notifications, action: v } })} label="ACTION 알림" /></Row>
-            <Row title="확인이 필요한 정보 (HOLD)"><Switch checked={s.notifications.hold} onCheckedChange={(v) => set({ notifications: { ...s.notifications, hold: v } })} label="HOLD 알림" /></Row>
+            <Row title="검토할 작업" desc="새 승인 요청의 알림만 제어해요. 요청과 처리 기록은 계속 보관돼요."><Switch checked={s.notifications.action} onCheckedChange={(v) => set({ notifications: { ...s.notifications, action: v } })} label="ACTION 알림" /></Row>
+            <Row title="확인이 필요한 정보"><Switch checked={s.notifications.hold} onCheckedChange={(v) => set({ notifications: { ...s.notifications, hold: v } })} label="HOLD 알림" /></Row>
             <Row title="마감 일정 알림" desc="시뮬레이션에서 마감 알림을 받을지 정해요. 등록된 일정은 캘린더에서 계속 볼 수 있어요."><Switch checked={s.notifications.schedule} onCheckedChange={(v) => set({ notifications: { ...s.notifications, schedule: v } })} label="일정 알림" /></Row>
             <Row title="이메일 · 캘린더 · 슬랙 알림" desc="시그에게 부탁한 알림을 받을 곳을 연결해요."><a href="#integrations" className="text-sm font-medium text-primary hover:underline">연동에서 설정</a></Row>
             <Row title="추가 작업 없음 (SILENT)" desc="SILENT 결과는 정책상 알림을 보내지 않아요."><Badge tone="outline">항상 끔</Badge></Row>

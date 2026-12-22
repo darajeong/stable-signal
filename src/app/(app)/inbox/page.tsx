@@ -6,7 +6,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bell, CheckCircle2, ListChecks, Radar, Send } from "lucide-react";
 import { useUserData } from "@/stores/data";
-import { PageHeader, SimBadge } from "@/components/ui/primitives";
+import { PageHeader } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { NotificationsPanel } from "@/components/inbox/notifications-panel";
 import { ApprovalsPanel } from "@/components/inbox/approvals-panel";
@@ -45,7 +45,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인한 것만 발송 기록에 남아요." eyebrow={<SimBadge />} />
+      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인한 것만 보낸 기록에 남아요." />
       <Tabs value={tab} onValueChange={(v) => go(v)}>
         <TabsList>
           <TabsTrigger value="notifications"><Bell className="mr-1.5 size-4" />받은 알림{count(unread, "primary")}</TabsTrigger>
