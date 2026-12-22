@@ -103,13 +103,9 @@ export const hasDemoKey = () => typeof window !== "undefined" && !!window.localS
 
 if (typeof window !== "undefined") demoKey(); // 이 파일을 쓰는 화면(/demo)이 열리자마자 주소창의 키를 치운다
 
-function storedSession(): string | null {
-  return typeof window === "undefined" ? null : window.localStorage.getItem(SESSION_KEY);
-}
-
 /** 지금 세션을 붙인 헤더(진행 기록 스트림처럼 api()를 못 쓰는 곳용). 세션이 없으면 빈 값. */
-export function authHeader(): Record<string, string> {
-  const session = storedSession();
+export function authHeader(kind: SessionKind = "main"): Record<string, string> {
+  const session = typeof window === "undefined" ? null : window.localStorage.getItem(sessionKey(kind));
   return session ? { authorization: `Bearer ${session}` } : {};
 }
 

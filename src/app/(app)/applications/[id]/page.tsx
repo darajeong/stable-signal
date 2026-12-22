@@ -1,6 +1,5 @@
 "use client";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
-import { RunTimeline } from "@/components/agents/run-timeline";
 import { applicationDeadline, canCompareOffers } from "@/features/application-status";
 import { tellPassed } from "@/features/backend/alerts";
 import { coverLetterHref, coverLetterJob } from "@/features/cover-letter";
@@ -42,7 +41,7 @@ function Inner() {
   const move = useData((s) => s.moveApplication);
   const app = d.applications.find((a) => a.id === id);
   const requestedTab = sp.get("tab");
-  const tab = requestedTab ?? "strategy";
+  const tab = requestedTab === "live" ? "ai" : requestedTab ?? "strategy"; // 실시간 진행은 시그 데모로 옮겼다(12/22). 예전 주소는 AI 활동 기록으로
   const setTab = (value: string) => { const q = new URLSearchParams(window.location.search); q.set("tab", value); window.history.replaceState(null, "", `?${q}`); };
   const [runOpen, setRunOpen] = React.useState<string | null>(null);
   // 다른 사용자의 지원 건 주소(예: 메뉴의 '기업별 작업 공간')로 들어오면
@@ -135,7 +134,7 @@ function Inner() {
 
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList>
-          {[["strategy", "지원 전략"], ["posting", "채용공고 원문"], ["job", "직무 분석"], ["company", "기업 분석"], ["match", "나와의 적합도"], ["resume", "경력기술서"], ["cover", "자기소개서"], ["interview", "면접 준비"], ["hr", "HR 커뮤니케이션"], ["offer", "처우 협의"], ["history", "지원 이력"], ["ai", "AI 활동 기록"], ["live", "실시간 진행"]].map(([val, l]) => <TabsTrigger key={val} value={val}>{l}</TabsTrigger>)}
+          {[["strategy", "지원 전략"], ["posting", "채용공고 원문"], ["job", "직무 분석"], ["company", "기업 분석"], ["match", "나와의 적합도"], ["resume", "경력기술서"], ["cover", "자기소개서"], ["interview", "면접 준비"], ["hr", "HR 커뮤니케이션"], ["offer", "처우 협의"], ["history", "지원 이력"], ["ai", "AI 활동 기록"]].map(([val, l]) => <TabsTrigger key={val} value={val}>{l}</TabsTrigger>)}
         </TabsList>
         <div className="pt-6">
           <TabsContent value="strategy">
@@ -211,7 +210,6 @@ function Inner() {
               </div>
             </div>
           </TabsContent>
-          <TabsContent value="live"><RunTimeline /></TabsContent>
           <TabsContent value="ai">
             <Card className="overflow-hidden"><ul className="divide-y divide-border">{runs.map((rr) => <li key={rr.id}><button onClick={() => setRunOpen(runOpen === rr.id ? null : rr.id)} className="flex w-full items-center gap-3 px-5 py-3.5 text-left hover:bg-surface-2/40"><DecisionBadge d={rr.decision} code={rr.reasonCode} /><span className="flex-1 text-[14px]">{rr.reason}</span><span className="font-mono text-[11px] text-muted">{rr.reasonCode}</span><span className="text-[12px] text-muted">{fromNow(rr.createdAt)}</span></button>{runOpen === rr.id && <div className="px-5 pb-5"><RunView run={rr} /></div>}</li>)}{!runs.length && <li className="p-6 text-[13px] text-muted">이 공고에 대한 AI 처리 기록이 없어요.</li>}</ul></Card>
             <div className="mt-4 space-y-2">{approvals.map((x) => <div key={x.id} className="flex items-center gap-3 rounded-[10px] border border-border bg-surface px-4 py-2.5 text-[13px]"><ApprovalStatusBadge a={x} /><span className="flex-1">{x.kind} · v{x.jobVersion}</span><span className="text-muted">{fromNow(x.createdAt)}</span></div>)}</div>
