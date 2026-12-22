@@ -51,6 +51,7 @@ export const REASONS: Record<string, { decision: Decision; text: string }> = {
   DEADLINE_WATCH_READY: { decision: "ACTION", text: "설정한 마감 알림 기간에 들어왔어요." },
   DEADLINE_EXTENDED: { decision: "ACTION", text: "지원 마감이 연장되어 새 일정에 맞춰 지원 전략서를 갱신했어요." },
   NEW_RELEVANT_POSTING: { decision: "ACTION", text: "관심 직무의 신규 공고로 지원 전략서를 준비했어요." },
+  APPLIED_POSTING_CHANGED: { decision: "ACTION", text: "이미 지원한 공고의 요건이 바뀌어 면접 준비 자료를 만들었어요." },
   MATERIAL_CHANGE: { decision: "ACTION", text: "공고 요건이 변경되어 경력기술서 수정안을 준비했어요." },
   STAGE_DOC_PASSED: { decision: "ACTION", text: "서류 합격으로 면접 준비 자료를 준비했어요." },
   STAGE_OFFER: { decision: "ACTION", text: "처우 협의 단계로 오퍼 비교 자료를 준비했어요." },
@@ -325,6 +326,9 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   // 4. 이미 지원 완료한 동일 버전
   const submitted = app && ["지원 완료", "서류 합격", "면접 진행", "최종 합격", "처우 협의", "입사 확정"].includes(app.stage);
   if (submitted && app.jobVersion >= v.version) { reasonCode = "ALREADY_APPLIED"; return finish("SILENT"); }
+  // 이미 낸 지원서에는 마감일만 바뀐 것이 의미가 없다
+  const sameRequirements = prevVersion && JSON.stringify([prevVersion.required, prevVersion.preferred]) === JSON.stringify([v.required, v.preferred]);
+  if (submitted && sameRequirements && prevVersion.deadline !== v.deadline) { reasonCode = "NO_ACTION_NEEDED"; return finish("SILENT"); }
 
   // 5. 필수 정보 누락
   if (!v.documents || v.documents.length === 0) {
@@ -334,7 +338,7 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   }
 
   // 5-1. 희망 연봉보다 낮은 공고: 지원할지 먼저 물어본다
-  if (pref.code === "PREF_SALARY") {
+  if (pref.code === "PREF_SALARY" && !submitted) {
     if (app) app.aiStatus = "확인 필요";
     reasonCode = "PREF_SALARY"; detail = pref.detail;
     return finish("HOLD");
@@ -354,12 +358,13 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
   // 7. ACTION
   const isChange = event.type === "JOB_UPDATED" && v.version > 1 && !!change;
   const prior = state.jobVersions[job.id]?.find(p => p.version === v.version - 1);
-  const strategy = samsung ? samsungStrategy(v, prior, state.projects, state.userId) : undefined;
+  const strategy = samsung && !submitted ? samsungStrategy(v, prior, state.projects, state.userId) : undefined;
   const extended = strategy && prior && v.deadline > prior.deadline;
-  reasonCode = extended ? "DEADLINE_EXTENDED" : isChange && app ? "MATERIAL_CHANGE" : "NEW_RELEVANT_POSTING";
-  detail = pref.detail;
-  kind = reasonCode === "MATERIAL_CHANGE" ? "경력기술서 수정안" : "지원 전략서";
-  const approval = makeApproval(state, job, v.version, kind, nowIso, app?.id, change ?? "신규 관심 공고", kind === "경력기술서 수정안" ? "경력기술서 수정안 (문장 단위 비교 포함)" : "근거가 포함된 지원 전략서");
+  reasonCode = extended ? "DEADLINE_EXTENDED" : isChange && submitted ? "APPLIED_POSTING_CHANGED" : isChange && app ? "MATERIAL_CHANGE" : "NEW_RELEVANT_POSTING";
+  detail = submitted ? undefined : pref.detail;
+  // 지원서를 이미 냈으면 고칠 문서가 없다. 서버와 같이 바뀐 요건에 맞춘 면접 준비로 이어간다
+  kind = submitted ? "면접 준비 자료" : reasonCode === "MATERIAL_CHANGE" ? "경력기술서 수정안" : "지원 전략서";
+  const approval = makeApproval(state, job, v.version, kind, nowIso, app?.id, change ?? "신규 관심 공고", kind === "면접 준비 자료" ? "바뀐 요건에 맞춘 면접 준비 자료" : kind === "경력기술서 수정안" ? "경력기술서 수정안 (문장 단위 비교 포함)" : "근거가 포함된 지원 전략서");
   if (strategy && kind === "지원 전략서") {
     approval.diff = strategy.diff;
     if (approval.outbox) approval.outbox.body += "\n" + strategy.body;
@@ -372,6 +377,8 @@ export function processEvent(prev: EngineState, event: JobEvent, nowIso = new Da
       approval.diff.push({ field: "경력 기간 확인", before: lg.requirement.text, after: lg.reason });
     }
     if (approval.outbox) approval.outbox.body += "\n" + approval.diff.map(d => d.field + " — " + d.after).join("\n");
+  } else if (kind === "면접 준비 자료") {
+    approval.diff = [{ field: "면접에서 확인할 변경", before: "지원 당시 공고", after: change ?? "공고 내용 변경" }];
   } else approval.diff = kind === "경력기술서 수정안" && /데이터/.test(change ?? "")
     ? [{ field: "첫 번째 프로젝트", before: "제휴 캠페인", after: "고객 데이터 분석" }, { field: "핵심 역량", before: "제휴마케팅", after: "데이터 기반 제휴마케팅" }, { field: "추가 자료", before: "없음", after: "분석 프로젝트 결과물" }]
     : [{ field: "지원 전략", before: "-", after: `TOP ${match.topProjects.length} 프로젝트 · 필수요건 ${match.requiredMet}/${match.requiredTotal} 충족` }];

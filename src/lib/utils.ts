@@ -55,6 +55,8 @@ export function dday(d: string | Date, now = new Date()) {
   if (diff === 0) return "D-Day";
   return diff > 0 ? `D-${diff}` : `마감`;
 }
+/** 문장 안에 쓰는 마감 표시: "마감 D-3", 지났으면 "접수 마감" */
+export const deadlineText = (d: string | Date, now = new Date()) => (daysLeft(d, now) < 0 ? "접수 마감" : `마감 ${dday(d, now)}`);
 export function daysLeft(d: string | Date, now = new Date()) {
   return seoulDaysBetween(seoulDay(now), d);
 }

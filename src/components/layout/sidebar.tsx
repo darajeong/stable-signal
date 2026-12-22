@@ -167,7 +167,7 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
         <DropdownItem icon={theme === "dark" ? <Sun /> : <Moon />} onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "라이트 모드" : "다크 모드"}</DropdownItem>
         <DropdownItem icon={<UserRoundCog />} onSelect={() => router.push("/career/profile")}>내 프로필</DropdownItem>
         <DropdownItem icon={<Settings />} onSelect={() => router.push("/settings")}>환경설정</DropdownItem>
-        <DropdownItem icon={<RefreshCw />} onSelect={() => { resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>
+        <DropdownItem icon={<RefreshCw />} onSelect={() => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>
         <DropdownSeparator />
         {isGuest && <DropdownItem onSelect={() => {
           const { pathname, search, hash } = window.location;

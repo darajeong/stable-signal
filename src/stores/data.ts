@@ -165,6 +165,8 @@ function scopedUpdate(set: (fn: (s: DataState) => Partial<DataState>) => void): 
   return update;
 }
 
+const STORAGE_KEY = "ss-data-v1";
+
 export const useData = create<DataState>()(
   persist(
     (set, get) => ({
@@ -284,13 +286,30 @@ export const useData = create<DataState>()(
       markRead: (id) => set((st) => mutateUser(st, (d) => ({ notifications: d.notifications.map((n) => (!id || n.id === id ? { ...n, read: true } : n)) }))),
     }),
     {
-      name: "ss-data-v1",
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ currentUserId: s.currentUserId, isGuest: s.isGuest, loggedIn: s.loggedIn, byUser: s.byUser }),
       onRehydrateStorage: () => (state) => { state?.setHydrated(); },
     },
   ),
 );
+
+/**
+ * 같은 브라우저의 다른 탭이 저장하면 이 탭도 바로 따라간다.
+ * 맞추지 않으면 한 탭에서 거절한 요청을 다른 탭의 옛 화면에서 승인할 수 있고, 나중에 저장한 탭이 앞선 기록을 지운다.
+ */
+export function syncFromOtherTab(event: Pick<StorageEvent, "key" | "newValue">) {
+  if (event.key !== STORAGE_KEY || !event.newValue) return;
+  const before = useData.getState();
+  const workspace = before.byUser[before.currentUserId]?.workspaceId;
+  void useData.persist.rehydrate();
+  const after = useData.getState();
+  // 다른 탭이 사용자를 바꾸거나 초기화했으면, 그 전에 시작한 작업은 새 작업 공간에 쓰지 않는다
+  if (after.currentUserId !== before.currentUserId || after.byUser[after.currentUserId]?.workspaceId !== workspace) {
+    useData.setState({ update: scopedUpdate(useData.setState) });
+  }
+}
+if (typeof window !== "undefined") window.addEventListener("storage", syncFromOtherTab);
 
 /** 현재 사용자 데이터 (없으면 시드) */
 export function useMe() {

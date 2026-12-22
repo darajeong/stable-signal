@@ -20,7 +20,7 @@ import { COMPANIES } from "@/mocks/companies";
 import { JOBS, currentVersion } from "@/mocks/jobs";
 import { coverLetterHref } from "@/features/cover-letter";
 import { prepareResumeDraft } from "@/features/resume-versions";
-import { cn, dday } from "@/lib/utils";
+import { cn, deadlineText } from "@/lib/utils";
 
 /** 주소의 ?job= 로 흐름 맥락을 읽는다 */
 export function useJourney(): Journey | undefined {
@@ -92,7 +92,7 @@ export function JourneyBar({ j, current }: { j: Journey; current: Stage }) {
         <CompanyMark name={j.company.name} color={j.company.color} size={30} className="rounded-[8px]" />
         <div className="min-w-0">
           <div className="truncate text-[13.5px] font-semibold">{j.company.name} · {j.version.title}</div>
-          <div className="text-[11.5px] text-muted">이 공고로 준비 중 · 마감 {dday(j.version.deadline)}</div>
+          <div className="text-[11.5px] text-muted">이 공고로 준비 중 · {deadlineText(j.version.deadline)}</div>
         </div>
         <Link href={clear} className="ml-1 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="공고 기준 해제" title="공고 기준 해제"><X className="size-3.5" /></Link>
       </div>
@@ -198,7 +198,7 @@ export function ApplicationKit({ j }: { j: Journey }) {
           <div className="text-[19px] font-bold tracking-[-0.02em]">{j.company.name} {j.version.title} 지원서</div>
           <p className="mt-0.5 text-[13px] text-fg-2">공고·기업 분석·내 경력이 자동으로 연결돼 있어요. 필요한 문서를 골라 작성하세요.</p>
         </div>
-        <Badge tone="outline">마감 {dday(j.version.deadline)}</Badge>
+        <Badge tone="outline">{deadlineText(j.version.deadline)}</Badge>
       </div>
       <div className="grid gap-6 p-6 lg:grid-cols-[1.1fr_1fr]">
         <ul className="space-y-1.5">
