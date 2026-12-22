@@ -34,6 +34,7 @@ const ALLOWED = [
   /^ai\/[a-z]{1,20}$/, // 화면의 AI 기능 (backend/app/site_ai.py)
   /^state$/,
   /^events$/,
+  /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
   /^applications$/,
   /^outbox$/,
   /^reset$/,

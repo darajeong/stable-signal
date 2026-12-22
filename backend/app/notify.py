@@ -20,11 +20,20 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def is_demo_request(settings: Settings, demo_key: str | None) -> bool:
-    return bool(settings.demo_key and demo_key and hmac.compare_digest(settings.demo_key, demo_key))
+    return bool(settings.demo_key and demo_key and hmac.compare_digest(settings.demo_key.encode(), demo_key.encode()))
 
 
 def slack_ready(settings: Settings) -> bool:
     return settings.slack_enabled and settings.slack_webhook_url.startswith("https://hooks.slack.com/")
+
+
+def check(settings: Settings, demo_key: str | None) -> dict:
+    """데모 화면이 슬랙이 안 가는 이유를 보여 주는 데 쓴다. 키가 맞을 때만 슬랙 설정 상태를 알려 주고, 값은 돌려주지 않는다."""
+    if not is_demo_request(settings, demo_key):
+        return {"key": False, "slack": None}
+    if not settings.slack_enabled:
+        return {"key": True, "slack": "off"}
+    return {"key": True, "slack": "ready" if slack_ready(settings) else "address"}
 
 
 def build_message(event_type: str, result: dict, company: str, first: bool) -> str | None:

@@ -165,6 +165,8 @@
 
 슬랙 소식 알림은 승인이 아니라 사건을 보낼 때(`POST /events`) 정해진다. 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 준비가 끝났을 때(ACTION) 새 공고·서류 합격·마감 임박·면접 전날 네 가지만 1건씩 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 다른 사건, SILENT·HOLD, 승인·거절은 알리지 않는다(DEPLOY.md '슬랙 시연 알림').
 
+알림이 안 갈 때는 `GET /slack/check`(헤더 `X-Demo-Key`)로 이유를 본다. `{"key": 키가 맞는지, "slack": "ready" | "off" | "address" | null}`을 돌려주고, 키나 주소는 돌려주지 않는다. 슬랙에는 아무것도 보내지 않는다.
+
 ## 4. 보낸 기록 `GET /outbox?user_id=U1`
 
 ```json
