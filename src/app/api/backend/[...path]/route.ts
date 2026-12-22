@@ -45,6 +45,8 @@ const ALLOWED = [
   /^reminders$/,
   /^reminders\/parse$/,
   /^reminders\/[0-9a-f-]{36}$/,
+  /^memories$/, // 시그의 기억 (backend/app/store.py memories)
+  /^memories\/[0-9a-f-]{36}$/,
   /^applications$/,
   /^outbox$/,
   /^reset$/,

@@ -16,7 +16,8 @@
 | --- | --- | --- |
 | `POST /events` → {run_id, decision, reason_code} | `POST /events` | 공고 사건을 보낸다. 바로 `처리 중` 실행을 돌려주고, 판단은 1번 아래 방법으로 읽는다. |
 | `GET /runs/{run_id}` → 단계, 결과물, LangSmith 링크 | `GET /runs/{run_id}` | 실행 하나의 상태, 판단, 근거, 결과물 |
-| `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false}` | 승인하면 보낸 기록에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. |
+| `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false, feedback?, mute?}` | 승인하면 보낸 기록에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. `feedback`(200자까지)과 `mute`는 거절할 때만 쓰고 시그의 기억으로 남는다. |
+| (시그의 기억) | `POST /memories` `{user_id, text}`, `DELETE /memories/{id}?user_id=` | 부탁을 더하고 지운다. 목록은 `GET /state`의 `memories`. 최근 부탁 5개를 다음 결과물에 반영하고, 반영한 부탁은 `result.wishes`에 남는다. |
 | `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 보낸 기록 |
 | `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
 
@@ -142,7 +143,7 @@
 | --- | --- |
 | `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이나 접수가 끝난 공고가 와서 무효), 오류면 `실패` |
 | `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
-| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
+| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `USER_MUTED`(규칙 10, 사용자가 그만 알려 달라고 한 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
 | `result.event_type` | `NEW_POSTING`(공고), `MARKET_TREND`(사건 3 숨은 강점), `STAGE_CHANGED`(사건 5 서류 합격), `INTERVIEW_EVE`(사건 8 면접 전날), `RESUME_SAVED`(사건 6 일관성 경보), `DISCLOSURE`(사건 4 새 공시), `DEADLINE_CHECK`(사건 7 마감 D-3) |
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.matching` | 적합도와 앞에 둘 프로젝트(검색 단계까지 간 실행만, 아니면 `null`). 모델 없이 계산해서 배포 서버에서도 나온다. `fit.score`(0~100, 필수 요건을 우대의 두 배로 침), `fit.required`·`fit.preferred`(`[근거 있는 수, 전체]`), `requirements`(요건마다 `requirement`, `kind`(`필수`/`우대`), `refs`(근거 출처, 없으면 빈 목록)), `top_projects`(최대 5개, 앞에 둘 순서: `project`(예 `U1/P-03`), `title`, `requirements`(이 프로젝트가 뒷받침하는 요건), `refs`, `points`, `score`) |
@@ -240,4 +241,4 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
 
 쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
-계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력은 남긴다.
+계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력, 시그의 기억은 남긴다.

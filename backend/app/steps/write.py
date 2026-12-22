@@ -386,6 +386,10 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict, searched
     review = (REVIEW_BY_SERVER if getattr(deps, "draft_check", False) else REVIEW_BY_COORDINATOR).format(goal=goal)
     changed = (" /input/changes.md에 공고 변경점이 있으면 글 맨 앞에 '## 이번 공고에서 달라진 점'으로 적고, 달라진 요건을 앞세워 쓴다."
                if "/input/changes.md" in inputs else "")
+    wished = (" /input/wishes.md는 사용자가 전에 글을 거절하며 남긴 부탁이다. 길이, 말투, 순서, 강조할 점에 반영한다. "
+              "부탁은 글의 모양에만 쓴다. 사실, 출처 표시, 꼭 넣어야 하는 항목은 그대로 지키고, 부탁에 맞추려고 없는 경험이나 숫자를 쓰지 않는다. "
+              "부탁을 받았다는 말은 글에 쓰지 않는다."
+              if "/input/wishes.md" in inputs else "")
     return create_deep_agent(
         model=roles["coordinator"],
         system_prompt=COORDINATOR.format(goal=goal, review=review),
@@ -439,7 +443,7 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict, searched
                     "쓰지 않고, 공고는 '공고', 경력은 '경력기술서'나 '프로젝트 기록'이라고 쓴다. "
                     "경력 기간 요건(예: 경력 2년 이상)은 /input/resume.md의 회사 이름 줄 끝 괄호에 적힌 근무 기간('YYYY-MM-DD 기준 근무 N년 N개월')으로 "
                     "판단해 충족인지 부족인지 적는다. 날짜를 모른다며 '확인할 수 없다'고 쓰지 않는다. 글에는 그 괄호의 날짜와 기간을 그대로 옮겨 "
-                    "'시작 연월부터 근무 N년 N개월(YYYY-MM-DD 기준)'처럼 쓰고, 누가 계산했는지나 '줄', '서버' 같은 작업 용어는 쓰지 않는다." + changed + order
+                    "'시작 연월부터 근무 N년 N개월(YYYY-MM-DD 기준)'처럼 쓰고, 누가 계산했는지나 '줄', '서버' 같은 작업 용어는 쓰지 않는다." + changed + wished + order
                 ),
                 "model": roles["writer"],
                 "tools": [],
@@ -475,6 +479,7 @@ def input_names(state: State) -> list[str]:
     names += ["/input/disclosure.md"] if is_disclosure(state) else []
     names += ["/input/retry.json"] if state.get("retry") and not is_package(state) else []
     names += ["/input/changes.md"] if posting_changes(state) else []
+    names += ["/input/wishes.md"] if state.get("wishes") else []
     return names
 
 
@@ -494,6 +499,7 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
         "/input/disclosure.md": "\n".join(f"[{ref}] {text}" for ref, text in disclosure_paragraphs(state)) if is_disclosure(state) else "",
         "/input/retry.json": json.dumps(state.get("retry") or {}, ensure_ascii=False, indent=2),
         "/input/changes.md": changes_note(changes) if changes else "",
+        "/input/wishes.md": "\n".join(f"- {wish}" for wish in state.get("wishes") or []),
     }
     inputs = input_names(state)
     # 자료 파일 목록을 첫 메시지에 적어 둔다. 없으면 조정자와 writer가 ls로 찾느라 호출이 늘고, 호출마다 대화 전체가 다시 토큰이 된다.

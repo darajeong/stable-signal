@@ -1,4 +1,4 @@
-"""담당 A. 이전 버전과 비교하고 사용자의 선호를 보고, 처리할 필요가 없는 사건을 거른다(규칙 1~3, 8)."""
+"""담당 A. 이전 버전과 비교하고 사용자의 선호를 보고, 처리할 필요가 없는 사건을 거른다(규칙 1~3, 8, 10)."""
 import re
 
 from ..contracts import UNREGISTERED, WITHDRAWN, State, decide
@@ -30,6 +30,8 @@ def compare(state: State) -> dict:
         return decide("SILENT", 2, f"더 새로운 버전(v{newest})을 이미 처리했습니다.", "STALE_VERSION")
     if state["application_status"] == WITHDRAWN:
         return decide("SILENT", 3, "지원을 포기한 공고입니다.", "NO_ACTION_NEEDED")
+    if state.get("muted"):
+        return decide("SILENT", 10, "그만 알려 달라고 하신 공고입니다.", "USER_MUTED")
     # 관심 공고로 등록한 공고는 사용자가 이미 골랐으므로 희망 직무와 견주지 않는다.
     title = posting_title(state["posting"])
     roles = state.get("desired_roles", [])

@@ -58,6 +58,8 @@ export interface BackendRun {
     draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string; files?: Record<string, string> };
     matching?: BackendMatching;
     outcome_reason?: string;
+    /** 이 결과물에 반영한 사용자의 부탁(시그의 기억) */
+    wishes?: string[];
     error?: string;
     /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
@@ -66,11 +68,18 @@ export interface BackendRun {
   };
 }
 
+/** 시그의 기억: 거절하며 남긴 부탁, 그만 알려 달라고 한 공고 */
+export interface BackendMemory { id: string; kind: "부탁" | "그만 보기" | string; text: string; job_id: string | null; created_at: string }
+/** 거절할 때 남기는 이유. 비어 있으면 그냥 거절이다 */
+export interface Rejection { feedback?: string; mute?: boolean }
+
 export interface BackendState {
   applications: { user_id: string; job_id: string; status: string }[];
   events: { event_id: string; event_type?: string; to?: string; job_id: string; version: number; source: string; received_at: string }[];
   runs: BackendRun[];
   outbox: { run_id: string; recipient: string; subject: string; created_at: string }[];
+  /** 옛 서버에는 없을 수 있다 */
+  memories?: BackendMemory[];
   runs_used: number;
   run_limit: number;
   has_model: boolean;
@@ -229,12 +238,18 @@ export const changeStatus = (userId: string, jobId: string, status: string, sess
 
 export const readRun = (runId: string, session?: SessionKind) => api<BackendRun>(`runs/${runId}`, { session });
 
-export const decideRun = (runId: string, approved: boolean, session?: SessionKind) => {
+export const decideRun = (runId: string, approved: boolean, session?: SessionKind, rejection?: Rejection) => {
   const key = demoKey();
   return api<BackendRun>(`runs/${runId}/decision`, {
-    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined, session,
+    method: "POST", body: { approved, ...(approved ? {} : rejection) }, headers: key ? { "x-demo-key": key } : undefined, session,
   });
 };
+
+export const addMemory = (userId: string, text: string, session?: SessionKind) =>
+  api<BackendMemory[]>("memories", { method: "POST", body: { user_id: userId, text }, session });
+
+export const forgetMemory = (userId: string, id: string, session?: SessionKind) =>
+  api<{ ok: boolean }>(`memories/${id}?user_id=${encodeURIComponent(userId)}`, { method: "DELETE", session });
 
 export const resetSession = (session?: SessionKind) => api<{ ok: boolean }>("reset", { method: "POST", session });
 

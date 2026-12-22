@@ -134,7 +134,7 @@ class Service:
                     "content_hash": event["content_hash"], "application_status": run["application_status"],
                     "posting": data.event_text(event), "history": history,
                     "received_at": event.get("received_at", ""), "desired_roles": data.desired_roles(run["user_id"]),
-                } | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
+                } | self._memory_inputs(run) | (self._stage_inputs(run) if event.get("event_type") == "STAGE_CHANGED" else {})
                   | (self._market_inputs(run) if event.get("event_type") == "MARKET_TREND" else {})
                   | (self._eve_inputs(run) if event.get("event_type") == "INTERVIEW_EVE" else {})
                   | (self._disclosure_inputs(run, event) if event.get("event_type") == "DISCLOSURE" else {})
@@ -160,6 +160,8 @@ class Service:
             for key in ("event_type", "decision", "facts", "evidence", "searches", "missing", "gaps", "matching", "market", "retry",
                         "disclosure", "deadline_check", "draft", "usage")
         }
+        if (result["draft"] or {}).get("made_by") == "agent" and state.get("wishes"):
+            result["wishes"] = state["wishes"]  # 화면의 '기억한 부탁을 반영했어요'
         if claimed:
             # 접수가 끝난 공고(규칙 9)는 SILENT지만, 이전 버전의 승인 대기 수정안을 보내면 안 되므로 실질 변경으로 기록한다.
             # 그래서 지금 승인 대기인 것은 바로 무효가 되고, 아직 작성 중인 것도 승인 직전 재확인에서 막힌다.
@@ -191,8 +193,10 @@ class Service:
             error = type(failure).__name__
         result[key] = "보냄" if error is None else f"보내지 못함({error})"
 
-    def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False) -> dict:
-        """demo: 팀 시연 키가 맞는 요청. 지원서 수정안을 승인했을 때만 슬랙에 '지원 준비가 끝났어요'를 알린다."""
+    def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False, feedback: str = "", mute: bool = False) -> dict:
+        """demo: 팀 시연 키가 맞는 요청. 지원서 수정안을 승인했을 때만 슬랙에 '지원 준비가 끝났어요'를 알린다.
+
+        feedback·mute: 거절할 때 남긴 부탁과 '이 공고는 그만'. 거절이 끝난 뒤에만 기억한다(app/store.py memories)."""
         run = self.store.run(run_id)
         if run is None or run["session_id"] != session_id:
             raise KeyError(run_id)
@@ -217,7 +221,19 @@ class Service:
             ))
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.FINISHED, status=status, reason=state["outcome_reason"])
+        if status == st.REJECTED:
+            if feedback.strip():
+                self.store.remember(session_id, run["user_id"], st.WISH, feedback.strip())
+            if mute:
+                name = company(data.event_text(data.events()[run["event_id"]]))
+                self.store.remember(session_id, run["user_id"], st.MUTE, f"{name} {run['job_id']} 공고는 그만 알리기", run["job_id"])
         return self.store.run(run_id)
+
+    def _memory_inputs(self, run: dict) -> dict:
+        """시그의 기억: 이 공고를 그만 알려 달라고 했는지, 글쓰기에 반영할 부탁(최근 5개)."""
+        rows = self.store.memories(run["session_id"], run["user_id"])
+        return {"muted": any(row["kind"] == st.MUTE and row["job_id"] == run["job_id"] for row in rows),
+                "wishes": [row["text"] for row in rows if row["kind"] == st.WISH][-5:]}
 
     def _run_graph(self, run_id: str, graph_input, config: dict) -> dict:
         """그래프를 단계별로 돌리며 진행 기록을 남긴다. 결과는 invoke와 같은 마지막 상태."""

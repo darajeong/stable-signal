@@ -45,7 +45,7 @@ export default function PrivacyPage() {
       <Section title="1. 받는 정보">
         <ul className="list-disc space-y-1 pl-5">
           <li><b className="font-medium text-fg">로그인할 때</b>(Supabase Auth가 자동으로 저장): 계정 id, 로그인 제공자 이름(구글·카카오·깃허브), 이메일(카카오는 선택 동의), 이름·닉네임, 프로필 사진 주소(카카오는 선택 동의), 가입·마지막 로그인 시각</li>
-          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 보낸 기록), 실행 기록 저장 동의 여부</li>
+          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 보낸 기록), 시그에게 남긴 부탁, 실행 기록 저장 동의 여부</li>
           <li><b className="font-medium text-fg">접속 기록</b>: Supabase 로그인 기록과 서버(Render) 로그에 IP 주소와 접속 시각이 남아요.</li>
           <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요. 생년월일로 계산한 사주 간지(년·월·일·시주)는 풀이를 위해 AI 모델에 보내요.</li>
         </ul>
