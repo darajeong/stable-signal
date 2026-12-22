@@ -9,6 +9,7 @@ import { useUserData } from "@/stores/data";
 import { Badge, Card, CardHeader, MockBadge } from "@/components/ui/primitives";
 import { RecommendedJobs } from "@/components/dashboard/recommended-jobs";
 import { Sig } from "@/components/brand/sig";
+import { TodayCard } from "@/components/dashboard/today-card";
 import { PreparedWork } from "@/components/dashboard/prepared-work";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { CalendarWidget } from "@/components/dashboard/calendar";
@@ -79,6 +80,8 @@ export default function DashboardPage() {
           </div>
         </Card>
       </section>
+
+      <TodayCard />
 
       {/* 내 노션 실제 자료 (로컬 전용, 다라만) */}
       {d.userId === "dara" && <NotionNotesCard />}

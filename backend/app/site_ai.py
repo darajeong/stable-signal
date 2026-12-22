@@ -1,4 +1,4 @@
-"""화면의 AI 기능: 공고 분석, 입사 후 미리보기, 지원 전략, 경력기술서 수정 제안, 자기소개서, 자료 읽기, 모의 면접 (12/22 다라).
+"""화면의 AI 기능: 공고 분석, 입사 후 미리보기, 지원 전략, 경력기술서 수정 제안, 자기소개서, 자료 읽기, 모의 면접, 오늘 할 일 (12/22 다라).
 
 POST /ai/{task}. 화면이 보낸 공고 글과 내 경험만 보고 모델이 쓰고, 서버가 결과를 다시 확인한다.
 - 내 경험을 말하는 결과는 근거 문단 번호를 대야 한다. 보여 주지 않은 번호를 댄 제안은 버린다.
@@ -652,12 +652,58 @@ def feedback(body: FeedbackBody, model: BaseChatModel) -> dict:
     return {"score": sum(parts.values()), "parts": parts, "feedback": result.feedback[:4], "followUp": result.followUp}
 
 
-# 8. 주소와 이어 주기 -------------------------------------------------------------
+# 8. 홈의 오늘 할 일 --------------------------------------------------------------
+
+class TodoItem(BaseModel):
+    kind: str = Field(max_length=10)
+    when: str = Field(default="", max_length=40)
+    title: str = Field(min_length=1, max_length=200)
+    todo: str = Field(default="", max_length=200)
+    due: bool = False  # 오늘까지 해야 하는 일
+
+
+class TodayBody(BaseModel):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    items: list[TodoItem] = Field(min_length=1, max_length=12)
+
+
+class TodayPlan(BaseModel):
+    order: list[int] = Field(description="오늘 챙길 순서대로 늘어놓은 할 일 번호 전부")
+    line: str = Field(description="order의 첫 번째 할 일과, 왜 그것부터인지. 한두 문장, 70자 이내, 해요체. 할 일 번호는 쓰지 않는다")
+
+
+def today(body: TodayBody, model: BaseChatModel) -> dict:
+    """할 일의 순서와 한마디. 빠뜨린 일은 원래 순서로 뒤에 붙이고, 오늘까지인 일은 늘 앞에 둔다."""
+    human = f"오늘: {body.date}\n\n할 일\n" + "\n".join(
+        f"{n}. [{x.kind}] {x.when or '때 없음'}{' (오늘까지)' if x.due else ''} | {x.title} | {x.todo}" for n, x in enumerate(body.items, 1))
+
+    def ordered(result: TodayPlan) -> list[int]:
+        picked = [n - 1 for n in dict.fromkeys(result.order) if 1 <= n <= len(body.items)]
+        picked += [n for n in range(len(body.items)) if n not in picked]
+        return sorted(picked, key=lambda n: not body.items[n].due)
+
+    def problems(result: TodayPlan) -> list[str]:
+        found = _numbers_note(result.line, human)
+        if not result.order or ordered(result)[0] != result.order[0] - 1:
+            found.append("'오늘까지'인 일이 있으면 그중 하나를 order의 맨 앞에 두고, line도 그 일로 쓴다.")
+        if len(result.line) > 120:
+            found.append("line을 70자 이내로 줄인다.")
+        return found
+
+    result = _write(model, TodayPlan, """너는 이직 준비를 돕는 매니저다. 아침에 오늘 할 일의 순서를 정해 준다.
+- 오늘까지인 일, 내일 면접, 가까운 마감, 승인할 결과물 순으로 본다. 같은 회사의 일은 이어서 하게 묶는다.
+- 할 일에 적힌 것만 말한다. 회사 사정, 걸리는 시간, 하지 않은 일을 지어내지 않는다.
+- '화이팅' 같은 응원은 쓰지 않는다.""", human, problems)
+    return {"order": ordered(result), "line": "" if problems(result) else result.line}
+
+
+# 9. 주소와 이어 주기 -------------------------------------------------------------
 
 TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "posting": (PostingBody, posting), "preview": (PreviewBody, preview), "strategy": (StrategyBody, strategy),
     "resume": (ResumeBody, resume), "picks": (PicksBody, picks), "cover": (CoverBody, cover), "read": (ReadBody, read),
     "questions": (QuestionsBody, questions), "answer": (AnswerBody, answer), "feedback": (FeedbackBody, feedback),
+    "today": (TodayBody, today),
 }
 
 

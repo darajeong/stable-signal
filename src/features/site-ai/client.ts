@@ -18,6 +18,8 @@ export interface ResumeAi {
   edits: { type: "변경" | "추가" | "삭제"; block: string; after: string; reason: string; quote: string; focus: number; refs: RagEvidence[] }[];
   order: string[];
 }
+/** order는 보낸 순서의 번호(0부터) */
+export interface TodayAi { order: number[]; line: string }
 export interface PicksAi { picks: { id: string; reason: string }[] }
 export interface CoverAi { answer: string; unverified: string[]; unsupported: string[] }
 export interface ReadAi {
@@ -34,7 +36,7 @@ export interface FeedbackAi { score: number; feedback: string[]; followUp: strin
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "fortune";
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "fortune";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */
