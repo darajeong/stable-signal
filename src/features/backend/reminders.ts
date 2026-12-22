@@ -63,6 +63,7 @@ export const disconnectGoogle = () => call<{ ok: boolean }>("google", { method: 
 export function mayBeReminder(text: string): boolean {
   if (/(알림|알람|리마인드|리마인더)/.test(text) && /(설정|예약|맞춰|보내|울리|오도록|오게|해\s?줘|해\s?주세요|걸어|등록|추가|넣어)/.test(text)) return true;
   if (/(캘린더|일정).{0,14}(등록|추가|넣어|잡아|적어)/.test(text)) return true;
+  if (/(슬랙|지?메일|gmail)\s?(으로|로|에)\s.{0,60}(보내|알려|전해|남겨)\s?(줘|주|달|라)/i.test(text) || /하라고\s.{0,12}(보내|알려|전해)\s?(줘|주|달)/.test(text)) return true;
   return /(\d+\s*(시|분)|내일|모레|이따|오전|오후|아침|저녁).{0,20}(알려|말해|깨워|리마인드|보내)/.test(text) || /(슬랙|지?메일|gmail).{0,6}(보내|알려)/i.test(text);
 }
 export const asksList = (text: string) => /(예약|설정|맞춘?|등록)\S*\s?(알림|알람).{0,10}(보여|뭐|목록|있|확인)/.test(text);

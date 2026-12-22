@@ -6,6 +6,7 @@ import { api, BackendError, wakeBackend } from "@/features/backend/client";
 import { companyDoc, type RagDoc } from "@/features/rag/docs";
 import type { RagEvidence } from "@/features/rag/client";
 import type { CareerProfile, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project } from "@/types";
+import { useData, type Settings } from "@/stores/data";
 import { hashString } from "@/lib/utils";
 
 export interface AiPosting { company: string; title: string; company_info?: string; responsibilities: string[]; required: string[]; preferred: string[]; text?: string }
@@ -36,7 +37,15 @@ export interface FortuneAi { summary: string; career: string; interview: string;
 export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "fortune";
 type Reply<T> = { ai: boolean } & T;
 
-const post = <T>(task: SiteAiTask, body: unknown) => api<Reply<T>>(task === "fortune" ? "fortune" : `ai/${task}`, { method: "POST", body });
+/** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */
+export const STYLES: Record<Settings["writingStyle"], string> = { "간결형": "short", "성과 중심": "result", "스토리텔링": "story" };
+export function styleHeader(task: SiteAiTask, style?: Settings["writingStyle"]): Record<string, string> | undefined {
+  return style && STYLES[style] && (task === "cover" || task === "resume") ? { "x-style": STYLES[style] } : undefined;
+}
+const post = <T>(task: SiteAiTask, body: unknown) => {
+  const s = useData.getState();
+  return api<Reply<T>>(task === "fortune" ? "fortune" : `ai/${task}`, { method: "POST", body, headers: styleHeader(task, s.byUser[s.currentUserId]?.settings.writingStyle) });
+};
 
 /** AI 결과. 모델이 꺼져 있으면 null */
 export async function siteAi<T>(task: SiteAiTask, body: unknown, onWaking?: () => void): Promise<T | null> {

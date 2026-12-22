@@ -141,6 +141,18 @@ def test_tone_is_added_only_to_the_answer():
     assert toned.with_structured_output(Checked) is model.with_structured_output.return_value
 
 
+def test_document_style_is_added_only_to_writing():
+    from app.career_rag import Checked
+    from app.site_ai import Cover, ResumeReview
+    model = MagicMock()
+    styled = models.Styled(model, "short")
+    for schema in (Cover, ResumeReview):
+        styled.with_structured_output(schema).invoke([("system", "규칙"), ("human", "공고")])
+        sent = model.with_structured_output.return_value.invoke.call_args[0][0]
+        assert "간결형" in sent[0][1] and sent[1] == ("human", "공고")
+    assert styled.with_structured_output(Checked) is model.with_structured_output.return_value
+
+
 def test_slack_is_sent_once_at_the_time(case):
     assert case.book_it("slack").json()["status"] == "예약됨"
     assert case.later(2.9) == {"sent": 0, "failed": 0} and not case.sent
