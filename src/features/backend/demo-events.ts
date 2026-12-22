@@ -1,6 +1,6 @@
 /**
  * 시그 데모 '실제 실행' 카드에서 고르는 예제의 이름. 서버의 사건 번호(JOB-001-v1 등, data/events.json)를 처음 보는 사람도 아는 말로 바꾼다.
- * 앞에는 시연하기 좋은 예제만 이야기 순서대로 두고, 전체는 접어 둔 목록에 번호와 함께 남긴다.
+ * 앞에는 시연하기 좋은 예제만 이야기 순서대로 두고, 접어 둔 목록에는 다른 판단을 보여 주는 것만 둔다. 서버에는 나머지도 그대로 있다.
  */
 export interface DemoExample { id: string; title: string; result: string; slow?: boolean }
 
@@ -38,6 +38,14 @@ const OTHER: Record<string, string> = {
   "DIS-D-002": "무신사 새 공시 (물류센터 부지, 직무와 무관)",
   "DIS-D-003": "무신사 정정 공시",
 };
+
+/** 접어 둔 목록. 앞의 7개와 다른 판단을 보여 주는 예제만 둔다 (README '심사위원 3분 재현'에서도 쓴다) */
+export const MORE_EXAMPLES = [
+  "JOB-001-v4", "JOB-001-v5", "JOB-009-v1", "MARKET-001", "U1-JOB-003-resume", "U1-JOB-003-docpass", "DIS-D-001", "DIS-D-003",
+];
+
+/** 판단 이름. ACTION·SILENT·HOLD는 처음 보는 사람이 모르므로 화면에는 쉬운 말로 쓴다 */
+export const DECISION_LABEL: Record<string, string> = { ACTION: "할 일을 준비했어요", SILENT: "챙길 일이 없어 조용히 넘겼어요", HOLD: "확인이 필요해서 멈췄어요" };
 
 /** 사건 번호의 쉬운 이름. 모르는 번호는 번호 그대로 보여 준다 */
 export function exampleTitle(eventId: string): string {
