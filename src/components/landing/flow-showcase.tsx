@@ -270,6 +270,7 @@ function StepAfter({ go, jobId }: StepProps) {
   );
 }
 
+const AUTO_MS = 3000;
 const RM = "(prefers-reduced-motion: reduce)";
 /** 움직임 줄이기 설정 (서버에서는 꺼진 것으로 본다) */
 function useReducedMotion() {
@@ -285,9 +286,28 @@ export function FlowShowcase() {
   const [step, setStep] = React.useState<StepKey>("job");
   const idx = STEPS.findIndex((s) => s.key === step);
   const panelRef = React.useRef<HTMLDivElement>(null);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  // 자동 넘김(3초): 섹션이 화면에 보일 때만, 마우스를 올리거나 초점이 들어오면 잠시 멈춤, 단계나 공고를 직접 누르면 그만둔다
+  const [auto, setAuto] = React.useState(true);
+  const [hover, setHover] = React.useState(false);
+  const [inView, setInView] = React.useState(false);
   const reduce = useReducedMotion();
+  React.useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const running = auto && !hover && inView && !reduce;
+  React.useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setStep(STEPS[(idx + 1) % STEPS.length].key), AUTO_MS);
+    return () => clearTimeout(t);
+  }, [running, idx]);
 
   const go = (k: StepKey) => {
+    setAuto(false);
     setStep(k);
     // 다음 단계 버튼으로 넘어가면 화면 위쪽이 보이게
     requestAnimationFrame(() => {
@@ -297,7 +317,7 @@ export function FlowShowcase() {
   };
   const cur = STEPS[idx];
   return (
-    <section id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
+    <section ref={sectionRef} id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
       <div className="max-w-2xl">
         <Badge tone="primary"><Compass />공고 하나로</Badge>
         <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">채용공고 하나를 넣으면,<br />입사 준비까지 이어져요.</h2>
@@ -323,6 +343,10 @@ export function FlowShowcase() {
               >
                 <span className={cn("num flex size-6 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-bg text-fg" : done ? "bg-success text-white" : "bg-surface-2 text-fg-2")}>{done ? <Check className="size-3.5" /> : i + 1}</span>
                 <span className="text-[14px] font-semibold whitespace-nowrap">{s.t}</span>
+                {/* 다음 단계까지 남은 시간 */}
+                {on && auto && !reduce && (
+                  <span key={`${step}-${inView}`} aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary" style={{ animation: `flow-progress ${AUTO_MS}ms linear forwards`, animationPlayState: running ? "running" : "paused" }} />
+                )}
               </button>
               {i < STEPS.length - 1 && <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />}
             </li>
@@ -331,7 +355,7 @@ export function FlowShowcase() {
       </ol>
 
 
-      <div ref={panelRef} className="mt-4 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
+      <div ref={panelRef} onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover(true); }} onPointerLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }} className="mt-4 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
         <div className="flex items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5">
           <div className="flex gap-1.5"><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /></div>
           <div className="flex-1 truncate text-center text-[12px] text-muted">Stable Signal · {cur.where}</div>
