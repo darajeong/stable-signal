@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ALL_REASONS } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
+import { RunTimeline } from "@/components/agents/run-timeline";
 import { DraftText } from "@/components/agents/draft-text";
 import {
   BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, slackStatus, waitRun, wakeBackend,
@@ -20,6 +21,16 @@ import {
 } from "@/features/backend/client";
 
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
+
+/** 예제 공고의 회사. 사건 번호만으로는 어느 공고인지 알 수 없어서 고르는 칸에 같이 보여 준다 (data/jobs) */
+const COMPANY: Record<string, string> = {
+  "JOB-001": "무신사", "JOB-002": "카카오헬스케어", "JOB-003": "데이원컴퍼니", "JOB-004": "쏘카", "JOB-005": "쿠팡",
+  "JOB-006": "쿠팡", "JOB-007": "토스", "JOB-008": "배달의민족", "JOB-009": "쏘카",
+};
+const eventLabel = (eventId: string) => {
+  const company = COMPANY[eventId.match(/JOB-\d{3}/)?.[0] ?? ""];
+  return company ? `${company} · ${eventId}` : eventId;
+};
 
 function statusTone(status: string) {
   if (status === "발송됨" || status === "완료") return "success" as const;
@@ -151,7 +162,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
           title="실제 백엔드 실행 (LangGraph)"
-          desc="무신사 JOB-001 등 평가용 사건을 파이썬 백엔드에서 재생해요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 보낸 기록에 남아요."
+          desc="무신사 JOB-001 등 예제 공고를 서버의 AI가 실제로 처리하고, 과정과 결과를 보여 줘요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 보낸 기록에 남아요."
           action={state && (
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="outline" size="sm">예제 재생</Badge>
@@ -166,7 +177,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
               {loggedIn && <p className="mt-1 text-[12px] text-muted">로그인 중이어도 여기서는 예제 사용자로 체험해요. 내 계정 자료와 기록은 쓰지 않아요.</p>}</div>
             <div><Label>보낼 공고 사건</Label>
               <NativeSelect aria-label="보낼 사건" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
-                {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{ev.event_id}</option>)}
+                {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{eventLabel(ev.event_id)}</option>)}
               </NativeSelect>
             </div>
             <Button className="w-full" onClick={() => send(eventId)} disabled={!state || busy} loading={busy}><Send />사건 보내기</Button>
@@ -184,7 +195,18 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             {slack && !slack.ok && <p role="status" className="text-[12px] font-medium text-error">{slack.text}</p>}
           </div>
 
-          <div>
+          <div className="min-w-0">
+            {state && state.runs.length > 0 && !waking && !error && (
+              <div className="mb-4 flex items-center justify-end gap-2">
+                <span className="text-[12px] text-muted">지난 실행 보기</span>
+                <NativeSelect aria-label="지난 실행" value={run?.id ?? ""} disabled={busy} className="h-9 w-auto max-w-[260px] text-[13px]"
+                  onChange={(e) => setRun(state.runs.find((r) => r.id === e.target.value) ?? null)}>
+                  <option value="">고르기</option>
+                  {run && !state.runs.some((r) => r.id === run.id) && <option value={run.id}>{eventLabel(run.event_id)} · {run.status}</option>}
+                  {state.runs.map((r) => <option key={r.id} value={r.id}>{eventLabel(r.event_id)} · {r.status}</option>)}
+                </NativeSelect>
+              </div>
+            )}
             {waking ? (
               <Callout tone="info" title="서버 깨우는 중…" icon={<Loader2 className="size-4 animate-spin" />}>
                 <p>무료 서버라 오래 쉬면 잠들어요. 깨어나는 데 1분쯤 걸리고, 깨면 자동으로 이어져요.</p>
@@ -197,12 +219,12 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
               </Callout>
             ) : !run ? (
               <div className="flex h-full min-h-[200px] items-center justify-center rounded-[12px] border border-dashed border-border p-6 text-center text-[13px] text-muted">
-                사건을 보내면 백엔드 판단 결과가 여기에 표시돼요.<br />같은 사건을 두 번 보내면 두 번째는 SILENT(중복)예요.
+                사건을 보내면 진행 과정과 결과가 여기에 표시돼요.<br />같은 사건을 두 번 보내면 두 번째는 SILENT(중복)예요.
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[13px] font-semibold">{run.event_id}</span>
+                  <span className="text-[13px] font-semibold">{eventLabel(run.event_id)}</span>
                   <Badge tone={statusTone(run.status)}>{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
                   {decision && <Badge tone={ACTION_TONE[decision.action]}>{decision.action}</Badge>}
                   {decision && <span className="font-mono text-[12px] text-muted">{decision.reason_code} · 규칙 {decision.rule}</span>}
@@ -242,6 +264,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                     <Button size="sm" variant="secondary" onClick={() => decide(false)} disabled={busy}><XCircle />거절</Button>
                   </div>
                 )}
+                <div className="border-t border-border pt-4"><RunTimeline key={run.id} runId={run.id} status={run.status} session="demo" /></div>
                 <div className="font-mono text-[11px] text-muted">실행 ID {run.id}</div>
               </div>
             )}
