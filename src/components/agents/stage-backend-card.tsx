@@ -4,7 +4,7 @@
  * - 칸반에서 카드를 '서류 합격'으로 옮기면(KANBAN_DOC_PASSED_EVENT) 고른 예제 지원 건의 지원 상태를 서류 합격으로 바꾸고
  *   서류 합격 사건(STAGE_CHANGED)을 백엔드로 보낸다. 화면 칸반의 목업 공고와 예제 공고(JOB-001 등)는 다른 데이터라 카드에 적는다.
  * - 이미 승인 대기거나 보낸 면접 패키지가 있으면 다시 보내지 않는다(세션 체험 횟수 절약). 백엔드도 두 번째는 SILENT다.
- * - 승인하면 모의 발송함과 화면 '보낸 기록'에 1건. 홈의 '내일 면접 브리핑'(사건 8)은 이 다음 단계다.
+ * - 승인하면 화면 '보낸 기록'에 1건. 홈의 '내일 면접 브리핑'(사건 8)은 이 다음 단계다.
  * - 서류 합격 사건이 없는 사용자(U2, U4)와 서버가 꺼진 경우에는 짧은 안내만 보이고 칸반은 그대로다.
  */
 import * as React from "react";
@@ -47,7 +47,7 @@ export function StageBackendCard({ className }: { className?: string }) {
       await changeStatus(userId, event.job_id, event.to ?? DOC_PASSED); // 이미 서류 합격이면 서버가 그대로 둔다
       const done = await waitRun((await sendEvent(userId, event.event_id)).id);
       const d = done.result.decision;
-      if (d?.action === "ACTION") toast.success("실제 백엔드: 면접 패키지를 준비했어요.", { description: "아래 카드에서 승인하면 보낸 기록에 남아요." });
+      if (d?.action === "ACTION") toast.success("실제 백엔드: 면접 패키지를 준비했어요.", { description: `${done.result.slack === "보냄" ? "슬랙으로도 알렸어요. " : ""}아래 카드에서 승인하면 보낸 기록에 남아요.` });
       else if (d?.action === "HOLD") toast.warning("실제 백엔드: 면접 정보가 부족해요.", { description: d.reason });
       else if (d) toast(d.reason);
       else if (done.status === "실패") toast.error("면접 패키지를 만들지 못했어요.", { description: done.result.error });
@@ -77,7 +77,7 @@ export function StageBackendCard({ className }: { className?: string }) {
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).", { description: done.result.slack === "보냄" ? "슬랙 시연 채널에도 알렸어요." : undefined });
+      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).");
       else if (done.status === "거절") toast.message("거절했어요. 보내지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {
@@ -150,7 +150,7 @@ export function StageBackendCard({ className }: { className?: string }) {
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "패키지 전체 보기"}</Button>
           {run.status === "발송됨" && (
             <span className="text-[12px] text-muted">
-              {draft.recipient}에게 보낸 것으로 기록했어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""} · 다음 단계: <Link href="/dashboard" className="text-primary">홈의 내일 면접 브리핑 →</Link>
+              {draft.recipient}에게 보낸 것으로 기록했어요(모의) · 다음 단계: <Link href="/dashboard" className="text-primary">홈의 내일 면접 브리핑 →</Link>
             </span>
           )}
           {run.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send(false)} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}

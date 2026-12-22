@@ -6,7 +6,7 @@
  * - 관련 공시는 면접 포인트(공시 핵심 요약 + 지원 직무와의 연결 + 포인트 3개, 공시 문단 출처) → 승인 대기.
  *   무관 공시는 조용히 끝(SILENT), 정정 공시(숫자 바뀜)는 보류(HOLD).
  * - 이미 승인 대기거나 보낸 포인트가 있으면 다시 보내지 않는다(세션 체험 횟수 절약). 백엔드도 두 번째는 SILENT다.
- * - 승인하면 모의 발송함과 화면 '보낸 기록'에 1건.
+ * - 승인하면 화면 '보낸 기록'에 1건.
  */
 import * as React from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Landmark, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
@@ -67,7 +67,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).", { description: done.result.slack === "보냄" ? "슬랙 시연 채널에도 알렸어요." : undefined });
+      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).");
       else if (done.status === "거절") toast.message("거절했어요. 보내지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {
@@ -125,7 +125,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
         {full && <DraftText className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "포인트 전체 보기"}</Button>
-          {run.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""}</span>}
+          {run.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의)</span>}
           {run.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send()} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}
           {run.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">

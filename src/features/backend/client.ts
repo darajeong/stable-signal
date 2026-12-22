@@ -52,7 +52,7 @@ export interface BackendRun {
     matching?: BackendMatching;
     outcome_reason?: string;
     error?: string;
-    /** 팀 시연 키로 승인했을 때만: "보냄" 또는 "보내지 못함(이유)" */
+    /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
   };
 }
@@ -82,7 +82,7 @@ export class BackendError extends Error {
 /**
  * 팀 시연 키(슬랙 시연 채널 알림용, 노션 9. 알림 정책). 발표용 브라우저에서 /demo#demo-key=키 로 한 번 열면 저장된다.
  * 주소창의 키는 바로 지운다(화면 공유에 보이지 않게). /demo#demo-key= 로 열면 지운다.
- * 키가 없으면(일반 방문자) 승인은 그대로 되고 모의 발송함에만 남는다.
+ * 키가 없으면(일반 방문자) 사건과 승인은 그대로 되고 슬랙 알림만 가지 않는다.
  */
 export function demoKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -192,8 +192,13 @@ export async function wakeBackend(onWaking?: () => void, timeoutMs = 120_000): P
 export const readState = (userId: string, session?: SessionKind) =>
   api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`, { session });
 
-export const sendEvent = (userId: string, eventId: string, session?: SessionKind) =>
-  api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId }, session });
+/** 사건 보내기. 팀 시연 키가 있는 브라우저면 준비가 끝났을 때 슬랙 시연 채널에도 소식이 간다. */
+export const sendEvent = (userId: string, eventId: string, session?: SessionKind) => {
+  const key = demoKey();
+  return api<BackendRun>("events", {
+    method: "POST", body: { user_id: userId, event_id: eventId }, headers: key ? { "x-demo-key": key } : undefined, session,
+  });
+};
 
 /** 지원 상태 바꾸기. 사건 5(서류 합격)는 상태를 먼저 바꾼 뒤 사건을 보낸다. */
 export const changeStatus = (userId: string, jobId: string, status: string, session?: SessionKind) =>
@@ -201,12 +206,8 @@ export const changeStatus = (userId: string, jobId: string, status: string, sess
 
 export const readRun = (runId: string, session?: SessionKind) => api<BackendRun>(`runs/${runId}`, { session });
 
-export const decideRun = (runId: string, approved: boolean, session?: SessionKind) => {
-  const key = demoKey();
-  return api<BackendRun>(`runs/${runId}/decision`, {
-    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined, session,
-  });
-};
+export const decideRun = (runId: string, approved: boolean, session?: SessionKind) =>
+  api<BackendRun>(`runs/${runId}/decision`, { method: "POST", body: { approved }, session });
 
 export const resetSession = (session?: SessionKind) => api<{ ok: boolean }>("reset", { method: "POST", session });
 

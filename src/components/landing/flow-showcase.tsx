@@ -245,7 +245,7 @@ function StepAfter({ go, jobId }: StepProps) {
             <div className="mt-3 rounded-[10px] bg-surface-2 p-3">
               <div className="text-[12px] font-semibold">아직 모르는 조건 → HR 질문 초안</div>
               <ul className="mt-1.5 flex flex-wrap gap-1.5">{asks.map((a) => <li key={a} className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11.5px] text-fg-2">{a}</li>)}</ul>
-              <p className="mt-1.5 text-[11.5px] text-muted">승인하면 모의 발송 기록으로 남아요.</p>
+              <p className="mt-1.5 text-[11.5px] text-muted">승인하면 보낸 기록으로 남아요.</p>
             </div>
           )}
         </div>

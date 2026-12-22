@@ -36,7 +36,7 @@ export function DeadlineCard() {
     try {
       const done = await waitRun((await sendEvent(userId, eventId)).id);
       const d = done.result.decision;
-      if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(d.action === "ACTION" ? "마감 D-3 체크리스트를 준비했어요." : d.reason);
+      if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(d.action === "ACTION" ? "마감 D-3 체크리스트를 준비했어요." : d.reason, { description: done.result.slack === "보냄" ? "슬랙으로도 알렸어요." : undefined });
       else if (done.status === "실패") toast.error("체크리스트를 만들지 못했어요.", { description: done.result.error });
       await refresh();
     } catch (e) {
@@ -56,7 +56,7 @@ export function DeadlineCard() {
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).", { description: done.result.slack === "보냄" ? "슬랙 시연 채널에도 리마인더를 보냈어요." : undefined });
+      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).");
       else if (done.status === "거절") toast.message("거절했어요. 보내지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {
@@ -111,7 +111,7 @@ export function DeadlineCard() {
         {full && <DraftText className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "체크리스트 전체 보기"}</Button>
-          {run!.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의 발송){run!.result.slack === "보냄" ? " · 슬랙 시연 채널 리마인더 1건" : ""}</span>}
+          {run!.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의 발송)</span>}
           {run!.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send(run!.event_id)} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}
           {run!.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">

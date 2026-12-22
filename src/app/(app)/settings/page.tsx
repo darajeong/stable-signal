@@ -90,7 +90,7 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.history = el; }}>
             <div className="py-4 text-[16px] font-semibold">승인 및 실행 이력</div>
-            <Row title={`승인 ${d.approvals.filter((a) => a.status === "승인").length} · 거절 ${d.approvals.filter((a) => a.status === "거절").length} · 무효화 ${d.approvals.filter((a) => a.status === "무효화").length}`} desc={`AI 실행 기록 ${d.runs.length}건 · 모의 발송 ${d.outbox.length}건`}><div className="flex gap-2"><Link href="/inbox?tab=approvals"><Button size="xs" variant="secondary">승인 요청</Button></Link><Link href="/inbox?tab=activity"><Button size="xs" variant="secondary">처리 기록</Button></Link><Link href="/inbox?tab=outbox"><Button size="xs" variant="secondary">모의 발송함</Button></Link></div></Row>
+            <Row title={`승인 ${d.approvals.filter((a) => a.status === "승인").length} · 거절 ${d.approvals.filter((a) => a.status === "거절").length} · 무효화 ${d.approvals.filter((a) => a.status === "무효화").length}`} desc={`AI 실행 기록 ${d.runs.length}건 · 보낸 기록 ${d.outbox.length}건`}><div className="flex gap-2"><Link href="/inbox?tab=approvals"><Button size="xs" variant="secondary">승인 요청</Button></Link><Link href="/inbox?tab=activity"><Button size="xs" variant="secondary">처리 기록</Button></Link><Link href="/inbox?tab=outbox"><Button size="xs" variant="secondary">보낸 기록</Button></Link></div></Row>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.privacy = el; }}>
             <div className="py-4 text-[16px] font-semibold">개인정보</div>

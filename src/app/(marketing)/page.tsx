@@ -167,7 +167,7 @@ export default function LandingPage() {
             <Sig size={72} mood="cheer" className="hidden md:block" />
             <div>
               <h2 className="text-[28px] font-bold tracking-[-0.03em] md:text-[32px]">채용공고 하나로, 지원부터 면접까지.</h2>
-              <p className="mt-2 text-[15px] opacity-70">가입 없이 예제 작업 공간을 체험할 수 있어요. 승인 결과는 모의 발송함에서 확인해요.</p>
+              <p className="mt-2 text-[15px] opacity-70">가입 없이 예제 작업 공간을 체험할 수 있어요. 승인 결과는 보낸 기록에서 확인해요.</p>
             </div>
           </div>
           <div className="flex shrink-0 gap-2">

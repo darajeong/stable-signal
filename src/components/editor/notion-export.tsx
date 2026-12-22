@@ -21,7 +21,7 @@ export function NotionExport({ open, onOpenChange, title, preview }: { open: boo
     const key = keyRef.current;
     update((d) => d.outbox.some((o) => o.idempotencyKey === key) ? {} : ({ outbox: [{ id: uid("out"), userId: d.userId, approvalId: key, channel: "Notion(모의)", to: target, subject: title, body: preview.slice(0, 2000), createdAt: new Date().toISOString(), idempotencyKey: key }, ...d.outbox] }));
     setStep(3);
-    toast.success("Notion 페이지를 모의 생성했어요.", { description: "모의 발송함에서 확인할 수 있어요. 실제 Notion에는 생성되지 않아요." });
+    toast.success("Notion 페이지를 모의 생성했어요.", { description: "보낸 기록에서 확인할 수 있어요. 실제 Notion에는 생성되지 않아요." });
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -41,7 +41,7 @@ export function NotionExport({ open, onOpenChange, title, preview }: { open: boo
           </div>
         )}
         {step === 3 && (
-          <div className="flex flex-col items-center py-8 text-center"><span className="flex size-12 items-center justify-center rounded-full bg-success-surface text-success"><Check className="size-6" /></span><div className="mt-3 text-[16px] font-semibold">모의 생성 완료</div><p className="mt-1 text-[13px] text-muted">{target} 아래에 &lsquo;{title}&rsquo; 페이지가 생성된 것으로 기록했어요.</p><Badge className="mt-3" tone="outline">모의 발송함 1건 · 중복 승인 시에도 1건만 기록</Badge></div>
+          <div className="flex flex-col items-center py-8 text-center"><span className="flex size-12 items-center justify-center rounded-full bg-success-surface text-success"><Check className="size-6" /></span><div className="mt-3 text-[16px] font-semibold">모의 생성 완료</div><p className="mt-1 text-[13px] text-muted">{target} 아래에 &lsquo;{title}&rsquo; 페이지가 생성된 것으로 기록했어요.</p><Badge className="mt-3" tone="outline">보낸 기록 1건 · 중복 승인 시에도 1건만 기록</Badge></div>
         )}
       </DialogContent>
     </Dialog>

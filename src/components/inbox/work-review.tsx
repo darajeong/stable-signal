@@ -147,7 +147,7 @@ export function WorkReview({ approval, fromHome, fromMarket, showTrace }: { appr
         )}
         {run ? <WorkTrace run={run} fromHome={fromHome} initiallyOpen={showTrace} /> : <p className="text-sm text-muted">연결된 실행 기록이 없어요.</p>}
         {approval.signal?.type !== "consistency" && <ReviewDecision approval={reviewApproval} editing={!!draft} />}
-        {hasSentRecord && <Link href={outboxHref(approval.id)} className="inline-block text-sm font-medium text-primary hover:underline">이 요청의 모의 발송 기록 보기</Link>}
+        {hasSentRecord && <Link href={outboxHref(approval.id)} className="inline-block text-sm font-medium text-primary hover:underline">이 요청의 보낸 기록 보기</Link>}
         <p className="text-xs text-muted">검토 기한 {fmtDateTime(approval.expiresAt)}</p>
       </Card>
     </section>

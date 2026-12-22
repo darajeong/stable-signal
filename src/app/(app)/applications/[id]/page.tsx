@@ -240,7 +240,7 @@ function HRTab({ appId, companyName }: { appId: string; companyName: string }) {
     const now = new Date(); const exp = new Date(now); exp.setDate(exp.getDate() + 3);
     const ap: ApprovalRequest = { id: uid("apr"), userId: d.userId, runId: "", jobId: app.jobId, jobVersion: d.knownVersions[app.jobId], applicationId: appId, companyId: app.companyId, title: `${companyName} · HR 메일`, change: "사용자 작성 메일 발송 요청", output: subject, kind: "HR 메일 발송", status: "대기", createdAt: now.toISOString(), expiresAt: exp.toISOString(), outbox: { to, subject, body, channel: "이메일(모의)" } };
     update((dd) => ({ approvals: [ap, ...dd.approvals] }));
-    toast.success("발송 승인 요청을 만들었어요.", { description: "승인하면 모의 발송함에만 기록돼요. 실제로 발송되지 않아요." });
+    toast.success("발송 승인 요청을 만들었어요.", { description: "승인하면 보낸 기록에만 남아요. 실제로 발송되지 않아요." });
   };
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.1fr]">
@@ -253,7 +253,7 @@ function HRTab({ appId, companyName }: { appId: string; companyName: string }) {
         <div className="flex items-center gap-2 text-[15px] font-semibold"><Mail className="size-4" />메일 초안</div>
         <div className="mt-3 flex flex-wrap gap-1.5">{TEMPLATES.map((t) => <button key={t.k} onClick={() => { setSubject(t.s.replace("{name}", user.name)); setBody(t.b.replace(/{name}/g, user.name)); }} className="rounded-full border border-border px-2.5 py-1 text-[12px] hover:border-primary hover:text-primary">{t.k}</button>)}</div>
         <div className="mt-4 space-y-3"><div><Label>받는 사람</Label><Input value={to} onChange={(e) => setTo(e.target.value)} /></div><div><Label>제목</Label><Input value={subject} onChange={(e) => setSubject(e.target.value)} /></div><div><Label>본문</Label><Textarea rows={8} value={body} onChange={(e) => setBody(e.target.value)} /></div></div>
-        <Callout tone="warning" className="mt-3">실제 이메일은 발송되지 않아요. 승인 후 모의 발송함에 한 번만 기록됩니다.</Callout>
+        <Callout tone="warning" className="mt-3">실제 이메일은 발송되지 않아요. 승인 후 보낸 기록에 한 번만 남아요.</Callout>
         <Button className="mt-3 w-full" onClick={request}><Send />발송 승인 요청</Button>
         {mailApprovals.length > 0 && <div className="mt-4 space-y-2">{mailApprovals.map((x) => <div key={x.id} className="flex items-center gap-2 rounded-[10px] border border-border px-3 py-2 text-[13px]"><ApprovalStatusBadge a={x} /><span className="flex-1 truncate">{x.output}</span>{x.status === "대기" && <><Button size="xs" onClick={() => act.approve(x)}>승인</Button><Button size="xs" variant="danger-soft" onClick={() => act.reject(x)}>거절</Button></>}</div>)}</div>}
       </Card>

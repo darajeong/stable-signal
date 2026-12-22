@@ -12,7 +12,7 @@ export function useApprovalActions() {
     approve: (a: ApprovalRequest, opts?: { choices?: Record<string, string> }) => {
       const r = approve(a.id, opts);
       const map: Record<string, [string, string]> = {
-        APPROVED: ["승인했어요.", [r.effect, r.outboxCreated ? "모의 발송함에 1건 기록됐어요. 실제로 발송되지는 않아요." : "이미 발송 기록이 있어 중복 기록하지 않았어요."].filter(Boolean).join(" ")],
+        APPROVED: ["승인했어요.", [r.effect, r.outboxCreated ? "보낸 기록에 1건 남겼어요. 실제로 발송되지는 않아요." : "이미 발송 기록이 있어 중복 기록하지 않았어요."].filter(Boolean).join(" ")],
         ALREADY_DECIDED: ["이미 처리된 요청이에요.", "중복 발송은 기록하지 않았어요."],
         REJECTED_FINAL: ["거절된 요청은 다시 승인할 수 없어요.", ""],
         INVALIDATED_BY_NEW_VERSION: ["최신 공고 버전이 도착해 이 요청은 무효화됐어요.", "최신 수정안을 확인해 주세요."],

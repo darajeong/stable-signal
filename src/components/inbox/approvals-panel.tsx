@@ -46,7 +46,7 @@ export function ApprovalsPanel() {
                   <div className="mt-3 text-[12px] text-muted">생성 {fromNow(a.createdAt)} · 기한 {fmtDateTime(a.expiresAt)}{a.deferredAt && ` · 나중에 확인 ${fmtDateTime(a.deferredAt)}`}{a.decidedAt && ` · ${a.status} ${fmtDateTime(a.decidedAt)}`}{a.status === "만료" && !a.decidedAt && ` · 만료 ${fmtDateTime(a.expiresAt)}`}{a.invalidatedBy && " · 새 버전 요청으로 대체됨"}{a.outbox && ` · 승인 시 ${a.outbox.channel} → ${a.outbox.to}`}</div>
                 </div>
                 <div className="space-y-2">
-                  {sentIds.has(a.id) && <Link href={outboxHref(a.id)} className="block text-sm font-medium text-success hover:underline">이 요청의 모의 발송 기록 보기</Link>}
+                  {sentIds.has(a.id) && <Link href={outboxHref(a.id)} className="block text-sm font-medium text-success hover:underline">이 요청의 보낸 기록 보기</Link>}
                   <Link href={approvalReviewHref(a.id)} className="inline-block text-sm font-medium text-primary hover:underline">검토 패널 열기</Link>
                   {a.signal && <ApprovalActions a={a} />}
                 </div>

@@ -21,7 +21,7 @@
 | 7 | 출처 검사 `check_refs` + 출처 절 | 규칙 | 경력 자료에 없는 출처가 있으면 상위 모델로 한 번 다시, 그래도 틀리면 HOLD. 출처 절은 서버가 붙인다 | `steps/write.py`, `steps/sources.py` |
 | 8 | 승인 대기 `approve` | 사람 | 보내기 전에 사람이 본다(`interrupt`, 서버가 다시 떠도 이어짐) | `steps/approval.py` |
 | 9 | 발송 직전 재확인 `recheck` | 규칙 | 승인 무효(72시간·새 버전)와, 승인한 글과 보낼 글이 같은지(지문) 확인 | `steps/approval.py` |
-| 10 | 모의 발송 `send` | 규칙 | 실제 메일은 보내지 않는다. 시연 키가 있을 때만 슬랙 1건 | `steps/approval.py`, `notify.py` |
+| 10 | 모의 발송 `send` | 규칙 | 실제 메일은 보내지 않는다. 슬랙 소식은 승인 전, 준비가 끝났을 때 시연 키가 있으면 1건 | `steps/approval.py`, `notify.py` |
 
 ## Deep Agents 안의 역할 (6번 `write` 안)
 
