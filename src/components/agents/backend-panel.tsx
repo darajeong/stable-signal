@@ -2,7 +2,7 @@
 /**
  * /demo '실제 백엔드' 카드 (노션 12/17 다라 '사이트 → 백엔드 연결').
  * 목업 엔진 대신 파이썬 백엔드(LangGraph)로 공고 사건을 보내고, 판단·근거·결과물과 승인/거절을 보여 준다.
- * 백엔드가 꺼져 있으면 안내만 보이고, 아래 목업 시뮬레이터는 그대로 쓸 수 있다.
+ * 백엔드가 꺼져 있으면 안내만 보이고, 위의 4명 비교는 그대로 볼 수 있다.
  * 이 카드는 늘 예제 사용자(U1~U4)만 다룬다. 로그인한 사람은 계정 세션 대신 체험용 게스트 세션("demo")으로 부른다.
  */
 import * as React from "react";
@@ -12,7 +12,7 @@ import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/compone
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
-import { DECISION_LABEL, exampleTitle, MAIN_EXAMPLES, MORE_EXAMPLES } from "@/features/backend/demo-events";
+import { DECISION_LABEL, exampleTitle, MAIN_EXAMPLES, MORE_GROUPS } from "@/features/backend/demo-events";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { RunTimeline } from "@/components/agents/run-timeline";
 import { DraftText } from "@/components/agents/draft-text";
@@ -150,7 +150,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
 
   // 서버가 준 목록에 있는 것만 보여 준다(서류 합격·면접 전날은 정다라에게만 있다)
   const examples = MAIN_EXAMPLES.filter((ex) => !state || state.events.some((ev) => ev.event_id === ex.id));
-  const more = MORE_EXAMPLES.filter((id) => state?.events.some((ev) => ev.event_id === id));
+  const more = MORE_GROUPS.map((g) => ({ ...g, ids: g.ids.filter((id) => !state || state.events.some((ev) => ev.event_id === id)) })).filter((g) => g.ids.length > 0);
   const decision = run?.result.decision;
   const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
 
@@ -192,11 +192,11 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             {userId !== "U1" && <p className="text-[12px] text-muted">같은 상황이라도 {user.name} 님의 경력과 지원 상태에 따라 결과가 달라져요.</p>}
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || !run} onClick={() => { if (run) void send(run.event_id); }}>방금 것 한 번 더 보내기 (중복 확인)</Button>
             <details className="rounded-[10px] border border-border px-3 py-2.5">
-              <summary className="cursor-pointer text-[13px] font-medium">다른 예제 {more.length}개 더 보기</summary>
+              <summary className="cursor-pointer text-[13px] font-medium">다른 예제 {more.reduce((n, g) => n + g.ids.length, 0)}개 더 보기</summary>
               <div className="mt-3 space-y-2">
                 <NativeSelect aria-label="다른 예제" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
                   <option value="">고르기</option>
-                  {more.map((id) => <option key={id} value={id}>{exampleTitle(id)}</option>)}
+                  {more.map((g) => <optgroup key={g.label} label={g.label}>{g.ids.map((id) => <option key={id} value={id}>{exampleTitle(id)}</option>)}</optgroup>)}
                 </NativeSelect>
                 <Button size="sm" className="w-full" onClick={() => send(eventId)} disabled={!state || busy || !eventId}><Send />보내기</Button>
               </div>
@@ -227,7 +227,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
               <Callout tone="warning" title="백엔드에 연결하지 못했어요">
                 <p>{error}</p>
                 <Button size="xs" variant="secondary" className="mt-2" onClick={reconnect}><RotateCcw />다시 연결</Button>
-                <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 아래 목업 시뮬레이터는 그대로 쓸 수 있어요.</p>
+                <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 위의 4명 비교는 그대로 볼 수 있어요.</p>
               </Callout>
             ) : !run ? (
               <div className="flex h-full min-h-[200px] items-center justify-center rounded-[12px] border border-dashed border-border p-6 text-center text-[13px] text-muted">

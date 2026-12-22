@@ -117,5 +117,5 @@ def test_api_lists_eve_events(settings):
         headers = {"Authorization": f"Bearer {client.post('/sessions').json()['session_id']}"}
         events = client.get("/state", params={"user_id": "U1"}, headers=headers).json()["events"]
         others = client.get("/state", params={"user_id": "U2"}, headers=headers).json()["events"]
-    assert {e["event_id"] for e in events if e["event_type"] == "INTERVIEW_EVE"} == {"U1-JOB-001-eve", "U1-JOB-003-eve"}
+    assert {e["event_id"] for e in events if e["event_type"] == "INTERVIEW_EVE"} == {"U1-JOB-001-eve", "U1-JOB-003-eve", "U1-JOB-010-eve"}
     assert not [e for e in others if e["event_type"] == "INTERVIEW_EVE"]  # 다른 사용자에게는 보이지 않는다

@@ -1,31 +1,22 @@
 "use client";
 import * as React from "react";
-import Link from "next/link";
-import { CheckCircle2, CircleDashed, Play, PlayCircle, RotateCcw, XCircle, Zap } from "lucide-react";
+import { CheckCircle2, CircleDashed, Play, PlayCircle, RotateCcw, XCircle } from "lucide-react";
 import { SCENARIOS, runScenario, type ScenarioResult } from "@/features/agent/scenarios";
-import { makeEvent, latestVersion, DECISION_COPY } from "@/features/agent/engine";
 import { useData, useUserData } from "@/stores/data";
 import { USERS } from "@/mocks/users";
-import { JOBS, correctLgPosting, extendSamsungDeadline } from "@/mocks/jobs";
-import { APP_STAGES, type AgentRun, type AppStage, type JobVersion } from "@/types";
-import { Avatar, Badge, Callout, Card, CardHeader, Label, NativeSelect, PageHeader } from "@/components/ui/primitives";
+import type { AgentRun } from "@/types";
+import { Avatar, Badge, Card, CardHeader, NativeSelect, PageHeader } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
 import { UserComparison } from "@/components/agents/user-comparison";
-import { SignalDemo } from "@/components/agents/signal-demo";
 import { DeadlineCard } from "@/components/dashboard/deadline-card";
 import { EveCard } from "@/components/dashboard/eve-card";
 import { DemoFold } from "@/components/agents/demo-fold";
 import { DemoNav } from "@/components/agents/demo-nav";
 import { BackendPanel } from "@/components/agents/backend-panel";
-import { co } from "@/lib/lookup";
 import { fmtDateTime } from "@/lib/utils";
-import { seoulDay, shiftDemoDate } from "@/lib/schedule";
 import { toast } from "sonner";
-
-const EVENT_KINDS = ["신규 공고", "공고 변경(현재 버전 재전송)", "공고 정정(새 버전)", "과거 버전 재전송", "필수 서류 누락 정정", "지원 상태 변경", "마감 D-3 시간 이동"] as const;
-type EventKind = (typeof EVENT_KINDS)[number];
 
 type Stored = Omit<ScenarioResult, "state"> & { runs: AgentRun[] };
 
@@ -34,11 +25,9 @@ export default function DemoPage() {
   const update = useData((s) => s.update);
   const switchUser = useData((s) => s.switchUser);
   const resetUser = useData((s) => s.resetUser);
-  const ingest = useData((s) => s.ingest);
   const results = d.demoResults as unknown as Record<string, Stored>;
   const [view, setView] = React.useState<{ kind: "before" | "after" | "runs" | "output"; r: Stored } | null>(null);
   const [showPreparationDemo, setShowPreparationDemo] = React.useState(false);
-  const [liveRun, setLiveRun] = React.useState<AgentRun | null>(null);
 
   const exec = (id: string) => {
     const def = SCENARIOS.find((s) => s.id === id)!;
@@ -50,51 +39,6 @@ export default function DemoPage() {
   };
   const runAll = () => { const passed = SCENARIOS.map((s) => exec(s.id)).filter(Boolean).length; toast[passed === SCENARIOS.length ? "success" : "error"](`7개 시나리오 중 ${passed}개 통과`, { description: "결과는 처리 로직에서 계산된 값이에요." }); };
 
-  // 자유 이벤트 생성기 (현재 사용자 실제 상태에 반영)
-  const [jobId, setJobId] = React.useState("lg-tvod");
-  const [kind, setKind] = React.useState<EventKind>("공고 정정(새 버전)");
-  const [stage, setStage] = React.useState<AppStage>("서류 합격");
-  const fire = (jobId: string, kind: EventKind, preset = false) => {
-    const v = latestVersion(d, jobId);
-    const application = d.applications.find((a) => a.jobId === jobId);
-    if (kind === "지원 상태 변경" && !application) {
-      toast.error("이 공고에 대한 지원 건이 없어요.", { description: "지원 관리에서 먼저 지원 건을 추가하세요." });
-      return;
-    }
-    let ev;
-    if (kind === "신규 공고") ev = makeEvent(user.id, "JOB_CREATED", jobId, v.version);
-    else if (kind === "공고 변경(현재 버전 재전송)") ev = makeEvent(user.id, "JOB_UPDATED", jobId, v.version);
-    else if (kind === "과거 버전 재전송") ev = makeEvent(user.id, "JOB_UPDATED", jobId, Math.max(1, v.version - 1));
-    else if (kind === "지원 상태 변경") ev = makeEvent(user.id, "APPLICATION_STATUS_CHANGED", jobId, v.version, { toStage: stage, applicationId: application?.id });
-    else if (kind === "마감 D-3 시간 이동") {
-      ev = makeEvent(user.id, "DEADLINE_CHECK", jobId, v.version, { deadlineAsOf: shiftDemoDate(seoulDay(v.deadline), -3) });
-    }
-    else if (preset && jobId === "lg-tvod" && v.version >= 3) {
-      ev = makeEvent(user.id, "JOB_UPDATED", jobId, v.version);
-    }
-    else if (preset && jobId === "lg-tvod" && v.version === 1) {
-      const version = JOBS.find((j) => j.id === jobId)!.versions.find((candidate) => candidate.version === 2)!;
-      ev = makeEvent(user.id, "JOB_UPDATED", jobId, version.version, { version });
-    }
-    else if (jobId === "samsung-gbs" && kind === "공고 정정(새 버전)") {
-      const version = extendSamsungDeadline({
-        ...v, id: `${jobId}-v${v.version + 1}`, version: v.version + 1, publishedAt: new Date().toISOString(),
-      });
-      ev = makeEvent(user.id, "JOB_UPDATED", jobId, version.version, { version });
-    }
-    else {
-      const missingDocuments = kind === "필수 서류 누락 정정";
-      const deadline = missingDocuments ? v.deadline : new Date(Date.parse(v.deadline) + 3 * 86400000).toISOString();
-      const nv: JobVersion = jobId === "lg-tvod" && v.version === 2 && kind === "공고 정정(새 버전)"
-        ? correctLgPosting(v)
-        : { ...v, id: `${jobId}-v${v.version + 1}`, version: v.version + 1, publishedAt: new Date().toISOString(), documents: missingDocuments ? undefined : v.documents, changeNote: missingDocuments ? "[정정] 제출 서류 항목이 원문에서 삭제되었습니다." : `[정정] 마감일이 ${seoulDay(deadline)}로 변경되었습니다.`, deadline };
-      ev = makeEvent(user.id, "JOB_UPDATED", jobId, nv.version, { version: nv });
-    }
-    const r = ingest(ev);
-    setLiveRun(r.run);
-    (r.decision === "ACTION" ? toast.success : r.decision === "HOLD" ? toast.warning : toast)(DECISION_COPY[r.decision], { description: `${r.run.reason}${r.invalidated.length ? ` · 이전 승인 요청 ${r.invalidated.length}건 무효화` : ""}` });
-  };
-
   return (
     <div className="space-y-8">
       <PageHeader title="시그 데모" desc="시그가 상황마다 어떻게 판단하는지 직접 눌러 보세요." />
@@ -105,12 +49,11 @@ export default function DemoPage() {
 
       <section id="demo-user" aria-labelledby="demo-user-title" className="scroll-mt-24">
         <h2 id="demo-user-title" className="text-[16px] font-semibold">데모 사용자</h2>
-        <p className="mb-3 mt-1 text-[13px] text-muted">누구의 상황으로 볼지 골라요. 이름 옆 표시는 LG전자 예제 공고가 바뀌었을 때의 예상 결과예요.</p>
+        <p className="mb-3 mt-1 text-[13px] text-muted">누구의 상황으로 볼지 골라요. 이름 옆 표시는 위 비교표의 LG전자 제휴마케팅 공고가 바뀌었을 때의 예상 결과예요.</p>
         {!d.workspaceId && <p className="mb-3 text-[13px] text-muted">이전에 저장한 {user.name}의 자료를 유지하고 있어요. 새 예시로 시작하려면 필요한 자료를 보관한 뒤 이 사용자만 초기화해 주세요.</p>}
         <Card className="grid items-start gap-4 p-4 md:grid-cols-[minmax(0,16rem)_1fr_auto]">
           <NativeSelect aria-labelledby="demo-user-title" value={user.id} onChange={(event) => {
             switchUser(event.target.value);
-            setLiveRun(null);
             setView(null);
           }}>
             {USERS.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
@@ -125,7 +68,6 @@ export default function DemoPage() {
           <Button size="sm" variant="ghost" onClick={() => {
             if (!window.confirm(user.name + "의 브라우저 작업 공간을 초기화할까요? 이 사용자가 수정한 자료와 처리·검증 기록이 사라져요.")) return;
             resetUser(user.id);
-            setLiveRun(null);
             setView(null);
             toast.success(user.name + "의 작업 공간을 초기화했어요.");
           }}><RotateCcw />이 사용자 작업 공간 초기화</Button>
@@ -138,32 +80,6 @@ export default function DemoPage() {
         <summary className="cursor-pointer font-semibold">마감 체크리스트·면접 전날 브리핑 시연</summary>
         {showPreparationDemo && <div className="mt-4 space-y-4"><DeadlineCard /><EveCard /></div>}
       </details>
-
-      <DemoFold id="quick-simulation" title="LG전자·삼성전자로 연습하기" desc="서버를 부르지 않고 브라우저 안에서 바로 결과가 나와요. 실제 AI는 쓰지 않아요.">
-        <div id="live-run" className="grid scroll-mt-32 gap-5 lg:grid-cols-[380px_1fr]">
-        <Card className="h-fit p-5">
-          <div className="flex items-center gap-2 text-[15px] font-semibold"><Zap className="size-4 text-primary" />자유 이벤트 발생기</div>
-          <p className="mt-1 text-[12px] text-muted">현재 사용자({user.name})의 브라우저 작업 공간에 이벤트를 보내요. 결과는 홈·승인 요청·처리 기록에 반영돼요.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => { setJobId("lg-tvod"); setKind("공고 정정(새 버전)"); fire("lg-tvod", "공고 정정(새 버전)", true); }}>LG전자 요건 정정</Button>
-            <Button size="sm" variant="secondary" onClick={() => { setJobId("samsung-gbs"); setKind("공고 정정(새 버전)"); fire("samsung-gbs", "공고 정정(새 버전)"); }}>삼성전자 마감 7일 연장</Button>
-          </div>
-          <div className="mt-4 space-y-3">
-            <div><Label>공고</Label><NativeSelect aria-label="공고" value={jobId} onChange={(e) => setJobId(e.target.value)}>{JOBS.map((j) => <option key={j.id} value={j.id}>{co(j.companyId).name} · {j.title} (v{d.knownVersions[j.id]})</option>)}</NativeSelect></div>
-            <div><Label>이벤트 유형</Label><NativeSelect aria-label="이벤트 유형" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>{EVENT_KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect></div>
-            {kind === "지원 상태 변경" && <div><Label>변경할 단계</Label><NativeSelect value={stage} onChange={(e) => setStage(e.target.value as AppStage)}>{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>}
-            <Button className="w-full" onClick={() => fire(jobId, kind)}><Zap />이벤트 보내기</Button>
-          </div>
-          <Callout tone="info" className="mt-4">팁: 같은 이벤트를 두 번 보내면 조용히 넘어가고, 승인 대기 중 &lsquo;공고 정정&rsquo;을 보내면 이전 요청이 무효화돼요.</Callout>
-        </Card>
-        <div id="simulation-result" className="flex scroll-mt-32 flex-col">
-          <div role="status" className="sr-only">{liveRun ? `${DECISION_COPY[liveRun.decision]} · ${liveRun.reason}` : ""}</div>
-          {liveRun ? <RunView key={liveRun.id} run={liveRun} live speed={1.6} /> : <Card className="flex min-h-[300px] flex-1 items-center justify-center p-8 text-center text-[13px] text-muted">이벤트를 보내면 에이전트 실행 과정이 여기에 표시돼요.<br />챙길 일이 없으면 알림 없이 기록만 남겨요.</Card>}
-          <div className="mt-3 flex gap-2 text-[13px]"><Link href="/inbox?tab=approvals" className="text-primary">승인 요청 ({d.approvals.filter((a) => a.status === "대기").length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=activity" className="text-primary">처리 기록 ({d.runs.length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=outbox" className="text-primary">보낸 기록 ({d.outbox.length})</Link></div>
-        </div>
-        </div>
-        <DemoFold id="career-trend-demo" title="다른 상황 연습" desc="재도전, 새 공시, 지원서 숫자 확인, 숨은 강점을 브라우저 안에서 연습해요."><SignalDemo onRun={(run) => { setLiveRun(run); document.getElementById("simulation-result")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} /></DemoFold>
-      </DemoFold>
 
       <DemoFold id="verification-records" title="검증 기록" desc="정해 둔 7가지 상황에서 시그가 맞게 판단하는지 확인하는 점검표예요.">
         <div className="flex justify-end"><Button size="sm" onClick={runAll}><PlayCircle />S01–S07 전체 검증 실행</Button></div>

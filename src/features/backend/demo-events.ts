@@ -6,16 +6,23 @@ export interface DemoExample { id: string; title: string; result: string; slow?:
 
 /** 순서가 중요하다. 서류 합격으로 바꾸면 마감·공고 변경은 더 챙기지 않으므로 그 앞에 둔다. result는 정다라(U1)의 결과 */
 export const MAIN_EXAMPLES: DemoExample[] = [
-  { id: "JOB-001-v1", title: "무신사 새 공고가 올라왔어요", result: "내 경험에 맞춘 경력기술서 수정안", slow: true },
-  { id: "JOB-001-v2", title: "무신사 공고 조건이 바뀌었어요", result: "SQL이 필수가 돼서 수정안을 다시 준비", slow: true },
-  { id: "U1-JOB-001-deadline", title: "무신사 마감이 3일 남았어요", result: "제출 전에 남은 할 일 목록" },
-  { id: "U1-JOB-001-docpass", title: "무신사 서류에 합격했어요", result: "예상 질문이 담긴 면접 준비 자료", slow: true },
-  { id: "U1-JOB-001-eve", title: "내일이 무신사 면접이에요", result: "한 장 요약. '서류에 합격했어요' 다음에 눌러요" },
+  { id: "JOB-010-v1", title: "LG전자 새 공고가 올라왔어요", result: "내 경험에 맞춘 경력기술서 수정안", slow: true },
+  { id: "JOB-010-v2", title: "LG전자 공고 조건이 바뀌었어요", result: "SQL이 필수가 돼서 수정안을 다시 준비", slow: true },
+  { id: "U1-JOB-010-deadline", title: "LG전자 마감이 3일 남았어요", result: "제출 전에 남은 할 일 목록" },
+  { id: "U1-JOB-010-docpass", title: "LG전자 서류에 합격했어요", result: "예상 질문이 담긴 면접 준비 자료", slow: true },
+  { id: "U1-JOB-010-eve", title: "내일이 LG전자 면접이에요", result: "한 장 요약. '서류에 합격했어요' 다음에 눌러요" },
   { id: "JOB-005-v1", title: "떨어졌던 쿠팡에 새 공고가 떴어요", result: "지난 이유를 반영한 재도전 전략", slow: true },
   { id: "JOB-002-v1", title: "마감일이 안 적힌 공고예요", result: "추측하지 않고 멈춰서 확인 요청" },
 ];
 
 const OTHER: Record<string, string> = {
+  "JOB-010-v3": "LG전자 공고의 문장만 조금 바뀌었어요",
+  "JOB-010-v4": "LG전자 접수가 끝났어요",
+  "JOB-001-v1": "무신사 새 공고가 올라왔어요",
+  "JOB-001-v2": "무신사 공고 조건이 바뀌었어요",
+  "U1-JOB-001-deadline": "무신사 마감이 3일 남았어요",
+  "U1-JOB-001-docpass": "무신사 서류에 합격했어요",
+  "U1-JOB-001-eve": "내일이 무신사 면접이에요",
   "JOB-001-v3": "무신사 같은 공고가 다시 올라왔어요",
   "JOB-001-v4": "무신사 공고의 문장만 조금 바뀌었어요",
   "JOB-001-v5": "무신사 접수가 끝났어요",
@@ -39,9 +46,13 @@ const OTHER: Record<string, string> = {
   "DIS-D-003": "무신사 정정 공시",
 };
 
-/** 접어 둔 목록. 앞의 7개와 다른 판단을 보여 주는 예제만 둔다 (README '심사위원 3분 재현'에서도 쓴다) */
-export const MORE_EXAMPLES = [
-  "JOB-001-v4", "JOB-001-v5", "JOB-009-v1", "MARKET-001", "U1-JOB-003-resume", "U1-JOB-003-docpass", "DIS-D-001", "DIS-D-003",
+/**
+ * 접어 둔 목록. 앞의 7개와 다른 판단을 보여 주는 예제와, 무신사 예제를 둔다.
+ * 무신사 이름은 바꾸지 않는다: 공모전에 낸 README '심사위원 3분 재현'과 실행 기록이 이 이름과 공고를 쓴다.
+ */
+export const MORE_GROUPS: { label: string; ids: string[] }[] = [
+  { label: "다른 판단", ids: ["JOB-010-v3", "JOB-010-v4", "JOB-009-v1", "MARKET-001", "U1-JOB-003-resume", "U1-JOB-003-docpass"] },
+  { label: "무신사", ids: ["JOB-001-v1", "JOB-001-v2", "JOB-001-v4", "JOB-001-v5", "U1-JOB-001-deadline", "U1-JOB-001-docpass", "U1-JOB-001-eve", "DIS-D-001", "DIS-D-003"] },
 ];
 
 /** 판단 이름. ACTION·SILENT·HOLD는 처음 보는 사람이 모르므로 화면에는 쉬운 말로 쓴다 */

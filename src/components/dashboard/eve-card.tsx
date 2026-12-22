@@ -141,7 +141,7 @@ export function EveCard() {
           ) : (
             <>
               <p>실행할 예제 면접이 없어요. 먼저 예제 지원 상태를 서류 합격으로 변경해 보세요.</p>
-              {userId === "U1" && <Link href="/demo" className="mt-1 inline-block text-[12px] text-primary">시그 데모에서 &lsquo;무신사 서류에 합격했어요&rsquo;를 먼저 눌러 보세요 →</Link>}
+              {userId === "U1" && <Link href="/demo" className="mt-1 inline-block text-[12px] text-primary">시그 데모에서 &lsquo;LG전자 서류에 합격했어요&rsquo;를 먼저 눌러 보세요 →</Link>}
             </>
           )}
         </div>
