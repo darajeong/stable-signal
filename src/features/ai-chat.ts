@@ -10,6 +10,7 @@ import { findHype, htmlToBlocks } from "@/features/resume";
 import { ROLES } from "@/mocks/roles";
 import { dday, fromNow, uid } from "@/lib/utils";
 import { docHref } from "@/features/rag/docs";
+import { arrange, todayItems, todayLine } from "@/features/today";
 import type { RagAnswer } from "@/features/rag/client";
 import { DRAFT_TAG, missingFields } from "@/features/projects-from-docs";
 
@@ -92,7 +93,6 @@ const msg = (text: string, extra?: Partial<ChatMessage>): ChatMessage => ({ id: 
 export function respond(input: string, ctx: ChatContext, data: UserData, userName: string): ChatMessage | null {
   const t = input.trim();
   const first = userName.slice(1);
-  const pending = data.approvals.filter((a) => a.status === "대기");
   const holds = data.runs.filter((r) => r.decision === "HOLD").slice(0, 3);
 
   const special = respondByScreen(t, ctx, data);
@@ -101,7 +101,12 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
   if (recorded) return recorded;
   if (/(지원서|문서).{0,8}어디/.test(t)) return msg("문서 보관함에서 공고별 저장본을 확인할 수 있어요.", { tone: "커리어 매니저", evidence: [{ label: "문서 보관함", href: "/studio/documents" }] });
   if (/오늘.{0,8}(할\s?일|일정|브리핑)|할\s?일.{0,4}정리/.test(t)) {
-    return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= seoulDay()).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ") || "없음"}${pending[0] ? `\n\n가장 먼저 '${pending[0].title}'부터 확인해 보세요.` : ""}`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/inbox?tab=approvals" }, { label: "처리 기록", href: "/inbox?tab=activity" }] });
+    // 홈의 '오늘 할 일'과 같은 목록, 같은 순서로 답한다
+    const saved = data.today?.day === seoulDay() ? data.today : undefined;
+    const rows = arrange(todayItems(data), saved).filter((x) => !saved?.done.includes(x.id));
+    const list = rows.slice(0, 6).map((x, n) => `${n + 1}. ${x.when ? `[${x.when}] ` : ""}${x.title}\n   ${x.todo}`).join("\n");
+    return msg(`${first}님, ${rows.length ? `오늘 챙길 일은 ${rows.length}건이에요. ` : ""}${todayLine(rows, saved).text}${list ? `\n\n${list}` : ""}${rows.length > 6 ? `\n그 밖에 ${rows.length - 6}건` : ""}`,
+      { tone: "커리어 선배", evidence: [...(rows[0] ? [{ label: "첫 번째 일 열기", href: rows[0].href }] : []), { label: "오늘 할 일 보기", href: "/dashboard#today" }] });
   }
   if (/보류(된|한|됐)|왜 멈/.test(t)) {
     return msg(holds.length ? holds.map((h) => `• ${h.title}: ${h.reason}`).join("\n") + "\n\n필요한 정보를 채워 주시면 다시 판단할게요. 근거 재검색은 공고당 최대 2회로 제한하고 있어요." : "현재 보류된 항목은 없어요.", { tone: "커리어 매니저", evidence: holds.map((h) => ({ label: "실행 기록", href: `/inbox?tab=activity&run=${h.id}` })) });

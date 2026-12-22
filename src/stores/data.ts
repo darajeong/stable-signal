@@ -1,4 +1,5 @@
 "use client";
+import type { TodayState } from "@/features/today";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
@@ -58,6 +59,8 @@ export interface UserData extends EngineState {
   compareJobs: string[];
   chat: ChatMessage[];
   reminders?: Reminder[];
+  /** 홈의 오늘 할 일(features/today.ts) */
+  today?: TodayState;
   settings: Settings;
   demoResults: Record<string, ScenarioResult>;
   personalityInput: string;

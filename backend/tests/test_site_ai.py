@@ -64,6 +64,16 @@ def test_feedback_total_is_added_by_code():
     assert made["score"] == 35
 
 
+def test_today_keeps_every_item_and_puts_due_first():
+    items = [{"kind": "검토", "title": "LG전자 수정안"}, {"kind": "일정", "when": "오늘 23:59", "title": "쿠팡 과제", "due": True}, {"kind": "마감", "when": "D-2", "title": "네이버"}]
+    body = {"date": "2026-12-24", "items": items}
+    assert run("today", body, {"order": [2, 9, 1], "line": "쿠팡 과제가 오늘까지예요."}) == {"ai": True, "order": [1, 0, 2], "line": "쿠팡 과제가 오늘까지예요."}
+    wrong = {"order": [1], "line": "LG전자부터 보세요."}
+    assert run("today", body, wrong, wrong) == {"ai": True, "order": [1, 0, 2], "line": ""}  # 급한 일을 뒤로 미루면 한마디는 버린다
+    invented = {"order": [2, 1, 3], "line": "쿠팡 과제는 90분이면 끝나요."}
+    assert run("today", body, invented, invented)["line"] == ""
+
+
 def test_labels_do_not_leak_and_tasks_line_up():
     made = run("posting", {"posting": POSTING}, {"overview": "제휴 자리예요 [101].", "why": "이유", "tasks": [{"number": 2, "meaning": "분석"}], "competencies": [], "skills": [], "tools": []})
     assert "[101]" not in made["overview"] and made["tasks"] == ["", "분석"]
