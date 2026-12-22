@@ -28,7 +28,7 @@ function Tabs({ c }: { c: Company }) {
   const job = JOBS.find((item) => item.id === sp.get("job") && item.companyId === c.id);
   const tabs = [["개요", `/companies/${c.id}`], ["재무 분석", `/companies/${c.id}/finance`], ["공시 분석", `/companies/${c.id}/disclosures`], ["심층 리포트", `/companies/${c.id}/report`]];
   return (
-    <nav aria-label="기업 분석 메뉴" className="mt-5 flex gap-1 overflow-x-auto border-b border-border">
+    <nav aria-label="기업 분석 메뉴" className="mt-5 flex gap-1 overflow-x-auto overflow-y-hidden scroll-thin border-b border-border">
       {tabs.map(([l, h]) => <Link key={h} href={withJob(h, job?.id)} aria-current={path === h ? "page" : undefined} className={cn("-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium", path === h ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>{l}</Link>)}
     </nav>
   );
