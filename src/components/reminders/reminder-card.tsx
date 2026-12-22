@@ -7,7 +7,9 @@ import { calendarLink, CHANNELS, createReminder, fromInput, isPast, readConnecti
 import { cancelOnServer, closeReminder } from "@/features/sig-actions";
 import { useData, useMe, type ChatReminder, type ReminderChannel } from "@/stores/data";
 import { Button } from "@/components/ui/button";
+import { seoulDay } from "@/lib/schedule";
 import { uid } from "@/lib/utils";
+import { WhenPicker } from "./when-picker";
 
 const openTo = (c: Connections | null, id: ReminderChannel) => !!c && (id === "slack" ? c.slack : c.google[id]);
 const field = "mt-1 w-full rounded-[8px] border border-border bg-surface px-2.5 py-1.5 text-[13px] text-fg outline-none focus:border-primary";
@@ -18,6 +20,7 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
   const update = useData((s) => s.update);
   const [title, setTitle] = React.useState(reminder.title);
   const [at, setAt] = React.useState(() => toInput(reminder.at));
+  const [today] = React.useState(() => seoulDay());
   const [links, setLinks] = React.useState<Connections | null>(null);
   const [failed, setFailed] = React.useState(false);
   const [picked, setPicked] = React.useState<ReminderChannel[] | null>(null);
@@ -92,7 +95,7 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
     <div className="mt-2 rounded-[10px] bg-surface p-3 text-[13px] whitespace-normal">
       <div className="flex items-center gap-1.5 font-semibold"><AlarmClock className="size-4 text-primary" />{reminder.replaces ? "알림 바꾸기" : "알림 예약"}</div>
       <label className="mt-2 block text-[12px] text-muted">할 일<input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
-      <label className="mt-2 block text-[12px] text-muted">알릴 시각<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className={field} /></label>
+      <div className="mt-2 text-[12px] text-muted">알릴 시각<WhenPicker value={at} today={today} onChange={setAt} disabled={busy} /></div>
       <fieldset className="mt-2.5">
         <legend className="text-[12px] text-muted">알릴 곳</legend>
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1.5">
