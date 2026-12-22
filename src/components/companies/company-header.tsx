@@ -41,7 +41,7 @@ export function CompanyHeader({ c }: { c: Company }) {
   return (
     <div className="mb-6">
       <React.Suspense fallback={null}><JourneyTop c={c} /></React.Suspense>
-      <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 탐색</Link>
+      <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 검색</Link>
       <div className="mb-4 rounded-[10px] border border-warning/30 bg-warning-surface px-4 py-2 text-[12px] text-warning">실제 기업명을 사용한 시연 화면이에요. <b>재무 수치·공시·채용 자료는 Stable Signal 예시 데이터</b>이며 투자 판단에 사용할 수 없어요.</div>
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <CompanyMark name={c.name} color={c.color} size={56} className="rounded-[14px]" />

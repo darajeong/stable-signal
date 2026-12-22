@@ -35,7 +35,7 @@ export function WorkTrace({ run, fromHome, initiallyOpen }: { run: AgentRun; fro
         )}
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link href={activityHref} className="font-medium text-primary hover:underline">이 작업의 실행 기록 열기</Link>
-          <Link href="/demo#backend-execution" className="text-fg-2 hover:underline">데모의 실제 백엔드 실행 보기</Link>
+          <Link href="/demo#backend-execution" className="text-fg-2 hover:underline">데모의 AI 실제 실행 보기</Link>
         </div>
       </div>
     </details>

@@ -55,12 +55,12 @@ export function JobNextStep({ jobId, companyName, text, recId, className }: { jo
     <NextBox
       className={className}
       title="이 직무에 관심이 생겼나요?"
-      desc={company ? <>{name}가 어떤 사업을 하고, 왜 이 직무를 채용하는지 알아보세요. 다시 검색할 필요 없이 이 공고를 기준으로 분석해 드려요.</> : <>‘{name}’의 기업 정보는 아직 없어요. 기업 탐색에서 찾아보거나, 공고를 저장해 두고 나중에 다시 볼 수 있어요.</>}
+      desc={company ? <>{name}가 어떤 사업을 하고, 왜 이 직무를 채용하는지 알아보세요. 다시 검색할 필요 없이 이 공고를 기준으로 분석해 드려요.</> : <>‘{name}’의 기업 정보는 아직 없어요. 기업 검색에서 찾아보거나, 공고를 저장해 두고 나중에 다시 볼 수 있어요.</>}
     >
       {company ? (
         <Link href={withJob(`/companies/${company.id}`, jobId)}><Button size="sm"><Building2 />{name} 분석하기<ArrowRight /></Button></Link>
       ) : (
-        <Link href="/companies"><Button size="sm" variant="secondary"><Building2 />기업 탐색에서 찾기</Button></Link>
+        <Link href="/companies"><Button size="sm" variant="secondary"><Building2 />기업 검색으로 찾기</Button></Link>
       )}
       <Button size="sm" variant={saved ? "soft" : "secondary"} onClick={() => toggle(rec)} aria-pressed={saved}>{saved ? <BookmarkCheck /> : <Bookmark />}{saved ? "관심 공고에 저장됨" : "관심 공고에 저장"}</Button>
     </NextBox>

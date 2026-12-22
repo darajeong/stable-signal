@@ -5,7 +5,7 @@ import { ListChecks, Play, Server, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
-  { id: "backend-execution", label: "실제 백엔드 실행", icon: Server },
+  { id: "backend-execution", label: "AI 실제 실행", icon: Server },
   { id: "quick-simulation", label: "빠른 시뮬레이션", icon: Play },
   { id: "user-comparison", label: "4명 비교", icon: Users },
   { id: "verification-records", label: "검증 기록", icon: ListChecks },
