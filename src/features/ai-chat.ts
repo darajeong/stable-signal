@@ -60,7 +60,7 @@ export function contextFromPath(path: string, data?: UserData, query = new URLSe
   if (path.startsWith("/my/values")) return { kind: "self", label: "가치관 탐색", tone: "따뜻한 선배" };
   if (path.startsWith("/companies")) return { kind: "general", label: "기업 탐색", tone: "애널리스트" };
   if (path.startsWith("/applications")) return { kind: "home", label: "지원 현황", tone: "커리어 매니저" };
-  if (path.startsWith("/inbox")) return { kind: "home", label: "알림·승인", tone: "커리어 매니저" };
+  if (path.startsWith("/inbox")) return { kind: "home", label: "시그 레이더", tone: "커리어 매니저" };
   if (path.startsWith("/settings")) return { kind: "general", label: "환경설정", tone: "커리어 선배" };
   return { kind: "general", label: "Stable Signal", tone: "커리어 선배" };
 }

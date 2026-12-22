@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { briefingItems } from "@/features/agent/briefing";
+import { bellCount, briefingItems } from "@/features/agent/briefing";
 import { useMe } from "@/stores/data";
 import type { ApprovalRequest } from "@/types";
 
@@ -27,6 +27,13 @@ export function useApprovalClock(approvals?: readonly ApprovalRequest[]) {
     };
   }, [nextExpiry, tick]);
   return now;
+}
+
+/** 종 아이콘의 숫자 */
+export function useBellCount(): number {
+  const { data } = useMe();
+  const now = useApprovalClock(data?.approvals);
+  return data ? bellCount(data.notifications, data.approvals, briefingItems(data, now).awaitingReview) : 0;
 }
 
 /** 지금 승인을 기다리는 결과물 수. 종 아이콘과 상단 메뉴가 같이 쓴다. */

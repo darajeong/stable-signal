@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, Menu, Search, CheckCheck, CheckCircle2 } from "lucide-react";
 import { notificationHref } from "@/features/agent/inbox";
-import { unreadNotificationCount } from "@/features/agent/briefing";
 import { cn, fromNow } from "@/lib/utils";
-import { usePendingCount } from "@/components/inbox/use-approval-clock";
+import { useBellCount, usePendingCount } from "@/components/inbox/use-approval-clock";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
 import { Popover, PopoverContent, PopoverTrigger, Tip } from "@/components/ui/overlay";
@@ -21,13 +20,13 @@ export function NotificationCenter() {
   const router = useRouter();
   const pending = usePendingCount();
   const list = data?.notifications ?? [];
-  const unread = unreadNotificationCount(list);
+  const count = useBellCount();
   return (
     <Popover open={notifOpen} onOpenChange={setNotif}>
       <PopoverTrigger asChild>
-        <button className="relative inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label={`안 읽은 알림 ${unread}건`}>
+        <button className="relative inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label={`확인할 알림 ${count}건`}>
           <Bell className="size-[18px]" />
-          {unread > 0 && <span className="num absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold text-white">{unread}</span>}
+          {count > 0 && <span className="num absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[10px] font-bold text-white">{count}</span>}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[380px] max-w-[calc(100vw-24px)] p-0">
