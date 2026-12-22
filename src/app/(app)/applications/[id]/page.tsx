@@ -44,7 +44,7 @@ function Inner() {
   const tab = requestedTab === "live" ? "ai" : requestedTab ?? "strategy"; // 실시간 진행은 시그 데모로 옮겼다(12/22). 예전 주소는 AI 활동 기록으로
   const setTab = (value: string) => { const q = new URLSearchParams(window.location.search); q.set("tab", value); window.history.replaceState(null, "", `?${q}`); };
   const [runOpen, setRunOpen] = React.useState<string | null>(null);
-  // 다른 사용자의 지원 건 주소(예: 메뉴의 '기업별 작업 공간')로 들어오면
+  // 다른 사용자의 지원 건 주소(예: 메뉴의 '공고별 지원 준비')로 들어오면
   // 지금 사용자의 같은 공고 지원 건으로, 없으면 대표 지원 건으로 옮긴다.
   const fallback = app ? undefined
     : d.applications.find((a) => a.jobId === id.replace(/^app-[^-]+-/, "")) ;
@@ -84,7 +84,7 @@ function Inner() {
       <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         <CompanyMark name={c.name} color={c.color} size={60} className="rounded-[16px]" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><Link href={`/companies/${c.id}`} className="font-medium text-fg-2 hover:text-primary">{c.name}</Link><span>· 기업별 작업 공간</span><MockBadge label="가상 공고" /></div>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><Link href={`/companies/${c.id}`} className="font-medium text-fg-2 hover:text-primary">{c.name}</Link><span>· 공고별 지원 준비</span><MockBadge label="가상 공고" /></div>
           <h1 className="mt-1 flex items-center gap-2 text-[26px] font-bold tracking-[-0.03em] md:text-[30px]">{v.title}<button onClick={() => update((dd) => ({ applications: dd.applications.map((x) => (x.id === app.id ? { ...x, starred: !x.starred } : x)) }))} aria-label="즐겨찾기">{app.starred ? <BookmarkCheck className="size-6 text-primary" /> : <Bookmark className="size-6 text-muted" />}</button></h1>
           <div className="mt-3 grid grid-cols-2 gap-4 rounded-[14px] border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-6">
             <div><div className="text-[12px] text-muted">공고 버전</div><div className="mt-1 flex items-center gap-1.5 font-semibold">v{v.version}{app.jobVersion < v.version && <Badge size="sm" tone="warning">지원서 v{app.jobVersion} 기준</Badge>}</div></div>
@@ -134,7 +134,7 @@ function Inner() {
 
       <Tabs value={tab} onValueChange={setTab} className="mt-6">
         <TabsList>
-          {[["strategy", "지원 전략"], ["posting", "채용공고 원문"], ["job", "직무 분석"], ["company", "기업 분석"], ["match", "나와의 적합도"], ["resume", "경력기술서"], ["cover", "자기소개서"], ["interview", "면접 준비"], ["hr", "HR 커뮤니케이션"], ["offer", "처우 협의"], ["history", "지원 이력"], ["ai", "AI 활동 기록"]].map(([val, l]) => <TabsTrigger key={val} value={val}>{l}</TabsTrigger>)}
+          {[["strategy", "지원 전략"], ["posting", "채용공고 원문"], ["job", "직무 분석"], ["company", "기업 분석"], ["match", "나와의 적합도"], ["resume", "경력기술서"], ["cover", "자기소개서"], ["interview", "면접 준비"], ["hr", "인사팀 연락"], ["offer", "처우 협의"], ["history", "지원 이력"], ["ai", "AI 활동 기록"]].map(([val, l]) => <TabsTrigger key={val} value={val}>{l}</TabsTrigger>)}
         </TabsList>
         <div className="pt-6">
           <TabsContent value="strategy">

@@ -59,7 +59,7 @@ export function contextFromPath(path: string, data?: UserData, query = new URLSe
   if (path.startsWith("/my/strengths")) return { kind: "self", label: "강점과 약점 분석", tone: "솔직한 전문가" };
   if (path.startsWith("/my/company-fit")) return { ...scoped, kind: "self", label: [identity, "기업 궁합"].filter(Boolean).join(" · "), tone: "커리어 선배" };
   if (path.startsWith("/my/values")) return { kind: "self", label: "가치관 탐색", tone: "따뜻한 선배" };
-  if (path.startsWith("/companies")) return { kind: "general", label: "기업 탐색", tone: "애널리스트" };
+  if (path.startsWith("/companies")) return { kind: "general", label: "기업 검색", tone: "애널리스트" };
   if (path.startsWith("/applications")) return { kind: "home", label: "지원 현황", tone: "커리어 매니저" };
   if (path.startsWith("/inbox")) return { kind: "home", label: "시그 레이더", tone: "커리어 매니저" };
   if (path.startsWith("/settings")) return { kind: "general", label: "환경설정", tone: "커리어 선배" };

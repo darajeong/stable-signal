@@ -164,7 +164,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
       <Card className="overflow-hidden">
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
-          title="실제 백엔드 실행 (LangGraph)"
+          title="AI 실제 실행 (LangGraph)"
           desc="무신사 JOB-001 등 예제 공고를 서버의 AI가 실제로 처리하고, 과정과 결과를 보여 줘요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 보낸 기록에 남아요."
           action={state && (
             <div className="flex flex-wrap items-center gap-1.5">

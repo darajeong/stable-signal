@@ -48,7 +48,7 @@ export default function CompaniesPage() {
   const list = COMPANIES.filter((c) => (!q || (c.name + c.nameEn + c.products.join()).toLowerCase().includes(q.toLowerCase())) && (!ind || c.industry === ind));
   return (
     <div>
-      <PageHeader title="기업 탐색" desc="5개년 재무, 사업부, 공시, 채용 의도를 한 화면에서 분석해요." eyebrow={<MockBadge label="가상 재무·공시 데이터" />} actions={<Segmented value={view} onChange={setView} options={[{ value: "card", label: "카드" }, { value: "table", label: "표" }]} />} />
+      <PageHeader title="기업 검색" desc="5개년 재무, 사업부, 공시, 채용 의도를 한 화면에서 분석해요." eyebrow={<MockBadge label="가상 재무·공시 데이터" />} actions={<Segmented value={view} onChange={setView} options={[{ value: "card", label: "카드" }, { value: "table", label: "표" }]} />} />
       <div className="relative mb-3"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 제품, 서비스" className="pl-10" aria-label="기업 검색" /></div>
       <div className="mb-5 flex flex-wrap gap-1.5"><Chip active={!ind} onClick={() => setInd(null)}>전체</Chip>{inds.map((i) => <Chip key={i} active={ind === i} onClick={() => setInd(i)}>{i}</Chip>)}</div>
       {view === "card" ? (

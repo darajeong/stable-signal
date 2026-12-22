@@ -19,7 +19,7 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/interview", "면접 준비", "면접 홈"],
   ["/interview/practice", "면접 준비", "AI 모의 면접"],
   ["/applications", "지원 관리", "지원 현황"],
-  ["/applications/app-dara-toss-pm", "지원 관리", "기업별 작업 공간"],
+  ["/applications/app-dara-toss-pm", "지원 관리", "공고별 지원 준비"],
   ["/applications/offers", "지원 관리", "처우 협의"],
   ["/applications/onboarding", "지원 관리", "입사 준비"],
   ["/inbox", "시그 레이더", undefined],

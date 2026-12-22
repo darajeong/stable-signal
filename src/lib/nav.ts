@@ -27,7 +27,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
-        // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(알림 기준)
+        // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(공고 알림 조건)
         { label: "내 프로필", href: "/career/profile" },
         // 내 경험 = 자료 올리기·올린 자료(사용 켜기/끄기) + 그 아래 탭 [프로젝트 보관함 | 추천 직무]
         { label: "내 경험", href: "/career/experience", match: /^\/career\/(experience|notion)(\/|$)/ },
@@ -53,7 +53,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       ] },
       { label: "지원 관리", href: "/applications", match: /^\/applications(\/|$)/, icon: KanbanSquare, children: [
         { label: "지원 현황", href: "/applications", match: /^\/applications\/?$/ },
-        { label: "기업별 작업 공간", href: "/applications/lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
+        { label: "공고별 지원 준비", href: "/applications/lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
@@ -91,7 +91,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/companies\/[^/]+\/disclosures/, ["기업 분석", "공시 분석"]],
   [/^\/companies\/[^/]+\/report/, ["기업 분석", "심층 리포트"]],
   [/^\/companies\/[^/]+/, ["기업 분석", "기업 상세"]],
-  [/^\/companies/, ["기업 분석", "기업 탐색"]],
+  [/^\/companies/, ["기업 분석", "기업 검색"]],
   [/^\/studio\/resume/, ["지원서 작성", "경력기술서"]],
   [/^\/studio\/cover-letter/, ["지원서 작성", "자기소개서"]],
   [/^\/studio\/documents/, ["지원서 작성", "문서 보관함"]],
@@ -102,7 +102,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/interview/, ["면접 준비", "면접 홈"]],
   [/^\/applications\/offers/, ["지원 관리", "처우 협의"]],
   [/^\/applications\/onboarding/, ["지원 관리", "입사 준비"]],
-  [/^\/applications\/[^/]+/, ["지원 관리", "기업별 작업 공간"]],
+  [/^\/applications\/[^/]+/, ["지원 관리", "공고별 지원 준비"]],
   [/^\/applications/, ["지원 관리", "지원 현황"]],
   [/^\/my\/company-fit/, ["더보기", "기업 궁합"]],
   [/^\/my\/values/, ["더보기", "가치관 탐색"]],

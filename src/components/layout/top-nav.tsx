@@ -29,7 +29,7 @@ const PANEL_ONLY: Record<string, NavChild[]> = {
     { label: "전체 처리 기록", href: "/inbox?tab=activity" },
     { label: "지켜보는 대상", href: "/inbox?tab=watch" },
   ],
-  "기업 분석": [{ label: "기업 탐색", href: "/companies" }],
+  "기업 분석": [{ label: "기업 검색", href: "/companies" }],
 };
 const panelItems = (item: NavItem) => item.children ?? PANEL_ONLY[item.label] ?? [];
 

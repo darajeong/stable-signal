@@ -59,7 +59,7 @@ function Inner() {
       <CompanyHeader c={c} />
       <Tabs defaultValue={sp.get("tab") ?? "overview"}>
         <TabsList>
-          {[["overview", "Overview"], ["fin", "Financials"], ["seg", "Business Segments"], ["growth", "Growth"], ["profit", "Profitability"], ["cf", "Cash Flow"], ["dis", "Disclosures"], ["comp", "Competitors"], ["strategy", "Strategy"], ["recruit", "Recruitment Insights"], ["report", "Research Report"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
+          {[["overview", "한눈에 보기"], ["fin", "재무 요약"], ["seg", "사업부"], ["growth", "성장성"], ["profit", "수익성"], ["cf", "현금흐름"], ["dis", "공시 목록"], ["comp", "경쟁사"], ["strategy", "사업 전략"], ["recruit", "채용 인사이트"], ["report", "리포트 보기"]].map(([v, l]) => <TabsTrigger key={v} value={v}>{l}</TabsTrigger>)}
         </TabsList>
         <div className="pt-6">
           <TabsContent value="overview">
@@ -103,7 +103,7 @@ function Inner() {
           <TabsContent value="strategy">
             <p className="mb-4 flex flex-wrap items-center gap-2 rounded-[12px] bg-primary-surface/50 px-4 py-3 text-[13px] text-fg-2"><InferBadge />아래 강점·약점·기회·위협, 미래 사업 전략, 리스크, 경쟁우위는 예시 기업 자료를 바탕으로 정리한 해석이에요. 사용한 자료는 공시 분석에서 확인해 주세요.</p>
             <div className="grid gap-4 md:grid-cols-2">
-              {([["Strengths", c.swot.s, "text-success"], ["Weaknesses", c.swot.w, "text-error"], ["Opportunities", c.swot.o, "text-info"], ["Threats", c.swot.t, "text-warning"]] as const).map(([k, v, col]) => <Card key={k} className="p-5"><div className={cn("text-[13px] font-semibold", col)}>{k}</div><ul className="mt-2 space-y-1.5 text-[14px]">{v.map((x) => <li key={x}>• {x}</li>)}</ul></Card>)}
+              {([["강점", c.swot.s, "text-success"], ["약점", c.swot.w, "text-error"], ["기회", c.swot.o, "text-info"], ["위협", c.swot.t, "text-warning"]] as const).map(([k, v, col]) => <Card key={k} className="p-5"><div className={cn("text-[13px] font-semibold", col)}>{k}</div><ul className="mt-2 space-y-1.5 text-[14px]">{v.map((x) => <li key={x}>• {x}</li>)}</ul></Card>)}
               <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Target className="size-4 text-primary" />미래 사업 전략</div><ul className="mt-2 space-y-1.5 text-[14px]">{c.strategy.map((x) => <li key={x}>• {x}</li>)}</ul></Card>
               <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><ShieldAlert className="size-4 text-warning" />주요 리스크</div><ul className="mt-2 space-y-1.5 text-[14px]">{c.risks.map((x) => <li key={x}>• {x}</li>)}</ul></Card>
               <Card className="p-5 md:col-span-2"><div className="flex items-center gap-2 text-[14px] font-semibold"><TrendingUp className="size-4" />경쟁우위</div><div className="mt-2 flex flex-wrap gap-2">{c.moat.map((x) => <Badge key={x} tone="primary">{x}</Badge>)}</div></Card>

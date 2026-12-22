@@ -15,7 +15,7 @@ import { fileToDataUrl } from "@/lib/file-extract";
 import { cn, downloadText } from "@/lib/utils";
 import { toast } from "sonner";
 
-const SECTIONS = [["account", "회원 정보", User], ["notify", "알림 설정", Bell], ["interest", "알림 기준", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
+const SECTIONS = [["account", "회원 정보", User], ["notify", "알림 받기", Bell], ["interest", "공고 알림 조건", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-[14px] font-medium">{title}</div>{desc && <div className="mt-0.5 text-[12px] text-muted">{desc}</div>}</div><div className="shrink-0">{children}</div></div>;
@@ -54,16 +54,16 @@ export default function SettingsPage() {
             <Row title="계정 유형"><Badge tone={isGuest ? "warning" : "success"}>{isGuest ? "게스트 체험" : "로그인(시뮬레이션)"}</Badge></Row>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.notify = el; }}>
-            <div className="py-4 text-[16px] font-semibold">알림 설정</div>
+            <div className="py-4 text-[16px] font-semibold">알림 받기</div>
             <Row title="검토할 작업 (ACTION)" desc="새 승인 요청의 알림만 제어해요. 요청과 처리 기록은 계속 보관돼요."><Switch checked={s.notifications.action} onCheckedChange={(v) => set({ notifications: { ...s.notifications, action: v } })} label="ACTION 알림" /></Row>
             <Row title="확인이 필요한 정보 (HOLD)"><Switch checked={s.notifications.hold} onCheckedChange={(v) => set({ notifications: { ...s.notifications, hold: v } })} label="HOLD 알림" /></Row>
             <Row title="마감 일정 알림" desc="시뮬레이션에서 마감 알림을 받을지 정해요. 등록된 일정은 캘린더에서 계속 볼 수 있어요."><Switch checked={s.notifications.schedule} onCheckedChange={(v) => set({ notifications: { ...s.notifications, schedule: v } })} label="일정 알림" /></Row>
             <Row title="이메일 · 캘린더 · 슬랙 알림" desc="시그에게 부탁한 알림을 받을 곳을 연결해요."><a href="#integrations" className="text-sm font-medium text-primary hover:underline">연동에서 설정</a></Row>
             <Row title="추가 작업 없음 (SILENT)" desc="SILENT 결과는 정책상 알림을 보내지 않아요."><Badge tone="outline">항상 끔</Badge></Row>
           </Card>
-          {/* 알림 기준(희망 직무·관심 기업·지역·연봉…)은 내 프로필 › 희망 조건 한 곳에서만 정한다. 여기서는 요약과 바로가기만 */}
+          {/* 공고 알림 조건(희망 직무·관심 기업·지역·연봉…)은 내 프로필 › 희망 조건 한 곳에서만 정한다. 여기서는 요약과 바로가기만 */}
           <Card className="scroll-mt-32 p-6" ref={(el) => { refs.current.interest = el; }}>
-            <div className="text-[16px] font-semibold">알림 기준</div>
+            <div className="text-[16px] font-semibold">공고 알림 조건</div>
             <p className="mt-1 text-[13px] text-fg-2">새 공고·공고 변경을 알릴지, 조용히 넘길지는 <b className="font-semibold text-fg">내 프로필 › 희망 조건</b>으로 정해요. 바꾸면 어떤 공고가 알림·제외되는지 바로 미리 볼 수 있어요.</p>
             <dl className="mt-4 grid gap-2 text-[13px] sm:grid-cols-2">
               {([
