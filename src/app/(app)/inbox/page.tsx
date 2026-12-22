@@ -14,6 +14,7 @@ import { WatchPanel } from "@/components/inbox/watch-panel";
 import { OutboxPanel } from "@/components/inbox/outbox-panel";
 import { HoldReview } from "@/components/inbox/work-review";
 import { ActivityPanel } from "@/components/inbox/activity-panel";
+import { AutoAlerts } from "@/components/inbox/auto-alerts";
 import { BackendInbox } from "@/components/inbox/backend-inbox";
 
 const TABS = ["notifications", "approvals", "outbox", "activity", "watch"] as const;
@@ -55,7 +56,7 @@ function Inner() {
         </TabsList>
         <div className="pt-6">
           {/* 탭을 바꿀 때마다 새로 그려 URL의 focus·run 값을 다시 읽는다 */}
-          <TabsContent value="notifications">{tab === "notifications" && <NotificationsPanel key={sp.get("filter") ?? ""} unreadOnly={sp.get("filter") === "unread"} />}</TabsContent>
+          <TabsContent value="notifications">{tab === "notifications" && <><AutoAlerts /><NotificationsPanel key={sp.get("filter") ?? ""} unreadOnly={sp.get("filter") === "unread"} /></>}</TabsContent>
           <TabsContent value="approvals">{tab === "approvals" && <>{!focusedApproval && <BackendInbox tab="approvals" />}<ApprovalsPanel key={sp.get("focus") ?? ""} /></>}</TabsContent>
           <TabsContent value="outbox">{tab === "outbox" && <><BackendInbox tab="outbox" /><OutboxPanel key={sp.get("approval") ?? ""} approvalId={sp.get("approval") ?? undefined} /></>}</TabsContent>
           <TabsContent value="activity">{tab === "activity" && <>{focusedHold ? <HoldReview run={focusedHold} /> : <>{sp.get("from") !== "review" && sp.get("filter") !== "silent" && <BackendInbox tab="activity" />}<ActivityPanel key={`${sp.get("run") ?? ""}:${sp.get("filter") ?? ""}:${sp.get("reason") ?? ""}`} /></>}</>}</TabsContent>

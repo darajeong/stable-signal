@@ -14,6 +14,7 @@ import { CalendarWidget } from "@/components/dashboard/calendar";
 import { RunView } from "@/components/agents/run-view";
 import { StageBackendCard } from "@/components/agents/stage-backend-card";
 import type { AgentRun } from "@/types";
+import { tellPassed } from "@/features/backend/alerts";
 import { co, job } from "@/lib/lookup";
 import { latestVersion } from "@/features/agent/engine";
 import { JOBS } from "@/mocks/jobs";
@@ -60,7 +61,7 @@ export default function ApplicationsPage() {
 }
 function Inner() {
   const sp = useSearchParams();
-  const { d } = useUserData();
+  const { d, user } = useUserData();
   const move = useData((s) => s.moveApplication);
   const update = useData((s) => s.update);
   // 홈에서 단계(예: 면접 진행 = 서류 합격,면접 진행)를 눌러 들어오면 그 단계만 리스트로 보여 준다.
@@ -83,7 +84,7 @@ function Inner() {
   const doMove = (id: string, stage: AppStage) => {
     const r = move(id, stage);
     if (!r) return;
-    if (r.decision === "ACTION") { toast.success(`${stage} 단계로 이동했어요.`, { description: `${r.run.reason} 승인 요청에서 확인하세요.` }); setRun(r.run); }
+    if (r.decision === "ACTION") { toast.success(`${stage} 단계로 이동했어요.`, { description: `${r.run.reason} 승인 요청에서 확인하세요.` }); setRun(r.run); if (stage === "서류 합격") void tellPassed(apps.find((a) => a.id === id)!, user.name); }
     else toast(`${stage} 단계로 이동했어요.`, { description: r.run.reason });
   };
   const onEnd = (e: DragEndEvent) => { setActive(null); if (e.over) doMove(String(e.active.id), e.over.id as AppStage); };

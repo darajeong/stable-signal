@@ -38,7 +38,7 @@
    | `EVIDENCE_JUDGE`, `EVIDENCE_FALLBACK` | 둘 다 `1` (12/21부터 켜 둠). AI 재확인과 AI 근거 찾기이고 같이 켠다. 끄려면 두 줄을 지운다. 기록: `data/eval/evidence_rules.md` 4·5차 |
    | `DATABASE_URL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
    | `LANGSMITH_TRACING` | `false` (기록을 켜려면 `true`와 `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT=stable-signal`) |
-   | `SLACK_ENABLED` | 발표 때만 `true`. 평소에는 넣지 않는다(아래 '슬랙 시연 알림') |
+   | `SLACK_ENABLED` | `true`면 시연 알림과 매일 아침 자동 알림을 보낸다. 안 쓸 때는 넣지 않는다 |
    | `SLACK_WEBHOOK_URL` | 슬랙 웹훅 주소(`https://hooks.slack.com/...`). 비밀번호처럼 다룬다 |
    | `DEMO_KEY` | 팀만 아는 아무 문자열. 이 키로 보낸 사건만 슬랙에 알린다 |
 
@@ -75,6 +75,15 @@
 - Docker 이미지와 같은 배치(`app`과 `data`만, `.env` 없음, 키 없음)로 서버를 띄우고 `check_deploy.py`로 8/8 통과.
 - 이미지에는 `.env`가 들어가지 않는다(`.dockerignore`가 `backend/requirements.txt`, `backend/app`, `data`만 넣는다. 평가 자료 `data/eval`도 뺀다).
 - 실제 Docker 빌드는 이 컴퓨터에서 Docker Desktop이 꺼져 있어 해 보지 못했다. Render에서 처음 빌드할 때 확인한다.
+
+## 매일 아침 자동 알림 (`app/daily.py`)
+
+`.github/workflows/daily-alerts.yml`이 한국 시간 09:07, 10:07, 12:07에 `POST /alerts/run`을 부른다. 비밀값은 필요 없다. 이미 보낸 소식은 다시 보내지 않고, 응답과 로그에는 건수만 남는다.
+
+- `SLACK_ENABLED=true`일 때만 보낸다. 자동 알림을 쓰려면 평소에도 켜 둔다. 끄면 `{"ok": false, "reason": "slack_off"}`이고 Actions에 빨간불이 뜬다.
+- 시연 키가 있는 브라우저가 사이트를 열면 마감일, 면접일, 희망 직무가 서버에 저장된다. 30일 동안 열지 않으면 지운다.
+- 새 공고는 쿠팡, 당근, 크래프톤, 센드버드, 몰로코, 포티투닷의 공개 채용 목록에서 찾는다. 다른 회사는 `BOARDS`에 더한다.
+- 바로 확인하려면 Actions 탭 → 매일 아침 알림 → Run workflow, 또는 사이트의 알림·승인 → '지금 확인하기'.
 
 ## 슬랙 시연 알림 (노션 9. 알림 정책)
 

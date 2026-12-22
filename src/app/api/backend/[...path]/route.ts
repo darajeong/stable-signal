@@ -35,6 +35,9 @@ const ALLOWED = [
   /^state$/,
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
+  /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
+  /^alerts\/(watch|now)$/,
+  /^alerts\/watch\/[\w-]{8,64}$/,
   /^applications$/,
   /^outbox$/,
   /^reset$/,

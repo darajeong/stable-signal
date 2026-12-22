@@ -11,6 +11,7 @@ import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
 import { ensureSeed, useData } from "@/stores/data";
+import { useAlertSync } from "@/features/backend/alerts";
 import { Sheet } from "@/components/ui/overlay";
 import { Logo } from "@/components/brand/logo";
 import { Sig } from "@/components/brand/sig";
@@ -60,6 +61,9 @@ function MobileDrawer() {
   );
 }
 
+/** 화면을 그리지 않고, 매일 아침 알림에 쓸 정보만 서버와 맞춘다 */
+function AlertSync() { useAlertSync(); return null; }
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
   const workspace = useData((s) => s.byUser[s.currentUserId]?.workspaceId ?? s.currentUserId);
@@ -90,6 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div key={workspace} className="min-h-screen bg-bg">
       <div>
         <React.Suspense><WorkspaceTracker key={workspace} /></React.Suspense>
+        <AlertSync />
         <Header />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-16 md:px-8 md:pt-8">{children}</main>
         {/* 랜딩과 같은 아래 정보. 휴대폰은 하단 메뉴에 가리지 않게 여백을 둔다 */}

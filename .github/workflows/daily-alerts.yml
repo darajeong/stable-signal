@@ -1,0 +1,36 @@
+# 매일 아침 서버를 깨워 슬랙 자동 알림을 확인하게 한다 (backend/app/daily.py).
+# Render 무료 서버는 쉬면 잠들어서 스스로 시간을 볼 수 없다. 그래서 여기서 부른다.
+# 이미 보낸 소식은 서버가 다시 보내지 않는다. GitHub 예약은 늦거나 빠질 수 있어서 오전에 세 번 부른다.
+# 로그에는 건수만 남는다. 비밀값은 쓰지 않는다.
+name: 매일 아침 알림
+
+on:
+  schedule:
+    - cron: "7 0 * * *" # 한국 시간 09:07
+    - cron: "7 1 * * *" # 10:07
+    - cron: "7 3 * * *" # 12:07
+  workflow_dispatch: # Actions 탭 → 매일 아침 알림 → Run workflow
+
+concurrency:
+  group: daily-alerts
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: https://stable-signal-api-9id9.onrender.com
+    steps:
+      - name: 서버 깨우기
+        run: curl -sSf -o /dev/null --max-time 90 --retry 5 --retry-delay 10 --retry-all-errors "$API/health"
+      - name: 오늘 소식 확인
+        run: |
+          body=$(curl -sS --max-time 400 -X POST "$API/alerts/run")
+          echo "$body"
+          if [ "$(echo "$body" | jq -r .ok)" != "true" ]; then
+            echo "::error::일부 소식을 확인하거나 보내지 못했어요. 다음 확인 때 다시 해요."
+            exit 1
+          fi
