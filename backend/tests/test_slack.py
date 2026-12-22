@@ -187,3 +187,20 @@ def test_message_never_has_private_text():
     assert notify.build_message("DEADLINE_CHECK", result, "무신사", False) == "오늘이 마감이에요. 빠진 서류를 확인해 보세요"
     applied = {"draft": {"kind": "interview_questions"}}  # 이미 지원한 공고는 '찾고 계셨죠'가 아니다
     assert notify.build_message("NEW_POSTING", applied, "무신사", True) is None
+
+
+@pytest.mark.parametrize("changes,key,expected", [
+    ({}, KEY, {"key": True, "slack": "ready"}),
+    ({}, "wrong-key", {"key": False, "slack": None}),
+    ({}, None, {"key": False, "slack": None}),
+    ({"demo_key": ""}, KEY, {"key": False, "slack": None}),
+    ({"slack_enabled": False}, KEY, {"key": True, "slack": "off"}),
+    ({"slack_webhook_url": "https://example.com/hook"}, KEY, {"key": True, "slack": "address"}),
+])
+def test_check_tells_why_without_sending(tmp_path, changes, key, expected):
+    with TestClient(create_app(make_settings(tmp_path, **changes))) as client:
+        demo = Demo(client)
+        headers = demo.headers | ({"X-Demo-Key": key} if key else {})
+        response = client.get("/slack/check", headers=headers)
+        assert response.json() == expected and demo.sent == []
+        assert client.get("/slack/check", headers={"X-Demo-Key": KEY}).status_code == 401

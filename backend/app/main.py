@@ -341,6 +341,11 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         tasks.add_task(service.execute, run["id"], notify.is_demo_request(settings, x_demo_key))
         return run
 
+    @app.get("/slack/check")
+    def check_slack(_: SessionDep, x_demo_key: Annotated[str | None, Header()] = None):
+        """이 브라우저의 시연 키가 맞는지, 슬랙 알림이 켜져 있는지. 슬랙에는 아무것도 보내지 않는다."""
+        return notify.check(settings, x_demo_key)
+
     @app.post("/applications")
     def change_status(body: ChangeStatus, service: ServiceDep, access: AccessDep):
         try:

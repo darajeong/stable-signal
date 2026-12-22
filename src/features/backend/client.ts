@@ -200,6 +200,21 @@ export const sendEvent = (userId: string, eventId: string, session?: SessionKind
   });
 };
 
+/** 이 브라우저의 시연 키로 슬랙 알림이 갈 수 있는지. 키가 없으면 null(일반 방문자에게는 아무것도 보여 주지 않는다) */
+export async function slackStatus(session?: SessionKind): Promise<{ ok: boolean; text: string } | null> {
+  const key = demoKey();
+  if (!key) return null;
+  try {
+    const s = await api<{ key: boolean; slack: "ready" | "off" | "address" | null }>("slack/check", { headers: { "x-demo-key": key }, session });
+    if (!s.key) return { ok: false, text: "슬랙 알림 안 됨: 이 브라우저의 시연 키가 서버의 DEMO_KEY와 달라요" };
+    if (s.slack === "off") return { ok: false, text: "슬랙 알림 안 됨: 서버의 SLACK_ENABLED가 꺼져 있어요" };
+    if (s.slack === "address") return { ok: false, text: "슬랙 알림 안 됨: 서버의 SLACK_WEBHOOK_URL이 비었거나 형식이 달라요" };
+    return { ok: true, text: "슬랙 알림 켜짐" };
+  } catch {
+    return { ok: false, text: "슬랙 알림 상태를 확인하지 못했어요" };
+  }
+}
+
 /** 지원 상태 바꾸기. 사건 5(서류 합격)는 상태를 먼저 바꾼 뒤 사건을 보낸다. */
 export const changeStatus = (userId: string, jobId: string, status: string, session?: SessionKind) =>
   api<{ ok: boolean }>("applications", { method: "POST", body: { user_id: userId, job_id: jobId, status }, session });

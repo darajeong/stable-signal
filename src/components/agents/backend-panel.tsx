@@ -15,7 +15,7 @@ import { useData, useUserData } from "@/stores/data";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { DraftText } from "@/components/agents/draft-text";
 import {
-  BackendError, changeStatus, decideRun, demoKey, readState, resetSession, sendEvent, waitRun, wakeBackend,
+  BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, slackStatus, waitRun, wakeBackend,
   type BackendRun, type BackendState,
 } from "@/features/backend/client";
 
@@ -42,6 +42,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const [eventId, setEventId] = React.useState("JOB-001-v1");
   const [run, setRun] = React.useState<BackendRun | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [slack, setSlack] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
@@ -64,7 +65,8 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
     let alive = true;
     wakeBackend(() => { if (alive) setWaking(true); })
       .then(() => readState(userId, "demo"))
-      .then((s) => { if (alive) { setState(s); setError(null); } })
+      .then((s) => { if (alive) { setState(s); setError(null); } return slackStatus("demo"); })
+      .then((s) => { if (alive) setSlack(s); })
       .catch((e) => { if (alive) { setState(null); setError(e instanceof Error ? e.message : String(e)); } })
       .finally(() => { if (alive) setWaking(false); });
     return () => { alive = false; };
@@ -178,7 +180,8 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-deadline")} title="접수 마감 3일 전(12/25 09시)으로 시간을 옮겨 남은 할 일 체크리스트를 만든다. 한 번 더 누르면 SILENT. U1 JOB-003은 상시 채용이라 HOLD">사건 7 마감 3일 전으로 시간 이동 (U1 · JOB-001)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("JOB-005-v1")} title="쿠팡이츠 광고 매니저 공고(JOB-005)를 보낸다. 같은 회사(쿠팡)에서 떨어지거나 철회한 기록이 있으면 재도전으로 판단한다. U1 ACTION(재도전 전략서), U2 HOLD(철회 사유 없음), U3 SILENT(같은 유형 직무)">사건 2 재도전 (쿠팡이츠 · JOB-005)</Button>
             <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />전체 사용자 서버 기록 초기화</Button>
-            {state && <p className="text-[12px] text-muted">보낸 기록 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건{demoKey() ? " · 슬랙 알림 켜짐" : ""}</p>}
+            {state && <p className="text-[12px] text-muted">보낸 기록 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건{slack?.ok ? ` · ${slack.text}` : ""}</p>}
+            {slack && !slack.ok && <p role="status" className="text-[12px] font-medium text-error">{slack.text}</p>}
           </div>
 
           <div>
