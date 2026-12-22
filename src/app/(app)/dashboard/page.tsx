@@ -41,7 +41,7 @@ export default function DashboardPage() {
     { label: "전체 처리", count: d.runs.length, href: "/inbox?tab=activity", icon: ListChecks, tone: "text-fg-2" },
     { label: "검토 대기", count: awaitingReview.length, href: "/inbox?tab=approvals", icon: ClipboardCheck, tone: "text-primary" },
     { label: "추가 확인", count: holds.length, href: "/inbox?tab=activity&filter=attention", icon: CircleAlert, tone: "text-warning" },
-    { label: "무알림 종료", count: silentCount, href: silentActivityHref(), icon: BellOff, tone: "text-fg-2" },
+    { label: "조용히 넘김", count: silentCount, href: silentActivityHref(), icon: BellOff, tone: "text-fg-2" },
     { label: "보낸 기록", count: simulationOutbox(d.outbox).length, href: "/inbox?tab=outbox#simulation-outbox", icon: Send, tone: "text-fg-2" },
     { label: "안 읽은 알림", count: unread, href: "/inbox?tab=notifications&filter=unread", icon: Bell, tone: "text-fg-2" },
   ];

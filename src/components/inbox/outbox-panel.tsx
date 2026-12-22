@@ -5,7 +5,7 @@ import { approvalReviewHref } from "@/features/agent/review";
 import * as React from "react";
 import { AppWindow, Mail, NotebookPen } from "lucide-react";
 import { useUserData } from "@/stores/data";
-import { Badge, Callout, Card, Empty } from "@/components/ui/primitives";
+import { Badge, Callout, Card, Empty, SimBadge } from "@/components/ui/primitives";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime } from "@/lib/utils";
 
@@ -17,10 +17,10 @@ export function OutboxPanel({ approvalId }: { approvalId?: string }) {
   const approval = d.approvals.find(item => item.id === cur?.approvalId);
   return (
     <section id="simulation-outbox" className="scroll-mt-24" aria-labelledby="simulation-outbox-title">
-      <h2 id="simulation-outbox-title" className="mb-2 font-semibold">브라우저 보낸 기록 · {rows.length}건</h2>
+      <h2 id="simulation-outbox-title" className="mb-2 flex items-center gap-2 text-[17px] font-semibold">예시 보낸 기록 · {rows.length}건<SimBadge label="예시" /></h2>
       {approvalId && !sel && cur?.approvalId !== approvalId && <p className="mb-3 text-sm text-muted">이 요청의 보낸 기록은 아직 없어요.</p>}
       <p className="mb-3 text-[13px] text-muted">승인된 결과물만 이곳에 기록돼요. 실제 이메일 발송이나 외부 서비스 생성은 일어나지 않아요.</p>
-      <Callout tone="info" className="mb-4" title="한 번만 기록돼요">같은 승인 요청은 한 번만 기록돼요. 승인 버튼을 여러 번 눌러도 발송 기록은 1건이에요.</Callout>
+      <Callout tone="info" className="mb-4" title="한 번만 기록돼요">같은 승인 요청은 한 번만 기록돼요. 승인 버튼을 여러 번 눌러도 보낸 기록은 1건이에요.</Callout>
       {rows.length === 0 ? <Card><Empty icon={<Sig mood="sleepy" size={60} />} title="보낸 기록이 없어요." desc="승인 요청을 승인하면 여기에 기록돼요." /></Card> : (
         <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
           <Card className="h-fit overflow-hidden"><ul className="divide-y divide-border">{rows.map((o) => (

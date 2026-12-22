@@ -1,6 +1,7 @@
 "use client";
 /**
  * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
+ * 화면에는 사건 번호와 ACTION·SILENT·HOLD 대신 쉬운 이름을 쓴다. 번호는 펼친 상세에만 둔다.
  * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
  * - outbox: 백엔드 보낸 기록 (GET /state의 outbox)
  * - activity: 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
@@ -13,6 +14,8 @@ import { toast } from "sonner";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
+import { DECISION_SHORT, exampleTitle } from "@/features/backend/demo-events";
+import { useMe } from "@/stores/data";
 import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
 import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { cn, fromNow } from "@/lib/utils";
@@ -30,7 +33,8 @@ function statusTone(status: string) {
 
 export function BackendInbox({ tab }: { tab: Tab }) {
   const accountId = useAccountId();
-  const { userId, state, error, waking, loading, decide } = useBackendState();
+  const { user } = useMe();
+  const { state, error, waking, loading, decide } = useBackendState();
   const [busy, setBusy] = React.useState<string | null>(null);
 
   const onDecide = async (run: BackendRun, approved: boolean) => {
@@ -48,11 +52,11 @@ export function BackendInbox({ tab }: { tab: Tab }) {
   };
 
   const header = (count?: number) => (
-    <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
-      <Server className="size-4 text-primary" />실제 백엔드 (LangGraph)
-      <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${userId}`}</Badge>
+    <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
+      <Server className="size-4 text-primary" />AI 실제 실행
+      <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${user.name}`}</Badge>
       {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
-      <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">사건 보내기 →</Link>
+      <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">시그 데모에서 실행하기 →</Link>
     </div>
   );
 
@@ -60,7 +64,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
     return <Card className="mb-5 p-4">{header()}<p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
   }
   if (error || !state) {
-    return <Card className="mb-5 p-4">{header()}<p className="mt-2 text-[12px] text-muted">백엔드에 연결하지 못했어요. 아래는 목업 기록이에요. ({error})</p></Card>;
+    return <Card className="mb-5 p-4">{header()}<p className="mt-2 text-[12px] text-muted">서버에 연결하지 못했어요. 아래 예시는 그대로 볼 수 있어요. ({error})</p></Card>;
   }
 
   if (tab === "approvals") {
@@ -97,7 +101,6 @@ export function BackendInbox({ tab }: { tab: Tab }) {
                 <Badge tone="success" size="sm">보냄</Badge>
                 <span className="font-medium">{row.subject}</span>
                 <span className="text-[12px] text-muted">→ {row.recipient || "받는 곳 없음"} · {fromNow(row.created_at)}</span>
-                <span className="ml-auto font-mono text-[11px] text-muted">{row.run_id.slice(0, 8)}</span>
               </li>
             ))}
           </ul>
@@ -120,9 +123,9 @@ function RunLine({ run }: { run: BackendRun }) {
   const d = run.result.decision;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[13px]">
-      <span className="font-mono font-semibold">{run.event_id}</span>
+      <span className="font-semibold">{exampleTitle(run.event_id)}</span>
       <Badge tone={statusTone(run.status)} size="sm">{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
-      {d && <Badge tone={ACTION_TONE[d.action]} size="sm">{d.action}</Badge>}
+      {d && <Badge tone={ACTION_TONE[d.action]} size="sm">{DECISION_SHORT[d.action]}</Badge>}
       {d && <span className="text-[12px] text-muted">{REASONS[d.reason_code]?.text ?? d.reason}</span>}
       <span className="ml-auto text-[12px] text-muted">{fromNow(run.created_at)}</span>
     </div>
@@ -146,7 +149,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
       {open && (
         <div className="space-y-3 border-t border-border p-3 text-[12px]">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="font-mono text-muted">실행 ID {run.id}</span>
+            <span className="font-mono text-muted">{run.event_id} · 실행 ID {run.id}</span>
             {trace
               ? <a href={trace} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">LangSmith Trace 열기 <ExternalLink className="size-3" /></a>
               : <span className="text-muted">LangSmith에서 실행 이름 <code>{run.event_id} {run.user_id}</code>로 찾을 수 있어요 (backend/.env의 LANGSMITH_PROJECT_URL을 넣으면 바로 열려요)</span>}

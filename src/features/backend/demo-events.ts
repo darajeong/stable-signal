@@ -58,6 +58,9 @@ export const MORE_GROUPS: { label: string; ids: string[] }[] = [
 /** 판단 이름. ACTION·SILENT·HOLD는 처음 보는 사람이 모르므로 화면에는 쉬운 말로 쓴다 */
 export const DECISION_LABEL: Record<string, string> = { ACTION: "할 일을 준비했어요", SILENT: "챙길 일이 없어 조용히 넘겼어요", HOLD: "확인이 필요해서 멈췄어요" };
 
+/** 좁은 곳(배지·필터)에 쓰는 짧은 판단 이름 */
+export const DECISION_SHORT = { ACTION: "할 일 준비", SILENT: "조용히 넘김", HOLD: "확인 필요" } as const;
+
 /** 사건 번호의 쉬운 이름. 모르는 번호는 번호 그대로 보여 준다 */
 export function exampleTitle(eventId: string): string {
   return MAIN_EXAMPLES.find((e) => e.id === eventId)?.title ?? OTHER[eventId] ?? eventId;
