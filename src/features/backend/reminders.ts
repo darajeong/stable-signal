@@ -1,0 +1,95 @@
+"use client";
+/**
+ * 말로 예약하는 알림 (backend/app/reminders.py)과 연결(구글·슬랙).
+ * 사이트 안 알림은 이 브라우저가 띄우고, 캘린더·Gmail·슬랙은 서버가 맡는다. 서버에는 할 일 이름과 시각만 보낸다.
+ */
+import { uid } from "@/lib/utils";
+import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
+import { api, BackendError, demoKey, wakeBackend } from "./client";
+
+export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean }; slack: boolean }
+export interface Parsed { wants: boolean; title: string; at: string | null; channels: ReminderChannel[]; ask: string | null }
+export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
+
+export const CHANNELS: { id: ReminderChannel; label: string }[] = [
+  { id: "calendar", label: "구글 캘린더" }, { id: "gmail", label: "Gmail" }, { id: "slack", label: "슬랙" },
+];
+
+/** 서버가 자고 있으면 깨운 뒤 한 번 더 부른다. 다시 불러도 괜찮은 요청에만 쓴다 */
+async function call<T>(path: string, init?: Parameters<typeof api>[1], onWaking?: () => void): Promise<T> {
+  try {
+    return await api<T>(path, init);
+  } catch (error) {
+    if (!(error instanceof BackendError) || (error.status !== 502 && error.status !== 504)) throw error;
+    await wakeBackend(onWaking);
+    return api<T>(path, init);
+  }
+}
+const keyHeader = (): Record<string, string> => { const key = demoKey(); return key ? { "x-demo-key": key } : {}; };
+
+export const readConnections = () => call<Connections>("connections", { headers: keyHeader() });
+export const parseReminder = (text: string, before: string[], onWaking?: () => void) =>
+  call<Parsed>("reminders/parse", { method: "POST", body: { text: text.trim().slice(0, 500), before } }, onWaking);
+export const listReminders = () => call<ServerReminder[]>("reminders");
+export async function createReminder(title: string, at: string, channels: ReminderChannel[]) {
+  await wakeBackend(); // 두 번 예약되지 않게, 먼저 깨우고 한 번만 부른다
+  return api<ServerReminder>("reminders", { method: "POST", body: { title, at, channels }, headers: keyHeader() });
+}
+export const cancelReminder = (id: string) => api<{ ok: boolean; note: string | null }>(`reminders/${id}`, { method: "DELETE" });
+
+// 구글 연결
+const STATE_KEY = "ss-google-state";
+const redirectUri = () => `${window.location.origin}/settings/google`;
+export async function startGoogle() {
+  const state = crypto.randomUUID();
+  const { url } = await call<{ url: string }>("google/start", { method: "POST", body: { redirect_uri: redirectUri(), state } });
+  window.sessionStorage.setItem(STATE_KEY, state);
+  window.location.assign(url);
+}
+/** 구글에서 돌아온 주소의 code를 한 번만 쓴다. 우리가 시작한 연결이 아니면 받지 않는다 */
+export async function finishGoogle(search: string) {
+  const query = new URLSearchParams(search);
+  const state = window.sessionStorage.getItem(STATE_KEY);
+  window.sessionStorage.removeItem(STATE_KEY);
+  if (query.get("error")) throw new Error("구글 연결을 취소했어요.");
+  const code = query.get("code");
+  if (!code || !state || query.get("state") !== state) throw new Error("연결을 확인하지 못했어요. 환경설정에서 다시 눌러 주세요.");
+  await wakeBackend();
+  return api<Connections["google"]>("google/connect", { method: "POST", body: { code, redirect_uri: redirectUri() } });
+}
+export const disconnectGoogle = () => call<{ ok: boolean }>("google", { method: "DELETE" });
+
+/** 알림을 부탁하는 말일 수 있는지. 넉넉하게 잡고, 정말 부탁인지는 서버가 읽어서 정한다 */
+export function mayBeReminder(text: string): boolean {
+  if (/(알림|알람|리마인드|리마인더)/.test(text) && /(설정|예약|맞춰|보내|울리|오도록|오게|해\s?줘|해\s?주세요|걸어|등록|추가|넣어)/.test(text)) return true;
+  if (/(캘린더|일정).{0,14}(등록|추가|넣어|잡아|적어)/.test(text)) return true;
+  return /(\d+\s*(시|분)|내일|모레|이따|오전|오후|아침|저녁).{0,20}(알려|말해|깨워|리마인드)/.test(text);
+}
+export const asksList = (text: string) => /(예약|설정|맞춘?|등록)\S*\s?(알림|알람).{0,10}(보여|뭐|목록|있|확인)/.test(text);
+
+const when = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+export const whenText = (at: string) => when.format(new Date(at));
+/** 한국 시각 ↔ datetime-local 칸 */
+export const toInput = (at: string) => new Date(Date.parse(at) + 9 * 3600_000).toISOString().slice(0, 16);
+export const fromInput = (value: string) => { const at = Date.parse(`${value}:00+09:00`); return Number.isFinite(at) ? new Date(at).toISOString() : null; };
+
+export const isPast = (at: string) => Date.parse(at) <= Date.now();
+
+/** 구글을 연결하지 않아도 쓸 수 있는 '캘린더에 추가' 주소. 누르면 구글 캘린더의 새 일정 화면이 채워진 채 열린다 */
+export function calendarLink(title: string, at: string): string {
+  const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
+  const start = Date.parse(at);
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${stamp(start)}/${stamp(start + 30 * 60_000)}` })}`;
+}
+
+export const assistant = (text: string, extra?: Partial<ChatMessage>): ChatMessage => ({ id: uid("msg"), role: "assistant", text, at: new Date().toISOString(), ...extra });
+
+export function parsedReply(p: Parsed): ChatMessage {
+  if (!p.at) return assistant(p.ask ?? "언제 알려 드릴까요?", { asksTime: true });
+  return assistant("이렇게 예약할까요?", { reminder: { title: p.title, at: p.at, channels: p.channels, state: "확인" } });
+}
+export function listReply(reminders: Reminder[] = [], now = Date.now()): ChatMessage {
+  const coming = reminders.filter((r) => !r.shown && Date.parse(r.at) > now).sort((a, b) => a.at.localeCompare(b.at));
+  return assistant(coming.length ? `예약한 알림 ${coming.length}건이에요.\n${coming.map((r) => `• ${whenText(r.at)} · ${r.title}`).join("\n")}` : "예약한 알림이 없어요. '내일 오후 1시에 자소서 제출 알려줘'처럼 말해 보세요.",
+    { evidence: [{ label: "예약한 알림 관리", href: "/settings#integrations" }] });
+}

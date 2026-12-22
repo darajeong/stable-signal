@@ -8,6 +8,8 @@ import { useData, useMe, type ChatMessage } from "@/stores/data";
 import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
 import { askDocs } from "@/features/rag/docs";
 import { ragAsk, ragError } from "@/features/rag/client";
+import { asksList, listReply, mayBeReminder, parsedReply, parseReminder } from "@/features/backend/reminders";
+import { ReminderCard } from "@/components/reminders/reminder-card";
 import { Sig } from "@/components/brand/sig";
 import { Badge } from "@/components/ui/primitives";
 import { cn, uid } from "@/lib/utils";
@@ -24,7 +26,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
   const update = useData((s) => s.update);
   const ctx = React.useMemo(() => contextFromPath(path, data, new URLSearchParams(query.toString())), [path, data, query]);
   const [input, setInput] = React.useState("");
-  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "깨우는 중">(false);
+  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "알림" | "깨우는 중">(false);
   const listRef = React.useRef<HTMLDivElement>(null);
   const draft = useUI((s) => s.aiDraft);
   const consume = useUI((s) => s.consumeDraft);
@@ -42,12 +44,22 @@ export function AIChat({ compact }: { compact?: boolean }) {
     };
     update((d) => ({ chat: [...d.chat, u].slice(-60) }));
     setInput("");
-    const local = respond(text, ctx, data, user.name);
+    const ask = () => ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
+      .then((a) => reply(fromServer(a, ctx)));
+    const fail = (error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() });
+    // 알림 부탁: 할 일과 시각을 읽어 확인 카드를 보여 준다. 부탁이 아니면 평소처럼 답한다
+    const answering = !!data.chat.at(-1)?.asksTime;
+    if (!asksList(text) && (answering || mayBeReminder(text))) {
+      setTyping("알림");
+      parseReminder(text, answering ? data.chat.slice(-2).map((c) => c.text) : [], () => setTyping("깨우는 중"))
+        .then((p) => { if (p.wants) { reply(parsedReply(p)); return; } setTyping("찾는 중"); return ask(); })
+        .catch(fail);
+      return;
+    }
+    const local = asksList(text) ? listReply(data.reminders) : respond(text, ctx, data, user.name);
     if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
     setTyping("찾는 중");
-    ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
-      .then((a) => reply(fromServer(a, ctx)))
-      .catch((error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() }));
+    ask().catch(fail);
   }, [contextKey, ctx, data, path, typing, update, user.name]);
 
   React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
@@ -89,6 +101,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-primary text-primary-fg" : "border border-border bg-surface-2 text-fg")}>
               {m.context && m.context !== ctx.label && <p className="mb-1 text-[11px] opacity-75">{m.context}</p>}
               {m.text}
+              {m.reminder && <ReminderCard messageId={m.id} reminder={m.reminder} />}
               {m.sources?.length ? (
                 <details className="mt-2.5 rounded-[9px] bg-surface px-2.5 py-1.5 text-[12px] whitespace-normal">
                   <summary className="cursor-pointer font-medium text-fg-2">근거 문장 {m.sources.length}개 보기</summary>
@@ -115,7 +128,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <Sig size={28} mood="working" />
             <div role="status" className="flex items-center gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
               {[0, 1, 2].map((i) => <span key={i} className="size-1.5 rounded-full bg-muted animate-pulse-dot" style={{ animationDelay: `${i * 0.18}s` }} />)}
-              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : "내 자료에서 찾는 중"}</span>}
+              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : typing === "알림" ? "알림 시각을 읽는 중" : "내 자료에서 찾는 중"}</span>}
             </div>
           </div>
         )}
@@ -131,7 +144,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
           <button type="submit" disabled={!input.trim() || !!typing} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
         </form>
         <div className="mt-2 flex items-center justify-between">
-          <span className="text-[11px] text-muted">내 자료에서 찾아 AI가 답해요 · 서버에 저장 안 함</span>
+          <span className="text-[11px] text-muted">내 자료에서 찾아 AI가 답해요 · 대화는 서버에 저장 안 함</span>
           {chat.length > 0 && <button onClick={() => update(() => ({ chat: [] }))} className="inline-flex items-center gap-1 text-[11px] text-muted hover:text-fg"><Trash2 className="size-3" />대화 지우기</button>}
         </div>
       </div>

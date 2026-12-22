@@ -2,11 +2,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Mail, Moon, NotebookPen, RefreshCw, ShieldAlert, Tags, Trash2, User } from "lucide-react";
+import { ArrowRight, Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Moon, NotebookPen, RefreshCw, ShieldAlert, Tags, Trash2, User } from "lucide-react";
 import { useData, useUserData, type Settings } from "@/stores/data";
 import { useUI, type Theme } from "@/stores/ui";
 import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { ConnectionSettings } from "@/components/settings/connections";
+import { ModelSettings } from "@/components/settings/model-settings";
 import { Switch } from "@/components/ui/overlay";
 import { interestLabel } from "@/mocks/company-directory";
 import { fileToDataUrl } from "@/lib/file-extract";
@@ -56,7 +58,7 @@ export default function SettingsPage() {
             <Row title="검토할 작업 (ACTION)" desc="새 승인 요청의 알림만 제어해요. 요청과 처리 기록은 계속 보관돼요."><Switch checked={s.notifications.action} onCheckedChange={(v) => set({ notifications: { ...s.notifications, action: v } })} label="ACTION 알림" /></Row>
             <Row title="확인이 필요한 정보 (HOLD)"><Switch checked={s.notifications.hold} onCheckedChange={(v) => set({ notifications: { ...s.notifications, hold: v } })} label="HOLD 알림" /></Row>
             <Row title="마감 일정 알림" desc="시뮬레이션에서 마감 알림을 받을지 정해요. 등록된 일정은 캘린더에서 계속 볼 수 있어요."><Switch checked={s.notifications.schedule} onCheckedChange={(v) => set({ notifications: { ...s.notifications, schedule: v } })} label="일정 알림" /></Row>
-            <Row title="이메일 알림" desc="이 체험에서는 알림 센터에서 확인할 수 있어요."><Badge tone="outline">미연동</Badge></Row>
+            <Row title="이메일 · 캘린더 · 슬랙 알림" desc="시그에게 부탁한 알림을 받을 곳을 연결해요."><a href="#integrations" className="text-sm font-medium text-primary hover:underline">연동에서 설정</a></Row>
             <Row title="추가 작업 없음 (SILENT)" desc="SILENT 결과는 정책상 알림을 보내지 않아요."><Badge tone="outline">항상 끔</Badge></Row>
           </Card>
           {/* 알림 기준(희망 직무·관심 기업·지역·연봉…)은 내 프로필 › 희망 조건 한 곳에서만 정한다. 여기서는 요약과 바로가기만 */}
@@ -69,13 +71,14 @@ export default function SettingsPage() {
                 ["관심 기업", d.profile.interestCompanies.map(interestLabel).join(", ")],
                 ["근무 지역 · 형태", [...d.profile.locations, ...d.profile.workStyle].join(", ")],
                 ["희망 연봉", d.profile.desiredSalary ? `${d.profile.desiredSalary.toLocaleString()}만 원` : ""],
-              ] as const).map(([k, v]) => <div key={k} className="rounded-[10px] bg-surface-2 px-3 py-2"><dt className="text-[11.5px] text-muted">{k}</dt><dd className="mt-0.5 truncate font-medium">{v || <span className="font-normal text-muted">정하지 않음</span>}</dd></div>)}
+              ] as const).map(([k, v]) => <div key={k} className="min-w-0 rounded-[10px] bg-surface-2 px-3 py-2"><dt className="text-[11.5px] text-muted">{k}</dt><dd className="mt-0.5 truncate font-medium">{v || <span className="font-normal text-muted">정하지 않음</span>}</dd></div>)}
             </dl>
             <Link href="/inbox?tab=watch" className="mr-3 mt-4 inline-block text-sm text-primary hover:underline">지켜보는 대상·마감 조건</Link>
             <Link href="/career/profile#prefs" className="mt-4 inline-block"><Button size="sm" variant="secondary">희망 조건 바꾸기<ArrowRight /></Button></Link>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.ai = el; }}>
             <div className="py-4 text-[16px] font-semibold">AI · 문서 스타일</div>
+            <ModelSettings />
             <Row title="AI 말투" desc="기본값은 상황별로 바뀌어요 (선배·애널리스트·헤드헌터·면접 코치)."><NativeSelect value={s.aiTone} onChange={(e) => set({ aiTone: e.target.value as Settings["aiTone"] })} className="h-9 w-[200px]">{["기본(상황별)", "따뜻한 선배", "담백한 전문가", "직설적인 코치"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></Row>
             <Row title="문서 작성 스타일"><NativeSelect value={s.writingStyle} onChange={(e) => set({ writingStyle: e.target.value as Settings["writingStyle"] })} className="h-9 w-[200px]">{["간결형", "성과 중심", "스토리텔링"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></Row>
           </Card>
@@ -85,8 +88,8 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.integrations = el; }}>
             <div className="py-4 text-[16px] font-semibold">연동</div>
+            <ConnectionSettings />
             <Row title="Notion" desc={s.notion.connected ? `연결됨 (모의) · ${s.notion.workspace}` : "지원 전략·기업 리서치를 Notion으로 내보내요."}><div className="flex items-center gap-2"><NotebookPen className="size-4 text-muted" />{s.notion.connected ? <Button size="xs" variant="secondary" onClick={() => set({ notion: { connected: false, workspace: "" } })}>연결 해제</Button> : <Button size="xs" onClick={() => { set({ notion: { connected: true, workspace: `${user.name}의 워크스페이스` } }); toast.success("Notion을 연결했어요 (모의).", { description: "실제 OAuth는 백엔드 연결 후 제공돼요." }); }}>연결 (모의)</Button>}</div></Row>
-            <Row title="이메일" desc={s.email.connected ? `연결됨 (모의) · ${s.email.address}` : "HR 메일 수신·발송 초안 연동"}><div className="flex items-center gap-2"><Mail className="size-4 text-muted" />{s.email.connected ? <Button size="xs" variant="secondary" onClick={() => set({ email: { connected: false, address: "" } })}>연결 해제</Button> : <Button size="xs" onClick={() => { set({ email: { connected: true, address: user.email } }); toast.success("이메일을 연결했어요 (모의).", { description: "실제 발송은 일어나지 않아요." }); }}>연결 (모의)</Button>}</div></Row>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.history = el; }}>
             <div className="py-4 text-[16px] font-semibold">승인 및 실행 이력</div>

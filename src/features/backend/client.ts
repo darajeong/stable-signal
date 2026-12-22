@@ -27,6 +27,13 @@ export type SessionKind = "main" | "demo";
 const sessionKey = (kind: SessionKind) =>
   kind === "demo" && window.localStorage.getItem(ACCOUNT_KEY) ? DEMO_SESSION_KEY : SESSION_KEY;
 const DEMO_KEY = "ss-demo-key";
+/** 환경설정에서 고른 모델(features/backend/models.ts). AI를 부르는 요청에만 붙인다 */
+export const MODEL_KEYS = { model: "ss-model", effort: "ss-effort" } as const;
+function modelHeaders(path: string): Record<string, string> {
+  if (!/^(rag|ai|reminders)\//.test(path)) return {};
+  const model = window.localStorage.getItem(MODEL_KEYS.model), effort = window.localStorage.getItem(MODEL_KEYS.effort);
+  return { ...(model ? { "x-model": model } : {}), ...(effort ? { "x-effort": effort } : {}) };
+}
 
 export type BackendAction = "ACTION" | "SILENT" | "HOLD";
 
@@ -135,7 +142,7 @@ export async function api<T>(
   const key = sessionKey(init?.session ?? "main");
   const call = async (session: string) => fetch(`/api/backend/${path}`, {
     method: init?.method ?? "GET",
-    headers: { authorization: `Bearer ${session}`, "content-type": "application/json", ...init?.headers },
+    headers: { authorization: `Bearer ${session}`, "content-type": "application/json", ...modelHeaders(path), ...init?.headers },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     cache: "no-store",
   });
