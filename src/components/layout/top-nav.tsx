@@ -22,7 +22,7 @@ const CLOSE_DELAY = 140;
 
 /** 하위 화면이 따로 없는 메뉴도 메뉴판에는 갈 곳을 보여 준다 */
 const PANEL_ONLY: Record<string, NavChild[]> = {
-  "알림·승인": [
+  "시그 레이더": [
     { label: "받은 알림", href: "/inbox?tab=notifications" },
     { label: "승인 대기", href: "/inbox?tab=approvals" },
     { label: "보낸 기록", href: "/inbox?tab=outbox" },
@@ -112,7 +112,7 @@ export function TopNav({ className }: { className?: string }) {
                 }}
               >
                 {item.label}
-                {item.badgeKey === "approvals" && pending > 0 && <span aria-label={`승인 대기 ${pending}건`} className="num ml-0.5 min-w-[17px] rounded-full bg-primary px-1 text-center text-[11px] leading-[17px] xl:ml-1 font-semibold text-primary-fg">{pending}</span>}
+                {item.badgeKey === "approvals" && pending > 0 && <span aria-label={`승인 대기 ${pending}건`} className="num max-xl:-ml-2 max-xl:-mr-2 max-xl:-translate-y-[11px] min-w-[17px] rounded-full bg-primary px-1 text-center text-[11px] leading-[17px] xl:ml-1 font-semibold text-primary-fg">{pending}</span>}
               </Link>
             </li>
           );

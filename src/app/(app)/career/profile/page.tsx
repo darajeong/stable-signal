@@ -107,7 +107,7 @@ function PrefPreviewCard({ control, appliedJobIds, watchedJobIds }: { control: C
             </ul>
           </div>
         </div>
-        <p className="mt-2 text-[11.5px] text-muted">관심 기업과 지원 관리에 올린 공고는 지역·근무 형태·규모가 달라도 알려요. 조용히 넘긴 공고도 알림·승인의 처리 기록에는 이유와 함께 남아요.</p>
+        <p className="mt-2 text-[11.5px] text-muted">관심 기업과 지원 관리에 올린 공고는 지역·근무 형태·규모가 달라도 알려요. 조용히 넘긴 공고도 시그 레이더의 처리 기록에는 이유와 함께 남아요.</p>
       </details>
     </div>
   );

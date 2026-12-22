@@ -1,6 +1,6 @@
 "use client";
 /**
- * 랜딩 · 알림·승인 깊게 보기: 감지 → 판단 → 준비 → 승인.
+ * 랜딩 · 시그 레이더 깊게 보기: 감지 → 판단 → 준비 → 승인.
  * 오른쪽은 가상 공고 변경을 처리하는 단계를 예시로 보여 준다.
  */
 import * as React from "react";
@@ -83,7 +83,7 @@ export function SignalSection() {
     <section id="how" className="scroll-mt-20 border-t border-border bg-surface">
       <div className="mx-auto max-w-[1120px] px-5 py-24">
         <div className="max-w-2xl">
-          <Badge tone="primary"><BellRing />알림·승인</Badge>
+          <Badge tone="primary"><BellRing />시그 레이더</Badge>
           <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">공고 변경부터<br />검토와 승인까지.</h2>
           <p className="mt-4 text-[16px] leading-relaxed text-fg-2">현재 체험은 가상 공고와 준비된 사건을 재생해요. 상시 자동 감시는 연결 예정이에요. 결과물과 근거를 확인한 뒤 승인 여부를 결정할 수 있어요.</p>
         </div>
