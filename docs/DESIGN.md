@@ -83,7 +83,7 @@ flowchart TD
   start -->|"사건 3 최근 공고 5건"| market
   start -->|"사건 8 면접 전날"| eve
 
-  compare["compare<br/>규칙 1·2·3·8"]
+  compare["compare<br/>규칙 1·2·3·10·8"]
   retry["retry<br/>사건 2 재도전"]
   extract["extract<br/>규칙 9·4·5"]
   search["search<br/>근거 검색, 다시 찾기 최대 2번"]

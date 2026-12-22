@@ -15,9 +15,10 @@ import { useData, useUserData } from "@/stores/data";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { RunTimeline } from "@/components/agents/run-timeline";
 import { DraftText } from "@/components/agents/draft-text";
+import { MemoryList, RejectBox } from "@/components/agents/sig-memory";
 import {
   BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, slackStatus, waitRun, wakeBackend,
-  type BackendRun, type BackendState,
+  type BackendRun, type BackendState, type Rejection,
 } from "@/features/backend/client";
 
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
@@ -57,6 +58,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
+  const [rejecting, setRejecting] = React.useState<string | null>(null); // 거절 이유를 고르는 중인 실행
 
   const refresh = React.useCallback(async (uid: string) => {
     try {
@@ -119,16 +121,17 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
     }
   };
 
-  const decide = async (approved: boolean) => {
+  const decide = async (approved: boolean, rejection?: Rejection) => {
     if (!run) return;
     setBusy(true);
     try {
-      const next = await decideRun(run.id, approved, "demo");
+      const next = await decideRun(run.id, approved, "demo", rejection);
       setRun(next);
+      setRejecting(null);
       recordSent(update, next, next.result.draft ?? run.result.draft);
       // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
       if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).", { description: next.result.slack_approved === "보냄" ? "슬랙으로도 알렸어요." : undefined });
-      else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
+      else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.", { description: rejection?.feedback || rejection?.mute ? "말씀하신 내용을 기억했어요. 다음부터 반영할게요." : undefined });
       else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
       await refresh(userId);
     } catch (e) {
@@ -192,6 +195,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("JOB-005-v1")} title="쿠팡이츠 광고 매니저 공고(JOB-005)를 보낸다. 같은 회사(쿠팡)에서 떨어지거나 철회한 기록이 있으면 재도전으로 판단한다. U1 ACTION(재도전 전략서), U2 HOLD(철회 사유 없음), U3 SILENT(같은 유형 직무)">사건 2 재도전 (쿠팡이츠 · JOB-005)</Button>
             <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />전체 사용자 서버 기록 초기화</Button>
             {state && <p className="text-[12px] text-muted">보낸 기록 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건{slack?.ok ? ` · ${slack.text}` : ""}</p>}
+            {state?.memories && <MemoryList key={userId} userId={userId} memories={state.memories} session="demo" onChange={() => refresh(userId)} />}
             {slack && !slack.ok && <p role="status" className="text-[12px] font-medium text-error">{slack.text}</p>}
           </div>
 
@@ -257,13 +261,16 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                     <DraftText className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />
                   </div>
                 )}
+                {!!run.result.wishes?.length && <Callout tone="info" title="기억한 부탁을 반영했어요">{run.result.wishes.join(" · ")}</Callout>}
                 {[run.result.slack, run.result.slack_approved].map((sent, i) => sent && <p key={i} className="text-[12px] text-muted">{sent === "보냄" ? (i ? "지원 준비가 끝났다고 슬랙으로 알렸어요." : "슬랙으로 소식을 알렸어요.") : `슬랙 알림을 ${sent}`}</p>)}
-                {run.status === "승인 대기" && (
+                {run.status === "승인 대기" && (rejecting === run.id && state?.memories ? (
+                  <RejectBox busy={busy} onReject={(r) => void decide(false, r)} onCancel={() => setRejecting(null)} />
+                ) : (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={() => decide(true)} disabled={busy}><CheckCircle2 />승인하기</Button>
-                    <Button size="sm" variant="secondary" onClick={() => decide(false)} disabled={busy}><XCircle />거절</Button>
+                    <Button size="sm" variant="secondary" onClick={() => (state?.memories ? setRejecting(run.id) : void decide(false))} disabled={busy}><XCircle />거절</Button>
                   </div>
-                )}
+                ))}
                 <div className="border-t border-border pt-4"><RunTimeline key={run.id} runId={run.id} status={run.status} session="demo" /></div>
                 <div className="font-mono text-[11px] text-muted">실행 ID {run.id}</div>
               </div>

@@ -72,6 +72,20 @@ outbox = Table(
     Column("created_at", String(40), nullable=False),
 )
 
+# 시그의 기억 (형준 12/22): 사용자가 결과물을 거절하며 남긴 부탁과 "그만 알려 주세요". 다음 판단과 글쓰기에 쓴다.
+memories = Table(
+    "memories", meta,
+    Column("id", String(36), primary_key=True),
+    Column("session_id", String(36), nullable=False, index=True),
+    Column("user_id", String(USER_ID_LEN), nullable=False),
+    Column("kind", String(10), nullable=False),  # WISH 또는 MUTE
+    Column("text", Text, nullable=False),
+    Column("job_id", String(40), nullable=True),  # MUTE일 때만: 더 알리지 않을 공고
+    Column("created_at", String(40), nullable=False),
+)
+WISH, MUTE = "부탁", "그만 보기"
+MAX_MEMORIES = 20
+
 RUNNING, DONE, PENDING, DECIDING = "처리 중", "완료", "승인 대기", "승인 처리 중"
 SENT, REJECTED, INVALID, FAILED = "발송됨", "거절", "무효", "실패"
 
@@ -251,12 +265,38 @@ class Store:
         run_ids = [row["id"] for row in self._all(select(runs.c.id).where(runs.c.session_id == session_id))]
         account = (self.session(session_id) or {}).get("account_id")
         with self.engine.begin() as db:
-            # 로그인 계정은 실행 기록만 지운다. 지원 현황은 사용자가 직접 넣은 것이라 그대로 둔다.
-            for table in (seen, runs, outbox) if account else (applications, seen, runs, outbox):
+            # 로그인 계정은 실행 기록만 지운다. 지원 현황과 시그의 기억은 사용자가 직접 남긴 것이라 그대로 둔다.
+            for table in (seen, runs, outbox) if account else (applications, seen, runs, outbox, memories):
                 db.execute(delete(table).where(table.c.session_id == session_id))
             if not account:
                 db.execute(insert(applications), [{"session_id": session_id, **row} for row in data.applications()])
         return run_ids
+
+    # 시그의 기억
+    def remember(self, session_id: str, user_id: str, kind: str, text: str, job_id: str | None = None) -> None:
+        """같은 기억은 한 번만 남긴다. 너무 많아지면 오래된 것부터 지운다."""
+        rows = self.memories(session_id, user_id)
+        if any(row["kind"] == kind and row["text"] == text and row["job_id"] == job_id for row in rows):
+            return
+        with self.engine.begin() as db:
+            db.execute(insert(memories).values(
+                id=str(uuid.uuid4()), session_id=session_id, user_id=user_id, kind=kind, text=text, job_id=job_id, created_at=now(),
+            ))
+            for row in rows[: max(0, len(rows) + 1 - MAX_MEMORIES)]:
+                db.execute(delete(memories).where(memories.c.id == row["id"]))
+
+    def memories(self, session_id: str, user_id: str) -> list[dict]:
+        """오래된 것부터"""
+        return self._all(
+            select(memories.c.id, memories.c.kind, memories.c.text, memories.c.job_id, memories.c.created_at)
+            .where(memories.c.session_id == session_id, memories.c.user_id == user_id).order_by(memories.c.created_at)
+        )
+
+    def forget(self, session_id: str, user_id: str, memory_id: str) -> bool:
+        with self.engine.begin() as db:
+            done = db.execute(delete(memories).where(
+                memories.c.id == memory_id, memories.c.session_id == session_id, memories.c.user_id == user_id))
+        return done.rowcount > 0
 
     # 지원 상태
     def applications(self, session_id: str, user_id: str) -> list[dict]:

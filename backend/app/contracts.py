@@ -31,6 +31,7 @@ REASON_CODES = {
     "NO_ACTION_NEEDED": "SILENT",  # 규칙 3 지원 포기, 규칙 4 요건과 마감이 같음
     "NOT_RELEVANT": "SILENT",  # 규칙 8: 등록하지 않은 공고가 희망 직무와 관련 없음
     "POSTING_CLOSED": "SILENT",  # 규칙 9: 접수가 끝난 공고
+    "USER_MUTED": "SILENT",  # 규칙 10: 사용자가 그만 알려 달라고 한 공고(시그의 기억)
     "MISSING_REQUIRED_INFO": "HOLD",  # 규칙 5: 공고에 마감이나 필수 요건이 없음
     "INSUFFICIENT_EVIDENCE": "HOLD",  # 규칙 6: 경력 자료에 근거가 없음
     # 사건 6 일관성 경보 (화면 src/features/agent/signals.ts의 SIGNAL_REASONS와 같은 이름)
@@ -144,6 +145,8 @@ class State(TypedDict, total=False):
     received_at: str  # 사건이 도착한 시각(ISO). 마감 판단의 기준이다(규칙 9).
     desired_roles: list[str]  # 사용자의 희망 직무(data/profiles.json). 등록하지 않은 공고를 거를 때 쓴다(규칙 8).
     history: list[Seen]
+    muted: bool  # 사용자가 이 공고를 그만 알려 달라고 했는지(시그의 기억, 규칙 10)
+    wishes: list[str]  # 사용자가 전에 결과물을 거절하며 남긴 부탁(시그의 기억). 글쓰기에만 쓴다
     interview: dict | None  # 사건 5: 면접 일정·형식 (data/interviews.json)
     prepared: bool  # 사건 5: 이 지원 건의 면접 패키지를 이미 만들었는지
     briefed: bool  # 사건 8: 이 면접의 전날 브리핑을 이미 만들었는지 (면접 일정·장소는 interview)

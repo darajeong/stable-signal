@@ -57,6 +57,13 @@ class Career(BaseModel):
 
 class Decide(BaseModel):
     approved: bool
+    feedback: str = Field(default="", max_length=200)  # 거절할 때 남긴 부탁. 시그가 기억했다가 다음 글에 반영한다
+    mute: bool = False  # 거절하며 '이 공고는 그만 알려 주세요'를 골랐는지
+
+
+class NewMemory(BaseModel):
+    user_id: str
+    text: str = Field(min_length=2, max_length=200)
 
 
 class GoogleStart(BaseModel):
@@ -291,6 +298,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             ],
             "runs": service.store.runs(session_id, user_id),
             "outbox": service.store.outbox(session_id, user_id),
+            "memories": service.store.memories(session_id, user_id),  # 시그의 기억
             "runs_used": service.store.session(session_id)["runs_used"],
             "run_limit": settings.run_limit,
             "has_model": service.model is not None,
@@ -492,11 +500,26 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     ):
         """승인·거절. 팀 시연 키로 지원서 수정안을 승인하면 슬랙에 '지원 준비가 끝났어요'를 알린다."""
         try:
-            return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key))
+            return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key), body.feedback, body.mute)
         except KeyError:
             raise HTTPException(404, "없는 승인 요청입니다.") from None
         except NewerVersionRunning:
             raise HTTPException(409, "공고의 새 버전을 확인하고 있습니다. 끝난 뒤 다시 결정해 주세요.") from None
+
+    @app.post("/memories")
+    def add_memory(body: NewMemory, service: ServiceDep, access: AccessDep):
+        """시그에게 직접 부탁을 남긴다. 다음 결과물부터 반영한다."""
+        user_id, text = access.user(body.user_id), body.text.strip()
+        if len(text) < 2:
+            raise HTTPException(422, "기억할 내용을 적어 주세요.")
+        service.store.remember(access.session_id, user_id, st.WISH, text)
+        return service.store.memories(access.session_id, user_id)
+
+    @app.delete("/memories/{memory_id}")
+    def forget_memory(memory_id: str, user_id: str, service: ServiceDep, access: AccessDep):
+        if not service.store.forget(access.session_id, access.user(user_id), memory_id):
+            raise HTTPException(404, "이미 지웠거나 없는 기억입니다.")
+        return {"ok": True}
 
     @app.post("/reset")
     def reset(service: ServiceDep, session_id: SessionDep):
