@@ -60,6 +60,8 @@ export interface BackendRun {
     outcome_reason?: string;
     /** 이 결과물에 반영한 사용자의 부탁(시그의 기억) */
     wishes?: string[];
+    /** 반영하지 않은 부탁. 경력에 없는 내용을 넣어 달라고 한 경우 등 */
+    wishes_skipped?: string[];
     error?: string;
     /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;

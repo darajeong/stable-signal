@@ -23,6 +23,7 @@ from .eve import briefing_template
 from .search import supports
 from .tenure import as_of, with_tenure
 from .sources import DISCLOSURE_REF, REF, evidence_refs, strip_sources, with_sources  # noqa: F401 (REF는 다른 곳에서 가져다 쓴다)
+from .wishes import tailor
 
 log = logging.getLogger(__name__)
 RESULT = "/result.md"
@@ -523,8 +524,11 @@ def run_agent(state: State, deps: Deps, interview: bool, roles: dict) -> tuple[s
         except Exception as error:  # noqa: BLE001 - 검사가 실패해도 아래 출처 검사(check_refs)는 그대로 한다
             log.warning("결과물 검사를 하지 못했습니다: %s", error)
             checks = {"error": f"결과물 검사를 하지 못했습니다: {str(error)[:200]}"}
+    wished = None
+    if state.get("wishes") and body:
+        body, wished = tailor(roles["writer"], body, state)  # 시그의 기억: 검사를 마친 글을 부탁대로 다듬는다
     files[PLAN] = json.dumps(plan_record(result) | {"searched": list(dict.fromkeys(searched))}
-                             | ({"checks": checks} if checks else {}), ensure_ascii=False, indent=2)
+                             | ({"checks": checks} if checks else {}) | ({"wishes": wished} if wished else {}), ensure_ascii=False, indent=2)
     check_refs(body, allowed, {ref for ref, _ in disclosure_paragraphs(state)} if is_disclosure(state) else None)
     return body, files
 
