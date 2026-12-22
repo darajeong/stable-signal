@@ -29,7 +29,7 @@ export function useApprovalClock(approvals?: readonly ApprovalRequest[]) {
   return now;
 }
 
-/** 지금 승인을 기다리는 결과물 수. 종 아이콘과 프로필 메뉴가 같이 쓴다. */
+/** 지금 승인을 기다리는 결과물 수. 종 아이콘과 상단 메뉴가 같이 쓴다. */
 export function usePendingCount(): number {
   const { data } = useMe();
   const now = useApprovalClock(data?.approvals);

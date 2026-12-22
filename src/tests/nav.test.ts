@@ -22,7 +22,7 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/applications/app-dara-toss-pm", "지원 관리", "기업별 작업 공간"],
   ["/applications/offers", "지원 관리", "처우 협의"],
   ["/applications/onboarding", "지원 관리", "입사 준비"],
-  ["/inbox", undefined, undefined],
+  ["/inbox", "알림·승인", undefined],
   ["/my/values", "더보기", "가치관 탐색"],
   ["/my/strengths", "더보기", "강점과 약점 분석"],
   ["/my/fortune", "더보기", "오늘의 면접 운세"],
@@ -32,8 +32,8 @@ const CASES: [string, string | undefined, string | undefined][] = [
 ];
 
 describe("상단 메뉴와 하위 탭", () => {
-  it("상단 메뉴는 7개, 순서 고정", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["MY 커리어", "직무 탐색", "기업 분석", "지원서 작성", "면접 준비", "지원 관리", "더보기"]);
+  it("상단 메뉴는 8개, 순서 고정", () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["알림·승인", "MY 커리어", "직무 탐색", "기업 분석", "지원서 작성", "면접 준비", "지원 관리", "더보기"]);
   });
   it.each(CASES)("%s → %s / %s", (path, top, child) => {
     const sec = navSection(path);

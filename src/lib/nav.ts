@@ -1,4 +1,4 @@
-import { UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, BellRing, MoreHorizontal, type LucideIcon } from "lucide-react";
 
 export interface NavChild {
   label: string;
@@ -19,12 +19,14 @@ export interface NavItem {
 }
 
 /**
- * 상단 메뉴 7개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
- * 홈은 로고, 알림·승인·시그 데모·환경설정은 프로필 메뉴로 들어간다. 알림·승인은 종 아이콘에서도 간다.
+ * 상단 메뉴 8개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
+ * 홈은 로고, 시그 데모·환경설정은 프로필 메뉴로 들어간다.
+ * 알림·승인이 맨 앞: 묻지 않아도 알아차리고 준비한 일을 승인받는 곳이라 이 서비스의 핵심이다. 승인 대기 수를 같이 보여 준다.
  */
 export const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
+      { label: "알림·승인", href: "/inbox", match: /^\/inbox(\/|$)/, icon: BellRing, badgeKey: "approvals" },
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
         // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(알림 기준)
         { label: "내 프로필", href: "/career/profile" },

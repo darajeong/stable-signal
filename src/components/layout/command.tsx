@@ -32,7 +32,6 @@ export function CommandPalette() {
     ...NAV.flatMap((s) => s.items.flatMap((i) => (i.children ? i.children.map((c) => ({ label: `${i.label} › ${c.label}`, href: c.href })) : [{ label: i.label, href: i.href }]))),
     // 상단 메뉴에는 없지만 찾아 들어갈 수 있는 화면
     { label: "MY 커리어 › 내 경험 (자료·프로젝트)", href: "/career/experience" },
-    { label: "알림·승인", href: "/inbox" },
     { label: "환경설정", href: "/settings" },
     { label: "시그 데모", href: "/demo" },
   ];

@@ -3,28 +3,22 @@ import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { rememberLocation, workspaceLocation } from "@/features/workspace-navigation";
 import { useData } from "@/stores/data";
-import { useUI } from "@/stores/ui";
 
 export function WorkspaceTracker() {
   const path = usePathname();
   const query = useSearchParams().toString();
   const owner = useData((state) => state.currentUserId);
-  const last = useRef("");
-  const popping = useRef(false);
   const positions = useRef(new Map<string, number>());
   const restore = useRef<{ href: string; top: number } | null>(null);
-  const setPrevious = useUI((state) => state.setPreviousAvailable);
   useEffect(() => {
     const pop = () => {
       const href = window.location.pathname + window.location.search;
       const top = positions.current.get(href);
       restore.current = top === undefined || window.location.hash ? null : { href, top };
-      popping.current = true;
-      setPrevious(false);
     };
     window.addEventListener("popstate", pop);
-    return () => { window.removeEventListener("popstate", pop); setPrevious(false); };
-  }, [setPrevious]);
+    return () => { window.removeEventListener("popstate", pop); };
+  }, []);
   useEffect(() => {
     const href = path + (query ? `?${query}` : "");
     const remember = () => {
@@ -73,14 +67,10 @@ export function WorkspaceTracker() {
     const state = useData.getState();
     const data = state.byUser[owner];
     if (!data) return;
-    const key = `${path}:${new URLSearchParams(query).get("job") ?? ""}`;
-    if (last.current && last.current !== key && !popping.current) setPrevious(true);
-    popping.current = false;
-    last.current = key;
     const entry = workspaceLocation(path, new URLSearchParams(query), data);
     if (entry && data.recentLocations?.[0]?.href !== entry.href) {
       state.update((current) => ({ recentLocations: rememberLocation(current.recentLocations ?? [], entry) }));
     }
-  }, [owner, path, query, setPrevious]);
+  }, [owner, path, query]);
   return null;
 }

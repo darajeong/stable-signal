@@ -1,10 +1,9 @@
 "use client";
-import { approvalForDisplay } from "@/features/agent/inbox";
-import { useApprovalClock, usePendingCount } from "@/components/inbox/use-approval-clock";
+import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BellRing, ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
 import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { leaveAccount } from "@/features/backend/account";
 import { NAV } from "@/lib/nav";
@@ -26,9 +25,7 @@ export function isActive(path: string, href: string) {
 
 export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const path = usePathname();
-  const { data } = useMe();
-  const now = useApprovalClock(data?.approvals);
-  const pending = data?.approvals.filter(a => approvalForDisplay(a, data.knownVersions, now).status === "대기").length ?? 0;
+  const pending = usePendingCount();
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
   return (
     <nav className="flex flex-col gap-5" aria-label="주요 메뉴">
@@ -129,7 +126,6 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
   const { switchUser, resetUser, logout, isGuest } = useData();
   const { theme, setTheme } = useUI();
   const { data } = useMe();
-  const pending = usePendingCount();
   return (
     <Dropdown>
       <DropdownTrigger asChild>
@@ -153,9 +149,6 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
           <div className="truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</div>
         </div>
         <DropdownSeparator />
-        <DropdownItem icon={<BellRing className="text-primary" />} onSelect={() => router.push(pending ? "/inbox?tab=approvals" : "/inbox")}>
-          <span className="flex-1">알림·승인</span>{pending > 0 && <span className="text-[11px] font-medium text-primary">승인 대기 <span className="num">{pending}</span></span>}
-        </DropdownItem>
         <DropdownItem icon={<FlaskConical className="text-warning" />} onSelect={() => router.push("/demo")}>
           <span className="flex-1">시그 데모</span><span className="text-[11px] text-muted">이벤트 시뮬레이터</span>
         </DropdownItem>
