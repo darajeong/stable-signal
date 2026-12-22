@@ -9,6 +9,8 @@ import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai
 import { askDocs } from "@/features/rag/docs";
 import { ragAsk, ragError } from "@/features/rag/client";
 import { asksList, listReply, mayBeReminder, parsedReply, parseReminder } from "@/features/backend/reminders";
+import { actHere, cancelTargets, closeCard, closeChangeCards, mayChange, targetsOf, toneKey } from "@/features/sig-actions";
+import { SigOptions } from "./sig-options";
 import { ReminderCard } from "@/components/reminders/reminder-card";
 import { Sig } from "@/components/brand/sig";
 import { Badge } from "@/components/ui/primitives";
@@ -44,19 +46,30 @@ export function AIChat({ compact }: { compact?: boolean }) {
     };
     update((d) => ({ chat: [...d.chat, u].slice(-60) }));
     setInput("");
-    const ask = () => ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
+    const ask = () => ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"), toneKey(data.settings.aiTone))
       .then((a) => reply(fromServer(a, ctx)));
     const fail = (error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() });
     // 알림 부탁: 할 일과 시각을 읽어 확인 카드를 보여 준다. 부탁이 아니면 평소처럼 답한다
     const answering = !!data.chat.at(-1)?.asksTime;
-    if (!asksList(text) && (answering || mayBeReminder(text))) {
+    const here = asksList(text) ? listReply(data.reminders) : actHere(text, data, update);
+    const targets = targetsOf(data);
+    if (!here && (answering || mayBeReminder(text) || mayChange(text, targets.length > 0))) {
       setTyping("알림");
-      parseReminder(text, answering ? data.chat.slice(-2).map((c) => c.text) : [], () => setTyping("깨우는 중"))
-        .then((p) => { if (p.wants) { reply(parsedReply(p)); return; } setTyping("찾는 중"); return ask(); })
+      parseReminder(text, answering ? data.chat.slice(-2).map((c) => c.text) : [], targets, () => setTyping("깨우는 중"))
+        .then(async (p) => {
+          if (!p.wants) { setTyping("찾는 중"); return ask(); }
+          if (useData.getState().currentUserId !== userId) { setTyping(false); return; }
+          const picked = p.targets.map((i) => targets[i]).filter(Boolean);
+          if (p.action === "cancel" && picked.length) { reply(await cancelTargets(picked, update)); return; }
+          // 아직 누르지 않은 카드를 바꾸면 새 카드로 갈아 끼운다
+          if (p.at && picked[0]?.messageId) update((d) => closeCard(d, picked[0].messageId!, "아래 내용으로 바꿨어요"));
+          if (p.at && picked[0]?.reminder) update((d) => closeChangeCards(d, picked[0].reminder!.id));
+          reply(parsedReply(p, picked[0]?.reminder?.id));
+        })
         .catch(fail);
       return;
     }
-    const local = asksList(text) ? listReply(data.reminders) : respond(text, ctx, data, user.name);
+    const local = here ?? respond(text, ctx, data, user.name);
     if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
     setTyping("찾는 중");
     ask().catch(fail);
@@ -70,7 +83,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
       <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
         <span className="text-[11px] text-muted">현재 맥락</span>
         <Badge tone="primary" size="sm" className="max-w-[220px] truncate">{ctx.label}</Badge>
-        <span className="ml-auto text-[11px] text-muted">말투 · {ctx.tone}</span>
+        <SigOptions label={ctx.tone} onLeave={() => closePanel(false)} />
       </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scroll-thin">
         {chat.length === 0 && (
@@ -185,7 +198,7 @@ export function AIPanel() {
     dismissHello(); // 한 번 열어 봤으면 말풍선은 다시 띄우지 않는다
     const origin = document.activeElement;
     panelRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAiPanel(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented) setAiPanel(false); };
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("keydown", onKey); if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true }); };
   }, [aiPanelOpen, setAiPanel, dismissHello]);

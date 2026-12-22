@@ -10,18 +10,19 @@ export interface RagAnswer { ai: boolean; answer: string | null; rewrite: string
 export interface RagMatchBody { requirements: { id: string; text: string }[]; documents: RagDoc[]; years?: number }
 export interface RagAskBody { question: string; documents: RagDoc[]; history: { role: "user" | "assistant"; text: string }[]; screen: string }
 
-async function call<T>(path: string, body: unknown, onWaking?: () => void): Promise<T> {
+async function call<T>(path: string, body: unknown, onWaking?: () => void, headers?: Record<string, string>): Promise<T> {
   try {
-    return await api<T>(path, { method: "POST", body });
+    return await api<T>(path, { method: "POST", body, headers });
   } catch (error) {
     if (!(error instanceof BackendError) || (error.status !== 502 && error.status !== 504)) throw error;
     await wakeBackend(onWaking);
-    return api<T>(path, { method: "POST", body });
+    return api<T>(path, { method: "POST", body, headers });
   }
 }
 
 export const ragMatch = (body: RagMatchBody, onWaking?: () => void) => call<RagMatch>("rag/match", body, onWaking);
-export const ragAsk = (body: RagAskBody, onWaking?: () => void) => call<RagAnswer>("rag/ask", body, onWaking);
+/** tone은 환경설정의 AI 말투(backend/app/models.py TONES) */
+export const ragAsk = (body: RagAskBody, onWaking?: () => void, tone = "") => call<RagAnswer>("rag/ask", body, onWaking, tone ? { "x-tone": tone } : undefined);
 
 /** 화면에 보여 줄 실패 이유 */
 export function ragError(error: unknown): string {

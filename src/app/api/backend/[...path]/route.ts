@@ -95,7 +95,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   if (auth) headers.authorization = auth;
   const demoKey = request.headers.get("x-demo-key");
   if (demoKey) headers["x-demo-key"] = demoKey;
-  for (const name of ["x-model", "x-effort"]) {
+  for (const name of ["x-model", "x-effort", "x-tone"]) {
     const value = request.headers.get(name);
     if (value) headers[name] = value;
   }

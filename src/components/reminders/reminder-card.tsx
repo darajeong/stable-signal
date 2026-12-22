@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlarmClock, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { calendarLink, CHANNELS, createReminder, fromInput, isPast, readConnections, toInput, whenText, type Connections } from "@/features/backend/reminders";
+import { cancelOnServer, closeReminder } from "@/features/sig-actions";
 import { useData, useMe, type ChatReminder, type ReminderChannel } from "@/stores/data";
 import { Button } from "@/components/ui/button";
 import { uid } from "@/lib/utils";
@@ -36,7 +37,7 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
   if (!waiting) {
     return (
       <div className="mt-2 rounded-[10px] bg-surface px-3 py-2.5 text-[13px] whitespace-normal">
-        <div className="flex items-center gap-1.5 font-semibold">{reminder.state === "예약" ? <><CheckCircle2 className="size-4 text-success" />예약했어요</> : "예약하지 않았어요"}</div>
+        <div className="flex items-center gap-1.5 font-semibold">{reminder.state === "예약" ? <><CheckCircle2 className="size-4 text-success" />예약했어요</> : reminder.note ?? "예약하지 않았어요"}</div>
         {reminder.state === "예약" && (
           <>
             <p className="mt-1">{whenText(reminder.at)} · {reminder.title}</p>
@@ -69,8 +70,17 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
       const owner = data?.userId;
       const made = channels.length ? await createReminder(name, time, channels) : null;
       if (useData.getState().currentUserId !== owner) return; // 기다리는 동안 데모 사용자를 바꿨다. 서버 예약은 관리 목록에 보인다
-      update((d) => ({ reminders: [...(d.reminders ?? []), { id: uid("rem"), title: name, at: time, serverId: made?.id }].slice(-50) }));
-      mark("예약", { title: name, at: time, channels });
+      const id = uid("rem");
+      update((d) => ({ reminders: [...(d.reminders ?? []), { id, title: name, at: time, channels, serverId: made?.id }].slice(-50) }));
+      mark("예약", { title: name, at: time, channels, reminderId: id });
+      if (reminder.replaces) { // 새 예약이 된 뒤에 예전 것을 지운다. 그래야 중간에 실패해도 알림이 사라지지 않는다
+        const old = data?.reminders?.find((r) => r.id === reminder.replaces);
+        try {
+          const note = await cancelOnServer(old?.serverId);
+          if (old) update((d) => closeReminder(d, old.id, "새 내용으로 바꿨어요"));
+          if (note) toast(note);
+        } catch { toast.error("새로 예약했지만 예전 알림은 지우지 못했어요.", { description: "환경설정 › 연동에서 취소해 주세요." }); }
+      }
     } catch (e) {
       toast.error("예약하지 못했어요.", { description: e instanceof Error ? e.message : undefined });
     } finally {
@@ -80,7 +90,7 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
 
   return (
     <div className="mt-2 rounded-[10px] bg-surface p-3 text-[13px] whitespace-normal">
-      <div className="flex items-center gap-1.5 font-semibold"><AlarmClock className="size-4 text-primary" />알림 예약</div>
+      <div className="flex items-center gap-1.5 font-semibold"><AlarmClock className="size-4 text-primary" />{reminder.replaces ? "알림 바꾸기" : "알림 예약"}</div>
       <label className="mt-2 block text-[12px] text-muted">할 일<input value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} className={field} /></label>
       <label className="mt-2 block text-[12px] text-muted">알릴 시각<input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} className={field} /></label>
       <fieldset className="mt-2.5">
@@ -102,7 +112,7 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
         </p>
       </fieldset>
       <div className="mt-3 flex gap-2">
-        <Button size="sm" onClick={book} loading={busy} disabled={busy || (!links && !failed)}>예약하기</Button>
+        <Button size="sm" onClick={book} loading={busy} disabled={busy || (!links && !failed)}>{reminder.replaces ? "바꾸기" : "예약하기"}</Button>
         <Button size="sm" variant="secondary" onClick={() => mark("취소")} disabled={busy}>취소</Button>
       </div>
     </div>

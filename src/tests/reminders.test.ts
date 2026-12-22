@@ -22,8 +22,8 @@ describe("말로 예약하는 알림", () => {
     expect(url.searchParams.get("text")).toBe("LG전자 자기소개서 제출");
   });
   it("시각을 알면 확인 카드, 모르면 되묻는다", () => {
-    expect(parsedReply({ wants: true, title: "제출", at: "2026-12-23T13:00:00+09:00", channels: [], ask: null }).reminder?.state).toBe("확인");
-    expect(parsedReply({ wants: true, title: "제출", at: null, channels: [], ask: "언제 알려 드릴까요?" })).toMatchObject({ asksTime: true, text: "언제 알려 드릴까요?" });
+    expect(parsedReply({ wants: true, action: "new", targets: [], title: "제출", at: "2026-12-23T13:00:00+09:00", channels: [], ask: null }).reminder?.state).toBe("확인");
+    expect(parsedReply({ wants: true, action: "new", targets: [], title: "제출", at: null, channels: [], ask: "언제 알려 드릴까요?" })).toMatchObject({ asksTime: true, text: "언제 알려 드릴까요?" });
   });
   it("앞으로 올 알림만 목록에 넣는다", () => {
     const now = Date.parse("2026-12-22T00:00:00Z");
