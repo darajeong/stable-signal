@@ -355,10 +355,13 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"ok": True}
 
     @app.post("/runs/{run_id}/decision")
-    def decide(run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep):
-        """승인·거절."""
+    def decide(
+        run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep,
+        x_demo_key: Annotated[str | None, Header()] = None,
+    ):
+        """승인·거절. 팀 시연 키로 지원서 수정안을 승인하면 슬랙에 '지원 준비가 끝났어요'를 알린다."""
         try:
-            return service.decide(session_id, run_id, body.approved)
+            return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key))
         except KeyError:
             raise HTTPException(404, "없는 승인 요청입니다.") from None
         except NewerVersionRunning:

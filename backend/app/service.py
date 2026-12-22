@@ -19,7 +19,7 @@ from . import data, notify, run_log as rl, store as st
 from .config import Settings
 from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
-from .steps.deadline import company
+from .steps.deadline import company, title
 from .steps.search import search_career
 
 log = logging.getLogger(__name__)
@@ -172,14 +172,16 @@ class Service:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         status = st.PENDING if decision["action"] == "ACTION" else st.DONE
         if demo and status == st.PENDING:
-            self._tell_slack(result, event, first=claimed and not history)
+            posting_text = data.event_text(event)
+            self._tell_slack(result, "slack", notify.ready_message(
+                event.get("event_type", "NEW_POSTING"), result, run["user_id"], company(posting_text), title(posting_text), claimed and not history,
+            ))
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.WAITING if status == st.PENDING else rl.FINISHED, status=status)
         return self.store.run(run_id)
 
-    def _tell_slack(self, result: dict, event: dict, first: bool) -> None:
-        """알릴 소식이면 슬랙에 1건 보내고 결과를 result.slack에 남긴다. 어떻게 실패해도 실행은 끝까지 기록한다."""
-        text = notify.build_message(event.get("event_type", "NEW_POSTING"), result, company(data.event_text(event)), first)
+    def _tell_slack(self, result: dict, key: str, text: str | None) -> None:
+        """알릴 소식이면 슬랙에 1건 보내고 성공·실패를 result[key]에 남긴다. 어떻게 실패해도 실행은 끝까지 기록한다."""
         if text is None or not notify.slack_ready(self.settings):
             return
         try:
@@ -187,9 +189,10 @@ class Service:
         except Exception as failure:
             log.warning("슬랙 알림 실패: %s", type(failure).__name__)
             error = type(failure).__name__
-        result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
+        result[key] = "보냄" if error is None else f"보내지 못함({error})"
 
-    def decide(self, session_id: str, run_id: str, approved: bool) -> dict:
+    def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False) -> dict:
+        """demo: 팀 시연 키가 맞는 요청. 지원서 수정안을 승인했을 때만 슬랙에 '지원 준비가 끝났어요'를 알린다."""
         run = self.store.run(run_id)
         if run is None or run["session_id"] != session_id:
             raise KeyError(run_id)
@@ -207,6 +210,11 @@ class Service:
             raise
         status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID, "mismatch": st.FAILED}[state["outcome"]]
         result = {**run["result"], "outcome_reason": state["outcome_reason"]}
+        if demo and status == st.SENT:
+            event = data.events()[run["event_id"]]
+            self._tell_slack(result, "slack_approved", notify.approved_message(
+                event.get("event_type", "NEW_POSTING"), result, company(data.event_text(event)),
+            ))
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.FINISHED, status=status, reason=state["outcome_reason"])
         return self.store.run(run_id)

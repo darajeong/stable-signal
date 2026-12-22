@@ -116,7 +116,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
       setRun(next);
       recordSent(update, next, next.result.draft ?? run.result.draft);
       // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
-      if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).");
+      if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).", { description: next.result.slack_approved === "보냄" ? "슬랙으로도 알렸어요." : undefined });
       else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
       else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
       await refresh(userId);
@@ -235,7 +235,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                     <DraftText className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />
                   </div>
                 )}
-                {run.result.slack && <p className="text-[12px] text-muted">{run.result.slack === "보냄" ? "슬랙으로 소식을 알렸어요." : `슬랙 알림을 ${run.result.slack}`}</p>}
+                {[run.result.slack, run.result.slack_approved].map((sent, i) => sent && <p key={i} className="text-[12px] text-muted">{sent === "보냄" ? (i ? "지원 준비가 끝났다고 슬랙으로 알렸어요." : "슬랙으로 소식을 알렸어요.") : `슬랙 알림을 ${sent}`}</p>)}
                 {run.status === "승인 대기" && (
                   <div className="flex gap-2">
                     <Button size="sm" onClick={() => decide(true)} disabled={busy}><CheckCircle2 />승인하기</Button>
