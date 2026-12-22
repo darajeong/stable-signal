@@ -4,13 +4,14 @@
 D-0~D-3이고 작성 중이면 ACTION(남은 할 일 체크리스트), D-4 이상·마감 지남·이미 냄·지원 포기는 SILENT,
 상시 채용은 HOLD다. 체크리스트는 승인 직전에 지원 상태와 마감을 다시 본다(형준 12/18 리뷰).
 """
-from datetime import datetime as real_datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
+from sqlalchemy import update
 
 from app import data
-from app import store as store_module
 from app.steps.deadline import checklist_body, deadline, today, required_documents
+from app.store import runs
 from tests.conftest import prepare, play
 
 
@@ -112,14 +113,42 @@ def test_submitted_before_approval_is_not_sent(service):
     assert service.store.outbox(session, "U1") == []
 
 
-def test_passed_deadline_before_approval_is_not_sent(service, monkeypatch):
+def waited(service, run: dict, **time) -> None:
+    """승인 요청이 그만큼 전에 만들어진 것으로 바꾼다."""
+    created = datetime.now(UTC) - timedelta(**time)
+    with service.store.engine.begin() as db:
+        db.execute(update(runs).where(runs.c.id == run["id"]).values(created_at=created.isoformat()))
+
+
+# JOB-001의 접수 마감은 2026-12-28. v2는 12/15 10시, 사건 7은 12/25 9시(한국)에 도착한 것으로 재생한다
+@pytest.mark.parametrize(("event", "over"), [("JOB-001-v2", {"days": 14}), ("U1-JOB-001-deadline", {"days": 4})])
+def test_deadline_is_checked_again_before_sending(service, event, over):
+    fresh = prepare(service, "U1", "JOB-001", "작성 중", [])
+    run = play(service, fresh, "U1", event)
+    assert service.decide(fresh, run["id"], True)["status"] == "발송됨"  # 예제는 언제 재생해도 바로 승인할 수 있다
+    assert len(service.store.outbox(fresh, "U1")) == 1
+
+    late = prepare(service, "U1", "JOB-001", "작성 중", [])
+    run = play(service, late, "U1", event)
+    waited(service, run, **over)
+    done = service.decide(late, run["id"], True)
+    assert (done["status"], done["result"]["outcome_reason"]) == ("무효", "접수 마감(2026-12-28)이 지났습니다.")
+    assert service.store.outbox(late, "U1") == []
+
+
+def test_deadline_day_is_still_open(service):
     session = prepare(service, "U1", "JOB-001", "작성 중", [])
     run = play(service, session, "U1", "U1-JOB-001-deadline")
-
-    class AfterDeadline(real_datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return real_datetime(2026, 12, 29, 10, 0, tzinfo=tz)
-
-    monkeypatch.setattr(store_module, "datetime", AfterDeadline)
+    waited(service, run, days=3, hours=14)  # 12/28 23시
+    assert service.store.invalid_reason(run["id"]) is None
+    waited(service, run, days=3, hours=16)  # 12/29 1시
     assert service.store.invalid_reason(run["id"]) == "접수 마감(2026-12-28)이 지났습니다."
+
+
+def test_interview_material_is_not_blocked_by_deadline(service):
+    """이미 지원한 사람의 면접 준비 자료는 마감이 지나도 막지 않는다. 72시간 만료는 그대로다."""
+    session = prepare(service, "U1", "JOB-001", "지원 완료", [])
+    run = play(service, session, "U1", "JOB-001-v2")
+    service.store.ttl = timedelta(days=30)
+    waited(service, run, days=14)
+    assert service.store.invalid_reason(run["id"]) is None
