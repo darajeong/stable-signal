@@ -320,7 +320,7 @@ AI 재확인은 미리 정한 세 기준을 모두 통과했습니다. 다만 �
 
 ### 확인 방법
 
-- **배포:** [`/demo`](https://stable-signal.vercel.app/demo)의 '실제 백엔드 실행' 카드 → U1 · `JOB-001-v1` → 같은 사건 한 번 더 → `JOB-001-v2` → 승인
+- **배포:** [`/demo`](https://stable-signal.vercel.app/demo)의 'AI 실제 실행' 카드 → U1 · `JOB-001-v1` → 같은 사건 한 번 더 → `JOB-001-v2` → 승인
 - **로컬:**
   - 백엔드: `pip install -r requirements.txt` → `uvicorn app.main:app`
   - 화면: `npm install` → `npm run dev`
