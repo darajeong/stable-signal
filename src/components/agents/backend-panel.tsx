@@ -12,7 +12,7 @@ import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/compone
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
-import { exampleTitle, MAIN_EXAMPLES } from "@/features/backend/demo-events";
+import { DECISION_LABEL, exampleTitle, MAIN_EXAMPLES, MORE_EXAMPLES } from "@/features/backend/demo-events";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { RunTimeline } from "@/components/agents/run-timeline";
 import { DraftText } from "@/components/agents/draft-text";
@@ -22,8 +22,6 @@ import {
   type BackendRun, type BackendState, type Rejection,
 } from "@/features/backend/client";
 
-/** 판단 이름. ACTION·SILENT·HOLD는 처음 보는 사람이 모르므로 화면에는 쉬운 말로 쓴다 */
-const DECISION_LABEL = { ACTION: "할 일을 준비했어요", SILENT: "챙길 일이 없어 조용히 넘겼어요", HOLD: "확인이 필요해서 멈췄어요" } as const;
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
 
 function statusTone(status: string) {
@@ -152,7 +150,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
 
   // 서버가 준 목록에 있는 것만 보여 준다(서류 합격·면접 전날은 정다라에게만 있다)
   const examples = MAIN_EXAMPLES.filter((ex) => !state || state.events.some((ev) => ev.event_id === ex.id));
-  const all = state?.events ?? []; // README의 재현 순서가 번호로 적혀 있어서, 접어 둔 목록에는 번호와 함께 전부 둔다
+  const more = MORE_EXAMPLES.filter((id) => state?.events.some((ev) => ev.event_id === id));
   const decision = run?.result.decision;
   const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
 
@@ -194,11 +192,11 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             {userId !== "U1" && <p className="text-[12px] text-muted">같은 상황이라도 {user.name} 님의 경력과 지원 상태에 따라 결과가 달라져요.</p>}
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || !run} onClick={() => { if (run) void send(run.event_id); }}>방금 것 한 번 더 보내기 (중복 확인)</Button>
             <details className="rounded-[10px] border border-border px-3 py-2.5">
-              <summary className="cursor-pointer text-[13px] font-medium">전체 예제에서 고르기 ({all.length}개)</summary>
+              <summary className="cursor-pointer text-[13px] font-medium">다른 예제 {more.length}개 더 보기</summary>
               <div className="mt-3 space-y-2">
-                <NativeSelect aria-label="전체 예제" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
+                <NativeSelect aria-label="다른 예제" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
                   <option value="">고르기</option>
-                  {all.map((ev) => <option key={ev.event_id} value={ev.event_id}>{exampleTitle(ev.event_id)} · {ev.event_id}</option>)}
+                  {more.map((id) => <option key={id} value={id}>{exampleTitle(id)}</option>)}
                 </NativeSelect>
                 <Button size="sm" className="w-full" onClick={() => send(eventId)} disabled={!state || busy || !eventId}><Send />보내기</Button>
               </div>

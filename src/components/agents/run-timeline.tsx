@@ -9,6 +9,7 @@ import * as React from "react";
 import { Activity, CheckCircle2, CircleDot, Flag, Hand, ListTodo, Play, Search, Users } from "lucide-react";
 import { Badge } from "@/components/ui/primitives";
 import { SIGNAL_REASONS } from "@/features/agent/signals";
+import { DECISION_LABEL, exampleTitle } from "@/features/backend/demo-events";
 import type { SessionKind } from "@/features/backend/client";
 import { followRun, type RunLogEvent } from "@/features/backend/stream";
 import { cn } from "@/lib/utils";
@@ -24,7 +25,7 @@ const list = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 export function describe(e: RunLogEvent): { title: string; detail?: string; chips?: string[]; tone?: "primary" | "warning" | "success" | "error" } {
   const d = e.data;
   switch (e.type) {
-    case "started": return { title: `실행 시작 · ${d.event_id ?? ""}`, detail: d.event_type ? String(d.event_type) : undefined };
+    case "started": return { title: `실행 시작 · ${exampleTitle(String(d.event_id ?? ""))}` };
     case "step": return { title: `${d.label ?? d.node} 단계 끝` };
     case "evidence": return {
       title: `근거 ${d.count ?? 0}개 찾음`,
@@ -35,7 +36,7 @@ export function describe(e: RunLogEvent): { title: string; detail?: string; chip
     case "teammate": return { title: `팀원 ${d.name}에게 맡김`, detail: d.task ? String(d.task) : undefined };
     case "decision": {
       const code = String(d.reason_code ?? "");
-      return { title: `판단: ${d.action} · ${code}`, detail: SIGNAL_REASONS[code]?.text, tone: d.action === "ACTION" ? "primary" : d.action === "HOLD" ? "warning" : undefined };
+      return { title: `판단 · ${DECISION_LABEL[String(d.action)] ?? d.action}`, detail: SIGNAL_REASONS[code]?.text, tone: d.action === "ACTION" ? "primary" : d.action === "HOLD" ? "warning" : undefined };
     }
     case "approval_waiting": return { title: "승인 대기", detail: "사용자가 승인해야 보내요.", tone: "warning" };
     case "decided": return { title: d.approved ? "사용자가 승인함" : "사용자가 거절함", tone: d.approved ? "success" : undefined };

@@ -5,6 +5,9 @@ import { compareDemoUsers, COMPARISON_JOBS } from "@/features/agent/user-compari
 import { Avatar, Badge, Card, NativeSelect, SimBadge } from "@/components/ui/primitives";
 import { decisionTone } from "./run-view";
 
+/** 판단을 짧은 말로. ACTION 같은 원래 이름은 올려 두면 보인다 */
+const SHORT = { ACTION: "할 일 준비", SILENT: "조용히 넘김", HOLD: "확인 필요" } as const;
+
 export function UserComparison() {
   const [jobId, setJobId] = useState<(typeof COMPARISON_JOBS)[number]["id"]>("lg-tvod");
   const { before, after, deadlineDay, rows } = useMemo(() => compareDemoUsers(jobId), [jobId]);
@@ -44,7 +47,7 @@ export function UserComparison() {
             </div>
 
             <div className="space-y-2 text-sm">
-              <div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">공고 변경 판단</h4><Badge tone={decisionTone[run.decision]} size="sm" title={run.reasonCode}>{run.decision}</Badge></div>
+              <div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">공고 변경 판단</h4><Badge tone={decisionTone[run.decision]} size="sm" title={`${run.decision} · ${run.reasonCode}`}>{SHORT[run.decision]}</Badge></div>
               <p>{run.reason}</p>
               {evidence.length > 0 && <ul className="space-y-2 text-xs text-muted">
                 {evidence.map((source) => <li key={`${source.projectId}-${source.requirement}`}>

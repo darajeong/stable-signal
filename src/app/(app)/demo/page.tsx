@@ -8,7 +8,7 @@ import { useData, useUserData } from "@/stores/data";
 import { USERS } from "@/mocks/users";
 import { JOBS, correctLgPosting, extendSamsungDeadline } from "@/mocks/jobs";
 import { APP_STAGES, type AgentRun, type AppStage, type JobVersion } from "@/types";
-import { Avatar, Badge, Callout, Card, CardHeader, Label, NativeSelect, PageHeader, SimBadge } from "@/components/ui/primitives";
+import { Avatar, Badge, Callout, Card, CardHeader, Label, NativeSelect, PageHeader } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
@@ -16,6 +16,7 @@ import { UserComparison } from "@/components/agents/user-comparison";
 import { SignalDemo } from "@/components/agents/signal-demo";
 import { DeadlineCard } from "@/components/dashboard/deadline-card";
 import { EveCard } from "@/components/dashboard/eve-card";
+import { DemoFold } from "@/components/agents/demo-fold";
 import { DemoNav } from "@/components/agents/demo-nav";
 import { BackendPanel } from "@/components/agents/backend-panel";
 import { co } from "@/lib/lookup";
@@ -100,6 +101,8 @@ export default function DemoPage() {
 
       <DemoNav />
 
+      <UserComparison />
+
       <section id="demo-user" aria-labelledby="demo-user-title" className="scroll-mt-24">
         <h2 id="demo-user-title" className="text-[16px] font-semibold">데모 사용자</h2>
         <p className="mb-3 mt-1 text-[13px] text-muted">누구의 상황으로 볼지 골라요. 이름 옆 표시는 LG전자 예제 공고가 바뀌었을 때의 예상 결과예요.</p>
@@ -136,11 +139,7 @@ export default function DemoPage() {
         {showPreparationDemo && <div className="mt-4 space-y-4"><DeadlineCard /><EveCard /></div>}
       </details>
 
-      <section id="quick-simulation" aria-labelledby="quick-simulation-title" className="space-y-4 scroll-mt-32">
-        <div>
-          <div className="flex flex-wrap items-center gap-2"><h2 id="quick-simulation-title" className="text-lg font-semibold">빠른 시뮬레이션</h2><SimBadge label="브라우저 시뮬레이션" /></div>
-          <p className="mt-1 text-sm text-muted">현재 사용자 작업 공간에서 공고 변경을 재생하고 판단과 결과를 확인해요.</p>
-        </div>
+      <DemoFold id="quick-simulation" title="LG전자·삼성전자로 연습하기" desc="서버를 부르지 않고 브라우저 안에서 바로 결과가 나와요. 실제 AI는 쓰지 않아요.">
         <div id="live-run" className="grid scroll-mt-32 gap-5 lg:grid-cols-[380px_1fr]">
         <Card className="h-fit p-5">
           <div className="flex items-center gap-2 text-[15px] font-semibold"><Zap className="size-4 text-primary" />자유 이벤트 발생기</div>
@@ -155,24 +154,19 @@ export default function DemoPage() {
             {kind === "지원 상태 변경" && <div><Label>변경할 단계</Label><NativeSelect value={stage} onChange={(e) => setStage(e.target.value as AppStage)}>{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>}
             <Button className="w-full" onClick={() => fire(jobId, kind)}><Zap />이벤트 보내기</Button>
           </div>
-          <Callout tone="info" className="mt-4">팁: 같은 이벤트를 두 번 보내면 SILENT(중복), 승인 대기 중 &lsquo;공고 정정&rsquo;을 보내면 이전 요청이 무효화돼요.</Callout>
+          <Callout tone="info" className="mt-4">팁: 같은 이벤트를 두 번 보내면 조용히 넘어가고, 승인 대기 중 &lsquo;공고 정정&rsquo;을 보내면 이전 요청이 무효화돼요.</Callout>
         </Card>
-        <div id="simulation-result" className="scroll-mt-32">
+        <div id="simulation-result" className="flex scroll-mt-32 flex-col">
           <div role="status" className="sr-only">{liveRun ? `${DECISION_COPY[liveRun.decision]} · ${liveRun.reason}` : ""}</div>
-          {liveRun ? <RunView key={liveRun.id} run={liveRun} live speed={1.6} /> : <Card className="flex h-full min-h-[300px] items-center justify-center p-8 text-center text-[13px] text-muted">이벤트를 보내면 에이전트 실행 과정이 여기에 표시돼요.<br />SILENT 결과는 알림 없이 기록만 남겨요.</Card>}
+          {liveRun ? <RunView key={liveRun.id} run={liveRun} live speed={1.6} /> : <Card className="flex min-h-[300px] flex-1 items-center justify-center p-8 text-center text-[13px] text-muted">이벤트를 보내면 에이전트 실행 과정이 여기에 표시돼요.<br />챙길 일이 없으면 알림 없이 기록만 남겨요.</Card>}
           <div className="mt-3 flex gap-2 text-[13px]"><Link href="/inbox?tab=approvals" className="text-primary">승인 요청 ({d.approvals.filter((a) => a.status === "대기").length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=activity" className="text-primary">처리 기록 ({d.runs.length})</Link><span className="text-muted">·</span><Link href="/inbox?tab=outbox" className="text-primary">보낸 기록 ({d.outbox.length})</Link></div>
         </div>
         </div>
-        <div id="career-trend-demo" className="scroll-mt-24"><SignalDemo onRun={(run) => { setLiveRun(run); document.getElementById("simulation-result")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} /></div>
-      </section>
+        <DemoFold id="career-trend-demo" title="다른 상황 연습" desc="재도전, 새 공시, 지원서 숫자 확인, 숨은 강점을 브라우저 안에서 연습해요."><SignalDemo onRun={(run) => { setLiveRun(run); document.getElementById("simulation-result")?.scrollIntoView({ behavior: "smooth", block: "start" }); }} /></DemoFold>
+      </DemoFold>
 
-      <UserComparison />
-
-      <section id="verification-records" aria-labelledby="verification-title" className="scroll-mt-32">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="verification-title" className="text-lg font-semibold">검증 기록</h2>
-          <Button size="sm" onClick={runAll}><PlayCircle />S01–S07 전체 검증 실행</Button>
-        </div>
+      <DemoFold id="verification-records" title="검증 기록" desc="정해 둔 7가지 상황에서 시그가 맞게 판단하는지 확인하는 점검표예요.">
+        <div className="flex justify-end"><Button size="sm" onClick={runAll}><PlayCircle />S01–S07 전체 검증 실행</Button></div>
         <Card className="overflow-hidden">
           <CardHeader title="필수 검증 시나리오" desc="검증 기준 시각은 2026년 12월 14일 오전 8시(KST)예요. 각 시나리오는 고정 공고와 별도 상태에서 실행되며 결과는 이 사용자의 검증 기록에 저장돼요." />
           <div className="overflow-x-auto scroll-thin">
@@ -199,7 +193,7 @@ export default function DemoPage() {
             </table>
           </div>
         </Card>
-      </section>
+      </DemoFold>
 
       <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
         {view && <DialogContent size="lg" title={`${view.r.id} · ${{ before: "이전 상태", after: "변경된 상태", runs: "실행 기록", output: "결과물" }[view.kind]}`}>

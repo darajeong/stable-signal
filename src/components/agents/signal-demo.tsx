@@ -77,8 +77,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
     <section>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <div className="text-[16px] font-semibold">다른 상황도 바로 실행</div>
-          <p className="mt-0.5 text-[13px] text-muted">현재 사용자({user.name})의 작업 공간에서 실행돼요. 같은 사건을 다시 보내면 중복으로 SILENT 처리돼요. 처음부터 다시 보려면 위에서 사용자를 초기화하세요.</p>
+          <p className="mt-0.5 text-[13px] text-muted">현재 사용자({user.name})의 작업 공간에서 실행돼요. 같은 걸 다시 누르면 조용히 넘어가요. 처음부터 다시 보려면 위에서 사용자를 초기화하세요.</p>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
