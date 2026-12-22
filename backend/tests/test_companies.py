@@ -20,3 +20,8 @@ def test_original_data_does_not_contain_new_companies():
     assert not {job for job in (event["job_id"] for event in data.events().values())} & {"LG-TVOD", "SAMSUNG-GBS"}
     names = [json.loads(line)["case_id"] for line in (ROOT / "cases.jsonl").read_text(encoding="utf-8").splitlines()]
     assert len(names) == len(set(names)) and all(name.startswith("K") for name in names)
+
+
+def test_real_server_survives_restart_and_blocks_bad_approvals():
+    done = subprocess.run([sys.executable, "-m", "evals.companies_server"], cwd=BACKEND, capture_output=True, encoding="utf-8", timeout=180)
+    assert done.returncode == 0, done.stdout + done.stderr

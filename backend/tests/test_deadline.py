@@ -10,7 +10,7 @@ import pytest
 
 from app import data
 from app import store as store_module
-from app.steps.deadline import checklist_body, deadline, today
+from app.steps.deadline import checklist_body, deadline, today, required_documents
 from tests.conftest import prepare, play
 
 
@@ -32,6 +32,12 @@ def code(result: dict) -> tuple[str, str]:
 ])
 def test_d3_boundary(received_at, expected):
     assert code(deadline(state(received_at))) == expected
+
+
+def test_optional_document_is_not_required():
+    how = "## 지원 방법\n\n이력서, 경력기술서, 포트폴리오(선택)를 보내 주세요."
+    assert required_documents(how) == ["경력기술서", "이력서"]
+    assert required_documents(how.replace("(선택)", "")) == ["경력기술서", "이력서", "포트폴리오"]
 
 
 def test_today_is_korean_date():

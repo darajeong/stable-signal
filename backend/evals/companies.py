@@ -3,6 +3,7 @@
 실행: backend 폴더에서
     python -m evals.companies            # 모델 없이(비용 없음). 끝에 COMPANIES: OK
     python -m evals.companies --report   # 결과를 data/eval/companies/result.md에 쓴다
+    python -m evals.companies --live K07 --model openai:gpt-6-luna   # 실제 AI로 한 사례만(비용 발생). live/K07.json에 남긴다
 
 자료 폴더(DATA_DIR)를 data/eval/companies로 바꿔 서버 코드를 그대로 돌린다. 그래서 기존 자료와 섞이지 않는다.
 한 프로세스에서 자료 폴더를 두 번 정할 수 없으므로 pytest에서는 이 파일을 따로 실행해 결과만 본다.
@@ -13,6 +14,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 # 아직 못 푼 문제. 기대값을 낮추지 않고 '남은 문제'로 따로 센다. 고쳐져서 통과하면 실패로 알려 주니 그때 지운다.
@@ -68,15 +70,50 @@ def check_case(data, case: dict, run: dict) -> list[str]:
     return wrong
 
 
+def run_live(data, Settings, Service, prepare, case: dict, model: str) -> int:
+    """사례 하나를 실제 AI로 실행하고 결과물·출처·비용을 남긴다. 점수(result.md)에는 넣지 않는다."""
+    from langchain_core.tracers.langchain import wait_for_all_tracers
+
+    with tempfile.TemporaryDirectory() as folder:
+        service = Service(Settings(database_url=f"sqlite:///{(Path(folder) / 'live.db').as_posix()}", model=model, model_light="",
+                                   evidence_judge=False, evidence_fallback=False))
+        try:
+            job_id = data.events()[case["event_id"]]["job_id"]
+            session = prepare(service, case["user_id"], job_id, case["application_status"], case["processed_versions"])
+            started = time.monotonic()
+            run = service.execute(service.start(session, case["user_id"], case["event_id"])["id"])
+            seconds = round(time.monotonic() - started)
+            wrong = check_case(data, case, run)
+        finally:
+            service.close()
+            wait_for_all_tracers()
+    result = run["result"]
+    draft = result.get("draft") or {}
+    record = {"case_id": case["case_id"], "event_id": case["event_id"], "user_id": case["user_id"], "run_id": run["id"], "ran_at": run["created_at"],
+              "model": model, "seconds": seconds, "status": run["status"], "decision": result.get("decision"), "wrong": wrong,
+              "error": result.get("error"), "usage": result.get("usage"), "made_by": draft.get("made_by"), "body": draft.get("body")}
+    (ROOT / "live").mkdir(exist_ok=True)
+    (ROOT / "live" / f"{case['case_id']}.json").write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"{'FAIL' if wrong else 'PASS'} {case['case_id']} {run['status']} {seconds}초, 실행 ID {run['id']}")
+    print("\n".join(f"    틀림 - {line}" for line in wrong))
+    return 1 if wrong else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", action="store_true", help="결과를 result.md에 쓴다")
+    parser.add_argument("--live", metavar="사례", help="이 사례 하나를 실제 AI로 실행한다(비용 발생)")
+    parser.add_argument("--model", default="", help="--live에 쓸 모델. 예: openai:gpt-6-luna")
     args = parser.parse_args(argv)
+    if bool(args.live) != bool(args.model):
+        parser.error("--live와 --model은 함께 적습니다.")
     sys.stdout.reconfigure(encoding="utf-8")
     if "app.data" in sys.modules:
         raise RuntimeError("자료 폴더를 바꾸려면 새 프로세스에서 python -m evals.companies로 실행하세요.")
-    os.environ.update(DATA_DIR=str(ROOT), LANGSMITH_TRACING="false", SEARCH_METHOD="keyword", SEARCH_EXPAND="",
+    os.environ.update(DATA_DIR=str(ROOT), SEARCH_METHOD="keyword", SEARCH_EXPAND="",
                       EVIDENCE_JUDGE="0", EVIDENCE_FALLBACK="0")
+    if not args.live:
+        os.environ["LANGSMITH_TRACING"] = "false"  # 모델 없는 실행은 기록하지 않는다
 
     from app import data
     from app.config import Settings
@@ -85,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
 
     cases = [json.loads(line) for line in (ROOT / "cases.jsonl").read_text(encoding="utf-8").splitlines()]
     flows = json.loads((ROOT / "scenarios.json").read_text(encoding="utf-8"))
+    if args.live:
+        return run_live(data, Settings, Service, prepare, next(c for c in cases if c["case_id"] == args.live), args.model)
     rows, passed = [], 0
     sources = check_sources(data, cases)
     print(f"{'FAIL' if sources else 'PASS'} 원문 대조: 인용과 해시 {'; '.join(sources)}".rstrip())
