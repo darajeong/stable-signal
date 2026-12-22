@@ -96,13 +96,13 @@ export default function DemoPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="시그 데모" desc="사용자를 선택한 뒤 서버 실행, 공고 시뮬레이션, 고정 시나리오 검증을 체험해요." />
+      <PageHeader title="시그 데모" desc="시그가 상황마다 어떻게 판단하는지 직접 눌러 보세요." />
 
       <DemoNav />
 
       <section id="demo-user" aria-labelledby="demo-user-title" className="scroll-mt-24">
         <h2 id="demo-user-title" className="text-[16px] font-semibold">데모 사용자</h2>
-        <p className="mb-3 mt-1 text-[13px] text-muted">LG전자 TVOD 공고 v2 기준 예상 결과예요. 초기화하면 해당 사용자의 브라우저 시뮬레이션만 처음으로 돌아가요.</p>
+        <p className="mb-3 mt-1 text-[13px] text-muted">누구의 상황으로 볼지 골라요. 이름 옆 표시는 LG전자 예제 공고가 바뀌었을 때의 예상 결과예요.</p>
         {!d.workspaceId && <p className="mb-3 text-[13px] text-muted">이전에 저장한 {user.name}의 자료를 유지하고 있어요. 새 예시로 시작하려면 필요한 자료를 보관한 뒤 이 사용자만 초기화해 주세요.</p>}
         <Card className="grid items-start gap-4 p-4 md:grid-cols-[minmax(0,16rem)_1fr_auto]">
           <NativeSelect aria-labelledby="demo-user-title" value={user.id} onChange={(event) => {
@@ -110,7 +110,7 @@ export default function DemoPage() {
             setLiveRun(null);
             setView(null);
           }}>
-            {USERS.map((profile) => <option key={profile.id} value={profile.id}>{profile.name} · {profile.backendId}</option>)}
+            {USERS.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
           </NativeSelect>
           <div className="flex min-w-0 items-start gap-3">
             <Avatar name={user.name} color={user.avatarColor} size={36} />

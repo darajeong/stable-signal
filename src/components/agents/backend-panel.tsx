@@ -6,12 +6,13 @@
  * 이 카드는 늘 예제 사용자(U1~U4)만 다룬다. 로그인한 사람은 계정 세션 대신 체험용 게스트 세션("demo")으로 부른다.
  */
 import * as React from "react";
-import { CheckCircle2, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronRight, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Callout, Card, CardHeader, Label, NativeSelect } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { ALL_REASONS } from "@/features/agent/engine";
+import { cn } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
+import { exampleTitle, MAIN_EXAMPLES } from "@/features/backend/demo-events";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { RunTimeline } from "@/components/agents/run-timeline";
 import { DraftText } from "@/components/agents/draft-text";
@@ -21,17 +22,9 @@ import {
   type BackendRun, type BackendState, type Rejection,
 } from "@/features/backend/client";
 
+/** 판단 이름. ACTION·SILENT·HOLD는 처음 보는 사람이 모르므로 화면에는 쉬운 말로 쓴다 */
+const DECISION_LABEL = { ACTION: "할 일을 준비했어요", SILENT: "챙길 일이 없어 조용히 넘겼어요", HOLD: "확인이 필요해서 멈췄어요" } as const;
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
-
-/** 예제 공고의 회사. 사건 번호만으로는 어느 공고인지 알 수 없어서 고르는 칸에 같이 보여 준다 (data/jobs) */
-const COMPANY: Record<string, string> = {
-  "JOB-001": "무신사", "JOB-002": "카카오헬스케어", "JOB-003": "데이원컴퍼니", "JOB-004": "쏘카", "JOB-005": "쿠팡",
-  "JOB-006": "쿠팡", "JOB-007": "토스", "JOB-008": "배달의민족", "JOB-009": "쏘카",
-};
-const eventLabel = (eventId: string) => {
-  const company = COMPANY[eventId.match(/JOB-\d{3}/)?.[0] ?? ""];
-  return company ? `${company} · ${eventId}` : eventId;
-};
 
 function statusTone(status: string) {
   if (status === "발송됨" || status === "완료") return "success" as const;
@@ -42,8 +35,9 @@ function statusTone(status: string) {
 
 export function BackendPanel() {
   const accountId = useAccountId();
-  // 로그인·로그아웃하면 세션이 바뀌므로 카드를 처음부터 다시 연다(앞 세션의 실행이 남아 있지 않게).
-  return <Panel key={accountId ?? "guest"} loggedIn={accountId !== null} />;
+  const { user } = useUserData();
+  // 로그인·로그아웃하거나 데모 사용자를 바꾸면 카드를 처음부터 다시 연다(앞 사람의 실행이 남아 있지 않게).
+  return <Panel key={`${accountId ?? "guest"}-${user.id}`} loggedIn={accountId !== null} />;
 }
 
 function Panel({ loggedIn }: { loggedIn: boolean }) {
@@ -51,7 +45,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const update = useData((s) => s.update);
   const userId = user.backendId;
   const [state, setState] = React.useState<BackendState | null>(null);
-  const [eventId, setEventId] = React.useState("JOB-001-v1");
+  const [eventId, setEventId] = React.useState("");
   const [run, setRun] = React.useState<BackendRun | null>(null);
   const [busy, setBusy] = React.useState(false);
   const [slack, setSlack] = React.useState<{ ok: boolean; text: string } | null>(null);
@@ -97,7 +91,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
       setRun(started);
       const done = await waitRun(started.id, setRun, undefined, "demo");
       const d = done.result.decision;
-      if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(`${d.action} · ${d.reason_code}`, { description: d.reason });
+      if (d) (d.action === "ACTION" ? toast.success : d.action === "HOLD" ? toast.warning : toast)(DECISION_LABEL[d.action], { description: d.reason });
       else if (done.status === "실패") toast.error("실행이 실패했어요.", { description: done.result.error });
       await refresh(userId);
     } catch (e) {
@@ -114,7 +108,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         }
         return;
       }
-      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '전체 사용자 서버 기록 초기화'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
+      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '처음 상태로 되돌리기'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
@@ -156,6 +150,9 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
     }
   };
 
+  // 서버가 준 목록에 있는 것만 보여 준다(서류 합격·면접 전날은 정다라에게만 있다)
+  const examples = MAIN_EXAMPLES.filter((ex) => !state || state.events.some((ev) => ev.event_id === ex.id));
+  const all = state?.events ?? []; // README의 재현 순서가 번호로 적혀 있어서, 접어 둔 목록에는 번호와 함께 전부 둔다
   const decision = run?.result.decision;
   const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
 
@@ -165,35 +162,48 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
           title="AI 실제 실행 (LangGraph)"
-          desc="무신사 JOB-001 등 예제 공고를 서버의 AI가 실제로 처리하고, 과정과 결과를 보여 줘요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 보낸 기록에 남아요."
+          desc="상황을 하나 누르면 서버의 AI가 실제로 판단하고, 필요한 자료까지 준비해요. 승인한 결과는 보낸 기록에 남아요."
           action={state && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="outline" size="sm">예제 재생</Badge>
-              <Badge tone={state.has_model ? "primary" : "outline"} size="sm">{state.has_model ? "모델 사용" : "모델 없음 · 임시 초안"}</Badge>
+              <Badge tone="outline" size="sm" className="max-sm:hidden">예제 재생</Badge>
+              <Badge tone={state.has_model ? "primary" : "outline"} size="sm" className="max-sm:hidden">{state.has_model ? "모델 사용" : "모델 없음 · 임시 초안"}</Badge>
               <Badge tone="neutral" size="sm">실행 {state.runs_used}/{state.run_limit}</Badge>
             </div>
           )}
         />
         <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
           <div className="space-y-3">
-            <div><Label>선택한 데모 사용자</Label><p className="mt-2 font-semibold">{user.name} · {userId}</p><p className="mt-1 text-[12px] text-muted">위에서 사용자를 전환하면 함께 바뀌어요.</p>
-              {loggedIn && <p className="mt-1 text-[12px] text-muted">로그인 중이어도 여기서는 예제 사용자로 체험해요. 내 계정 자료와 기록은 쓰지 않아요.</p>}</div>
-            <div><Label>보낼 공고 사건</Label>
-              <NativeSelect aria-label="보낼 사건" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
-                {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{eventLabel(ev.event_id)}</option>)}
-              </NativeSelect>
+            <div>
+              <Label>어떤 상황을 보여 줄까요?</Label>
+              <p className="mt-1 text-[12px] text-muted">{user.name} 님에게 생긴 일로 실행해요. 사람은 위에서 바꿀 수 있어요.{loggedIn && " 로그인 중이어도 내 계정 자료와 기록은 쓰지 않아요."}</p>
             </div>
-            <Button className="w-full" onClick={() => send(eventId)} disabled={!state || busy} loading={busy}><Send />사건 보내기</Button>
-            <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send("JOB-001-v1")} title="새 공고 JOB-001 v1을 보낸다">신규 예제 보내기</Button>
-              <Button size="sm" variant="secondary" disabled={!state || busy || !run} onClick={() => { if (run) void send(run.event_id); }} title="방금 보낸 사건을 한 번 더 보낸다">직전 사건 재전송</Button>
-            </div>
-            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-docpass")} title="U1의 JOB-001을 서류 합격으로 바꾸고 면접 패키지를 만든다. 한 번 더 누르면 SILENT, JOB-003은 면접 일정이 없어 HOLD">사건 5 서류 합격 (U1 · JOB-001)</Button>
-            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("MARKET-001")} title="최근 공고 5건의 필수 요건을 세어 자주 나온 경험이 경력기술서 뒤쪽에 있는지 본다. U1 ACTION, U2 HOLD(성과 수치 없음), U3·U4 SILENT, U1 승인 뒤 다시 누르면 SILENT">사건 3 숨은 강점 확인 (최근 공고 5건)</Button>
-            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-eve")} title="면접 하루 전(12/22 11시)으로 시간을 옮겨 1페이지 브리핑을 만든다. 사건 5 서류 합격 다음에 누른다. 한 번 더 누르면 SILENT, JOB-003은 면접 시간·장소가 없어 HOLD">사건 8 면접 전날로 시간 이동 (U1 · JOB-001)</Button>
-            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-deadline")} title="접수 마감 3일 전(12/25 09시)으로 시간을 옮겨 남은 할 일 체크리스트를 만든다. 한 번 더 누르면 SILENT. U1 JOB-003은 상시 채용이라 HOLD">사건 7 마감 3일 전으로 시간 이동 (U1 · JOB-001)</Button>
-            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("JOB-005-v1")} title="쿠팡이츠 광고 매니저 공고(JOB-005)를 보낸다. 같은 회사(쿠팡)에서 떨어지거나 철회한 기록이 있으면 재도전으로 판단한다. U1 ACTION(재도전 전략서), U2 HOLD(철회 사유 없음), U3 SILENT(같은 유형 직무)">사건 2 재도전 (쿠팡이츠 · JOB-005)</Button>
-            <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />전체 사용자 서버 기록 초기화</Button>
+            <ul className="space-y-1.5">
+              {examples.map((ex) => { const current = run?.event_id === ex.id; return (
+                <li key={ex.id}>
+                  <button type="button" disabled={!state || busy} onClick={() => send(ex.id)} aria-current={current || undefined}
+                    className={cn("group flex w-full items-center gap-2 rounded-[10px] border px-3 py-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-60", current ? "border-primary bg-primary-surface/50" : "border-border hover:border-primary hover:bg-surface-2")}>
+                    <span className="min-w-0 flex-1 break-keep">
+                      <span className="block text-[14px] font-medium">{ex.title}</span>
+                      {userId === "U1" && <span className="mt-0.5 block text-[12px] text-muted">{ex.result}{ex.slow ? " · 1~3분" : ""}</span>}
+                    </span>
+                    {busy && current ? <Loader2 className="size-4 shrink-0 animate-spin text-primary" /> : <ChevronRight className="size-4 shrink-0 text-muted group-hover:text-primary" />}
+                  </button>
+                </li>
+              ); })}
+            </ul>
+            {userId !== "U1" && <p className="text-[12px] text-muted">같은 상황이라도 {user.name} 님의 경력과 지원 상태에 따라 결과가 달라져요.</p>}
+            <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || !run} onClick={() => { if (run) void send(run.event_id); }}>방금 것 한 번 더 보내기 (중복 확인)</Button>
+            <details className="rounded-[10px] border border-border px-3 py-2.5">
+              <summary className="cursor-pointer text-[13px] font-medium">전체 예제에서 고르기 ({all.length}개)</summary>
+              <div className="mt-3 space-y-2">
+                <NativeSelect aria-label="전체 예제" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
+                  <option value="">고르기</option>
+                  {all.map((ev) => <option key={ev.event_id} value={ev.event_id}>{exampleTitle(ev.event_id)} · {ev.event_id}</option>)}
+                </NativeSelect>
+                <Button size="sm" className="w-full" onClick={() => send(eventId)} disabled={!state || busy || !eventId}><Send />보내기</Button>
+              </div>
+            </details>
+            <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />처음 상태로 되돌리기</Button>
             {state && <p className="text-[12px] text-muted">보낸 기록 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건{slack?.ok ? ` · ${slack.text}` : ""}</p>}
             {state?.memories && <MemoryList key={userId} userId={userId} memories={state.memories} session="demo" onChange={() => refresh(userId)} />}
             {slack && !slack.ok && <p role="status" className="text-[12px] font-medium text-error">{slack.text}</p>}
@@ -206,8 +216,8 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                 <NativeSelect aria-label="지난 실행" value={run?.id ?? ""} disabled={busy} className="h-9 w-auto max-w-[260px] text-[13px]"
                   onChange={(e) => setRun(state.runs.find((r) => r.id === e.target.value) ?? null)}>
                   <option value="">고르기</option>
-                  {run && !state.runs.some((r) => r.id === run.id) && <option value={run.id}>{eventLabel(run.event_id)} · {run.status}</option>}
-                  {state.runs.map((r) => <option key={r.id} value={r.id}>{eventLabel(r.event_id)} · {r.status}</option>)}
+                  {run && !state.runs.some((r) => r.id === run.id) && <option value={run.id}>{exampleTitle(run.event_id)} · {run.status}</option>}
+                  {state.runs.map((r) => <option key={r.id} value={r.id}>{exampleTitle(r.event_id)} · {r.status}</option>)}
                 </NativeSelect>
               </div>
             )}
@@ -223,21 +233,19 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
               </Callout>
             ) : !run ? (
               <div className="flex h-full min-h-[200px] items-center justify-center rounded-[12px] border border-dashed border-border p-6 text-center text-[13px] text-muted">
-                사건을 보내면 진행 과정과 결과가 여기에 표시돼요.<br />같은 사건을 두 번 보내면 두 번째는 SILENT(중복)예요.
+                왼쪽에서 상황을 하나 누르면 진행 과정과 결과가 여기에 나와요.<br />같은 상황을 두 번 보내면 두 번째는 조용히 넘어가요.
               </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[13px] font-semibold">{eventLabel(run.event_id)}</span>
+                  <span className="text-[13px] font-semibold">{exampleTitle(run.event_id)}</span>
                   <Badge tone={statusTone(run.status)}>{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
-                  {decision && <Badge tone={ACTION_TONE[decision.action]}>{decision.action}</Badge>}
-                  {decision && <span className="font-mono text-[12px] text-muted">{decision.reason_code} · 규칙 {decision.rule}</span>}
+                  {decision && <Badge tone={ACTION_TONE[decision.action]}>{DECISION_LABEL[decision.action]}</Badge>}
                   <span className="text-[12px] text-muted">지원 상태: {run.application_status}{application && application !== run.application_status ? ` → 지금 ${application}` : ""}</span>
                 </div>
                 {decision && (
                   <div className="rounded-[10px] bg-surface-2 px-4 py-3 text-[13px]">
                     <div>{decision.reason}</div>
-                    {ALL_REASONS[decision.reason_code] && <div className="mt-1 text-[12px] text-muted">화면 문구: {ALL_REASONS[decision.reason_code].text}</div>}
                   </div>
                 )}
                 {run.result.missing && run.result.missing.length > 0 && <Callout tone="warning" title="부족한 정보">{run.result.missing.join(", ")}</Callout>}
@@ -273,7 +281,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                   </div>
                 ))}
                 <div className="border-t border-border pt-4"><RunTimeline key={run.id} runId={run.id} status={run.status} session="demo" /></div>
-                <div className="font-mono text-[11px] text-muted">실행 ID {run.id}</div>
+                <div className="font-mono text-[11px] break-all text-muted">{run.event_id}{decision ? ` · ${decision.action} · ${decision.reason_code} · 규칙 ${decision.rule}` : ""} · 실행 ID {run.id}</div>
               </div>
             )}
           </div>
