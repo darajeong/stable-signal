@@ -27,12 +27,12 @@ export type SessionKind = "main" | "demo";
 const sessionKey = (kind: SessionKind) =>
   kind === "demo" && window.localStorage.getItem(ACCOUNT_KEY) ? DEMO_SESSION_KEY : SESSION_KEY;
 const DEMO_KEY = "ss-demo-key";
-/** 환경설정에서 고른 모델(features/backend/models.ts). AI를 부르는 요청에만 붙인다 */
-export const MODEL_KEYS = { model: "ss-model", effort: "ss-effort" } as const;
+/** 환경설정에서 고른 생각의 깊이(features/backend/models.ts). AI를 부르는 요청에만 붙인다 */
+export const EFFORT_KEY = "ss-effort";
 function modelHeaders(path: string): Record<string, string> {
   if (!/^(rag|ai|reminders)\//.test(path)) return {};
-  const model = window.localStorage.getItem(MODEL_KEYS.model), effort = window.localStorage.getItem(MODEL_KEYS.effort);
-  return { ...(model ? { "x-model": model } : {}), ...(effort ? { "x-effort": effort } : {}) };
+  const effort = window.localStorage.getItem(EFFORT_KEY);
+  return effort ? { "x-effort": effort } : {};
 }
 
 export type BackendAction = "ACTION" | "SILENT" | "HOLD";

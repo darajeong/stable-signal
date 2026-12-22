@@ -9,7 +9,7 @@ import { COMPACT_SELECT, ModelSettings, Pick } from "@/components/settings/model
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/overlay";
 import { NativeSelect } from "@/components/ui/primitives";
 
-/** 대화창 위 '시그 설정'을 누르면 열리는 작은 메뉴: 모델, 문서 스타일, 알림 받을 곳. 대화창 모양은 그대로 둔다 */
+/** 대화창 위 '시그 설정'을 누르면 열리는 작은 메뉴: 생각의 깊이, 문서 스타일, 알림 받을 곳. 대화창 모양은 그대로 둔다 */
 export function SigOptions({ onLeave }: { onLeave: () => void }) {
   const { data } = useMe();
   const update = useData((s) => s.update);
