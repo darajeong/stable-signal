@@ -14,7 +14,7 @@
 체크리스트는 모델 없이 규칙으로 쓴다(비용 0, 모델 없는 배포 서버에서도 같다).
 """
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 
 from ..contracts import DOC_PASSED, SUBMITTED, UNREGISTERED, WITHDRAWN, Draft, State, decide
 from .extract import read_facts
@@ -26,10 +26,21 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 KST = timezone(timedelta(hours=9))
 
 
-def today(received_at: str) -> date:
+def today(received_at: str, waited: timedelta = timedelta()) -> date:
     """사건이 도착한 시각의 한국 날짜. 시간대가 없으면 한국 시각으로 본다(UTC 15시 이후는 한국에선 다음 날)."""
     at = datetime.fromisoformat(received_at)
-    return (at if at.tzinfo is None else at.astimezone(KST)).date()
+    return ((at.replace(tzinfo=KST) if at.tzinfo is None else at.astimezone(KST)) + waited).date()
+
+
+def passed_reason(posting: str, received_at: str, created_at: str) -> str | None:
+    """승인을 기다리는 동안 접수 마감이 지났으면 그 이유. 날짜가 없는 공고는 막지 않는다.
+
+    오늘 = 사건이 도착한 시각 + 승인 요청이 생긴 뒤 실제로 기다린 시간(형준 12/22).
+    그래서 예제는 언제 재생해도 바로 승인할 수 있고, 진짜로 오래 기다려 마감을 넘기면 막힌다.
+    """
+    due = deadline_date(posting)
+    waited = datetime.now(UTC) - datetime.fromisoformat(created_at)
+    return f"접수 마감({due})이 지났습니다." if due is not None and today(received_at, waited) > due else None
 
 
 def deadline_date(posting: str) -> date | None:
