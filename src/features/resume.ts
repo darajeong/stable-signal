@@ -1,11 +1,10 @@
-import type { CareerProfile, CompetencyKey, JobPosting, MatchResult, Project, SentenceChange } from "@/types";
+import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
 import { compLabel } from "@/mocks/competencies";
 import { currentVersion } from "@/mocks/jobs";
-import { ROLES } from "@/mocks/roles";
 import { COMPANIES } from "@/mocks/companies";
 
 export type Block = { id: string; tag: "h1" | "h2" | "h3" | "p" | "li"; text: string; section: string };
-export type Change = SentenceChange & { targets?: string[]; anchor?: { id: string; where: "before" | "after" }; addBlocks?: Omit<Block, "id" | "section">[] };
+export type Change = SentenceChange & { /** 이 제안이 채우려는 역량 */ comp?: CompetencyKey; targets?: string[]; anchor?: { id: string; where: "before" | "after" }; addBlocks?: Omit<Block, "id" | "section">[] };
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
@@ -101,42 +100,42 @@ export function findHype(text: string) {
 }
 
 /** 공고 기준 AI 수정안 생성 — 실제 등록된 프로젝트 데이터만 사용 (없는 성과·경험을 추가하지 않음) */
-export function generateChanges(args: { blocks: Block[]; job: JobPosting; match: MatchResult; projects: Project[] }): Change[] {
+export function generateChanges(args: { blocks: Block[]; job: JobPosting; match: MatchResult; projects: Project[]; version?: JobVersion }): Change[] {
   const { blocks, job, match, projects } = args;
-  const v = currentVersion(job);
-  const co = COMPANIES.find((c) => c.id === job.companyId)!;
-  const rt = ROLES[job.roleKey];
+  const v = args.version ?? currentVersion(job);
+  const coName = COMPANIES.find((c) => c.id === job.companyId)?.name ?? job.companyId.replace(/^custom:/, "");
   const changes: Change[] = [];
   let n = 0;
   const id = () => `chg${++n}`;
-  const needData = v.required.some((r) => r.competencies.includes("data"));
+  // 데이터 문구는 그 근거가 되는 프로젝트(p-data)가 있을 때만 쓴다
+  const needData = v.required.some((r) => r.competencies.includes("data")) && projects.some((p) => p.id === "p-data");
   const top = match.topProjects;
 
   // 1) Summary
   const summary = blocks.find((b) => b.section === "Professional Summary" && b.tag === "p");
   if (summary) {
-    const topComp = match.topProjects[0]?.project;
+    const leads = top.slice(0, 2).map((t) => `'${t.project.name}'${t.project.quantitative[0] ? `(${t.project.quantitative[0]})` : ""}`);
     const metric = top.map((t) => t.project.quantitative[0]).filter(Boolean).slice(0, 2).join(", ");
     const after = needData
-      ? `콘텐츠 플랫폼에서 CP 제휴와 고객 데이터 분석을 결합해 TVOD 매출을 성장시켜 온 6년 차 ${rt.name} 전문가입니다. ${metric ? `${metric} 등의 성과를 ` : ""}데이터로 설계하고 검증했습니다.`
-      : `${rt.expression[0]} ${metric || topComp?.outcome || "성과를"} 만들어 온 6년 차 마케터입니다.`;
-    changes.push({ id: id(), type: "변경", before: summary.text, after, targets: [summary.id], reason: "공고의 핵심 요구 역량을 첫 문장에 배치하고, 추상 표현('매출 성장에 기여')을 실제 성과 수치로 바꿨습니다.", jdQuote: v.required[0]?.text ?? "", evidence: { projectId: top[0]?.project.id, text: top.map((t) => t.project.name).slice(0, 2).join(", ") }, status: "대기", alternatives: [
+      ? `콘텐츠 플랫폼에서 CP 제휴와 고객 데이터 분석을 결합해 TVOD 매출을 성장시켜 온 6년 차 마케터입니다. ${metric ? `${metric} 등의 성과를 ` : ""}데이터로 설계하고 검증했습니다.`
+      : leads.length ? `${leads.join(", ")} 등을 직접 맡아 온 6년 차 마케터입니다.` : summary.text;
+    if (after !== summary.text) changes.push({ id: id(), type: "변경", before: summary.text, after, targets: [summary.id], reason: "공고의 핵심 요구 역량을 첫 문장에 배치하고, 추상 표현('매출 성장에 기여')을 실제 성과 수치로 바꿨습니다.", jdQuote: v.required[0]?.text ?? "", evidence: { projectId: top[0]?.project.id, text: top.map((t) => t.project.name).slice(0, 2).join(", ") }, status: "대기", alternatives: [
       `CP 제휴와 데이터 분석을 함께 다루는 6년 차 마케터로, ${top[0]?.project.quantitative[0] ?? ""} 성과를 만들었습니다.`,
-      `제휴 구조 설계부터 성과 분석까지 직접 수행해 온 ${rt.name} 6년 차입니다.`,
+      `제휴 구조 설계부터 성과 분석까지 직접 수행해 온 6년 차 마케터입니다.`,
     ] });
   }
 
   // 2) Core Competencies
   const firstComp = blocks.find((b) => b.section === "Core Competencies" && b.tag === "li");
   if (firstComp && needData) {
-    changes.push({ id: id(), type: "변경", before: firstComp.text, after: "데이터 기반 제휴마케팅 (SQL·세그먼트 분석)", targets: [firstComp.id], reason: "필수사항이 '데이터 분석 경험'으로 변경되어 핵심 역량명을 데이터 기반으로 구체화했습니다.", jdQuote: v.required.find((r) => r.competencies.includes("data"))?.text ?? "", evidence: { projectId: "p-data", text: projects.find((p) => p.id === "p-data")?.quantitative.join(", ") ?? "" }, status: "대기", alternatives: ["제휴마케팅 × 데이터 분석", "파트너십 성과 분석(SQL)"] });
+    changes.push({ id: id(), comp: "data", type: "변경", before: firstComp.text, after: "데이터 기반 제휴마케팅 (SQL·세그먼트 분석)", targets: [firstComp.id], reason: "공고 필수 요건에 데이터 분석이 있어, 핵심 역량명을 데이터 기반으로 구체화했습니다.", jdQuote: v.required.find((r) => r.competencies.includes("data"))?.text ?? "", evidence: { projectId: "p-data", text: projects.find((p) => p.id === "p-data")?.quantitative.join(", ") ?? "" }, status: "대기", alternatives: ["제휴마케팅 × 데이터 분석", "파트너십 성과 분석(SQL)"] });
   }
   const compLis = blocks.filter((b) => b.section === "Core Competencies" && b.tag === "li");
   const lastComp = compLis[compLis.length - 1];
   const missingComp = (v.required.flatMap((r) => r.competencies) as CompetencyKey[]).find((c) => !compLis.some((b) => b.text.includes(compLabel(c).split("·")[0])) && projects.some((p) => p.competencies.includes(c) && p.evidence.length));
   if (lastComp && missingComp) {
     const ev = projects.find((p) => p.competencies.includes(missingComp) && p.evidence.length)!;
-    changes.push({ id: id(), type: "추가", after: `${compLabel(missingComp)} — ${ev.name}`, anchor: { id: lastComp.id, where: "after" }, addBlocks: [{ tag: "li", text: `${compLabel(missingComp)} — ${ev.name}` }], reason: `공고 필수 역량 '${compLabel(missingComp)}'이 핵심 역량 목록에 없어 근거가 확인된 프로젝트와 함께 추가했습니다.`, jdQuote: v.required.find((r) => r.competencies.includes(missingComp))?.text ?? "", evidence: { projectId: ev.id, text: ev.quantitative[0] ?? ev.outcome }, status: "대기", alternatives: [compLabel(missingComp)] });
+    changes.push({ id: id(), comp: missingComp, type: "추가", after: `${compLabel(missingComp)} — ${ev.name}`, anchor: { id: lastComp.id, where: "after" }, addBlocks: [{ tag: "li", text: `${compLabel(missingComp)} — ${ev.name}` }], reason: `공고 필수 역량 '${compLabel(missingComp)}'이 핵심 역량 목록에 없어 근거가 확인된 프로젝트와 함께 추가했습니다.`, jdQuote: v.required.find((r) => r.competencies.includes(missingComp))?.text ?? "", evidence: { projectId: ev.id, text: ev.quantitative[0] ?? ev.outcome }, status: "대기", alternatives: [compLabel(missingComp)] });
   }
 
   // 3) 첫 번째 프로젝트 재배치: 최상위 추천 프로젝트를 맨 앞으로
@@ -145,7 +144,7 @@ export function generateChanges(args: { blocks: Block[]; job: JobPosting; match:
   const topProject = needData ? (top.find((t) => ["data", "sql"].every((c) => t.project.competencies.includes(c as CompetencyKey)))?.project ?? top[0]?.project) : top[0]?.project;
   if (firstHead && topProject && !firstHead.text.startsWith(topProject.name)) {
     const lead = topProject.quantitative.join(", ");
-    changes.push({ id: id(), type: "추가", after: `${topProject.name} — 첫 번째 프로젝트로 배치`, anchor: { id: firstHead.id, where: "before" }, addBlocks: projectBlock(topProject, { lead }), reason: `${co.name} 공고 기준 적합도 1순위 프로젝트를 가장 앞에 배치했습니다. 기존 첫 프로젝트는 두 번째로 이동합니다.`, jdQuote: top.find((t) => t.project.id === topProject.id)?.jdQuote ?? "", evidence: { projectId: topProject.id, text: lead }, status: "대기", alternatives: [] });
+    changes.push({ id: id(), type: "추가", after: `${topProject.name} — 첫 번째 프로젝트로 배치`, anchor: { id: firstHead.id, where: "before" }, addBlocks: projectBlock(topProject, { lead }), reason: `${coName} 공고 기준 적합도 1순위 프로젝트를 가장 앞에 배치했습니다. 기존 첫 프로젝트는 두 번째로 이동합니다.`, jdQuote: top.find((t) => t.project.id === topProject.id)?.jdQuote ?? "", evidence: { projectId: topProject.id, text: lead }, status: "대기", alternatives: [] });
     const oldHead = projHeads.find((h) => h.text.startsWith(topProject.name));
     if (oldHead) {
       const idx = blocks.indexOf(oldHead);

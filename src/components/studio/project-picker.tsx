@@ -72,7 +72,7 @@ function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onAppl
         <Button variant="ghost" size="sm" onClick={() => { onApply([]); onOpenChange(false); }}>AI가 알아서 고르기</Button>
         <Button size="sm" onClick={() => { onApply(picked); onOpenChange(false); }} disabled={!picked.length}>{picked.length ? `${picked.length}개 가져오기` : "프로젝트를 골라 주세요"}</Button>
       </div>}>
-      <div className="space-y-4 p-6">
+      <div className="space-y-4">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트 이름·회사·도구로 찾기" className="pl-9" aria-label="프로젝트 찾기" />

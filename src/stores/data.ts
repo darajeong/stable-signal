@@ -65,6 +65,8 @@ export interface UserData extends EngineState {
     headlines?: boolean;
     /** 이 문항에 쓸 프로젝트 여러 개 (앞에서부터 초안에 씀) */
     projectIds?: string[];
+    /** projectIds를 AI가 골랐는지 (다시 작성할 때 새로 고른다) */
+    autoPicked?: boolean;
     /** 직접 붙여넣은 공고(JD) 본문 */
     jdText?: string;
   }[];

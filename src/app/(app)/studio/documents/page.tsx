@@ -19,7 +19,7 @@ export default function DocumentsArchive() {
   const [q, setQ] = React.useState("");
   const [kind, setKind] = React.useState<"전체" | "경력기술서" | "자기소개서">("전체");
   const rows = [
-    ...d.resumes.map((r) => ({ id: r.id, type: "경력기술서" as const, title: r.title, at: r.updatedAt, versions: r.versions.length, company: r.jobId ? co(r.jobId.split("-")[0])?.name : "마스터", href: `/studio/resume?doc=${r.id}&mode=edit`, html: r.html })),
+    ...d.resumes.map((r) => ({ id: r.id, type: "경력기술서" as const, title: r.title, at: r.updatedAt, versions: r.versions.length, company: r.jobId ? co(r.jobId.split("-")[0])?.name : r.custom?.companyName ?? "마스터", href: `/studio/resume?doc=${r.id}&mode=edit`, html: r.html })),
     ...d.coverLetters.map((c) => ({ id: c.id, type: "자기소개서" as const, title: c.question, at: c.updatedAt, versions: 1, company: co(c.companyId)?.name, href: `/studio/cover-letter?id=${c.id}`, html: `<p>${c.text}</p>` })),
   ].filter((r) => (kind === "전체" || r.type === kind) && (!q || r.title.includes(q))).sort((a, b) => b.at.localeCompare(a.at));
   const rename = (id: string, type: string) => { const t = window.prompt("새 이름"); if (!t) return; update((dd) => type === "경력기술서" ? { resumes: dd.resumes.map((r) => (r.id === id ? { ...r, title: t } : r)) } : { coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, question: t } : c)) }); };

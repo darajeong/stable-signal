@@ -109,7 +109,7 @@ export function draftAnswer(args: DraftArgs & { kind: QuestionKind }) {
   const companyNeed = co.known && t0
     ? `${co.name}은(는) 지금 ${t0.change}에 집중하고 있고, ${jobTitle} 직무는 ${need} 역량을 필요로 한다고 이해했습니다.`
     : `${co.name}의 ${jobTitle} 직무는 ${need} 역량이 무엇보다 중요하다고 생각합니다.`;
-  const contribute = co.known && t0 ? `${t0.strategy}에 기여하겠습니다.` : `${jobTitle} 직무에서 숫자로 확인되는 성과로 기여하겠습니다.`;
+  const contribute = co.known && t0 ? `${t0.change}에 기여하겠습니다.` : `${jobTitle} 직무에서 숫자로 확인되는 성과로 기여하겠습니다.`;
   const resp = role?.responsibilities[0] ? `입사 후에는 ${role.responsibilities[0].text} 같은 업무가 중심이 될 것이라 생각합니다.` : "";
   const kpi = role?.kpis[0] ? `앞으로 ${role.kpis[0].name}처럼 숫자로 확인되는 성과를 꾸준히 끌어올리겠습니다.` : "";
   const t1 = co.known ? co.themes[1] : undefined;
