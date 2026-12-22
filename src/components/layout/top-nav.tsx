@@ -1,6 +1,6 @@
 "use client";
 /**
- * 대시보드 상단 메뉴 8개. 메뉴 구성은 lib/nav.ts의 NAV.
+ * 대시보드 상단 메뉴 7개. 메뉴 구성은 lib/nav.ts의 NAV.
  * - PC(lg 이상)에서만 보인다. 헤더 한 줄에서 로고 바로 옆(원티드처럼 왼쪽에 붙임). 휴대폰은 햄버거 메뉴.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
  * - 마우스를 올리면 헤더 바로 아래에 흰 전체 메뉴판이 펼쳐진다. 하위 탭 줄은 없고, 하위 화면은 이 메뉴판으로 간다.
@@ -22,12 +22,6 @@ const CLOSE_DELAY = 140;
 /** 하위 화면이 따로 없는 메뉴도 메뉴판에는 갈 곳을 보여 준다 */
 const PANEL_ONLY: Record<string, NavChild[]> = {
   "기업 분석": [{ label: "기업 탐색", href: "/companies" }],
-  "알림·승인": [
-    { label: "받은 알림", href: "/inbox?tab=notifications" },
-    { label: "승인 대기", href: "/inbox?tab=approvals" },
-    { label: "보낸 기록", href: "/inbox?tab=outbox" },
-    { label: "전체 처리 기록", href: "/inbox?tab=activity" },
-  ],
 };
 const panelItems = (item: NavItem) => item.children ?? PANEL_ONLY[item.label] ?? [];
 
@@ -78,8 +72,8 @@ export function TopNav({ className }: { className?: string }) {
     <nav
       ref={rootRef}
       aria-label="주요 메뉴"
-      // --col: 상단 메뉴 한 칸 = 메뉴판 한 칸. 화면 폭에 맞춰 84~116px (로고·아이콘·여백 자리를 뺀 나머지를 8등분)
-      className={cn("h-full [--col:clamp(72px,calc((100vw_-_448px)/8),116px)]", className)}
+      // --col: 상단 메뉴 한 칸 = 메뉴판 한 칸. 화면 폭에 맞춰 84~116px (로고·아이콘·여백 자리를 뺀 나머지를 7등분)
+      className={cn("h-full [--col:clamp(72px,calc((100vw_-_448px)/7),116px)]", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}
@@ -118,7 +112,7 @@ export function TopNav({ className }: { className?: string }) {
 
       {/* 전체 메뉴판: 헤더 바로 아래 전체 폭, 흰 바탕. 칸마다 위 상단 메뉴와 같은 너비·위치 */}
       <div id={panelId} className={cn("absolute inset-x-0 top-full z-40 animate-fade-in border-y border-border bg-surface shadow-pop", !open && "hidden")}>
-        <div className="grid grid-cols-[repeat(8,var(--col))] py-6" style={{ paddingLeft: left }}>
+        <div className="grid grid-cols-[repeat(7,var(--col))] py-6" style={{ paddingLeft: left }}>
           {NAV_ITEMS.map((item) => (
             <div
               key={item.label}
