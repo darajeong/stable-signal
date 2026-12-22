@@ -14,7 +14,7 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
 import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
-import { traceUrl, useBackendState } from "@/features/backend/use-backend";
+import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { cn, fromNow } from "@/lib/utils";
 
 type Tab = "approvals" | "outbox" | "activity";
@@ -29,6 +29,7 @@ function statusTone(status: string) {
 }
 
 export function BackendInbox({ tab }: { tab: Tab }) {
+  const accountId = useAccountId();
   const { userId, state, error, waking, loading, decide } = useBackendState();
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -49,7 +50,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
   const header = (count?: number) => (
     <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
       <Server className="size-4 text-primary" />실제 백엔드 (LangGraph)
-      <Badge tone="outline" size="sm">가상 사용자 {userId}</Badge>
+      <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${userId}`}</Badge>
       {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
       <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">사건 보내기 →</Link>
     </div>

@@ -10,7 +10,7 @@ export function UserComparison() {
   const { before, after, deadlineDay, rows } = useMemo(() => compareDemoUsers(jobId), [jobId]);
 
   return (
-    <section id="user-comparison" aria-labelledby="user-comparison-title" className="space-y-4 scroll-mt-24">
+    <section id="user-comparison" aria-labelledby="user-comparison-title" className="space-y-4 scroll-mt-32">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">

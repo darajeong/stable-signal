@@ -146,7 +146,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
 
   return (
-    <section id="backend-execution" className="scroll-mt-24">
+    <section id="backend-execution" className="scroll-mt-32">
       <Card className="overflow-hidden">
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
