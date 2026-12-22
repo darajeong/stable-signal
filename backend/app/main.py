@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, daily, data, notify, private_notes, site_ai, store as st
+from . import auth, career_rag, daily, data, google_link, models, notify, private_notes, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -57,6 +57,16 @@ class Career(BaseModel):
 
 class Decide(BaseModel):
     approved: bool
+
+
+class GoogleStart(BaseModel):
+    redirect_uri: str = Field(pattern=r"^https?://[^\s?#]{1,200}/settings/google$")
+    state: str = Field(pattern=r"^[\w-]{16,100}$")
+
+
+class GoogleFinish(BaseModel):
+    redirect_uri: str = Field(pattern=r"^https?://[^\s?#]{1,200}/settings/google$")
+    code: str = Field(min_length=1, max_length=2000)
 
 
 class AskNotes(BaseModel):
@@ -127,13 +137,17 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
         app.state.daily = daily.Daily(app.state.service)
+        app.state.models = models.Models(app.state.service)
+        app.state.reminders = reminders.Reminders(app.state.service, google_link.Google(settings, app.state.service.store.engine))
+        app.state.reminders.start()
         yield
+        app.state.reminders.close()
         app.state.service.close()
 
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins.split(","),
-        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "Last-Event-ID"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "X-Model", "X-Effort", "Last-Event-ID"],
     )
 
     @app.get("/health")
@@ -211,29 +225,39 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         except Exception:
             raise HTTPException(502, "운세를 완성하지 못했어요. 다시 시도해 주세요.") from None
 
+    def chosen_model(request: Request, x_model: Annotated[str | None, Header()] = None, x_effort: Annotated[str | None, Header()] = None):
+        """설정 화면에서 고른 모델. 고르지 않았거나 목록에 없으면 기본 모델(app/models.py)."""
+        return request.app.state.models.pick(x_model, x_effort)
+
+    ChosenModel = Annotated[object, Depends(chosen_model)]
+
+    @app.get("/models")
+    def list_models(request: Request, _: SessionDep):
+        return request.app.state.models.listed()
+
     rag_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
 
     @app.post("/rag/match")
-    def rag_match(body: career_rag.MatchBody, service: ServiceDep, session_id: SessionDep):
+    def rag_match(body: career_rag.MatchBody, model: ChosenModel, session_id: SessionDep):
         """공고 요건마다 화면이 보낸 내 경험에서 근거를 찾아 판단한다. 보낸 글은 저장하지 않는다."""
         if not rag_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 분석 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
-        return career_rag.match(body, service.model_light or service.model, settings.run_token_limit, career_rag.embeddings())
+        return career_rag.match(body, model, settings.run_token_limit, career_rag.embeddings())
 
     @app.post("/rag/ask")
-    def rag_ask(body: career_rag.AskBody, service: ServiceDep, session_id: SessionDep):
+    def rag_ask(body: career_rag.AskBody, model: ChosenModel, session_id: SessionDep):
         """AI 매니저: 화면이 보낸 내 경험·공고·기업 글에서 찾아 출처와 함께 답한다. 보낸 글은 저장하지 않는다."""
         if not rag_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 질문 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
-            return career_rag.ask(body, service.model_light or service.model, settings.run_token_limit, career_rag.embeddings())
+            return career_rag.ask(body, model, settings.run_token_limit, career_rag.embeddings())
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
 
     @app.post("/ai/{task}")
-    def run_site_ai(task: str, body: dict, service: ServiceDep, session_id: SessionDep):
+    def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep):
         """화면의 AI 기능(app/site_ai.py). 보낸 글은 저장하지 않는다. 모델이 없으면 {"ai": false}."""
         if task not in site_ai.TASKS:
             raise HTTPException(404, "없는 AI 기능입니다.")
@@ -241,7 +265,6 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             checked = site_ai.TASKS[task][0].model_validate(body)
         except ValidationError:  # 보낸 글이 오류 내용에 섞여 나가지 않게 이유만 짧게 알린다
             raise HTTPException(422, "보낸 글이 너무 길거나 형식이 맞지 않아요.") from None
-        model = service.model_light or service.model
         if model is not None and not ai_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
@@ -380,6 +403,79 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def run_alerts(request: Request):
         """매일 아침 GitHub Actions가 부른다. 이미 보낸 소식은 다시 보내지 않고 건수만 돌려주므로 키가 없어도 된다."""
         return request.app.state.daily.run(gap=300)
+
+    # 말로 예약하는 알림 (app/reminders.py)과 구글 연결 (app/google_link.py)
+    @app.get("/connections")
+    def connections(request: Request, access: AccessDep, x_demo_key: Annotated[str | None, Header()] = None):
+        owner = access.account_id or access.session_id
+        return {"google": request.app.state.reminders.google.status(owner), "slack": notify.check(settings, x_demo_key)["slack"] == "ready"}
+
+    @app.post("/google/start")
+    def google_start(body: GoogleStart, request: Request, _: AccessDep):
+        google = request.app.state.reminders.google
+        if not google.ready:
+            raise HTTPException(503, "서버에 구글 연결 키가 아직 없어요.")
+        return {"url": google.url(body.redirect_uri, body.state)}
+
+    @app.post("/google/connect")
+    def google_connect(body: GoogleFinish, request: Request, access: AccessDep):
+        google = request.app.state.reminders.google
+        if not google.ready:
+            raise HTTPException(503, "서버에 구글 연결 키가 아직 없어요.")
+        try:
+            return google.connect(access.account_id or access.session_id, body.code, body.redirect_uri)
+        except google_link.GoogleError as error:
+            raise HTTPException(400, str(error)) from None
+
+    @app.delete("/google")
+    def google_disconnect(request: Request, access: AccessDep):
+        request.app.state.reminders.google.disconnect(access.account_id or access.session_id)
+        return {"ok": True}
+
+    @app.post("/reminders/parse")
+    def parse_reminder(body: reminders.ParseBody, model: ChosenModel, session_id: SessionDep):
+        """말에서 할 일과 시각을 읽는다. 예약은 하지 않는다."""
+        if model is not None and not ai_limit.use(session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            return reminders.parse(body, model, settings.run_token_limit)
+        except Exception as error:  # noqa: BLE001
+            log.warning("알림 읽기 실패: %s", type(error).__name__)
+            raise HTTPException(502, "알림을 읽지 못했어요. 다시 말해 주세요.") from None
+
+    @app.get("/reminders")
+    def list_reminders(request: Request, access: AccessDep):
+        return request.app.state.reminders.listed(access.account_id or access.session_id)
+
+    @app.post("/reminders")
+    def create_reminder(body: reminders.NewReminder, request: Request, access: AccessDep, x_demo_key: Annotated[str | None, Header()] = None):
+        now = reminders.datetime.now(reminders.UTC)
+        if not now < body.at < now + reminders.timedelta(days=366):
+            raise HTTPException(422, "앞으로 1년 안의 시각만 예약할 수 있어요.")
+        if "slack" in body.channels and notify.check(settings, x_demo_key)["slack"] != "ready":
+            raise HTTPException(403, "이 브라우저에서는 슬랙으로 보낼 수 없어요.")
+        owner, book = access.account_id or access.session_id, request.app.state.reminders
+        linked = book.google.status(owner)
+        if any(not linked[name] for name in ("gmail", "calendar") if name in body.channels):
+            raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
+        try:
+            return book.create(owner, body)
+        except reminders.TooMany:
+            raise HTTPException(422, f"예약은 {reminders.MAX_WAITING}개까지 할 수 있어요.") from None
+        except google_link.GoogleError as error:
+            raise HTTPException(502, str(error)) from None
+
+    @app.delete("/reminders/{reminder_id}")
+    def cancel_reminder(reminder_id: str, request: Request, access: AccessDep):
+        try:
+            return request.app.state.reminders.cancel(access.account_id or access.session_id, reminder_id)
+        except KeyError:
+            raise HTTPException(404, "이미 보냈거나 없는 알림입니다.") from None
+
+    @app.post("/reminders/run")
+    def run_reminders(request: Request):
+        """GitHub Actions가 한 시간마다 부른다. 시각이 된 것만 보내고 건수만 돌려주므로 키가 없어도 된다."""
+        return {"ok": True, **request.app.state.reminders.run()}
 
     @app.post("/applications")
     def change_status(body: ChangeStatus, service: ServiceDep, access: AccessDep):

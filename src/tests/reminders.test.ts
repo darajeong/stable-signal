@@ -1,0 +1,33 @@
+import { describe, expect, it } from "vitest";
+import { asksList, calendarLink, fromInput, listReply, mayBeReminder, parsedReply, toInput } from "@/features/backend/reminders";
+
+describe("말로 예약하는 알림", () => {
+  it.each([
+    "내일 LG전자 자소서 제출해야해. 오후 1시에 알림 오도록 설정해줘.",
+    "내일 오후 1시에 자소서 제출 알려줘", "30분 뒤에 알려줘", "캘린더에 카카오 면접 넣어줘", "모레 아침에 깨워줘",
+  ])("부탁으로 본다: %s", (text) => expect(mayBeReminder(text)).toBe(true));
+  it.each(["내 강점을 면접 답변으로 바꿔줘", "이 공고 변경 요약해줘", "저장한 공고 마감 알려줘", "나와의 적합도 알려줘", "오늘 해야 할 일 정리해줘"])("부탁이 아니다: %s", (text) => expect(mayBeReminder(text)).toBe(false));
+  it("예약 목록을 묻는 말은 따로 본다", () => {
+    expect(asksList("예약한 알림 보여줘")).toBe(true);
+    expect(asksList("내일 오후 1시에 알림 예약해줘")).toBe(false);
+  });
+  it("한국 시각으로 보여 주고 다시 읽는다", () => {
+    expect(toInput("2026-12-23T04:00:00.000Z")).toBe("2026-12-23T13:00");
+    expect(fromInput("2026-12-23T13:00")).toBe("2026-12-23T04:00:00.000Z");
+    expect(fromInput("")).toBeNull();
+  });
+  it("구글 캘린더 주소에 시각과 할 일을 담는다", () => {
+    const url = new URL(calendarLink("LG전자 자기소개서 제출", "2026-12-23T13:00:00+09:00"));
+    expect(url.searchParams.get("dates")).toBe("20261223T040000Z/20261223T043000Z");
+    expect(url.searchParams.get("text")).toBe("LG전자 자기소개서 제출");
+  });
+  it("시각을 알면 확인 카드, 모르면 되묻는다", () => {
+    expect(parsedReply({ wants: true, title: "제출", at: "2026-12-23T13:00:00+09:00", channels: [], ask: null }).reminder?.state).toBe("확인");
+    expect(parsedReply({ wants: true, title: "제출", at: null, channels: [], ask: "언제 알려 드릴까요?" })).toMatchObject({ asksTime: true, text: "언제 알려 드릴까요?" });
+  });
+  it("앞으로 올 알림만 목록에 넣는다", () => {
+    const now = Date.parse("2026-12-22T00:00:00Z");
+    const text = listReply([{ id: "a", title: "지난 것", at: "2026-12-21T00:00:00Z" }, { id: "b", title: "올 것", at: "2026-12-23T04:00:00Z" }], now).text;
+    expect(text).toContain("1건"); expect(text).toContain("올 것"); expect(text).not.toContain("지난 것");
+  });
+});

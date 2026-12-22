@@ -38,6 +38,13 @@ const ALLOWED = [
   /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
   /^alerts\/(watch|now)$/,
   /^alerts\/watch\/[\w-]{8,64}$/,
+  /^connections$/, // 구글·슬랙 연결과 예약 알림 (backend/app/reminders.py). reminders/run은 GitHub Actions가 직접 부른다
+  /^google$/,
+  /^google\/(start|connect)$/,
+  /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
+  /^reminders$/,
+  /^reminders\/parse$/,
+  /^reminders\/[0-9a-f-]{36}$/,
   /^applications$/,
   /^outbox$/,
   /^reset$/,
@@ -86,6 +93,10 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   if (auth) headers.authorization = auth;
   const demoKey = request.headers.get("x-demo-key");
   if (demoKey) headers["x-demo-key"] = demoKey;
+  for (const name of ["x-model", "x-effort"]) {
+    const value = request.headers.get(name);
+    if (value) headers[name] = value;
+  }
   const lastEventId = request.headers.get("last-event-id");
   if (lastEventId) headers["last-event-id"] = lastEventId;
   const stream = /^runs\/[\w-]+\/stream$/.test(joined);
@@ -97,7 +108,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
       redirect: localOnly ? "error" : "follow",
-      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || stream ? 55_000 : 25_000),
+      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || stream ? 55_000 : 25_000),
     });
     if (stream && response.ok && response.body) {
       return new Response(response.body, {

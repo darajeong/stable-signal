@@ -12,5 +12,6 @@ sqlalchemy==2.1.10
 psycopg[binary]==3.3.10
 pydantic-settings==2.16.4
 httpx==0.29.0
+cryptography==51.0.1  # 구글 연결 토큰 암호화
 pytest==9.2.0
 lunar-python==1.5.0

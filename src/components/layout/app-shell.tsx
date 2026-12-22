@@ -11,6 +11,7 @@ import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
 import { ensureSeed, useData } from "@/stores/data";
+import { ReminderClock } from "@/components/reminders/reminder-clock";
 import { useAlertSync } from "@/features/backend/alerts";
 import { Sheet } from "@/components/ui/overlay";
 import { Logo } from "@/components/brand/logo";
@@ -95,6 +96,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div>
         <React.Suspense><WorkspaceTracker key={workspace} /></React.Suspense>
         <AlertSync />
+        <ReminderClock />
         <Header />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-16 md:px-8 md:pt-8">{children}</main>
         {/* 랜딩과 같은 아래 정보. 휴대폰은 하단 메뉴에 가리지 않게 여백을 둔다 */}

@@ -1,0 +1,27 @@
+# 한 시간마다 서버를 깨워 예약한 알림을 확인하게 한다 (backend/app/reminders.py).
+# 2시간 안에 보낼 알림이 있으면 서버가 그때까지 깨어 있다가 정각에 보낸다. 그래서 GitHub 예약이 조금 늦어도 괜찮다.
+# 로그에는 건수만 남는다. 비밀값은 쓰지 않는다.
+name: 예약 알림 확인
+
+on:
+  schedule:
+    - cron: "23 22,23,0-14 * * *" # 한국 시간 07:23 ~ 23:23, 한 시간마다
+  workflow_dispatch:
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: https://stable-signal-api-9id9.onrender.com
+    steps:
+      - name: 서버 깨우기
+        run: curl -sSf -o /dev/null --max-time 90 --retry 5 --retry-delay 10 --retry-all-errors "$API/health"
+      - name: 예약한 알림 확인
+        run: curl -sSf --max-time 100 -X POST "$API/reminders/run"
