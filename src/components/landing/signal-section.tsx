@@ -18,10 +18,10 @@ const WATCH = [
 ];
 
 const PIPE = [
-  { n: 1, icon: Radar, t: "사건 재생", d: "공고 변경·공시·마감 등 준비된 예제 사건을 선택해 실행해요." },
+  { n: 1, icon: Radar, t: "감지", d: "관심 공고·기업·지원 현황에 변화가 생기면 사건으로 받아요." },
   { n: 2, icon: Gavel, t: "판단", d: "내 경력과 지원 이력을 기준으로 할 일이 있는지 먼저 판단해요. 없으면 조용히 끝내요." },
   { n: 3, icon: FileDiff, t: "준비", d: "할 일이 있으면 지원서 수정안·지원 전략서·면접 자료를 근거와 함께 미리 만들어요." },
-  { n: 4, icon: UserCheck, t: "승인", d: "초안은 승인 대기 상태로 남아요. 승인하면 보낸 기록에서 결과를 확인할 수 있어요." },
+  { n: 4, icon: UserCheck, t: "승인", d: "내가 승인하기 전에는 결과물이 밖으로 나가지 않아요. 승인 직전에 최신 공고인지 다시 확인해요." },
 ];
 
 const DECISIONS = [
@@ -84,11 +84,11 @@ export function SignalSection() {
       <div className="mx-auto max-w-[1120px] px-5 py-24">
         <div className="max-w-2xl">
           <Badge tone="primary"><BellRing />시그 레이더</Badge>
-          <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">공고 변경부터<br />검토와 승인까지.</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">현재 체험은 가상 공고와 준비된 사건을 재생해요. 상시 자동 감시는 연결 예정이에요. 결과물과 근거를 확인한 뒤 승인 여부를 결정할 수 있어요.</p>
+          <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">접속하지 않는 동안에도,<br />다음 할 일을 먼저 준비해요.</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">새 공고와 마감, 면접 일정은 매일 아침 스스로 확인해 슬랙으로 알려요. 공고가 바뀌면 필요한 결과물을 먼저 만들어 두고, 나는 확인하고 승인만 하면 돼요. 체험에서는 가상 공고로 보여 드려요.</p>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2" aria-label="체험할 수 있는 사건">
+        <div className="mt-8 flex flex-wrap gap-2" aria-label="지켜보는 변화">
           {WATCH.map((w) => <span key={w.t} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-[13px] text-fg-2"><w.icon className="size-3.5 text-primary" />{w.t}</span>)}
         </div>
 

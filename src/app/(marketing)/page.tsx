@@ -18,7 +18,7 @@ const FEATURES = [
   { icon: Building2, title: "기업의 사업 방향과 채용 의도 분석", desc: "재무제표·공시·사업 전략을 JD와 연결해 ‘이 회사는 왜 지금 이 사람을 뽑는지’를 보여줘요." },
   { icon: FileDiff, title: "경력기술서·자기소개서 완성", desc: "원본과 수정본을 문장 단위로 비교하고, 문장마다 수정 이유와 근거를 확인한 뒤 적용·거절해요." },
   { icon: Layers, title: "면접부터 입사까지 이어지는 관리", desc: "서류 합격을 표시하면 면접 패키지를, 처우 협의 단계에서는 오퍼 비교표를 준비해요." },
-  { icon: Radar, title: "공고 변경에 맞춰 검토할 일 준비", desc: "예제 공고의 신규·변경 사건을 재생해 필요한 경우에 승인 요청을 만드는 흐름을 체험해요." },
+  { icon: Radar, title: "채용공고가 바뀌면 AI가 먼저 대응", desc: "관심 공고의 신규·변경을 감지하고, 필요한 경우에만 승인 요청을 만들어요. 나머지는 조용히 기록만 남겨요." },
 ];
 
 const CHAIN = [
@@ -52,23 +52,18 @@ export default function LandingPage() {
       <section className="relative flex min-h-[calc(100svh-4rem)] flex-col justify-center overflow-hidden">
         <div className="dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,#000_30%,transparent_75%)]" />
         <div className="relative mx-auto w-full max-w-[920px] px-5 pt-14 pb-20 text-center md:pt-20 md:pb-24">
-          <Link href="/demo#backend-execution" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11.5px] tracking-[-0.02em] whitespace-nowrap text-fg-2 sm:text-[13px] sm:tracking-normal shadow-[var(--shadow-sm)] transition hover:border-border-strong">
+          <Link href="/demo" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11.5px] tracking-[-0.02em] whitespace-nowrap text-fg-2 sm:text-[13px] sm:tracking-normal shadow-[var(--shadow-sm)] transition hover:border-border-strong">
             <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative size-2 rounded-full bg-primary" /></span>
-            공고 변경 데모 체험
+            새 공고부터 마감까지, 먼저 알려주는 AI 커리어 매니저
             <ArrowRight className="size-3.5" />
           </Link>
           <h1 className="mt-7 text-[33px] leading-[1.15] font-medium tracking-[-0.04em] text-fg sm:text-[43px] md:text-[51px] lg:text-[57px]">
             채용공고 하나로, <span className="font-bold whitespace-nowrap">지원부터 면접까지.</span>
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">공고 요건을 내 경험과 연결해 지원서 초안과 면접 준비를 도와주는 AI 커리어 매니저.</p>
+          <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">내 경험을 기억하고, 기업의 변화를 살피고, <br className="hidden sm:block" />다음 할 일을 먼저 준비하는 AI 커리어 매니저.</p>
           <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput variant="landing" /></div>
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-sm">
-            <span className="text-muted">가상 공고 · 가입 없이 체험</span>
-            <Link href="/jobs/lg-tvod?instant=1" className="font-semibold text-primary hover:underline">LG전자 TVOD 제휴마케팅 공고</Link>
-            <Link href="/jobs/samsung-gbs?instant=1" className="font-medium text-fg-2 hover:underline">삼성전자 글로벌 사업 전략 공고</Link>
-          </div>
           <div className="mt-8"><AlertFeed /></div>
-          <Link href="/dashboard" className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-semibold text-fg underline-offset-4 hover:underline">게스트 대시보드 열기 <ArrowRight className="size-4" /></Link>
+          <Link href="/dashboard" className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-semibold text-fg underline-offset-4 hover:underline">게스트로 서비스 체험하기 <ArrowRight className="size-4" /></Link>
         </div>
       </section>
 
@@ -86,8 +81,8 @@ export default function LandingPage() {
           </a>
           <a href="#how" className="group rounded-[20px] border border-border bg-surface p-7 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]">
             <div className="num text-[13px] font-semibold text-primary">02</div>
-            <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-[-0.03em]">예제 사건으로<br />알림과 승인을 체험해요.</h2>
-            <p className="mt-2 text-[14px] leading-relaxed text-fg-2">공고 변경이나 마감 사건을 재생하면, 필요한 작업을 판단하고 초안을 준비해 검토를 요청해요.</p>
+            <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-[-0.03em]">접속하지 않는 동안에도<br />필요한 변화를 감지해요.</h2>
+            <p className="mt-2 text-[14px] leading-relaxed text-fg-2">변화를 감지하면 할 일이 있는지 판단하고, 필요한 결과물을 먼저 만들어 승인을 기다려요.</p>
             <ul className="mt-5 flex flex-wrap gap-1.5 text-[12.5px]">{WATCH.map((w) => <li key={w} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium"><BellRing className="size-3.5 text-primary" />{w}</li>)}</ul>
             <span className="mt-6 inline-flex items-center gap-1 text-[13px] font-semibold text-primary group-hover:underline">시그 레이더가 움직이는 방식<ArrowRight className="size-3.5" /></span>
           </a>
@@ -167,11 +162,11 @@ export default function LandingPage() {
             <Sig size={72} mood="cheer" className="hidden md:block" />
             <div>
               <h2 className="text-[28px] font-bold tracking-[-0.03em] md:text-[32px]">채용공고 하나로, 지원부터 면접까지.</h2>
-              <p className="mt-2 text-[15px] opacity-70">가입 없이 예제 작업 공간을 체험할 수 있어요. 승인 결과는 보낸 기록에서 확인해요.</p>
+              <p className="mt-2 text-[15px] opacity-70">가입 없이 주요 기능을 게스트로 체험할 수 있어요. 실제 지원·발송·결제는 일어나지 않아요.</p>
             </div>
           </div>
           <div className="flex shrink-0 gap-2">
-            <Link href="/dashboard" className={buttonVariants({ size: "lg", className: "bg-bg text-fg hover:bg-bg/90" })}>게스트 대시보드 열기<ArrowRight /></Link>
+            <Link href="/dashboard" className={buttonVariants({ size: "lg", className: "bg-bg text-fg hover:bg-bg/90" })}>게스트로 체험하기<ArrowRight /></Link>
           </div>
         </div>
       </section>
