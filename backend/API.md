@@ -17,7 +17,7 @@
 | `POST /events` → {run_id, decision, reason_code} | `POST /events` | 공고 사건을 보낸다. 바로 `처리 중` 실행을 돌려주고, 판단은 1번 아래 방법으로 읽는다. |
 | `GET /runs/{run_id}` → 단계, 결과물, LangSmith 링크 | `GET /runs/{run_id}` | 실행 하나의 상태, 판단, 근거, 결과물 |
 | `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false, feedback?, mute?}` | 승인하면 보낸 기록에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. `feedback`(200자까지)과 `mute`는 거절할 때만 쓰고 시그의 기억으로 남는다. |
-| (시그의 기억) | `POST /memories` `{user_id, text}`, `DELETE /memories/{id}?user_id=` | 부탁을 더하고 지운다. 목록은 `GET /state`의 `memories`. 최근 부탁 5개를 다음 결과물에 반영하고, 반영한 부탁은 `result.wishes`에 남는다. |
+| (시그의 기억) | `POST /memories` `{user_id, text}`, `DELETE /memories/{id}?user_id=` | 부탁을 더하고 지운다. 목록은 `GET /state`의 `memories`. 최근 부탁 5개를 다음 결과물에 반영하고, 반영한 부탁은 `result.wishes`, 반영하지 않은 부탁(경력에 없는 내용 등)은 `result.wishes_skipped`에 남는다. |
 | `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 보낸 기록 |
 | `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
 
