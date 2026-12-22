@@ -1,15 +1,17 @@
 """슬랙 시연 채널 알림(웹훅). 노션 '9. 알림 정책'을 따른다.
 
-- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 4가지만 1건씩 보낸다: 새 공고, 서류 합격, 마감 임박, 면접 전날.
-  SILENT·HOLD와 나머지 사건, 승인·거절은 알리지 않는다(12/22 팀 결정). 결과물을 밖으로 보내는 일은 지금처럼 승인 뒤에만 한다.
+- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 5가지만 1건씩 보낸다: 새 공고, 재도전, 마감 임박, 서류 합격, 면접 전날.
+- 새 공고에 맞춘 지원서 수정안을 승인하면 '지원 준비가 끝났어요' 1건을 더 보낸다.
+  SILENT·HOLD와 나머지 사건, 다른 승인·거절은 알리지 않는다(12/22 팀 결정). 결과물을 밖으로 보내는 일은 지금처럼 승인 뒤에만 한다.
 - 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트에게는 보내지 않는다.
 - 실패해도 실행 결과는 그대로다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
   주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 실행이 '처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
 - 웹훅 주소는 비밀번호처럼 다룬다: 로그·응답·실행 기록·LangSmith에 남기지 않는다.
-- 메시지에는 받는 사람, 메일 제목과 본문, 경력 내용을 넣지 않는다.
+- 메시지에는 받는 주소, 메일 제목과 본문, 경력 내용을 넣지 않는다. 이름은 예제 사용자만 넣는다.
 """
 import hmac
 import logging
+import re
 
 import httpx
 
@@ -36,22 +38,46 @@ def check(settings: Settings, demo_key: str | None) -> dict:
     return {"key": True, "slack": "ready" if slack_ready(settings) else "address"}
 
 
-def build_message(event_type: str, result: dict, company: str, first: bool) -> str | None:
-    """사용자에게 도움 되는 소식 4가지. 나머지 사건은 None(알리지 않음).
+# 예제 사용자 이름(화면의 src/mocks/users.ts와 같다). 로그인한 사람의 이름은 슬랙에 넣지 않는다.
+NAMES = {"U1": "다라", "U2": "형준", "U3": "지훈", "U4": "서윤"}
+
+
+def hiring(title: str) -> str:
+    """공고 제목 → '데이터 분석가를 모집해요.' 한글로 끝나지 않으면 조사를 고를 수 없어 다르게 쓴다."""
+    job = re.sub(r"\s*채용(?:\s*\([^)]*\))?\s*$", "", title).strip()
+    if not job:
+        return "새로운 채용 공고가 나왔어요."
+    if not "가" <= job[-1] <= "힣":
+        return f"{job} 채용 공고가 나왔어요."
+    return f"{job}{'을' if (ord(job[-1]) - ord('가')) % 28 else '를'} 모집해요."
+
+
+def ready_message(event_type: str, result: dict, user_id: str, company: str, title: str, first: bool) -> str | None:
+    """AI 준비가 끝났을 때(ACTION) 보내는 소식 5가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
 
     first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라서 알리지 않는다.
     """
     kind = (result.get("draft") or {}).get("kind")
-    if event_type == "NEW_POSTING" and first and company and kind in ("resume_revision", "retry_strategy"):
-        return f"이런 곳을 찾고 계셨죠? {company}에서 새 공고가 나왔어요"
-    if event_type == "STAGE_CHANGED" and kind == "interview_package":
-        return "서류 합격 축하해요! 면접 준비 자료를 만들었어요"
-    if event_type == "INTERVIEW_EVE" and kind == "interview_briefing":
-        return "내일 면접이에요! 예상 질문도 정리해 뒀어요"
+    if event_type == "NEW_POSTING" and first and kind == "retry_strategy":
+        return f"{company}에서 새로운 채용 공고가 나왔어요\n지난 경험을 살린 재도전 전략을 준비했어요."
+    if event_type == "NEW_POSTING" and first and kind == "resume_revision":
+        name = f"{NAMES[user_id]} 님, " if user_id in NAMES else ""
+        return f"{name}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"
     if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
         left = (result.get("deadline_check") or {}).get("days_left")
-        when = "오늘이 마감이에요." if left == 0 else f"마감이 {left}일 남았어요."
-        return f"{when} 빠진 서류를 확인해 보세요"
+        when = f"오늘은 {company} 지원 마감일이에요" if left == 0 else f"{company} 지원 마감이 {left}일 남았어요"
+        return f"{when}\n빠진 서류가 없는지 함께 확인해 볼까요?"
+    if event_type == "STAGE_CHANGED" and kind == "interview_package":
+        return f"{company} 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요."
+    if event_type == "INTERVIEW_EVE" and kind == "interview_briefing":
+        return f"내일은 {company} 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!"
+    return None
+
+
+def approved_message(event_type: str, result: dict, company: str) -> str | None:
+    """승인했을 때 보내는 소식은 하나뿐이다: 새 공고에 맞춘 지원서 수정안을 승인하면 지원 준비가 끝난 것."""
+    if event_type == "NEW_POSTING" and (result.get("draft") or {}).get("kind") == "resume_revision":
+        return f"{company} 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
     return None
 
 

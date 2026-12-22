@@ -70,7 +70,7 @@ export default function PrivacyPage() {
             ))}</tbody>
           </table>
         </div>
-        <p className="text-[13px] text-muted">팀 시연 키가 있는 발표용 브라우저에서만 팀 슬랙 채널(Slack Technologies, 미국)에 새 공고·서류 합격·마감·면접 소식이 가요. 경력 내용은 넣지 않고, 일반 사용자의 소식은 슬랙으로 보내지 않아요.</p>
+        <p className="text-[13px] text-muted">팀 시연 키가 있는 발표용 브라우저에서만 팀 슬랙 채널(Slack Technologies, 미국)에 새 공고·지원 준비·서류 합격·마감·면접 소식이 가요. 경력 내용은 넣지 않고, 일반 사용자의 소식은 슬랙으로 보내지 않아요.</p>
       </Section>
 
       <Section title="4. 실행 기록 저장 동의 (LangSmith)">

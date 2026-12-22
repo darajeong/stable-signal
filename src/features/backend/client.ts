@@ -54,6 +54,8 @@ export interface BackendRun {
     error?: string;
     /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
+    /** 지원서 수정안을 승인해 '지원 준비가 끝났어요'를 알렸을 때 */
+    slack_approved?: string;
   };
 }
 
@@ -221,8 +223,12 @@ export const changeStatus = (userId: string, jobId: string, status: string, sess
 
 export const readRun = (runId: string, session?: SessionKind) => api<BackendRun>(`runs/${runId}`, { session });
 
-export const decideRun = (runId: string, approved: boolean, session?: SessionKind) =>
-  api<BackendRun>(`runs/${runId}/decision`, { method: "POST", body: { approved }, session });
+export const decideRun = (runId: string, approved: boolean, session?: SessionKind) => {
+  const key = demoKey();
+  return api<BackendRun>(`runs/${runId}/decision`, {
+    method: "POST", body: { approved }, headers: key ? { "x-demo-key": key } : undefined, session,
+  });
+};
 
 export const resetSession = (session?: SessionKind) => api<{ ok: boolean }>("reset", { method: "POST", session });
 

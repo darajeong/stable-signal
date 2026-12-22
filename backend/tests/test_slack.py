@@ -1,4 +1,4 @@
-"""슬랙 소식 알림(12/22): 팀 시연 키로 보낸 사건의 준비가 끝나면 도움 되는 소식 4가지만 1건씩 보낸다."""
+"""슬랙 소식 알림(12/22): 팀 시연 키로 보낸 사건의 준비가 끝나면 도움 되는 소식만 두 줄로 1건씩 보낸다."""
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -44,7 +44,8 @@ class Demo:
         return self.client.get("/outbox", params={"user_id": "U1"}, headers=self.headers).json()
 
 
-NEW_JOB = "이런 곳을 찾고 계셨죠? 데이원컴퍼니에서 새 공고가 나왔어요"
+NEW_JOB = "다라 님, 이런 곳을 찾고 계셨죠?\n데이원컴퍼니에서 그로스 분석가를 모집해요."
+READY = "데이원컴퍼니 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
 
 
 @pytest.fixture
@@ -61,30 +62,41 @@ def test_new_posting_is_told_once_when_ready(demo):
     assert demo.sent == [NEW_JOB]
 
 
-@pytest.mark.parametrize("approved,status", [(True, "발송됨"), (False, "거절")])
-def test_decision_is_never_told(demo, approved, status):
-    """12/22 팀 결정: '승인했어요' 알림은 보내지 않는다."""
+def test_approving_the_resume_tells_ready_once(demo):
     run = demo.event()
-    assert demo.decide(run["id"], approved)["status"] == status
-    assert demo.sent == [NEW_JOB] and len(demo.outbox()) == approved
+    done = demo.decide(run["id"])
+    assert done["status"] == "발송됨" and done["result"]["slack_approved"] == "보냄"
+    demo.decide(run["id"])  # 두 번 눌러도
+    assert demo.sent == [NEW_JOB, READY] and len(demo.outbox()) == 1
 
 
-@pytest.mark.parametrize("event_id,message", [
-    ("U1-JOB-001-docpass", "서류 합격 축하해요! 면접 준비 자료를 만들었어요"),
-    ("U1-JOB-001-eve", "내일 면접이에요! 예상 질문도 정리해 뒀어요"),
-])
-def test_interview_news(demo, event_id, message):
+def test_reject_is_not_told(demo):
+    run = demo.event()
+    assert demo.decide(run["id"], approved=False)["status"] == "거절"
+    assert demo.sent == [NEW_JOB] and demo.outbox() == []
+
+
+def test_approval_without_key_is_not_told(demo):
+    run = demo.event()
+    demo.client.post(f"/runs/{run['id']}/decision", json={"approved": True}, headers=demo.headers)
+    assert demo.sent == [NEW_JOB]
+
+
+def test_demo_order_sends_all_six(demo):
+    """발표 순서: 신규 예제 → 승인 → 사건 7 → 사건 5 → 사건 8 → 사건 2"""
+    demo.decide(demo.event("JOB-001-v1")["id"])
+    demo.decide(demo.event("U1-JOB-001-deadline")["id"])  # 다른 결과물의 승인은 알리지 않는다
     demo.status("JOB-001", "서류 합격")
-    run = demo.event(event_id)
-    assert run["status"] == "승인 대기" and demo.sent == [message]
-    demo.event(event_id)
-    assert demo.sent == [message]
-
-
-def test_deadline_news(demo):
-    run = demo.event("U1-JOB-001-deadline")
-    left = run["result"]["deadline_check"]["days_left"]
-    assert demo.sent == [f"마감이 {left}일 남았어요. 빠진 서류를 확인해 보세요"]
+    for event_id in ("U1-JOB-001-docpass", "U1-JOB-001-eve", "JOB-005-v1"):
+        assert demo.event(event_id)["result"]["slack"] == "보냄"
+    assert demo.sent == [
+        "다라 님, 이런 곳을 찾고 계셨죠?\n무신사에서 데이터 분석가를 모집해요.",
+        "무신사 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!",
+        "무신사 지원 마감이 3일 남았어요\n빠진 서류가 없는지 함께 확인해 볼까요?",
+        "무신사 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요.",
+        "내일은 무신사 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!",
+        "쿠팡에서 새로운 채용 공고가 나왔어요\n지난 경험을 살린 재도전 전략을 준비했어요.",
+    ]
 
 
 def test_other_events_are_not_told(demo):
@@ -182,11 +194,23 @@ def test_send_slack_turns_broken_address_into_reason(monkeypatch, tmp_path):
 
 
 def test_message_never_has_private_text():
-    result = {"draft": {"kind": "deadline_checklist", "recipient": "u1@example.com", "subject": "[마감] 제목", "body": "경력 내용"},
-              "deadline_check": {"days_left": 0}}
-    assert notify.build_message("DEADLINE_CHECK", result, "무신사", False) == "오늘이 마감이에요. 빠진 서류를 확인해 보세요"
+    draft = {"kind": "deadline_checklist", "recipient": "u1@example.com", "subject": "[마감] 제목", "body": "경력 내용"}
+    message = notify.ready_message("DEADLINE_CHECK", {"draft": draft, "deadline_check": {"days_left": 0}}, "U1", "무신사", "데이터 분석가 채용", False)
+    assert message == "오늘은 무신사 지원 마감일이에요\n빠진 서류가 없는지 함께 확인해 볼까요?"
     applied = {"draft": {"kind": "interview_questions"}}  # 이미 지원한 공고는 '찾고 계셨죠'가 아니다
-    assert notify.build_message("NEW_POSTING", applied, "무신사", True) is None
+    assert notify.ready_message("NEW_POSTING", applied, "U1", "무신사", "데이터 분석가 채용", True) is None
+    new = {"draft": {"kind": "resume_revision"}}  # 로그인한 사람은 이름 없이
+    assert notify.ready_message("NEW_POSTING", new, "account-id", "토스", "프로덕트 데이터 분석가 채용", True).startswith("이런 곳을 찾고")
+
+
+@pytest.mark.parametrize("title,line", [
+    ("데이터 분석가 채용", "데이터 분석가를 모집해요."),
+    ("쿠팡이츠 광고 브랜드/어카운트 매니저 채용 (경력)", "쿠팡이츠 광고 브랜드/어카운트 매니저를 모집해요."),
+    ("영업팀장 채용", "영업팀장을 모집해요."),
+    ("광고주 컨설팅 AM (광고사업부) 채용", "광고주 컨설팅 AM (광고사업부) 채용 공고가 나왔어요."),
+])
+def test_hiring_line_reads_naturally(title, line):
+    assert notify.hiring(title) == line
 
 
 @pytest.mark.parametrize("changes,key,expected", [
