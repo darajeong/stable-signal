@@ -78,6 +78,9 @@ function addDays(base: string, d: number) {
 }
 
 const BASE = FIXTURE_DAY;
+/** 대표 시연 공고의 마감. 발표일(12/24)과 그 뒤에 열어 봐도 접수 중이도록 12/23에서 옮겼다 */
+export const LG_DEADLINE = addDays("2026-12-31", 0);
+export const LG_OLD_DEADLINE = addDays("2026-12-23", 0);
 let n = 0;
 
 export function scheduledJobs(day: string): JobPosting[] {
@@ -102,7 +105,7 @@ for (const co of COMPANIES) {
     const rt = ROLES[p.role];
     const id = p.id ?? `${co.id}-${p.role}`;
     const posted = addDays(BASE, -((n * 7) % 26) - 1);
-    const deadline = addDays(BASE, ((n * 5) % 33) + 4);
+    const deadline = id === "lg-tvod" ? LG_DEADLINE : addDays(BASE, ((n * 5) % 33) + 4);
     const careerMin = p.role === "data-analyst" || p.role === "crm-mkt" || p.role === "digital-mkt" ? 2 : 3;
     const v1: JobVersion = {
       id: `${id}-v1`, jobId: id, version: 1, publishedAt: posted, title: p.title,

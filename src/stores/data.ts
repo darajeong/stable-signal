@@ -7,7 +7,7 @@ import type {
 import { type EngineState, approve as engineApprove, reject as engineReject, snooze as engineSnooze, processEvent, makeEvent, latestVersion } from "@/features/agent/engine";
 import { buildSeedState } from "@/features/agent/seed";
 import { applySignalEffect, toSnapshots } from "@/features/agent/signals";
-import { JOBS } from "@/mocks/jobs";
+import { JOBS, LG_DEADLINE, LG_OLD_DEADLINE } from "@/mocks/jobs";
 import type { ScenarioResult } from "@/features/agent/scenarios";
 import { CALENDAR, DOCUMENTS, INTERVIEW_RECORDS, OFFERS, USERS } from "@/mocks/users";
 import { DEMO_VALUE_ANSWERS } from "@/mocks/personal";
@@ -167,6 +167,19 @@ function scopedUpdate(set: (fn: (s: DataState) => Partial<DataState>) => void): 
 
 const STORAGE_KEY = "ss-data-v1";
 
+/** 예전에 저장한 LG전자 공고 마감(12/23)을 새 날짜로 옮긴다. 승인·지원서·기록은 그대로 둔다 */
+function moveLgDeadline(d: UserData): UserData {
+  const versions = d.jobVersions?.["lg-tvod"];
+  if (!versions?.some((v) => v.deadline === LG_OLD_DEADLINE)) return d;
+  const appIds = new Set(d.applications.filter((a) => a.jobId === "lg-tvod").map((a) => a.id));
+  return {
+    ...d,
+    jobVersions: { ...d.jobVersions, "lg-tvod": versions.map((v) => (v.deadline === LG_OLD_DEADLINE ? { ...v, deadline: LG_DEADLINE } : v)) },
+    applications: d.applications.map((a) => (appIds.has(a.id) && a.deadline === LG_OLD_DEADLINE ? { ...a, deadline: LG_DEADLINE } : a)),
+    calendar: d.calendar.map((c) => (c.kind === "마감" && c.applicationId && appIds.has(c.applicationId) && c.date === seoulDay(LG_OLD_DEADLINE) ? { ...c, date: seoulDay(LG_DEADLINE) } : c)),
+  };
+}
+
 export const useData = create<DataState>()(
   persist(
     (set, get) => ({
@@ -289,6 +302,11 @@ export const useData = create<DataState>()(
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ currentUserId: s.currentUserId, isGuest: s.isGuest, loggedIn: s.loggedIn, byUser: s.byUser }),
+      merge: (saved, current) => {
+        const s = saved as Partial<DataState> | undefined;
+        if (!s?.byUser) return { ...current, ...s };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, moveLgDeadline(d)])) };
+      },
       onRehydrateStorage: () => (state) => { state?.setHydrated(); },
     },
   ),

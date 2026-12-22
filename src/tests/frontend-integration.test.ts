@@ -190,3 +190,21 @@ it("이미 지원한 사람에게는 정정이 와도 지원할지 묻지 않고
   const samsung = change("samsung-gbs", { deadline: "2027-01-21T09:00:00+09:00", changeNote: "지원 마감 연장" });
   expect([samsung.decision, samsung.run.notified]).toEqual(["SILENT", false]);
 });
+
+it("LG전자 공고는 발표일에 접수 중이고, 예전 마감일을 저장한 브라우저도 기록을 잃지 않고 새 날짜로 바뀐다", async () => {
+  vi.setSystemTime(new Date("2026-12-24T15:00:00+09:00"));
+  const browser = new Browser();
+  const tab = await openTab(browser);
+  tab.run((s) => s.login("dara", true));
+  const { id } = request(tab, "lg-tvod");
+  tab.run((s) => s.approveRequest(id));
+  const expected = structuredClone(tab.data());
+  expect(seoulDay(latestVersion(expected, "lg-tvod").deadline)).toBe("2026-12-31");
+  const saved = browser.getItem(KEY)!;
+  browser.setItem(KEY, saved.replaceAll("2026-12-31T00:00:00.000Z", "2026-12-23T00:00:00.000Z").replaceAll('"date":"2026-12-31"', '"date":"2026-12-23"'));
+  expect(browser.getItem(KEY)).not.toBe(saved);
+  const lgOf = (d: UserData) => [d.jobVersions["lg-tvod"], d.applications.filter((a) => a.jobId === "lg-tvod"), d.calendar.filter((c) => c.applicationId === "app-dara-lg-tvod"), d.approvals, d.outbox];
+  const reopened = await openTab(browser);
+  expect(lgOf(reopened.data())).toEqual(lgOf(expected));
+  expect(sent(reopened, id)).toHaveLength(1);
+});
