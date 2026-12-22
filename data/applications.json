@@ -53,5 +53,25 @@
     "user_id": "U3",
     "job_id": "JOB-005",
     "status": "작성 중"
+  },
+  {
+    "user_id": "U1",
+    "job_id": "JOB-010",
+    "status": "작성 중"
+  },
+  {
+    "user_id": "U2",
+    "job_id": "JOB-010",
+    "status": "지원 완료"
+  },
+  {
+    "user_id": "U3",
+    "job_id": "JOB-010",
+    "status": "지원 포기"
+  },
+  {
+    "user_id": "U4",
+    "job_id": "JOB-010",
+    "status": "작성 중"
   }
 ]

@@ -1,13 +1,12 @@
 "use client";
 /** 시그 데모의 하위 메뉴. 다른 화면의 탭(ui/overlay TabsList)과 같은 모양이고, 스크롤해도 헤더 아래에 남아 지금 보는 구역에 밑줄을 긋는다. */
 import * as React from "react";
-import { ListChecks, Play, Server, Users } from "lucide-react";
+import { ListChecks, Server, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
   { id: "user-comparison", label: "4명 비교", icon: Users },
   { id: "backend-execution", label: "AI 실제 실행", icon: Server },
-  { id: "quick-simulation", label: "LG·삼성 연습", icon: Play },
   { id: "verification-records", label: "검증 기록", icon: ListChecks },
 ];
 const LINE = 140; // 헤더(56) + 이 메뉴(40) 아래로 조금 여유. 구역 제목이 이 선을 넘으면 그 구역을 보는 중

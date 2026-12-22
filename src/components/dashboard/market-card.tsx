@@ -52,7 +52,7 @@ export function MarketCard() {
                   <p>{lastRun.reason}</p>
                 </>
               ) : <p>아직 분석 결과가 없어요. 예제 비교 결과가 생기면 여기에 표시돼요.</p>}
-              <Link href="/demo#career-trend-demo" className="mt-2 inline-block text-sm text-primary hover:underline">데모에서 예제 비교 보기</Link>
+              <Link href="/demo#backend-execution" className="mt-2 inline-block text-sm text-primary hover:underline">데모에서 예제 비교 보기</Link>
             </div>
           </div>
         )}
