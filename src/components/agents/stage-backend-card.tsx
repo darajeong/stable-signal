@@ -90,7 +90,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   if (!waking && !loading && !error && state && events.length === 0) {
     return (
       <p className={`flex items-center gap-2 text-[12px] text-muted ${className ?? ""}`}>
-        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 서류 합격 사건이 없어서 면접 패키지는 화면 안 시뮬레이션으로만 만들어요. 다라(U1)로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
+        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 서류 합격 사건이 없어서 면접 패키지는 화면 안 시뮬레이션으로만 만들어요. 정다라로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
       </p>
     );
   }
@@ -176,7 +176,7 @@ export function StageBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<BriefcaseBusiness className="size-[18px] text-primary" />}
-        title="실제 백엔드 서류 합격 → 면접 패키지 (사건 5)"
+        title="실제 백엔드 서류 합격 → 면접 패키지"
         desc="칸반의 공고는 화면용 예시라서, 실제 백엔드는 아래에서 고른 예제 지원 건으로 판단해요. 승인 전까지 아무것도 보내지 않아요."
         action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
       />

@@ -75,7 +75,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
   if (!waking && !loading && !error && state && events.length === 0) {
     return (
       <p className={`flex items-center gap-2 text-[12px] text-muted ${className ?? ""}`}>
-        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 지원서 저장 사건이 없어서 일관성 검사는 화면 안 시뮬레이션으로만 해요. 다라(U1)로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
+        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 지원서 저장 사건이 없어서 일관성 검사는 화면 안 시뮬레이션으로만 해요. 정다라로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
       </p>
     );
   }
@@ -161,7 +161,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<Scale className="size-[18px] text-primary" />}
-        title="실제 백엔드 일관성 검사 (사건 6)"
+        title="실제 백엔드 일관성 검사"
         desc="지금 검사를 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요. 편집 중인 본문은 보내지 않아요."
         action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
       />

@@ -53,7 +53,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     } catch (e) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 아래 카드의 버튼을 눌러 주세요."
-        : e instanceof BackendError && e.status === 404 ? `실제 백엔드 ${userId}는 무신사 JOB-001을 관심 공고로 등록하지 않았어요. 다라(U1)로 바꿔 주세요.`
+        : e instanceof BackendError && e.status === 404 ? `실제 백엔드 ${userId}는 무신사 공고를 관심 공고로 등록하지 않았어요. 정다라로 바꿔 주세요.`
         : e instanceof Error ? e.message : String(e);
       toast.error("실제 백엔드로 보내지 못했어요.", { description: msg });
     } finally {
@@ -149,8 +149,8 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<Landmark className="size-[18px] text-primary" />}
-        title="실제 백엔드 새 공시 → 면접 포인트 (사건 4)"
-        desc="화면의 공시 목록은 예시라서, 실제 백엔드는 아래에서 고른 예제 공시(무신사)를 지원 건 JOB-001과 비교해 판단해요. 승인 전까지 아무것도 보내지 않아요."
+        title="실제 백엔드 새 공시 → 면접 포인트"
+        desc="화면의 공시 목록은 예시라서, 실제 백엔드는 아래에서 고른 예제 공시(무신사)를 무신사 지원 건과 비교해 판단해요. 승인 전까지 아무것도 보내지 않아요."
         action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">

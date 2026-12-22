@@ -38,7 +38,7 @@ export function UserComparison() {
             <div className="flex items-start gap-3">
               <Avatar name={user.name} color={user.avatarColor} size={36} />
               <div>
-                <h3 className="font-semibold">{user.name} <span className="text-xs font-normal text-muted">{user.backendId}</span></h3>
+                <h3 className="font-semibold">{user.name}</h3>
                 <p className="text-xs text-muted">{application?.stage ?? "지원 이력 없음"}{application?.stage === "지원 완료" && ` · 제출 v${application.jobVersion}`}</p>
               </div>
             </div>
