@@ -165,6 +165,14 @@
 
 슬랙 소식 알림은 사건을 보낼 때(`POST /events`) 정해진다. 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 준비가 끝났을 때(ACTION) 새 공고·재도전·마감 임박·서류 합격·면접 전날 다섯 가지만 1건씩 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 같은 헤더로 새 공고의 지원서 수정안을 승인하면 '지원 준비가 끝났어요' 1건을 보내고 `result.slack_approved`에 남긴다. 다른 사건, SILENT·HOLD, 나머지 승인·거절은 알리지 않는다(DEPLOY.md '슬랙 시연 알림').
 
+매일 아침 스스로 가는 알림(`app/daily.py`). `/alerts/run`을 뺀 나머지는 헤더 `X-Demo-Key`가 필요하고 없으면 403이다.
+
+- `POST /alerts/watch` `{"id", "watch", "check"}`: 지켜볼 마감일, 면접일, 희망 직무, 지난 지원 사유를 저장한다. `check: true`면 시간과 상관없이 바로 확인한다.
+- `DELETE /alerts/watch/{id}`: 저장한 정보를 지운다(자동 알림 끄기).
+- `GET /alerts?id=`: 보낸 소식 20건. 재도전이면 `detail.strategy`에 전략이 있다.
+- `POST /alerts/now` `{"id", "name", "kind": "passed" | "ready", "company", "ref"}`: 서류 합격, 지원 준비 끝을 바로 알린다. 같은 `ref`는 한 번만.
+- `POST /alerts/run`: 오늘 소식을 확인해 보내고 건수를 돌려준다. 한국 시간 8시 전에는 하지 않는다.
+
 알림이 안 갈 때는 `GET /slack/check`(헤더 `X-Demo-Key`)로 이유를 본다. `{"key": 키가 맞는지, "slack": "ready" | "off" | "address" | null}`을 돌려주고, 키나 주소는 돌려주지 않는다. 슬랙에는 아무것도 보내지 않는다.
 
 ## 4. 보낸 기록 `GET /outbox?user_id=U1`

@@ -2,6 +2,7 @@
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { RunTimeline } from "@/components/agents/run-timeline";
 import { applicationDeadline, canCompareOffers } from "@/features/application-status";
+import { tellPassed } from "@/features/backend/alerts";
 import { coverLetterHref, coverLetterJob } from "@/features/cover-letter";
 import * as React from "react";
 import Link from "next/link";
@@ -88,7 +89,7 @@ function Inner() {
           <h1 className="mt-1 flex items-center gap-2 text-[26px] font-bold tracking-[-0.03em] md:text-[30px]">{v.title}<button onClick={() => update((dd) => ({ applications: dd.applications.map((x) => (x.id === app.id ? { ...x, starred: !x.starred } : x)) }))} aria-label="즐겨찾기">{app.starred ? <BookmarkCheck className="size-6 text-primary" /> : <Bookmark className="size-6 text-muted" />}</button></h1>
           <div className="mt-3 grid grid-cols-2 gap-4 rounded-[14px] border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-6">
             <div><div className="text-[12px] text-muted">공고 버전</div><div className="mt-1 flex items-center gap-1.5 font-semibold">v{v.version}{app.jobVersion < v.version && <Badge size="sm" tone="warning">지원서 v{app.jobVersion} 기준</Badge>}</div></div>
-            <div><div className="text-[12px] text-muted">지원 상태</div><NativeSelect value={app.stage} onChange={(e) => { const rr = move(app.id, e.target.value as AppStage); if (rr) (rr.decision === "ACTION" ? toast.success : toast)(`${e.target.value}로 변경했어요.`, { description: rr.run.reason }); }} className="mt-1 h-8 text-[13px]" aria-label="지원 상태">{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
+            <div><div className="text-[12px] text-muted">지원 상태</div><NativeSelect value={app.stage} onChange={(e) => { const rr = move(app.id, e.target.value as AppStage); if (rr) (rr.decision === "ACTION" ? toast.success : toast)(`${e.target.value}로 변경했어요.`, { description: rr.run.reason }); if (rr?.decision === "ACTION" && e.target.value === "서류 합격") void tellPassed(app, user.name); }} className="mt-1 h-8 text-[13px]" aria-label="지원 상태">{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
             <div><div className="text-[12px] text-muted">마감일</div><div className="mt-1 font-semibold">{fmtDate(app.deadline)} <span className="text-xs text-muted">{applicationDeadline(app)}</span></div></div>
             <div><div className="text-[12px] text-muted">마지막 업데이트</div><div className="mt-1 font-semibold">{fromNow(app.updatedAt)}</div></div>
             <div><div className="text-[12px] text-muted">AI 분석 상태</div><div className="mt-1"><Badge tone={app.aiStatus === "최신" ? "success" : app.aiStatus === "확인 필요" ? "warning" : "primary"}><Sparkles />{app.aiStatus}</Badge></div></div>

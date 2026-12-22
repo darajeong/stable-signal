@@ -98,6 +98,9 @@ export function demoKey(): string | null {
   return window.localStorage.getItem(DEMO_KEY);
 }
 
+/** 저장된 시연 키가 있는지. 주소창은 건드리지 않아서 화면을 그리는 중에도 쓸 수 있다 */
+export const hasDemoKey = () => typeof window !== "undefined" && !!window.localStorage.getItem(DEMO_KEY);
+
 if (typeof window !== "undefined") demoKey(); // 이 파일을 쓰는 화면(/demo)이 열리자마자 주소창의 키를 치운다
 
 function storedSession(): string | null {

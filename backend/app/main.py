@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, data, notify, private_notes, site_ai, store as st
+from . import auth, career_rag, daily, data, notify, private_notes, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -126,6 +126,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
+        app.state.daily = daily.Daily(app.state.service)
         yield
         app.state.service.close()
 
@@ -345,6 +346,40 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def check_slack(_: SessionDep, x_demo_key: Annotated[str | None, Header()] = None):
         """이 브라우저의 시연 키가 맞는지, 슬랙 알림이 켜져 있는지. 슬랙에는 아무것도 보내지 않는다."""
         return notify.check(settings, x_demo_key)
+
+    # 매일 아침 스스로 확인하는 슬랙 알림 (app/daily.py)
+    def require_key(x_demo_key: Annotated[str | None, Header()] = None) -> None:
+        if not notify.is_demo_request(settings, x_demo_key):
+            raise HTTPException(403, "팀 시연 키가 있는 브라우저만 쓸 수 있습니다.")
+
+    @app.post("/alerts/watch", dependencies=[Depends(require_key)])
+    def save_watch(body: daily.SaveWatch, request: Request, tasks: BackgroundTasks):
+        """이 브라우저가 지켜볼 것(마감일, 면접일, 희망 직무)을 저장하고, 오늘 아직 안 보낸 소식이 있으면 뒤에서 확인한다."""
+        request.app.state.daily.save(body.id, body.watch)
+        tasks.add_task(request.app.state.daily.run, force=body.check)
+        return {"ok": True}
+
+    @app.delete("/alerts/watch/{watch_id}", dependencies=[Depends(require_key)])
+    def remove_watch(watch_id: str, request: Request):
+        request.app.state.daily.remove(watch_id)
+        return {"ok": True}
+
+    @app.get("/alerts", dependencies=[Depends(require_key)])
+    def list_alerts(id: str, request: Request):
+        """보낸 자동 알림. id는 브라우저가 만든 id."""
+        return {"slack": notify.slack_ready(settings), "alerts": request.app.state.daily.listed(id)}
+
+    @app.post("/alerts/now", dependencies=[Depends(require_key)])
+    def tell_now(body: daily.TellNow, request: Request):
+        """화면에서 서류 합격으로 바꾸거나 지원서 수정안을 승인한 순간. 같은 지원 건은 한 번만 보낸다(이미 보냈으면 null)."""
+        if not notify.slack_ready(settings):
+            return {"slack": None}
+        return {"slack": request.app.state.daily.tell_now(body)}
+
+    @app.post("/alerts/run")
+    def run_alerts(request: Request):
+        """매일 아침 GitHub Actions가 부른다. 이미 보낸 소식은 다시 보내지 않고 건수만 돌려주므로 키가 없어도 된다."""
+        return request.app.state.daily.run(gap=300)
 
     @app.post("/applications")
     def change_status(body: ChangeStatus, service: ServiceDep, access: AccessDep):

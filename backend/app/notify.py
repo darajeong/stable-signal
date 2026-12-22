@@ -52,6 +52,32 @@ def hiring(title: str) -> str:
     return f"{job}{'을' if (ord(job[-1]) - ord('가')) % 28 else '를'} 모집해요."
 
 
+# 두 줄 문구. 데모 사건(아래)과 매일 아침 자동 알림(daily.py)이 같이 쓴다.
+def new_text(name: str, company: str, title: str) -> str:
+    return f"{name + ' 님, ' if name else ''}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"
+
+
+def retry_text(company: str) -> str:
+    return f"{company}에서 새로운 채용 공고가 나왔어요\n지난 경험을 살린 재도전 전략을 준비했어요."
+
+
+def deadline_text(company: str, left: int) -> str:
+    when = f"오늘은 {company} 지원 마감일이에요" if left == 0 else f"{company} 지원 마감이 {left}일 남았어요"
+    return f"{when}\n빠진 서류가 없는지 함께 확인해 볼까요?"
+
+
+def passed_text(company: str) -> str:
+    return f"{company} 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요."
+
+
+def eve_text(company: str) -> str:
+    return f"내일은 {company} 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!"
+
+
+def ready_text(company: str) -> str:
+    return f"{company} 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
+
+
 def ready_message(event_type: str, result: dict, user_id: str, company: str, title: str, first: bool) -> str | None:
     """AI 준비가 끝났을 때(ACTION) 보내는 소식 5가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
 
@@ -59,25 +85,22 @@ def ready_message(event_type: str, result: dict, user_id: str, company: str, tit
     """
     kind = (result.get("draft") or {}).get("kind")
     if event_type == "NEW_POSTING" and first and kind == "retry_strategy":
-        return f"{company}에서 새로운 채용 공고가 나왔어요\n지난 경험을 살린 재도전 전략을 준비했어요."
+        return retry_text(company)
     if event_type == "NEW_POSTING" and first and kind == "resume_revision":
-        name = f"{NAMES[user_id]} 님, " if user_id in NAMES else ""
-        return f"{name}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"
+        return new_text(NAMES.get(user_id, ""), company, title)
     if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
-        left = (result.get("deadline_check") or {}).get("days_left")
-        when = f"오늘은 {company} 지원 마감일이에요" if left == 0 else f"{company} 지원 마감이 {left}일 남았어요"
-        return f"{when}\n빠진 서류가 없는지 함께 확인해 볼까요?"
+        return deadline_text(company, (result.get("deadline_check") or {}).get("days_left"))
     if event_type == "STAGE_CHANGED" and kind == "interview_package":
-        return f"{company} 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요."
+        return passed_text(company)
     if event_type == "INTERVIEW_EVE" and kind == "interview_briefing":
-        return f"내일은 {company} 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!"
+        return eve_text(company)
     return None
 
 
 def approved_message(event_type: str, result: dict, company: str) -> str | None:
     """승인했을 때 보내는 소식은 하나뿐이다: 새 공고에 맞춘 지원서 수정안을 승인하면 지원 준비가 끝난 것."""
     if event_type == "NEW_POSTING" and (result.get("draft") or {}).get("kind") == "resume_revision":
-        return f"{company} 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
+        return ready_text(company)
     return None
 
 

@@ -1,10 +1,12 @@
 "use client";
 import type { ApprovalRequest } from "@/types";
-import { useData } from "@/stores/data";
+import { useData, useMe } from "@/stores/data";
+import { tellReady } from "@/features/backend/alerts";
 import { toast } from "sonner";
 
 /** 승인·거절·나중에 — 결과를 토스트로 알려 준다 (승인 직전 최신 버전·만료 확인은 엔진이 수행) */
 export function useApprovalActions() {
+  const { user } = useMe();
   const approve = useData((s) => s.approveRequest);
   const reject = useData((s) => s.rejectRequest);
   const snooze = useData((s) => s.snoozeRequest);
@@ -22,6 +24,7 @@ export function useApprovalActions() {
       };
       const [t, d] = map[r.code];
       (r.ok ? toast.success : toast.error)(t, { description: d || undefined });
+      if (r.code === "APPROVED") tellReady(a, user.name);
       return r;
     },
     reject: (a: ApprovalRequest) => {
