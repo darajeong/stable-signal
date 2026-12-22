@@ -1,3 +1,4 @@
+import { fixJosa } from "./cover-letter";
 import type { CareerProfile, CompetencyKey, JobAnalysis, JobPosting, JobRequirement, JobVersion, MatchResult, Project, RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
 import { COMPETENCIES, compLabel, extractCompetencies } from "@/mocks/competencies";
@@ -103,7 +104,7 @@ export function analyzeVersion(roleKey: RoleKey, v: Pick<JobVersion, "responsibi
   };
   return {
     jobId: "",
-    overview: `${companyName} ${jobTitle}은(는) ${rt.responsibilities[0].meaning} ${rt.responsibilities[1]?.meaning ?? ""} 핵심은 '${competencies.slice(0, 3).map((c) => c.label).join("·")}' 역량입니다.`,
+    overview: fixJosa(`${companyName} ${jobTitle}은(는) ${rt.responsibilities[0].meaning} ${rt.responsibilities[1]?.meaning ?? ""} 핵심은 '${competencies.slice(0, 3).map((c) => c.label).join("·")}' 역량입니다.`),
     responsibilities: v.responsibilities.map((t) => ({ text: t, meaning: respMap.get(t) ?? meaningFromText(t) })),
     competencies,
     required: v.required,

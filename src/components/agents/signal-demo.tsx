@@ -35,7 +35,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
         { id: "r1", label: `${co("coupang").name} · ${job("coupang-customer-insight").title}`, expect: "ACTION", hint: "지난번 CRM 직무 불합격(사유 기록 있음)", run: jobEvent("coupang-customer-insight") },
         { id: "r2", label: `${co("hyundai").name} · ${job("hyundai-data-analyst").title}`, expect: "HOLD", hint: "지난번 지원 철회 · 사유 기록 없음", run: jobEvent("hyundai-data-analyst") },
       ],
-      foot: <>같은 유형의 직무면 <b className="font-medium">SILENT</b>예요. 사유를 기록하면 HOLD가 풀려요 → <Link className="text-primary" href="/applications/app-dara-hyundai-service-planner?tab=history">현대차 지원 이력</Link></>,
+      foot: <>같은 유형의 직무면 <b className="font-medium">SILENT</b>예요. 사유를 기록하면 HOLD가 풀려요 → <Link className="text-primary underline underline-offset-2" href="/applications/app-dara-hyundai-service-planner?tab=history">현대차 지원 이력</Link></>,
     },
     {
       key: "disclosure", no: 4, title: "관심 기업 새 공시", icon: <Landmark className="size-4" />,
@@ -45,7 +45,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
         { id: "d2", label: "LG전자 · [기재정정] 분기보고서", expect: "HOLD", hint: "정정 공시 → 출처 충돌", run: () => sendDisclosure("dis-lg-x1") },
         { id: "d3", label: "삼성전자 · 시설투자 결정", expect: "SILENT", hint: "반도체(DS) ↔ 지원 직무(DX 경영전략) 무관", run: () => sendDisclosure("dis-samsung-x0") },
       ],
-      foot: <>공시 화면에서도 보낼 수 있어요 → <Link className="text-primary" href="/companies/lg/disclosures">LG전자 공시</Link></>,
+      foot: <>공시 화면에서도 보낼 수 있어요 → <Link className="text-primary underline underline-offset-2" href="/companies/lg/disclosures">LG전자 공시</Link></>,
     },
     {
       key: "consistency", no: 6, title: "지원서 저장 (일관성 경보)", icon: <FileCheck2 className="size-4" />,
@@ -53,7 +53,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
       triggers: [
         { id: "c1", label: `${savedResume?.title ?? "경력기술서"} 저장`, expect: hasToss ? "ACTION" : "SILENT", hint: hasToss ? "토스 제출본에는 TVOD 매출이 +45%로 적혀 있음 (원본 +38%)" : "비교할 다른 수치가 없음", run: () => (savedResume ? checkConsistency(savedResume.id) : null) },
       ],
-      foot: <>스튜디오에서 수치를 직접 바꾸고 <b className="font-medium">버전 저장</b>해 보세요. 원본에도 없는 수치끼리 다르면 HOLD예요 → <Link className="text-primary" href={`/studio/resume?doc=${savedResume?.id ?? ""}&mode=edit`}>경력기술서 편집</Link></>,
+      foot: <>스튜디오에서 수치를 직접 바꾸고 <b className="font-medium">버전 저장</b>해 보세요. 원본에도 없는 수치끼리 다르면 HOLD예요 → <Link className="text-primary underline underline-offset-2" href={`/studio/resume?doc=${savedResume?.id ?? ""}&mode=edit`}>경력기술서 편집</Link></>,
     },
     {
       key: "market", no: 3, title: "요즘 뜨는 내 경험 (숨은 강점)", icon: <TrendingUp className="size-4" />,
@@ -61,7 +61,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
       triggers: [
         { id: "m1", label: "최근 공고 5건으로 확인", expect: "ACTION", hint: "승인 후 다시 누르면 SILENT(이미 앞쪽)", run: () => checkMarket() },
       ],
-      foot: <>홈 화면 &lsquo;요즘 뜨는 내 경험&rsquo; 카드에서도 확인할 수 있어요 → <Link className="text-primary" href="/dashboard">홈</Link></>,
+      foot: <>홈 화면 &lsquo;요즘 뜨는 내 경험&rsquo; 카드에서도 확인할 수 있어요 → <Link className="text-primary underline underline-offset-2" href="/dashboard">홈</Link></>,
     },
   ];
 

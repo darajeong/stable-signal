@@ -190,7 +190,7 @@ function Inner() {
     <div>
       <JourneyTop />
       <PageHeader title="자기소개서 작성" desc="받은 문항을 붙여넣으면 문항마다 종류에 맞는 구조로, 글자 수에 맞는 초안을 만들어요. 쓴 내용은 바로 저장돼요." />
-      <div className="grid gap-5 xl:grid-cols-[360px_1fr]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card className="space-y-4 p-5">
             <div><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { setCompanyName(t); setSelId(null); setReview(null); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
@@ -220,9 +220,9 @@ function Inner() {
               </div>
             )}
             {jobTitle.trim() && !job && !rec && !jd && (
-              <div><Label>직무 유형</Label><NativeSelect value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
+              <div><Label htmlFor="cl-role">직무 유형</Label><NativeSelect id="cl-role" value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
             )}
-            <div><Label>문체</Label><NativeSelect value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text && t !== "기본") { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{TONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
+            <div><Label htmlFor="cl-tone">문체</Label><NativeSelect id="cl-tone" value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text && t !== "기본") { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{TONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
               {tone === "기본" && <p className="mt-1 text-[12px] text-muted">꾸밈 없이 사실 위주로 써요.</p>}
             </div>
           </Card>
@@ -334,7 +334,7 @@ function Editor({ valueKeywords, it, n, items, busy, onGen, patch, onRemove, rec
           <Button size="icon-sm" variant="ghost" onClick={onRemove} aria-label="이 문항 지우기"><Trash2 /></Button>
         </div>
         <div className="grid gap-3 sm:grid-cols-[120px_180px_1fr] sm:items-end">
-          <div><Label>글자 수</Label><Input type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
+          <div><Label htmlFor="cl-limit">글자 수</Label><Input id="cl-limit" type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
           <div><Label>기준</Label><Segmented value={basis} onChange={(v) => patch({ basis: v })} options={[{ value: "withSpace", label: "공백 포함" }, { value: "withoutSpace", label: "공백 제외" }]} className="w-full [&>button]:flex-1 [&>button]:justify-center" /></div>
           <label className="flex h-11 cursor-pointer items-center gap-2 text-[14px] font-medium">
             <input type="checkbox" checked={withHeadlines} onChange={(e) => {

@@ -4,9 +4,9 @@ import { JOBS } from "./jobs";
 /** 모든 사용자·프로필은 데모용 가상 설정이다. */
 export const USERS: (User & { backendId: string })[] = [
   { id: "dara", backendId: "U1", name: "정다라", email: "dara@demo.stablesignal.kr", avatarColor: "#4F46E5", persona: "제휴·데이터 마케팅 6년 → 데이터 분석가 이직 준비", demoNote: "지원서 작성 중이에요. SQL 분석 경험을 근거로 수정안을 준비해요.", expectedDecision: "ACTION" },
-  { id: "hyungjun", backendId: "U2", name: "안형준", email: "hyungjun@demo.stablesignal.kr", avatarColor: "#0EA5E9", persona: "경력 8년 · 플랫폼 제휴 · 동일 공고 지원 완료", demoNote: "이미 지원한 공고 버전이라 추가 작업이 없습니다.", expectedDecision: "SILENT" },
+  { id: "hyungjun", backendId: "U2", name: "안형준", email: "hyungjun@demo.stablesignal.kr", avatarColor: "#0369A1", persona: "경력 8년 · 플랫폼 제휴 · 동일 공고 지원 완료", demoNote: "이미 지원한 공고 버전이라 추가 작업이 없습니다.", expectedDecision: "SILENT" },
   { id: "jihoon", backendId: "U3", name: "박지훈", email: "jihoon@demo.stablesignal.kr", avatarColor: "#B45309", persona: "물류 데이터 분석 3년 · 지원 포기", demoNote: "지원을 포기한 공고라 변경 사항을 알리지 않아요.", expectedDecision: "SILENT" },
-  { id: "seoyun", backendId: "U4", name: "김서윤", email: "seoyun@demo.stablesignal.kr", avatarColor: "#10B981", persona: "경력 4년 · 브랜드 마케팅 → 제휴 직무 전환", demoNote: "관련 경력 증빙 자료가 부족해 판단을 보류합니다.", expectedDecision: "HOLD" },
+  { id: "seoyun", backendId: "U4", name: "김서윤", email: "seoyun@demo.stablesignal.kr", avatarColor: "#047857", persona: "경력 4년 · 브랜드 마케팅 → 제휴 직무 전환", demoNote: "관련 경력 증빙 자료가 부족해 판단을 보류합니다.", expectedDecision: "HOLD" },
 ];
 
 export const PROFILES: Record<string, CareerProfile> = {

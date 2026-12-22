@@ -163,7 +163,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             <div><Label>선택한 데모 사용자</Label><p className="mt-2 font-semibold">{user.name} · {userId}</p><p className="mt-1 text-[12px] text-muted">위에서 사용자를 전환하면 함께 바뀌어요.</p>
               {loggedIn && <p className="mt-1 text-[12px] text-muted">로그인 중이어도 여기서는 예제 사용자로 체험해요. 내 계정 자료와 기록은 쓰지 않아요.</p>}</div>
             <div><Label>보낼 공고 사건</Label>
-              <NativeSelect value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
+              <NativeSelect aria-label="보낼 사건" value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
                 {(state?.events ?? [{ event_id: eventId }]).map((ev) => <option key={ev.event_id} value={ev.event_id}>{ev.event_id}</option>)}
               </NativeSelect>
             </div>

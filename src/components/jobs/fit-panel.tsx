@@ -118,7 +118,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
               <button key={f.v} type="button" role="tab" aria-selected={filter === f.v} onClick={() => setFilter(f.v)} className={cn("rounded-full px-3.5 py-1.5 text-[13px] transition", filter === f.v ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:text-fg")}>{f.l} <span className="num text-[12px] opacity-70">{n}</span></button>
             ); })}
           </div>
-          <Card className="overflow-x-auto">
+          <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
             <table className="w-full min-w-[640px] text-[14px]">
               <thead><tr className="border-b border-border text-left text-[12px] text-muted"><th className="w-[72px] px-5 py-3 font-medium">구분</th><th className="px-3 py-3 font-medium">요구사항</th><th className="w-[120px] px-3 py-3 font-medium">현재 판단</th><th className="px-5 py-3 font-medium">내 경험 및 근거</th></tr></thead>
               <tbody>
@@ -162,7 +162,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
         {/* ④ 부족하거나 확인이 필요한 역량 */}
         <Sec s={FIT_SECTIONS[3]}>
           {sum.gaps.length ? (
-            <Card className="overflow-x-auto">
+            <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
               <table className="w-full min-w-[560px] text-[14px]">
                 <thead><tr className="border-b border-border text-left text-[12px] text-muted"><th className="w-[34%] px-6 py-3 font-medium">역량</th><th className="px-6 py-3 font-medium">보완 및 확인 방향</th></tr></thead>
                 <tbody>{sum.gaps.map((g) => (
@@ -195,7 +195,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
 
         {/* ⑥ 지원서에 포함할 프로젝트 TOP 5 */}
         <Sec s={FIT_SECTIONS[5]}>
-          <Card className="overflow-x-auto">
+          <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
             <table className="w-full min-w-[820px] text-[13px]">
               <thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="w-12 px-5 py-2.5 font-medium">순위</th><th className="px-3 py-2.5 font-medium">프로젝트</th><th className="px-3 py-2.5 font-medium">왜 넣나요</th><th className="px-3 py-2.5 font-medium">이어지는 공고 문장</th><th className="px-3 py-2.5 font-medium">강조할 성과</th><th className="px-5 py-2.5 font-medium">보완할 점</th></tr></thead>
               <tbody>

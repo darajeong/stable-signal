@@ -1,3 +1,4 @@
+import { fixJosa } from "./cover-letter";
 import { lgRevision } from "@/features/lg-tvod";
 import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
 import { compLabel } from "@/mocks/competencies";
@@ -124,7 +125,7 @@ export function generateChanges(args: { blocks: Block[]; job: JobPosting; match:
   if (summary && samsungSources.length) {
     const source = samsungSources.find((project) => project.id === "p-sea") ?? samsungSources[0];
     const competency = source.id === "p-sea" ? "research" : "finance";
-    const after = samsungSources.map((project) => `${project.name}에서 ${project.role}을(를) 담당했습니다. ${project.outcome}.`).join(" ");
+    const after = samsungSources.map((project) => fixJosa(`${project.name}에서 ${project.role}을(를) 담당했습니다. ${project.outcome}.`)).join(" ");
     changes.push({ id: id(), type: "변경", before: summary.text, after, targets: [summary.id], reason: "시장 조사와 재무 분석에 직접 연결되는 근거를 요약 앞에 배치했습니다. 전략·신사업 실무 기간은 별도로 확인해야 합니다.", jdQuote: v.required.find((r) => r.competencies.includes(competency))?.text ?? "", evidence: { projectId: source.id, text: samsungSources.map((p) => p.process).join(" · ") }, status: "대기", alternatives: [] });
   } else if (summary && match.userId === "dara" && job.id !== "samsung-gbs") {
     const leads = top.slice(0, 2).map((t) => `'${t.project.name}'${t.project.quantitative[0] ? `(${t.project.quantitative[0]})` : ""}`);

@@ -377,7 +377,7 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
         onSuggestion={(id) => { setEditing(false); setTab("sug"); focus(id); }}
         onFill={(p) => onFill(p.candidateIds.slice(0, 1))} />
     )}
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-[12px]">
           {editing

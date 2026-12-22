@@ -103,7 +103,7 @@ export function PopoverContent({ children, className, align = "end" }: { childre
 /* Tabs */
 export const Tabs = Tb.Root;
 export function TabsList({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <Tb.List className={cn("flex items-center gap-1 overflow-x-auto border-b border-border scroll-thin", className)}>{children}</Tb.List>;
+  return <Tb.List className={cn("flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-border scroll-thin", className)}>{children}</Tb.List>;
 }
 export function TabsTrigger({ value, children, className }: { value: string; children: React.ReactNode; className?: string }) {
   return (
