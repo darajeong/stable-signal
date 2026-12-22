@@ -154,7 +154,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins.split(","),
-        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "X-Model", "X-Effort", "X-Tone", "Last-Event-ID"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "X-Model", "X-Effort", "X-Tone", "X-Style", "Last-Event-ID"],
     )
 
     @app.get("/health")
@@ -266,7 +266,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
 
     @app.post("/ai/{task}")
-    def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep):
+    def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep, x_style: Annotated[str | None, Header()] = None):
         """화면의 AI 기능(app/site_ai.py). 보낸 글은 저장하지 않는다. 모델이 없으면 {"ai": false}."""
         if task not in site_ai.TASKS:
             raise HTTPException(404, "없는 AI 기능입니다.")
@@ -276,6 +276,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(422, "보낸 글이 너무 길거나 형식이 맞지 않아요.") from None
         if model is not None and not ai_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        if model is not None and x_style in models.STYLES:
+            model = models.Styled(model, x_style)
         try:
             return site_ai.run(task, checked, model, settings.run_token_limit)
         except Exception as error:  # noqa: BLE001 - 화면은 기본 결과로 돌아간다

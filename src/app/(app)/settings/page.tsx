@@ -80,7 +80,7 @@ export default function SettingsPage() {
             <div className="py-4 text-[16px] font-semibold">AI · 문서 스타일</div>
             <ModelSettings />
             <Row title="AI 말투" desc="기본값은 상황별로 바뀌어요 (선배·애널리스트·헤드헌터·면접 코치)."><NativeSelect value={s.aiTone} onChange={(e) => set({ aiTone: e.target.value as Settings["aiTone"] })} className="h-9 w-[200px]">{["기본(상황별)", "따뜻한 선배", "담백한 전문가", "직설적인 코치"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></Row>
-            <Row title="문서 작성 스타일"><NativeSelect value={s.writingStyle} onChange={(e) => set({ writingStyle: e.target.value as Settings["writingStyle"] })} className="h-9 w-[200px]">{["간결형", "성과 중심", "스토리텔링"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></Row>
+            <Row title="문서 작성 스타일" desc="자기소개서 초안과 경력기술서 수정 문장에 적용돼요."><NativeSelect value={s.writingStyle} onChange={(e) => set({ writingStyle: e.target.value as Settings["writingStyle"] })} className="h-9 w-[200px]">{["간결형", "성과 중심", "스토리텔링"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></Row>
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.theme = el; }}>
             <div className="py-4 text-[16px] font-semibold">화면</div>

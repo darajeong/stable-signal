@@ -9,7 +9,10 @@ export interface ModelList {
 }
 export const readModels = () => api<ModelList>("models");
 export const chosen = () => ({ model: window.localStorage.getItem(MODEL_KEYS.model) ?? "", effort: window.localStorage.getItem(MODEL_KEYS.effort) ?? "" });
+/** 시그 설정과 환경설정이 같이 열려 있어도 고른 값이 맞게 */
+export const MODEL_EVENT = "ss-model-choice";
 export function choose(kind: keyof typeof MODEL_KEYS, value: string) {
   if (value) window.localStorage.setItem(MODEL_KEYS[kind], value);
   else window.localStorage.removeItem(MODEL_KEYS[kind]);
+  window.dispatchEvent(new Event(MODEL_EVENT));
 }
