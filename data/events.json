@@ -294,7 +294,7 @@
     "version": 1,
     "received_at": "2026-12-14T09:00:00+09:00",
     "file": "jobs/JOB-010/v1.md",
-    "content_hash": "0c6505a540a2f6f3c0141d6c51cc33bebf3b20bf8d1e1c4a88cec4e03dee0e4f"
+    "content_hash": "f93bb6bc81703ab40928471bfb92d8003b872901ffa944093c20543c91080d1b"
   },
   {
     "event_id": "JOB-010-v2",
@@ -303,7 +303,7 @@
     "version": 2,
     "received_at": "2026-12-15T10:00:00+09:00",
     "file": "jobs/JOB-010/v2.md",
-    "content_hash": "df1468cfc0e4812f33217d03adc9e3f5c90e3437a943cb86d27f520b3f47b531"
+    "content_hash": "f282dc4a540427e68615e5d26290a4a998f1446acaae8dce9b730d56ff0f2105"
   },
   {
     "event_id": "JOB-010-v3",
@@ -312,7 +312,7 @@
     "version": 3,
     "received_at": "2026-12-18T14:00:00+09:00",
     "file": "jobs/JOB-010/v3.md",
-    "content_hash": "630f2c4e604b087a462f49ff9f965a704a09d078edaef89df8b51d4b58a1bddc"
+    "content_hash": "3b36b710c630636fb99c0dc96fcbc890a4595c004b97a529d135e1556d2e30bb"
   },
   {
     "event_id": "JOB-010-v4",
@@ -321,7 +321,7 @@
     "version": 4,
     "received_at": "2026-12-29T09:00:00+09:00",
     "file": "jobs/JOB-010/v4.md",
-    "content_hash": "602697bb54642b2a584e01b3dd5242bfd9ddd78a689de754ff3acd393e6c563f"
+    "content_hash": "bea56fce5ff1cf628f7e49071d988a812c846f9b2d9ba5e7cef274fbd8273fbc"
   },
   {
     "event_id": "U1-JOB-010-docpass",
@@ -333,7 +333,7 @@
     "version": 2,
     "received_at": "2026-12-18T10:00:00+09:00",
     "file": "jobs/JOB-010/v2.md",
-    "content_hash": "df1468cfc0e4812f33217d03adc9e3f5c90e3437a943cb86d27f520b3f47b531"
+    "content_hash": "f282dc4a540427e68615e5d26290a4a998f1446acaae8dce9b730d56ff0f2105"
   },
   {
     "event_id": "U1-JOB-010-eve",
@@ -344,7 +344,7 @@
     "version": 2,
     "received_at": "2026-12-22T11:00:00+09:00",
     "file": "jobs/JOB-010/v2.md",
-    "content_hash": "df1468cfc0e4812f33217d03adc9e3f5c90e3437a943cb86d27f520b3f47b531"
+    "content_hash": "f282dc4a540427e68615e5d26290a4a998f1446acaae8dce9b730d56ff0f2105"
   },
   {
     "event_id": "U1-JOB-010-deadline",
@@ -355,6 +355,6 @@
     "version": 3,
     "received_at": "2026-12-25T09:00:00+09:00",
     "file": "jobs/JOB-010/v3.md",
-    "content_hash": "630f2c4e604b087a462f49ff9f965a704a09d078edaef89df8b51d4b58a1bddc"
+    "content_hash": "3b36b710c630636fb99c0dc96fcbc890a4595c004b97a529d135e1556d2e30bb"
   }
 ]
