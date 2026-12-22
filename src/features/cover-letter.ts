@@ -1,7 +1,8 @@
-import type { CareerProfile, Company, CompetencyKey, Project, RoleKey } from "@/types";
+import type { CareerProfile, Company, CompetencyKey, JobPosting, Project, RoleKey } from "@/types";
+import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { findHype } from "./resume";
-import { applyHeadlineAt, paragraphHeadlines, splitParagraphs, joinParagraphs } from "./headlines";
+import { applyHeadlineAt, currentHeadline, paragraphHeadlines, splitParagraphs, joinParagraphs } from "./headlines";
 import { QUESTION_KINDS, type QuestionKind } from "./cover-letter-questions";
 
 export type Basis = "withSpace" | "withoutSpace";
@@ -9,6 +10,47 @@ export type Basis = "withSpace" | "withoutSpace";
 export const lengthOf = (text: string, basis: Basis = "withSpace") => (basis === "withSpace" ? text.length : text.replace(/\s/g, "").length);
 
 export type Tone = "기본" | "진정성 있는" | "논리적인" | "열정적인" | "간결한";
+
+/** 자기소개서 문항 하나 = 한 줄. 같은 회사(companyId)의 문항들이 한 자기소개서다. 뒤의 값들은 예전에 저장된 데이터에는 없을 수 있다 */
+export interface CoverLetterDocument {
+  id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string;
+  jobId?: string; postingVersion?: number; title?: string; basis?: Basis; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
+  /** 직접 입력한 회사·직무 (기업 분석 목록에 없을 때). companyId는 'custom:회사명' */
+  companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
+  /** 강조할 강점·가치관. 비우면 고른 경험과 직무에서 알아서 정한다 */
+  emphasis?: string;
+  /** 이 문항에 문단마다 소제목을 넣을지 */
+  headlines?: boolean;
+  /** 이 문항에 쓸 프로젝트 여러 개 (앞에서부터 초안에 씀) */
+  projectIds?: string[];
+  /** projectIds를 AI가 골랐는지 (다시 작성할 때 새로 고른다) */
+  autoPicked?: boolean;
+  /** 직접 붙여넣은 공고(JD) 본문 */
+  jdText?: string;
+}
+
+export function coverLetterJob(doc: CoverLetterDocument) {
+  return JOBS.find((job) => job.companyId === doc.companyId && job.id === doc.jobId)
+    ?? JOBS.find((job) => job.companyId === doc.companyId);
+}
+
+export function coverLetterForJob(documents: CoverLetterDocument[], job: JobPosting) {
+  return documents.filter((doc) => doc.companyId === job.companyId && coverLetterJob(doc)?.id === job.id && doc.text.trim())
+    .sort((a, b) => Number(b.jobId === job.id) - Number(a.jobId === job.id) || b.updatedAt.localeCompare(a.updatedAt))[0];
+}
+
+export function coverLetterHref(doc: CoverLetterDocument) {
+  const query = new URLSearchParams({ id: doc.id });
+  const job = coverLetterJob(doc);
+  if (job) query.set("job", job.id);
+  return `/studio/cover-letter?${query}`;
+}
+
+export function coverLetterBlocks(text: string): { tag: "h1" | "p"; text: string }[] {
+  const headline = currentHeadline(text);
+  const lines = text.trim().split(/\r?\n/).filter((line) => line.trim());
+  return lines.map((line, index) => index === 0 && headline ? { tag: "h1", text: headline } : { tag: "p", text: line });
+}
 
 const OPENERS: Record<Tone, (v: string) => string> = {
   "기본": (v) => `제가 가장 자신 있는 역량은 ${v}입니다.`,
@@ -302,7 +344,9 @@ export function fitLength(text: string, limit: number, basis: Basis = "withSpace
     const middle = paras.slice(1, -1).reduce<(typeof paras)[number] | undefined>((a, x) => (x.sents.length > 1 && (!a || x.sents.length >= a.sents.length) ? x : a), undefined);
     if (middle) { middle.sents.pop(); continue; }
     if (n > 1 && paras[0].sents.length > 1) { paras[0].sents.pop(); continue; }
-    if (paras[n - 1].sents.length > 1) { paras[n - 1].sents.shift(); continue; }
+    // 소제목 줄만 있는 문단을 빼고 본문이 한 문단이면 뒤 문장부터 뺀다
+    const headOnly = n > 1 && paras.slice(0, -1).every((x) => x.sents.length === 1 && /^\[[^\]]+\]$/.test(x.sents[0]));
+    if (paras[n - 1].sents.length > 1) { if (headOnly) paras[n - 1].sents.pop(); else paras[n - 1].sents.shift(); continue; }
     const last = [...paras].reverse().find((x) => x.sents.length);
     if (!last) break;
     last.sents.pop();

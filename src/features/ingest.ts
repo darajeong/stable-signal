@@ -36,9 +36,9 @@ export function readDocument(
   now = new Date(),
 ): { projects: Project[]; result: ReadResult } {
   const existing = new Set(d.projects.filter((p) => p.evidence.includes(doc.id)).map((p) => p.name));
-  const made = doc.kind === "자격증" ? [] : draftProjects([doc], d.userId).filter((p) => !existing.has(p.name)).map((p) => ({ ...p, fresh: true }));
-  const before = topRecommended(d.projects).map((r) => r.title);
-  const after = topRecommended([...made, ...d.projects]).map((r) => r.title);
+  const made = doc.kind === "자격증" || !doc.inUse || !doc.extractedText?.trim() ? [] : draftProjects([doc], d.userId).filter((p) => !existing.has(p.name)).map((p) => ({ ...p, fresh: true }));
+  const before = topRecommended(d.projects, 3, d.profile.desiredRoles[0]).map((r) => r.title);
+  const after = topRecommended([...made, ...d.projects], 3, d.profile.desiredRoles[0]).map((r) => r.title);
   const checks = checkFacts(d.profile, findProfileFacts([doc], made, now));
   const profileCount = checks.reduce((n, c) => n + (c.found ? (c.state === "found" || c.state === "differs" ? 1 : 0) : (c.extra?.length ?? 0)), 0);
   return {

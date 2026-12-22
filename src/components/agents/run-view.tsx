@@ -14,7 +14,7 @@ export function DecisionBadge({ d, code }: { d: AgentRun["decision"]; code?: str
   return <Badge tone={decisionTone[d]} size="sm" title={code}>{DECISION_COPY[d]}</Badge>;
 }
 
-function StepRow({ s, state, index }: { s: AgentStep; state: AgentStep["status"]; index: number }) {
+function StepRow({ s, state, index, live }: { s: AgentStep; state: AgentStep["status"]; index: number; live: boolean }) {
   const [open, setOpen] = React.useState(false);
   const icon = state === "완료" ? <Check className="size-3.5" /> : state === "진행 중" ? <Loader2 className="size-3.5 animate-spin" /> : state === "취소" ? <CircleSlash className="size-3.5" /> : <span className="num text-[11px]">{index + 1}</span>;
   const label = state === "완료" ? s.doneLabel : state === "진행 중" ? `${s.label} 중…` : s.label;
@@ -27,7 +27,7 @@ function StepRow({ s, state, index }: { s: AgentStep; state: AgentStep["status"]
             <span className={cn("text-[11px] font-semibold", state === "대기" ? "text-muted" : "text-primary")}>{state === "완료" ? "완료" : state === "진행 중" ? "분석 중" : state}</span>
             <span className={cn("text-[14px]", state === "대기" ? "text-muted" : "text-fg")}>{label}</span>
           </div>
-          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted"><span>{s.agent}</span>{state === "완료" && <><span>·</span><span className="num inline-flex items-center gap-0.5"><Clock className="size-3" />{(s.durationMs / 1000).toFixed(1)}s</span></>}</div>
+          <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted"><span>{s.agent}</span>{live && state === "완료" && <><span>·</span><span className="num inline-flex items-center gap-0.5"><Clock className="size-3" />{(s.durationMs / 1000).toFixed(1)}s</span></>}</div>
         </div>
         {state !== "대기" && <ChevronDown className={cn("mt-1 size-4 text-muted transition", open && "rotate-180")} />}
       </button>
@@ -38,7 +38,7 @@ function StepRow({ s, state, index }: { s: AgentStep; state: AgentStep["status"]
             <ul className="mt-1 space-y-1">{s.tools.map((t, i) => <li key={i} className="font-mono text-[11px] text-fg-2"><span className="text-primary">{t.name}</span>({t.input}) → {t.output}</li>)}</ul>
           </div>
           {s.artifact && (
-            <div><span className="inline-flex items-center gap-1 font-medium text-fg-2"><FileCode2 className="size-3" />중간 결과물 · {s.artifact.name}</span>
+            <div><span className="inline-flex items-center gap-1 font-medium text-fg-2"><FileCode2 className="size-3" />기록된 파일 · {s.artifact.name}</span>
               <pre className="mt-1 max-h-40 overflow-auto rounded-[8px] border border-border bg-surface p-2.5 font-mono text-[11px] whitespace-pre-wrap text-fg-2 scroll-thin">{s.artifact.content || "(내용 없음)"}</pre>
             </div>
           )}
@@ -65,7 +65,7 @@ export function RunView({ run, live = false, onDone, speed = 1, className, onRet
     const i = setInterval(() => setElapsed((e) => e + 100), 100);
     return () => clearInterval(i);
   }, [live, done, cancelled]);
-  const state = (i: number): AgentStep["status"] => cancelled && i >= idx ? (i === idx ? "취소" : "대기") : i < idx ? "완료" : i === idx ? "진행 중" : "대기";
+  const state = (i: number): AgentStep["status"] => !live ? run.steps[i].status : cancelled && i >= idx ? (i === idx ? "취소" : "대기") : i < idx ? "완료" : i === idx ? "진행 중" : "대기";
   return (
     <div className={cn("rounded-[14px] border border-border bg-surface", className)}>
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-4">
@@ -85,7 +85,7 @@ export function RunView({ run, live = false, onDone, speed = 1, className, onRet
         </div>
       </div>
       <ol className="space-y-4 px-5 py-5 [&>li:not(:last-child)]:after:absolute [&>li:not(:last-child)]:after:top-7 [&>li:not(:last-child)]:after:bottom-[-14px] [&>li:not(:last-child)]:after:left-3 [&>li:not(:last-child)]:after:w-px [&>li:not(:last-child)]:after:bg-border">
-        {run.steps.map((s, i) => <StepRow key={s.id} s={s} index={i} state={state(i)} />)}
+        {run.steps.map((s, i) => <StepRow key={s.id} s={s} index={i} state={state(i)} live={live} />)}
       </ol>
       {done && !cancelled && (
         <div className="border-t border-border px-5 py-3.5 text-[13px]">

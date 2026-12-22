@@ -4,12 +4,14 @@
  * ① 채용공고 원문 ② 한눈에 보기(요구 역량 포함) ③ 주요 업무 ④ 필요한 기술과 도구
  */
 import * as React from "react";
+import Link from "next/link";
 import { Building2, ChevronDown, ChevronUp, Lightbulb, ListChecks, Sparkles } from "lucide-react";
-import type { JobAnalysis, JobPosting, JobVersion, RoleKey } from "@/types";
+import type { JobAnalysis, JobPosting, JobVersion, Project, RoleKey } from "@/types";
 import { COMPANIES } from "@/mocks/companies";
 import { Badge, Card } from "@/components/ui/primitives";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { jobPostingSections } from "@/mocks/jd-text";
+import { JD_DETAIL } from "@/mocks/jd-detail";
 import { ROLES } from "@/mocks/roles";
 import { fillCo, orgType, ROLE_PROFILE, ROLE_TECH } from "@/mocks/role-insight";
 
@@ -136,12 +138,35 @@ export function JobGlance({ roleKey, companyName, companyId, job, counts, compet
 }
 
 /* ③ 주요 업무 */
-export function Tasks({ a }: { a: JobAnalysis }) {
+const TASK_EXAMPLES: Record<string, Record<string, string>> = {
+  "lg-tvod": {
+    [JD_DETAIL["lg-tvod"].tasks[0].text]: "p-data",
+    [JD_DETAIL["lg-tvod"].tasks[1].text]: "p-ott",
+    [ROLES["partner-mkt"].responsibilities[1].text]: "p-data",
+  },
+  "samsung-gbs": {
+    [JD_DETAIL["samsung-gbs"].tasks[0].text]: "p-kaist",
+    [ROLES["new-biz"].responsibilities[0].text]: "p-sea",
+    [ROLES["new-biz"].responsibilities[1].text]: "p-bundle",
+  },
+};
+
+export function Tasks({ a, jobId, projects = [], examplesOnly = false }: { a: JobAnalysis; jobId?: string; projects?: Project[]; examplesOnly?: boolean }) {
+  const examples = jobId ? TASK_EXAMPLES[jobId] : undefined;
+  const tasks = examplesOnly ? a.responsibilities.filter((task) => examples?.[task.text]) : a.responsibilities;
   return (
-    <ol className="grid gap-3 md:grid-cols-2">{a.responsibilities.map((r, i) => (
+    <ol className="grid gap-3 md:grid-cols-2">{tasks.map((r, i) => {
+      const project = projects.find((item) => !item.archived && item.id === examples?.[r.text]);
+      return (
       <li key={r.text}><Card className="h-full p-5"><div className="num text-[12px] font-semibold text-primary">업무 {i + 1}</div><div className="mt-1 text-[15px] font-semibold">{r.text}</div>
-        <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p></Card></li>
-    ))}</ol>
+        <p className="mt-2 flex gap-1.5 text-[13px] leading-relaxed text-fg-2"><Sparkles className="mt-0.5 size-3.5 shrink-0 text-primary" aria-label="AI 풀이" />{r.meaning}</p>
+        {project && <div className="mt-3 border-t border-border pt-3 text-sm">
+          <p className="text-xs text-muted">연결해 볼 내 경험</p>
+          <Link href={`/career/experience?open=${encodeURIComponent(project.id)}#project-archive`} className="font-medium text-primary hover:underline">{project.name}</Link>
+          <p className="mt-1 text-fg-2">{project.role} · {project.outcome}</p>
+        </div>}
+      </Card></li>
+    ); })}</ol>
   );
 }
 

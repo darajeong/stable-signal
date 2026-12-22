@@ -51,7 +51,7 @@ export function ApprovalActions({ a, compact }: { a: ApprovalRequest; compact?: 
   const disclosure = a.signal?.type === "disclosure" ? DISCLOSURES.find((x) => x.id === (a.signal as { disclosureId: string }).disclosureId) : undefined;
   const openResult = () => (a.signal ? (a.status === "승인" && a.applicationId && (a.signal.type === "retry" || a.signal.type === "disclosure") ? router.push(`/applications/${a.applicationId}${a.signal.type === "disclosure" ? "?tab=company" : ""}`) : setDlg("signal")) : router.push(resultHref));
   const hasSource = !a.signal || a.signal.type === "retry" || a.signal.type === "disclosure";
-  const resultHref = a.kind === "경력기술서 수정안" ? `/studio/resume?doc=resume-${d.userId}-lg&mode=compare&job=${a.jobId}` : a.kind === "면접 준비 자료" ? `/interview?company=${a.companyId}` : a.applicationId ? `/applications/${a.applicationId}` : `/jobs/${a.jobId}?tab=match`;
+  const resultHref = a.kind === "경력기술서 수정안" ? `/studio/resume?doc=resume-${d.userId}-lg&mode=compare&job=${a.jobId}` : a.kind === "면접 준비 자료" ? `/interview?job=${a.jobId}` : a.applicationId ? `/applications/${a.applicationId}` : `/jobs/${a.jobId}?tab=match`;
   return (
     <>
       <div className={cn("flex flex-wrap items-center gap-1.5", compact && "justify-end")}>

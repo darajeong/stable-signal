@@ -1,4 +1,9 @@
 "use client";
+import { approvalForDisplay, outboxHref, simulationOutbox } from "@/features/agent/inbox";
+import { useApprovalClock } from "./use-approval-clock";
+import Link from "next/link";
+import { approvalReviewHref } from "@/features/agent/review";
+import { WorkReview } from "./work-review";
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
@@ -14,11 +19,15 @@ export function ApprovalsPanel() {
   const sp = useSearchParams();
   const focus = sp.get("focus");
   const { d } = useUserData();
-  const focused = d.approvals.find((a) => a.id === focus);
+  const now = useApprovalClock(d.approvals);
+  const approvals = d.approvals.map(a => approvalForDisplay(a, d.knownVersions, now));
+  const sentIds = new Set(simulationOutbox(d.outbox).map(row => row.approvalId));
+  const focused = approvals.find((a) => a.id === focus);
   const [f, setF] = React.useState<"전체" | ApprovalStatus>(focused && focused.status !== "대기" ? "전체" : "대기");
   React.useEffect(() => { if (focus) document.getElementById(`apr-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [focus]);
-  const list = d.approvals.filter((a) => f === "전체" || a.status === f);
-  const counts = (s: ApprovalStatus) => d.approvals.filter((a) => a.status === s).length;
+  if (focused && sp.get("review") === "1") return <WorkReview key={focused.id} approval={focused} fromHome={sp.get("from") === "home"} fromMarket={sp.get("from") === "market"} showTrace={sp.get("process") === "1"} />;
+  const list = approvals.filter((a) => f === "전체" || a.status === f);
+  const counts = (s: ApprovalStatus) => approvals.filter((a) => a.status === s).length;
   return (
     <div>
       <p className="mb-3 text-[13px] text-muted">AI가 준비한 결과물은 승인 전까지 아무 곳에도 반영되거나 발송되지 않아요. 승인 직전에 최신 공고 버전·권한·만료 여부를 다시 확인해요.</p>
@@ -34,9 +43,13 @@ export function ApprovalsPanel() {
                   <div className="mt-1 flex items-center gap-1.5 text-[14px]"><Sparkles className="size-4 text-primary" /><b className="font-medium">{a.kind}</b><span className="text-fg-2">· {a.output}</span></div>
                   <p className="mt-1 text-[13px] text-fg-2">{a.change}</p>
                   {a.signal ? <SignalSummary a={a} /> : a.diff && <div className="mt-3 max-w-2xl rounded-[12px] border border-border p-3"><DiffTable a={a} /></div>}
-                  <div className="mt-3 text-[12px] text-muted">생성 {fromNow(a.createdAt)} · 만료 {fmtDateTime(a.expiresAt)}{a.decidedAt && ` · 처리 ${fmtDateTime(a.decidedAt)}`}{a.invalidatedBy && " · 새 버전 요청으로 대체됨"}{a.outbox && ` · 승인 시 ${a.outbox.channel} → ${a.outbox.to}`}</div>
+                  <div className="mt-3 text-[12px] text-muted">생성 {fromNow(a.createdAt)} · 기한 {fmtDateTime(a.expiresAt)}{a.deferredAt && ` · 나중에 확인 ${fmtDateTime(a.deferredAt)}`}{a.decidedAt && ` · ${a.status} ${fmtDateTime(a.decidedAt)}`}{a.status === "만료" && !a.decidedAt && ` · 만료 ${fmtDateTime(a.expiresAt)}`}{a.invalidatedBy && " · 새 버전 요청으로 대체됨"}{a.outbox && ` · 승인 시 ${a.outbox.channel} → ${a.outbox.to}`}</div>
                 </div>
-                <ApprovalActions a={a} />
+                <div className="space-y-2">
+                  {sentIds.has(a.id) && <Link href={outboxHref(a.id)} className="block text-sm font-medium text-success hover:underline">이 요청의 모의 발송 기록 보기</Link>}
+                  <Link href={approvalReviewHref(a.id)} className="inline-block text-sm font-medium text-primary hover:underline">검토 패널 열기</Link>
+                  {a.signal && <ApprovalActions a={a} />}
+                </div>
               </div>
             </Card>
           ); })}

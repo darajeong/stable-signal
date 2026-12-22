@@ -8,7 +8,7 @@ import * as React from "react";
 import { BookUser, Check, Eye, EyeOff, ExternalLink, Lock, MessageSquareText, Minus, Search } from "lucide-react";
 import { Badge, Callout, Card, Chip, Empty, Input, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { api, BackendError, wakeBackend } from "@/features/backend/client";
+import { api, BackendError } from "@/features/backend/client";
 import { cn } from "@/lib/utils";
 
 type Kind = "resume" | "interview" | "project";
@@ -25,7 +25,6 @@ const EXAMPLES = ["SQL을 실제로 쓴 경험은?", "면접에서 아쉬웠던 
 
 export default function NotionNotesPage() {
   const [docs, setDocs] = React.useState<NoteDoc[] | null>(null);
-  const [hasModel, setHasModel] = React.useState(false);
   const [blocked, setBlocked] = React.useState<string>("");
   const [kind, setKind] = React.useState<Kind | "all">("all");
   const [openId, setOpenId] = React.useState<string>("");
@@ -40,10 +39,9 @@ export default function NotionNotesPage() {
   React.useEffect(() => {
     (async () => {
       try {
-        await wakeBackend();
-        const body = await api<{ documents: NoteDoc[]; has_model: boolean }>("private/notes");
+        if (process.env.NODE_ENV !== "development" || !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) { setBlocked("local"); return; }
+        const body = await api<{ documents: NoteDoc[] }>("private/notes");
         setDocs(body.documents);
-        setHasModel(body.has_model);
       } catch (e) {
         setBlocked(e instanceof BackendError && e.status === 404 ? "local" : e instanceof Error ? e.message : "불러오지 못했어요.");
       }
@@ -98,7 +96,7 @@ export default function NotionNotesPage() {
     <PageHeader
       eyebrow={<Badge tone="warning"><Lock /> 로컬 전용 · 실제 자료</Badge>}
       title="내 노션 자료"
-      desc="노션의 실제 경력기술서·면접 기록·프로젝트를 모아 보고, 그 안에서 물어볼 수 있어요. 이 자료는 내 컴퓨터에만 있고 배포 사이트·GitHub에는 올라가지 않아요."
+      desc="노션에서 로컬 폴더로 가져온 경력기술서·면접 기록·프로젝트를 검색해요. 검색어와 문단은 외부 모델이나 LangSmith로 보내지 않아요."
     />
   );
 
@@ -110,7 +108,7 @@ export default function NotionNotesPage() {
           <Empty
             icon={<Lock />}
             title="내 노션 자료는 로컬에서만 볼 수 있어요"
-            desc="실제 경력 자료는 튜터 규칙에 따라 배포 사이트에 올리지 않아요. 로컬에서 보려면 아래 순서대로 켜 주세요."
+            desc="이 화면은 내 컴퓨터에서 프론트와 백엔드를 개발 모드로 실행했을 때 열려요. 실제 자료 연결은 로컬 백엔드에서 설정해 주세요."
           >
             <ol className="mx-auto mt-4 max-w-md list-decimal space-y-1 pl-5 text-left text-[13px] text-muted">
               <li>backend 폴더에서 <code>.venv\Scripts\python scripts\import_notion.py</code></li>
@@ -139,8 +137,7 @@ export default function NotionNotesPage() {
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 경력 물어보기</div>
         <p className="mt-1 text-[12px] text-muted">
-          {docs && (hasModel ? "AI가 내 자료에서 찾은 문단만 보고 답해요. 없는 경력은 지어내지 않아요. " : "지금은 모델이 꺼져 있어 관련 문단만 찾아 보여 줘요. backend/.env에 MODEL을 넣으면 AI가 답을 정리해요. ")}
-          LangSmith에는 기록하지 않아요.
+          적용한 노션 자료에서 관련 문단을 찾아 출처와 함께 보여줘요. 검색은 로컬 백엔드에서 처리해요.
         </p>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
           <Input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={300} placeholder="예: 면접에서 아쉬웠던 답변은?" aria-label="질문" />
@@ -222,7 +219,7 @@ export default function NotionNotesPage() {
               </button>
               {openId === doc.id && (
                 <div className="mt-3 border-t border-border pt-3">
-                  {doc.url && <a href={doc.url} target="_blank" rel="noreferrer" className="mb-2 inline-flex items-center gap-1 text-[12px] text-primary hover:underline">노션에서 열기 <ExternalLink className="size-3" /></a>}
+                  {doc.url && <a href={doc.url} target="_blank" rel="noreferrer" className="mb-2 inline-flex items-center gap-1 text-[12px] text-primary hover:underline">노션 원본 열기 (외부 사이트) <ExternalLink className="size-3" /></a>}
                   {openText ? <pre className="max-h-[480px] overflow-auto text-[13px] leading-6 whitespace-pre-wrap font-sans">{openText}</pre> : <Skeleton className="h-32" />}
                 </div>
               )}

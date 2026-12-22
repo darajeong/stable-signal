@@ -94,7 +94,7 @@ export interface CareerDocument {
   size: number;
   mime: string;
   uploadedAt: string;
-  status: "대기" | "분석 중" | "분석 완료" | "추출 실패" | "링크";
+  status: "대기" | "분석 중" | "분석 완료" | "추출 실패" | "링크" | "원본 보관";
   inUse: boolean;
   extractedText?: string;
   simulated: boolean;
@@ -256,8 +256,8 @@ export interface JobAnalysis {
 export interface MatchResult {
   jobId: ID;
   userId: ID;
-  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
-  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[] }[];
+  required: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[]; note?: string }[];
+  preferred: { req: JobRequirement; status: "충족" | "부분 충족" | "미충족" | "확인 필요"; evidence: { projectId: ID; why: string }[]; reason?: string; quotes?: { title: string; text: string }[]; note?: string }[];
   radar: { axis: string; me: number; job: number }[];
   gaps: string[];
   toConfirm: string[];
@@ -308,6 +308,7 @@ export interface CalendarEvent {
   title: string;
   date: string;
   time?: string;
+  durationMinutes?: number;
   kind: CalendarKind;
   applicationId?: ID;
   memo?: string;
@@ -362,7 +363,7 @@ export interface InterviewQuestion {
   interviewer: Interviewer;
   question: string;
   intent: string;
-  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록" | "내 프로필"; text: string }[];
+  basis: { kind: "면접 후기(사용 허가)" | "기업 사업 방향" | "채용공고" | "개인 경력기술서" | "면접 복기 기록" | "내 프로필"; text: string; href?: string }[];
   companyId?: ID;
   roleKey?: RoleKey;
   projectId?: ID;
@@ -374,6 +375,7 @@ export interface InterviewQuestion {
 
 export interface InterviewRecord {
   id: ID;
+  jobId?: ID;
   userId: ID;
   companyId: ID;
   role: string;
@@ -387,7 +389,7 @@ export interface InterviewRecord {
 
 export type Decision = "ACTION" | "SILENT" | "HOLD";
 
-export type JobEventType = "JOB_CREATED" | "JOB_UPDATED" | "APPLICATION_STATUS_CHANGED" | "DISCLOSURE_FILED" | "RESUME_SAVED" | "MARKET_SIGNAL";
+export type JobEventType = "JOB_CREATED" | "JOB_UPDATED" | "APPLICATION_STATUS_CHANGED" | "DISCLOSURE_FILED" | "RESUME_SAVED" | "MARKET_SIGNAL" | "DEADLINE_CHECK";
 
 /** 사건과 함께 전달되는 경력기술서 스냅샷 (엔진은 순수 함수라 문서를 직접 읽지 않음) */
 export interface ResumeSnapshot { id: ID; title: string; jobId?: ID; html: string }
@@ -405,6 +407,8 @@ export interface JobEvent {
     applicationId?: ID;
     /** DISCLOSURE_FILED */
     disclosureId?: ID;
+    /** 브라우저 마감 시뮬레이션용 한국 날짜 */
+    deadlineAsOf?: string;
     /** RESUME_SAVED: 저장한 문서 / MARKET_SIGNAL: 확인할 문서 */
     resumeId?: ID;
     /** RESUME_SAVED · MARKET_SIGNAL: 사용자 문서 스냅샷 */
@@ -466,6 +470,7 @@ export interface ApprovalRequest {
   createdAt: string;
   expiresAt: string;
   decidedAt?: string;
+  deferredAt?: string;
   invalidatedBy?: ID;
   diff?: { field: string; before: string; after: string }[];
   outbox?: { to: string; subject: string; body: string; channel: OutboxChannel };
@@ -611,6 +616,7 @@ export interface Notification {
 
 export interface Offer {
   id: ID;
+  applicationId?: ID;
   label: string;
   company: string;
   base: number;

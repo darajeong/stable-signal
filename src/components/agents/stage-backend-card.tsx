@@ -110,7 +110,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   } else if (!run) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
-        <span>칸반에서 카드를 <b className="font-medium text-fg">서류 합격</b>으로 옮기면, 고른 예제 지원 건으로 면접 패키지를 준비해요.</span>
+        <span>선택한 백엔드 예제 지원 건에 서류 합격 이벤트를 보내 면접 패키지를 확인해요.</span>
         <Button size="xs" variant="secondary" onClick={() => send(false)} disabled={busy} loading={busy}><BriefcaseBusiness />지금 서류 합격 보내기</Button>
       </div>
     );

@@ -29,15 +29,17 @@ function changes(requirements?: string): string | null {
   return match ? match[1].trim() : null;
 }
 
-export function BackendResultCard({ view, className }: { view: View; className?: string }) {
+export function BackendResultCard({ view, className, jobId }: { view: View; className?: string; jobId?: string }) {
   const { userId, state, error, waking, loading } = useBackendState();
   // 적합도 화면은 적합도 결과가 있는 가장 최근 실행을 쓴다 (가장 최근 실행이 다른 종류여도 사라지지 않게)
-  const run = view === "match" ? state?.runs.find((r) => r.result.draft && r.result.matching) ?? latestWithDraft(state) : latestWithDraft(state);
+  const run = view === "match"
+    ? state?.runs.find(r => (!jobId || r.job_id === jobId) && r.result.draft && r.result.matching)
+    : latestWithDraft(state);
   // 적합도 화면에서는 카드가 갑자기 없어 보이지 않게, 불러오는 중·연결 실패·결과 없음도 알려 준다
   if (view === "match" && (!state || !run || !run.result.matching)) {
     const msg = loading || waking ? "실제 백엔드(Deep Agents)에서 적합도 결과를 불러오는 중이에요. 서버가 잠들어 있었다면 1~2분 걸릴 수 있어요."
       : error ? "실제 백엔드에 연결하지 못했어요. 아래는 목업 데이터로 계산한 결과예요."
-      : "아직 실제 백엔드가 적합도를 계산한 실행이 없어요. 실행 기록에서 예제 공고를 실행하면 여기에 결과가 보여요.";
+      : "이 공고에 연결된 백엔드 적합도 실행 기록이 없어요. 아래에서 현재 프로필로 계산한 적합도를 볼 수 있어요.";
     return (
       <Card className={className ?? "mb-5 p-5"}>
         <div className="flex flex-wrap items-center gap-2 text-[14px] font-semibold"><Server className={cn("size-4", loading || waking ? "animate-pulse text-primary" : "text-muted")} />{TITLE.match}<Badge tone="primary" size="sm">Deep Agents</Badge>

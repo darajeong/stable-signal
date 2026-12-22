@@ -225,7 +225,7 @@ function BirthForm({ initialDate, initialTime, defaultYear, today, canCancel, on
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={!date || future}><Check />저장하기</Button>
         {canCancel && <Button type="button" variant="ghost" size="sm" onClick={onCancel}>취소</Button>}
-        <span className="text-[12px] text-muted">이 브라우저에만 저장되고, 서버에는 남지 않아요.</span>
+        <span className="text-[12px] text-muted">입력한 정보는 브라우저에 저장되며, 해석 요청 시 서버에 전송돼요.</span>
       </div>
     </form>
   );

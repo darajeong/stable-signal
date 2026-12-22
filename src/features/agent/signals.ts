@@ -7,9 +7,11 @@ import { hash, recordOutcome, rid, step } from "./record";
 import { JOBS } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
 import { ROLES } from "@/mocks/roles";
+import { isWatchExcluded } from "./watch-rules";
 import { DISCLOSURES } from "@/mocks/disclosures";
 import { compLabel } from "@/mocks/competencies";
 import { matchJob } from "@/features/analysis";
+import { appendResumeVersion } from "@/features/resume-versions";
 import { blocksToHtml, htmlToBlocks, projectBlock, type Block } from "@/features/resume";
 
 /* ─────────────────────────────────────────────
@@ -26,6 +28,7 @@ export const SIGNAL_REASONS: Record<string, { decision: Decision; text: string }
   RETRY_REASON_MISSING: { decision: "HOLD", text: "지난 지원의 탈락·철회 사유 기록이 없어 비교를 보류했어요." },
   DISCLOSURE_RELEVANT: { decision: "ACTION", text: "지원 중인 직무와 관련된 공시가 나와 면접 포인트를 준비했어요." },
   DISCLOSURE_UNRELATED: { decision: "SILENT", text: "지원 중인 직무와 관련 없는 공시라 조용히 종료했어요." },
+  DISCLOSURE_WATCH_OFF: { decision: "SILENT", text: "공시 알림이 꺼져 있거나 제외 기업이라 알림 없이 종료했어요." },
   DISCLOSURE_NOT_APPLIED: { decision: "SILENT", text: "진행 중인 지원 건이 없는 회사의 공시라 조용히 종료했어요." },
   DISCLOSURE_CONFLICT: { decision: "HOLD", text: "정정 공시라 이전 공시와 내용이 달라 확정될 때까지 판단을 보류했어요." },
   DEADLINE_SOON: { decision: "ACTION", text: "접수 마감이 3일 안이라 남은 할 일 체크리스트를 준비했어요." },
@@ -60,7 +63,7 @@ const latest = (s: Pick<EngineState, "jobVersions" | "knownVersions">, jobId: st
 
 function makeSignalApproval(state: EngineState, a: { job: JobPosting; version: number; kind: ApprovalRequest["kind"]; nowIso: string; applicationId?: string; change: string; output: string; signal: ApprovalRequest["signal"]; to: string; ttlDays?: number; title?: string }): ApprovalRequest {
   const exp = new Date(a.nowIso);
-  exp.setDate(exp.getDate() + (a.ttlDays ?? 7));
+  exp.setUTCDate(exp.getUTCDate() + (a.ttlDays ?? 7));
   return {
     id: rid("apr"), userId: state.userId, runId: "", jobId: a.job.id, jobVersion: a.version, applicationId: a.applicationId, companyId: a.job.companyId,
     title: a.title ?? `${coName(a.job.companyId)} · ${a.job.title}`, change: a.change, output: a.output, kind: a.kind, status: "대기", createdAt: a.nowIso, expiresAt: exp.toISOString(),
@@ -196,6 +199,9 @@ export function handleDisclosure(state: EngineState, event: JobEvent, nowIso: st
   const cname = dis ? coName(dis.companyId) : coName(fallbackJob.companyId);
   const read = step("Company Researcher", "공시 원문 확인", "공시 원문을 확인했어요.", 900, [dis ? `${cname} ${dis.title}(가상)` : "공시"], [{ name: "dart.get_disclosure", input: event.payload?.disclosureId ?? "-", output: dis ? dis.type : "없음" }]);
   if (!dis) return finishSignal(state, event, nowIso, { code: "DISCLOSURE_UNRELATED", title: `${cname} · 공시`, job: fallbackJob, steps: [read], reason: "공시를 찾을 수 없어 조용히 종료했어요." });
+  if (state.watchRules?.disclosures === false || isWatchExcluded(state.watchRules, dis.companyId)) {
+    return finishSignal(state, event, nowIso, { code: "DISCLOSURE_WATCH_OFF", title: `${cname} · 공시`, job: jobOf(event.jobId) ?? JOBS.find(j => j.companyId === dis.companyId), steps: [] });
+  }
   const apps = state.applications.filter((a) => a.userId === state.userId && a.companyId === dis.companyId && !INACTIVE.includes(a.stage));
   const shortTitle = `${cname} · ${dis.title.length > 26 ? `${dis.title.slice(0, 26)}…` : dis.title}`;
   if (!apps.length) {
@@ -296,9 +302,13 @@ export function handleResumeSaved(state: EngineState, event: JobEvent, nowIso: s
   const linked = saved?.jobId ? saved : others.find((r) => r.jobId);
   const job = jobOf(linked?.jobId) ?? jobOf(state.applications[0]?.jobId) ?? JOBS[0];
   const title = `지원서 점검 · ${saved?.title ?? "경력기술서"}`;
-  const items = analyzeConsistency(resumes, savedId, state.projects);
+  const items = analyzeConsistency(resumes, savedId, state.projects.filter((p) => p.userId === state.userId && !p.archived));
   const compare = step("Career Matcher", "다른 지원서와 프로젝트 비교", items.length ? `프로젝트 ${items.length}건이 지원서마다 다르게 적혀 있어요.` : "같은 프로젝트의 수치·내용이 모두 같아요.", 900, resumes.map((r) => r.title), [{ name: "resume.compare_projects", input: `${saved?.title ?? "-"} vs ${others.length}개 문서`, output: items.length ? items.map((i) => i.projectName).join(", ") : "차이 없음" }]);
-  if (!items.length) return finishSignal(state, event, nowIso, { code: "CONSISTENCY_OK", title, job, steps: [compare] });
+  if (!items.length) {
+    const invalidated = state.approvals.filter((a) => a.signal?.type === "consistency" && a.signal.savedResumeId === savedId && (a.status === "대기" || a.status === "나중에")).map((a) => a.id);
+    const approvals = state.approvals.map((a) => invalidated.includes(a.id) ? { ...a, status: "무효화" as const, decidedAt: nowIso } : a);
+    return finishSignal({ ...state, approvals }, event, nowIso, { code: "CONSISTENCY_OK", title, job, steps: [compare], invalidated });
+  }
   const source = step("Career Matcher", "원본 자료와 대조", items.every((i) => i.recommendedLine) ? "원본 자료와 일치하는 문장을 찾았어요." : "원본 자료에서도 확인되지 않는 수치가 있어요.", 800, ["내 경험(원본)"], items.map((i) => ({ name: "project.get_source", input: i.projectName, output: i.recommendedLine ? `원본 일치: ${i.recommendedLine.slice(0, 40)}` : `원본 수치: ${i.sourceValues.join(", ") || "없음"}` })), { name: "consistency.json", content: JSON.stringify(items.map((i) => ({ project: i.projectName, entries: i.entries.map((e) => ({ doc: e.resumeTitle, values: e.values })), source: i.sourceValues })), null, 2) });
   const invalidated = state.approvals.filter((a) => a.kind === "일관성 수정안" && (a.status === "대기" || a.status === "나중에")).map((a) => a.id);
   const approvals = state.approvals.map((a) => (invalidated.includes(a.id) ? { ...a, status: "무효화" as const, decidedAt: nowIso } : a));
@@ -436,7 +446,7 @@ export interface EffectOutput { applications?: Application[]; resumes?: Resume[]
 export function applySignalEffect({ approval: a, applications, resumes, projects, userId, nowIso }: EffectInput): EffectOutput | null {
   const s = a.signal;
   if (!s) return null;
-  const version = (r: Resume, html: string, label: string): Resume => ({ ...r, html, updatedAt: nowIso, versions: [{ id: rid("ver"), label, createdAt: nowIso, html, source: "AI 수정안 반영" as const }, ...r.versions].slice(0, 40) });
+  const version = (r: Resume, html: string, label: string): Resume => appendResumeVersion(r, { id: rid("ver"), label, createdAt: nowIso, html, source: "AI 수정안 반영" });
   if (s.type === "retry") {
     const existing = applications.find((x) => x.jobId === a.jobId);
     if (existing) return { applicationId: existing.id, summary: "이미 등록된 지원 건이에요." };
@@ -459,7 +469,11 @@ export function applySignalEffect({ approval: a, applications, resumes, projects
     for (const it of s.items) {
       const line = it.chosenLine ?? it.recommendedLine;
       if (!line) continue;
-      const targets = new Set(it.entries.map((e) => e.resumeId));
+      const targets = new Set(it.entries.filter((entry) => {
+        const current = resumes.find((resume) => resume.id === entry.resumeId && resume.userId === userId);
+        return current && projectLines(current.html, projects).some((project) => project.projectId === it.projectId && project.line === entry.line);
+      }).map((entry) => entry.resumeId));
+      if (targets.size !== it.entries.length) continue;
       out = out.map((r) => (targets.has(r.id) ? { ...r, html: replaceLine(r.html, it.projectId, projects, line) } : r));
     }
     out = out.map((r) => {

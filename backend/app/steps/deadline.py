@@ -44,9 +44,9 @@ def section(posting: str, name: str) -> str:
 
 
 def required_documents(posting: str) -> list[str]:
-    """'지원 방법'에 적힌 제출 서류. 아무것도 없으면 경력기술서 하나로 본다."""
+    """'지원 방법'에 적힌 제출 서류. '포트폴리오(선택)'처럼 안 내도 되는 서류는 뺀다. 아무것도 없으면 경력기술서 하나로 본다."""
     how = section(posting, "지원 방법")
-    return [doc for doc in DOCUMENTS if doc in how] or ["경력기술서"]
+    return [doc for doc in DOCUMENTS if re.search(rf"{doc}(?!\s*\(선택)", how)] or ["경력기술서"]
 
 
 def apply_to(posting: str) -> str:

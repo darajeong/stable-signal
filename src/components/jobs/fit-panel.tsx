@@ -9,7 +9,8 @@ import Link from "next/link";
 import { Building2, CircleCheck, FileSearch, FileText, LoaderCircle, Mic, PenLine, RotateCw, ShieldCheck, Sparkles, TriangleAlert } from "lucide-react";
 import type { MatchResult, RoleKey } from "@/types";
 import { Badge, Card } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/button";
+import { withJob } from "@/features/job-journey";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useUserData } from "@/stores/data";
 import { compareRows, fitSummary, type CompareRow } from "@/features/fit";
@@ -76,7 +77,9 @@ function JudgeStatus({ m, state, onRetry }: { m: MatchResult; state: RagMatchSta
 
 export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title, roleKey, responsibilities, careerMin = 0 }: { m: MatchResult; rag: RagMatchState; onRetry: () => void; jobId?: string; companyId?: string; companyName: string; title: string; roleKey: RoleKey; responsibilities: string[]; careerMin?: number }) {
   const { d } = useUserData();
-  const rows = compareRows(m, d.projects.filter((p) => !p.archived), d.profile);
+  const projects = d.projects.filter((p) => p.userId === d.userId && !p.archived);
+  const projectById = new Map(projects.map((project) => [project.id, project]));
+  const rows = compareRows(m, projects, d.profile);
   const sum = fitSummary(rows, { companyName, responsibilities, yearsGap: Math.max(0, careerMin - d.profile.totalYears) });
   const strat = ROLE_STRATEGY[roleKey];
   const [filter, setFilter] = React.useState<Filter>("all");
@@ -99,7 +102,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
                 ))}
               </dl>
               <div className="mt-5 border-t border-border pt-4">
-                <div className="flex items-center gap-1.5 text-[14px] font-semibold"><Sparkles className="size-4 text-primary" aria-hidden />AI 종합 판단</div>
+                <div className="flex items-center gap-1.5 text-[14px] font-semibold"><Sparkles className="size-4 text-primary" aria-hidden />규칙 기반 적합도</div>
                 <p className="mt-1.5 text-[14px] leading-relaxed text-fg-2">{sum.judgment}</p>
               </div>
               <p className="mt-auto pt-4 text-[11px] text-muted">근거 없는 합격 확률은 표시하지 않아요. 등록된 프로젝트와 자료만 근거로 사용해요.</p>
@@ -115,21 +118,26 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
               <button key={f.v} type="button" role="tab" aria-selected={filter === f.v} onClick={() => setFilter(f.v)} className={cn("rounded-full px-3.5 py-1.5 text-[13px] transition", filter === f.v ? "bg-surface-3 font-semibold text-fg" : "text-muted hover:text-fg")}>{f.l} <span className="num text-[12px] opacity-70">{n}</span></button>
             ); })}
           </div>
-          <Card className="overflow-x-auto">
+          <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
             <table className="w-full min-w-[640px] text-[14px]">
               <thead><tr className="border-b border-border text-left text-[12px] text-muted"><th className="w-[72px] px-5 py-3 font-medium">구분</th><th className="px-3 py-3 font-medium">요구사항</th><th className="w-[120px] px-3 py-3 font-medium">현재 판단</th><th className="px-5 py-3 font-medium">내 경험 및 근거</th></tr></thead>
               <tbody>
-                {shown.map((r) => { const j = JUDGE[r.status]; const ev = r.have.find((h) => !h.startsWith("내 경력")) ?? r.have[0]; return (
-                  <tr key={r.kind + r.text} className="border-b border-border last:border-0">
+                {shown.map((r) => { const j = JUDGE[r.status]; const project = projectById.get(r.evidence[0]?.projectId); return (
+                  <tr key={r.id} className="border-b border-border last:border-0">
                     <td className="px-5 py-3.5"><Badge tone={r.kind === "필수" ? "dark" : "outline"} size="sm">{r.kind}</Badge></td>
                     <td className="px-3 py-3.5 font-medium">{r.text}</td>
                     <td className="px-3 py-3.5"><Badge tone={j.tone}>{j.t}</Badge></td>
-                    <td className="px-5 py-3.5 text-[13px] text-fg-2">
-                      {r.quotes ? (<>
-                        <div className="text-fg">{r.reason}</div>
-                        {groupQuotes(r.quotes).map(([title, texts]) => <div key={title} className="mt-1.5 border-l-2 border-primary/40 pl-2 text-[12px] leading-relaxed"><b className="font-semibold">{title}</b>{texts.map((t) => <div key={t}>{t}</div>)}</div>)}
-                      </>) : ev === "관련 경력·프로젝트가 아직 없어요" ? (r.status === "확인 필요" ? "낱말만으로는 판단할 수 없어요" : "관련 경험 미등록") : ev.split(" — ")[0]}
-                    </td>
+                    <td className="px-5 py-3.5 text-[13px] text-fg-2">{r.quotes ? <>
+                      <div className="text-fg">{r.reason}</div>
+                      {groupQuotes(r.quotes).map(([title, texts]) => <div key={title} className="mt-1.5 border-l-2 border-primary/40 pl-2 text-[12px] leading-relaxed"><b className="font-semibold">{title}</b>{texts.map((t) => <div key={t}>{t}</div>)}</div>)}
+                    </> : project ? <>
+                      <Link className="font-medium text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(project.id)}#project-archive`}>{project.name}</Link>
+                      <p className="mt-1">{project.role} · {project.process || r.evidence[0]?.why}</p>
+                      {d.documents.filter((doc) => doc.userId === d.userId && doc.inUse && project.evidence.includes(doc.id)).map((doc) => (
+                        <Link key={doc.id} className="mt-1 mr-3 inline-block break-all text-xs text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(project.id)}&doc=${encodeURIComponent(doc.id)}#career-materials`}>{doc.name}</Link>
+                      ))}
+                    </> : <p>{r.have[0]}</p>}
+                    {!r.quotes && r.status !== "충족" && <p className="mt-2 text-xs text-muted">{r.lack}</p>}</td>
                   </tr>
                 ); })}
                 {!shown.length && <tr><td colSpan={4} className="px-5 py-6 text-center text-[13px] text-muted">해당하는 요건이 없어요.</td></tr>}
@@ -154,7 +162,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
         {/* ④ 부족하거나 확인이 필요한 역량 */}
         <Sec s={FIT_SECTIONS[3]}>
           {sum.gaps.length ? (
-            <Card className="overflow-x-auto">
+            <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
               <table className="w-full min-w-[560px] text-[14px]">
                 <thead><tr className="border-b border-border text-left text-[12px] text-muted"><th className="w-[34%] px-6 py-3 font-medium">역량</th><th className="px-6 py-3 font-medium">보완 및 확인 방향</th></tr></thead>
                 <tbody>{sum.gaps.map((g) => (
@@ -187,7 +195,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
 
         {/* ⑥ 지원서에 포함할 프로젝트 TOP 5 */}
         <Sec s={FIT_SECTIONS[5]}>
-          <Card className="overflow-x-auto">
+          <Card className="overflow-x-auto" tabIndex={0} role="region" aria-label="표 (옆으로 넘겨 보기)">
             <table className="w-full min-w-[820px] text-[13px]">
               <thead><tr className="border-b border-border bg-surface-2/60 text-left text-[12px] text-muted"><th className="w-12 px-5 py-2.5 font-medium">순위</th><th className="px-3 py-2.5 font-medium">프로젝트</th><th className="px-3 py-2.5 font-medium">왜 넣나요</th><th className="px-3 py-2.5 font-medium">이어지는 공고 문장</th><th className="px-3 py-2.5 font-medium">강조할 성과</th><th className="px-5 py-2.5 font-medium">보완할 점</th></tr></thead>
               <tbody>
@@ -196,7 +204,7 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
                     <td className="num px-5 py-3.5 text-[18px] font-bold text-primary">{t.rank}</td>
                     <td className="px-3 py-3.5"><div className="font-semibold">{t.project.name}</div><div className="text-[12px] text-muted">{t.project.period.start} – {t.project.period.end}</div></td>
                     <td className="px-3 py-3.5 text-fg-2">{t.reason}</td>
-                    <td className="px-3 py-3.5"><span className="rounded bg-primary-surface px-1 text-primary">&ldquo;{t.jdQuote}&rdquo;</span></td>
+                    <td className="px-3 py-3.5"><span className="rounded bg-primary-surface px-1 text-primary">&ldquo;{t.jdQuote}&rdquo;</span>{rows.some((row) => row.text === t.jdQuote && row.note) && <p className="mt-1 text-xs text-muted">실무 요건 별도 확인</p>}</td>
                     <td className="px-3 py-3.5 font-medium">{t.outcome}</td>
                     <td className="px-5 py-3.5 text-fg-2">{t.supplement}</td>
                   </tr>
@@ -207,10 +215,10 @@ export function FitPanel({ m, rag, onRetry, jobId, companyId, companyName, title
           </Card>
           {m.topProjects.length > 0 && m.topProjects.length < 5 && <p className="mt-2 text-[12px] text-muted">공고와 이어지는 프로젝트가 {m.topProjects.length}개라 있는 만큼만 보여 드려요.</p>}
           <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-[16px] bg-fg p-6 text-bg md:flex-row md:items-center">
-            <div><div className="text-[17px] font-semibold">이 결과로 지원서를 바로 만들어 볼까요?</div><div className="mt-1 text-[14px] opacity-70">TOP 5 프로젝트와 부족한 요건 보완 방향이 지원서에 그대로 반영돼요.</div></div>
+            <div><div className="text-[17px] font-semibold">이 결과로 지원서를 바로 만들어 볼까요?</div><div className="mt-1 text-[14px] opacity-70">이 공고를 선택한 상태로 지원서 작업을 시작해요.</div></div>
             <div className="flex flex-wrap gap-2">
-              <Link href={`/studio/resume${jobId ? `?job=${jobId}&mode=compare` : ""}`}><Button className="bg-bg text-fg hover:bg-bg/90" size="sm"><PenLine />이 공고용 경력기술서 만들기</Button></Link>
-              {companyId && <Link href={`/companies/${companyId}${jobId ? `?job=${jobId}` : ""}`}><Button variant="secondary" size="sm" className="border-white/20 bg-transparent text-bg hover:bg-white/10"><Building2 />기업 분석 보기</Button></Link>}
+              <Link href={jobId ? withJob("/studio", jobId) : "/studio/resume"} className={cn(buttonVariants({ size: "sm" }), "bg-bg text-fg hover:bg-bg/90")}><PenLine />{jobId ? "이 공고로 지원 시작" : "경력기술서 작성"}</Link>
+              {companyId && <Link href={withJob(`/companies/${companyId}`, jobId)} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "border-white/20 bg-transparent text-bg hover:bg-white/10")}><Building2 />기업 분석 보기</Link>}
             </div>
           </div>
         </Sec>

@@ -1,20 +1,24 @@
 "use client";
 import * as React from "react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Download, NotebookPen, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
 import { useUserData } from "@/stores/data";
 import { buildReport, reportToText, type RBlock, type RPage } from "@/features/report";
 import { CompanyHeader } from "@/components/companies/company-header";
-import { CompanyNextStepFor } from "@/components/journey/journey";
+import { CompanyNextStepFor, useJourney } from "@/components/journey/journey";
 import { Badge, Card, Empty, Input, MockBadge, Segmented, InferBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { NotionExport } from "@/components/editor/notion-export";
 import { Sig } from "@/components/brand/sig";
 import { SERIES, axisProps, gridProps } from "@/components/charts/chart-kit";
 import { exportPdf } from "@/lib/export";
-import { cn } from "@/lib/utils";
+import { scheduledInterviews } from "@/features/agent/preparation";
+import { withJob } from "@/features/job-journey";
+import { seoulDay, shiftDemoDate } from "@/lib/schedule";
+import { cn, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
 
 type Mode = "3min" | "brief" | "detail" | "deep";
@@ -58,28 +62,59 @@ function PageView({ pg, companyId, highlight }: { pg: RPage; companyId: string; 
 }
 
 export default function ReportPage() {
+  return <React.Suspense><ReportRoute /></React.Suspense>;
+}
+
+function ReportRoute() {
+  const sp = useSearchParams();
+  return <ReportInner key={sp.toString()} />;
+}
+
+function ReportInner() {
+  const sp = useSearchParams();
   const { id } = useParams<{ id: string }>();
   const { d } = useUserData();
+  const journey = useJourney();
   const c = COMPANIES.find((x) => x.id === id);
-  const [mode, setMode] = React.useState<Mode>("deep");
+  const [mode, setMode] = React.useState<Mode>(sp.get("mode") === "brief" ? "brief" : "deep");
   const [page, setPage] = React.useState(0);
   const [q, setQ] = React.useState("");
   const [marks, setMarks] = React.useState<string[]>([]);
   const [notion, setNotion] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const printRef = React.useRef<HTMLDivElement>(null);
-  React.useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(`ss-bm-${id}`) ?? "[]")); } catch { /* ignore */ } }, [id]);
+  const bookmarkKey = `ss-bm-${d.workspaceId ?? d.userId}-${id}`;
+  React.useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]")); } catch { /* ignore */ } }, [bookmarkKey]);
   if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
-  const pages = buildReport(c, d.projects);
+  const context = journey?.company.id === c.id ? journey : undefined;
+  const posting = context?.version;
+  const today = seoulDay();
+  const schedules = context ? scheduledInterviews(d.calendar, d.applications, d.userId, context.job.id, today) : [];
+  const interview = schedules.find((item) => item.id === sp.get("event")) ?? schedules[0];
+  const project = context?.topProject;
+  const pages = buildReport(c, d.projects.filter((project) => !project.archived), posting);
   const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
   const hits = q ? pages.filter((pg) => JSON.stringify(pg).toLowerCase().includes(q.toLowerCase())) : [];
-  const toggleMark = (pid: string) => { const n = marks.includes(pid) ? marks.filter((x) => x !== pid) : [...marks, pid]; setMarks(n); try { localStorage.setItem(`ss-bm-${id}`, JSON.stringify(n)); } catch { /* ignore */ } };
+  const toggleMark = (pid: string) => { const n = marks.includes(pid) ? marks.filter((x) => x !== pid) : [...marks, pid]; setMarks(n); try { localStorage.setItem(bookmarkKey, JSON.stringify(n)); } catch { /* ignore */ } };
   const pdf = async () => { if (!printRef.current) return; setBusy(true); try { await exportPdf(printRef.current, `${c.name}_${mode}_리포트`); toast.success("PDF를 다운로드했어요."); } finally { setBusy(false); } };
   const cur = pages[page];
+  const briefBody = (
+    <section className="space-y-5" aria-label="면접 전날 1페이지">
+      <div><p className="text-sm text-muted">면접 전날 1페이지 · 시뮬레이션</p><h2 className="text-[22px] font-bold">{c.name}{posting ? ` · ${posting.title}` : ""} · 면접 브리핑</h2></div>
+      {interview ? <div className="rounded-lg bg-primary-surface p-4 text-sm"><b>{interview.date === shiftDemoDate(today, 1) ? "내일 면접" : "예정된 면접"}</b> · {fmtDate(interview.date)} · {interview.time ?? "시간 확인 필요"}<p className="mt-1">{interview.title}</p>{interview.memo && <p className="mt-1 whitespace-pre-wrap">{interview.memo}</p>}</div> : <p className="text-sm text-muted">이 공고에 연결된 예정 면접이 없어요. 준비용 브리핑을 보여드려요.</p>}
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 수치 · 가상 재무제표</h3><p className="mt-2 text-sm">매출 {(y.revenue / 10000).toFixed(1)}조원 · 영업이익률 {r.opMargin.toFixed(1)}% · 성장률 {r.growth.toFixed(1)}%</p><p className="mt-1 text-xs text-muted">재무 기준일 {fs.asOf}</p></div>
+        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 전략 · 예시 자료</h3><ul className="mt-2 space-y-1 text-sm">{c.strategy.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul>{context?.disclosure && <Link className="mt-2 inline-block text-xs text-primary hover:underline" href={withJob(`/companies/${c.id}/disclosures?id=${context.disclosure.id}`, context.job.id)}>가상 공시 · {context.disclosure.title}</Link>}</div>
+        <div className="rounded-lg bg-surface-2 p-4 md:col-span-2"><h3 className="text-sm font-semibold">이 직무에 연결할 내 경험</h3>{project ? <><Link className="mt-2 block font-medium text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(project.id)}#project-archive`}>{project.name}</Link><p className="mt-1 text-sm">{project.role} · {project.outcome}</p>{context?.businessProject && context.businessProject.id !== project.id && <Link className="mt-2 block text-sm text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(context.businessProject.id)}#project-archive`}>{context.businessProject.name}</Link>}</> : <p className="mt-1 text-sm text-muted">선택한 공고에 연결할 경력 근거를 등록해 주세요.</p>}</div>
+        <div className="rounded-lg border border-border p-4 md:col-span-2"><h3 className="text-sm font-semibold">역질문</h3><ul className="mt-2 space-y-1 text-sm"><li>• {c.strategy[0]}에서 이 팀이 맡는 KPI는 무엇인가요?</li><li>• 입사 후 3개월 안에 기대하는 성과는 무엇인가요?</li></ul></div>
+      </div>
+    </section>
+  );
 
   return (
     <div>
       <CompanyHeader c={c} />
+      <p className="mb-4 text-sm text-muted">자료 출처 · Stable Signal 기업 프로필, 가상 재무제표 및 공시 예시 · 재무 기준일 {fs.asOf}</p>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Segmented value={mode} onChange={setMode} options={[{ value: "3min", label: "3분 핵심 요약" }, { value: "brief", label: "면접 전날 1페이지" }, { value: "detail", label: "상세 기업 분석" }, { value: "deep", label: `심층 리포트 (${pages.length}p)` }]} />
         <div className="ml-auto flex gap-2"><Button variant="secondary" size="sm" onClick={() => setNotion(true)}><NotebookPen />Notion 내보내기</Button><Button size="sm" onClick={pdf} loading={busy}><Download />PDF 다운로드</Button></div>
@@ -119,17 +154,7 @@ export default function ReportPage() {
               {[["무엇으로 돈을 버나", c.businessModel], ["지금 숫자는", `매출 ${y.revenue.toLocaleString()}억원(${r.growth.toFixed(1)}%), 영업이익률 ${r.opMargin.toFixed(1)}% (가상)`], ["어디로 가나", c.strategy.join(" · ")], ["왜 지금 뽑나", c.hiringThemes.map((h) => `${h.change} → ${h.need}`).join(" / ")], ["조심할 것", c.risks.join(" · ")]].map(([k, v]) => <div key={k} className="grid gap-1 border-b border-border pb-4 md:grid-cols-[160px_1fr]"><div className="text-[13px] font-semibold text-muted">{k}</div><div className="text-[15px] leading-relaxed">{v}</div></div>)}
             </div>
           )}
-          {mode === "brief" && (
-            <div className="space-y-5">
-              <div><div className="text-[12px] text-muted">면접 전날 1페이지 브리핑</div><h2 className="text-[22px] font-bold">{c.name} · 내일 꼭 기억할 것</h2></div>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-[12px] bg-surface-2 p-4"><div className="text-[12px] font-semibold text-muted">숫자 3개</div><ul className="mt-2 space-y-1 text-[14px]"><li>매출 {(y.revenue / 10000).toFixed(1)}조원</li><li>영업이익률 {r.opMargin.toFixed(1)}%</li><li>성장률 {r.growth.toFixed(1)}%</li></ul></div>
-                <div className="rounded-[12px] bg-surface-2 p-4"><div className="text-[12px] font-semibold text-muted">전략 키워드</div><div className="mt-2 flex flex-wrap gap-1">{c.strategy.map((s) => <Badge key={s} tone="primary">{s}</Badge>)}</div></div>
-                <div className="rounded-[12px] bg-surface-2 p-4 md:col-span-2"><div className="text-[12px] font-semibold text-muted">나를 연결하는 한 문장</div><p className="mt-2 text-[15px]">&ldquo;{c.hiringThemes[0].change}에 필요한 {c.hiringThemes[0].need} 역량을, {d.projects[0]?.name ?? "대표 프로젝트"} 경험({d.projects[0]?.quantitative[0] ?? "성과"})으로 증명하겠습니다.&rdquo;</p></div>
-                <div className="rounded-[12px] border border-border p-4 md:col-span-2"><div className="text-[12px] font-semibold text-muted">역질문</div><ul className="mt-2 space-y-1 text-[14px]"><li>• {c.strategy[0]}에서 이 팀이 맡는 KPI는 무엇인가요?</li><li>• 입사 후 3개월 안에 기대하는 성과가 있다면요?</li></ul></div>
-              </div>
-            </div>
-          )}
+          {mode === "brief" && briefBody}
           {mode === "detail" && <div className="space-y-10">{pages.filter((pg) => /^s/.test(pg.id)).map((pg) => <PageView key={pg.id} pg={pg} companyId={c.id} />)}</div>}
         </Card>
       )}
@@ -137,8 +162,8 @@ export default function ReportPage() {
       {/* PDF 출력용 (화면 밖) */}
       <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden>
         <div ref={printRef} className="force-light w-[794px] bg-white p-10 text-[#111113]">
-          <div className="mb-6 text-[11px] text-[#71717a]">Stable Signal · {c.name} · 가상 데이터 리포트 · 실제 실적 아님</div>
-          {(mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} companyId={c.id} /></div>)}
+          <div className="mb-6 text-[11px] text-[#71717a]">Stable Signal · {c.name} · 가상 데이터 리포트 · 재무 기준일 {fs.asOf}</div>
+          {mode === "brief" ? briefBody : (mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} companyId={c.id} /></div>)}
         </div>
       </div>
       <NotionExport open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} preview={reportToText(c, pages)} />

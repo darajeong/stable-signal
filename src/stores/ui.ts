@@ -6,6 +6,8 @@ export type Theme = "light" | "dark" | "system";
 
 interface UIState {
   theme: Theme;
+  previousAvailable: boolean;
+  setPreviousAvailable: (available: boolean) => void;
   sidebarCollapsed: boolean;
   aiPanelOpen: boolean;
   cmdOpen: boolean;
@@ -26,6 +28,8 @@ export const useUI = create<UIState>()(
   persist(
     (set, get) => ({
       theme: "light",
+      previousAvailable: false,
+      setPreviousAvailable: (previousAvailable) => set({ previousAvailable }),
       sidebarCollapsed: false,
       aiPanelOpen: false,
       cmdOpen: false,

@@ -3,6 +3,7 @@
  * 강조할 가치는 살리되, 제외할 단어(보통 그 가치어 자체)는 쓰지 않는다.
  * 명언은 출처를 검증할 수 있는 속담·고사성어만 쓴다.
  */
+import type { Project } from "@/types";
 import { hashString, seeded } from "@/lib/utils";
 
 export type HeadlineStyle = "유머러스" | "진중함" | "명언 활용" | "은유적" | "스토리텔링" | "간결함" | "도전적";
@@ -40,8 +41,9 @@ export interface HeadlineOptions {
   useQuote: boolean;
   styles: HeadlineStyle[];
   seed: number;
+  projects?: Project[];
 }
-export interface Headline { text: string; style: HeadlineStyle; kind: "창작 문구" | "속담·고사성어"; src?: string }
+export interface Headline { text: string; style: HeadlineStyle; kind: "창작 문구" | "속담·고사성어"; src?: string; projectId?: string }
 
 /** 가치·본문에서 소재 묶음을 고른다: 가치어가 있으면 그 묶음, 없으면 본문 낱말로 */
 export function pickMotif(value: string, body: string): string {
@@ -55,18 +57,35 @@ export function pickMotif(value: string, body: string): string {
   return "책임감";
 }
 
+const EXPERIENCE_HEADLINES: Record<string, Record<HeadlineOptions["lang"], string>> = {
+  "p-data": { ko: "구매 로그에서 찾은 전환의 단서", en: "Finding Signals in Purchase Logs" },
+  "p-ott": { ko: "공동 프로모션을 성과로 연결하다", en: "Turning Joint Promotions into Results" },
+  "p-sea": { ko: "시장 조사로 진출 순서를 정하다", en: "Prioritizing Markets Through Research" },
+  "p-kaist": { ko: "재무 구조를 비교해 사업을 읽다", en: "Reading Businesses Through Their Financials" },
+};
+
 export function generateHeadlines(o: HeadlineOptions): Headline[] {
   const rnd = seeded(hashString(o.value + o.mood + o.styles.join() + o.lang + o.body.slice(0, 40)) + o.seed);
   const pool = MOTIF[pickMotif(o.value, o.body)][o.lang];
   const styles = o.styles.length ? o.styles : (["진중함"] as HeadlineStyle[]);
   const ex = o.exclude.map((e) => e.trim()).filter(Boolean);
   const res: Headline[] = [];
+  const evidenceStyle = styles.find((style) => style !== "명언 활용");
+  if (evidenceStyle) for (const project of o.projects ?? []) {
+    const base = EXPERIENCE_HEADLINES[project.id]?.[o.lang];
+    if (!base || !o.body.includes(project.name)) continue;
+    const text = o.lang === "en" ? base : STYLE_WRAP[evidenceStyle](base);
+    if (!ex.some((term) => text.includes(term)) && !res.some((item) => item.text === text) && res.length < o.count) {
+      res.push({ text, style: evidenceStyle, kind: "창작 문구", projectId: project.id });
+    }
+  }
   let guard = 0;
   while (res.length < o.count && guard++ < 80) {
     const st = styles[Math.floor(rnd() * styles.length)] ?? "진중함";
     if (st === "명언 활용" && o.useQuote && o.lang === "ko") {
       const q = PROVERBS[Math.floor(rnd() * PROVERBS.length)];
-      if (!res.some((r) => r.text.startsWith(q.t))) res.push({ text: `${q.t}, ${pool[Math.floor(rnd() * pool.length)]}`, style: st, kind: "속담·고사성어", src: q.src });
+      const text = `${q.t}, ${pool[Math.floor(rnd() * pool.length)]}`;
+      if (!ex.some((term) => text.includes(term)) && !res.some((r) => r.text.startsWith(q.t))) res.push({ text, style: st, kind: "속담·고사성어", src: q.src });
       continue;
     }
     const base = pool[Math.floor(rnd() * pool.length)];

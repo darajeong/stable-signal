@@ -44,6 +44,16 @@ const ALLOWED = [
 
 // 로컬 전용 (튜터 규칙: 실제 경력 자료는 로컬에서만). 배포(production)에서는 막는다.
 const LOCAL_ONLY = [/^private\/notes$/, /^private\/notes\/[\w-]+$/, /^private\/ask$/, /^private\/hidden$/];
+const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function isLoopbackBackend(base: string | null): boolean {
+  try {
+    const url = new URL(base ?? "");
+    return ["http:", "https:"].includes(url.protocol) && LOOPBACK.has(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
 
 function backendUrl(): string | null {
   const url = process.env.BACKEND_URL?.trim();
@@ -54,13 +64,14 @@ function backendUrl(): string | null {
 async function forward(request: NextRequest, path: string[]): Promise<Response> {
   const joined = path.join("/");
   const localOnly = LOCAL_ONLY.some((re) => re.test(joined));
-  if (localOnly && process.env.NODE_ENV === "production") {
+  const base = backendUrl();
+  if (localOnly && (process.env.NODE_ENV !== "development" ||
+    !LOOPBACK.has(request.nextUrl.hostname) || !isLoopbackBackend(base))) {
     return Response.json({ detail: "내 노션 자료는 로컬에서만 볼 수 있어요." }, { status: 404 });
   }
   if (!localOnly && !ALLOWED.some((re) => re.test(joined))) {
     return Response.json({ detail: "없는 주소입니다." }, { status: 404 });
   }
-  const base = backendUrl();
   if (!base) {
     return Response.json({ detail: "백엔드 주소(BACKEND_URL)가 설정되지 않았어요." }, { status: 503 });
   }
@@ -80,6 +91,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       headers,
       body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
+      redirect: localOnly ? "error" : "follow",
       signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || stream ? 55_000 : 25_000),
     });
     if (stream && response.ok && response.body) {
@@ -93,7 +105,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
     }
     return new Response(await response.text(), {
       status: response.status,
-      headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+      headers: { "content-type": response.headers.get("content-type") ?? "application/json", ...(localOnly ? { "cache-control": "no-store" } : {}) },
     });
   } catch {
     return Response.json({ detail: "백엔드에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요." }, { status: 502 });

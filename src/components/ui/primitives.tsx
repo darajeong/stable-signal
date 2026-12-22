@@ -87,10 +87,10 @@ export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("skeleton h-4", className)} />;
 }
 
-export function Progress({ value, className, tone = "primary" }: { value: number; className?: string; tone?: "primary" | "success" | "warning" | "error" }) {
+export function Progress({ value, label = "진행률", className, tone = "primary" }: { value: number; label?: string; className?: string; tone?: "primary" | "success" | "warning" | "error" }) {
   const c = { primary: "bg-primary", success: "bg-success", warning: "bg-warning", error: "bg-error" }[tone];
   return (
-    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-3", className)} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+    <div className={cn("h-1.5 w-full overflow-hidden rounded-full bg-surface-3", className)} role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
       <div className={cn("h-full rounded-full transition-[width] duration-500", c)} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   );

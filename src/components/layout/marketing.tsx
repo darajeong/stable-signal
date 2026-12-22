@@ -1,18 +1,13 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { useData } from "@/stores/data";
+import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { cn } from "@/lib/utils";
-
-export function useGuestStart() {
-  const router = useRouter();
-  const login = useData((s) => s.login);
-  return (to = "/dashboard") => { login("dara", true); router.push(to); };
-}
 
 const noop = () => () => {};
 /**
@@ -68,27 +63,36 @@ export function MarketingNav() {
 
 /** 사이트 아래 정보. 대시보드 안(inApp)에서는 '데모 체험'이 게스트로 바꾸지 않고 시뮬레이터로 바로 간다 */
 export function MarketingFooter({ inApp = false, className }: { inApp?: boolean; className?: string }) {
-  const start = useGuestStart();
+  const router = useRouter();
+  const pathname = usePathname();
+  const policyLink = (href: string, label: string) => (
+    <Link href={entryLink(href, inApp ? workspaceDestination(pathname) : null)} className="hover:text-fg" onClick={(event) => {
+      if (!inApp || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      const { pathname, search, hash } = window.location;
+      router.push(entryLink(href, workspaceDestination(pathname + search + hash)));
+    }}>{label}</Link>
+  );
   // 앱 안에서는 헤더·본문(main)과 같은 폭·좌우 여백: 로고와 끝 열이 위쪽 화면의 왼쪽·오른쪽 끝에 맞는다
   const wrap = inApp ? "max-w-[1440px] px-4 md:px-8" : "max-w-[1200px] px-5";
   return (
     <footer className={cn("border-t border-border bg-surface", className)}>
       <div className={cn("mx-auto grid gap-8 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]", wrap)}>
         <div>
-          <Logo />
+          <Link href={inApp ? "/dashboard" : "/"} aria-label="Stable Signal 홈"><Logo /></Link>
           <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">당신의 경험을, 기업이 원하는 언어로. 지원하기 전에 먼저 일해보세요.</p>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#why" className="hover:text-fg">서비스 소개</Link></li><li><Link href="/pricing" className="hover:text-fg">요금제</Link></li><li>{inApp ? <Link href="/demo" className="hover:text-fg">데모 체험</Link> : <button onClick={() => start("/demo")} className="hover:text-fg">데모 체험</button>}</li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#why" className="hover:text-fg">서비스 소개</Link></li><li>{policyLink("/pricing", "요금제")}</li><li><Link href="/demo" className="hover:text-fg">데모 체험</Link></li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/terms" className="hover:text-fg">이용약관</Link></li><li><Link href="/privacy" className="hover:text-fg">개인정보 처리방침</Link></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li>{policyLink("/legal/terms", "이용약관")}</li><li>{policyLink("/privacy", "개인정보 처리방침")}</li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">문의</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/legal/contact" className="hover:text-fg">문의하기</Link></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li>{policyLink("/legal/contact", "문의하기")}</li></ul>
         </div>
       </div>
       <div className="border-t border-border">

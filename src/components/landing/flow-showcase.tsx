@@ -1,11 +1,12 @@
 "use client";
 /**
- * 랜딩 · 공고 하나로 이어지는 5단계 (삼성전자 글로벌 사업 전략 예시).
+ * 랜딩 · 공고 하나로 이어지는 5단계 (LG전자·삼성전자 예제 공고).
  * 공고 분석 → 기업 분석 → 지원서 작성 → AI 면접 → 처우 협의·입사 준비.
  * 각 단계는 실제 앱 화면을 줄여 놓은 모습이고, 아래 버튼을 누르면 다음 단계로 넘어간다.
  * 숫자와 문장은 데모 데이터(가상 공고·데모 사용자 정다라)에서 계산한다.
  */
 import * as React from "react";
+import Link from "next/link";
 import { ArrowRight, Bookmark, BookmarkCheck, Building2, Check, ChevronRight, ClipboardList, Compass, FileText, Flag, Handshake, Mic, PenLine, Target } from "lucide-react";
 import { Badge, CompanyMark, InferBadge, MockBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -18,12 +19,16 @@ import { OFFERS } from "@/mocks/users";
 import { ROLES } from "@/mocks/roles";
 import { cn } from "@/lib/utils";
 
-const JOB = JOBS.find((j) => j.id === "samsung-gbs")!;
-const CO = COMPANIES.find((c) => c.id === JOB.companyId)!;
+const EXAMPLE_JOBS = [
+  { id: "lg-tvod", label: "LG전자 TVOD 제휴마케팅" },
+  { id: "samsung-gbs", label: "삼성전자 글로벌 사업 전략" },
+] as const;
+type DemoJob = (typeof EXAMPLE_JOBS)[number]["id"];
+type StepProps = { jobId: DemoJob; go: (key: StepKey) => void };
 
 const STEPS = [
   { key: "job", icon: Compass, t: "공고 분석", where: "직무 탐색 › 공고 검색 · 공고 직접 분석" },
-  { key: "company", icon: Building2, t: "기업 분석", where: "기업 분석 › 삼성전자" },
+  { key: "company", icon: Building2, t: "기업 분석", where: "기업 분석" },
   { key: "docs", icon: PenLine, t: "지원서 작성", where: "지원서 작성" },
   { key: "interview", icon: Mic, t: "AI 면접", where: "면접 준비 › AI 모의 면접" },
   { key: "after", icon: Handshake, t: "처우·입사 준비", where: "지원 관리 › 처우 협의 · 입사 준비" },
@@ -39,14 +44,16 @@ export const COMPANY_USES = [
   { what: "경쟁사 분석", use: "산업 이해도와 면접 답변 준비" },
 ];
 
-function useDemo() {
+function useDemo(jobId: DemoJob) {
   return React.useMemo(() => {
+    const JOB = JOBS.find((job) => job.id === jobId)!;
+    const CO = COMPANIES.find((company) => company.id === JOB.companyId)!;
     const v = currentVersion(JOB);
     const a = analyzeJob(JOB);
     const m = matchJob({ jobId: JOB.id, userId: "dara", roleKey: JOB.roleKey, version: v, projects: PROJECTS.filter((p) => p.userId === "dara"), profile: PROFILES.dara });
     const companyQ = QUESTIONS.find((q) => q.companyId === CO.id);
-    return { v, a, m, companyQ };
-  }, []);
+    return { JOB, CO, v, a, m, companyQ };
+  }, [jobId]);
 }
 
 function NextBox({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
@@ -61,8 +68,8 @@ function NextBox({ title, desc, children }: { title: string; desc: string; child
   );
 }
 
-function StepJob({ go }: { go: (k: StepKey) => void }) {
-  const { v, a, m } = useDemo();
+function StepJob({ go, jobId }: StepProps) {
+  const { JOB, CO, v, a, m } = useDemo(jobId);
   const [saved, setSaved] = React.useState(false);
   const [sel, setSel] = React.useState(0);
   return (
@@ -100,13 +107,13 @@ function StepJob({ go }: { go: (k: StepKey) => void }) {
   );
 }
 
-function StepCompany({ go }: { go: (k: StepKey) => void }) {
-  const { companyQ } = useDemo();
+function StepCompany({ go, jobId }: StepProps) {
+  const { CO, v, m, companyQ } = useDemo(jobId);
   const examples = [
     `${CO.hiringThemes[0]?.change ?? "사업 전략"} → "이 변화에서 제가 기여할 수 있는 부분은…"`,
     `${CO.hiringThemes[1]?.change ?? "신규 사업"} → 3년 차에 맡고 싶은 일로 연결`,
     companyQ ? `"${companyQ.question}"` : "최근 공시 기반 질문",
-    "시장 조사·재무 분석 요건 → KAIST 기업 분석 프로젝트",
+    m.topProjects[0] ? `공고 요건 → ${m.topProjects[0].project.name}` : "공고 요건과 내 경험 비교",
     "경쟁사와 다른 점을 한 문장으로",
   ];
   return (
@@ -115,7 +122,7 @@ function StepCompany({ go }: { go: (k: StepKey) => void }) {
         <CompanyMark name={CO.name} color={CO.color} size={44} className="rounded-[12px]" />
         <div>
           <div className="text-[20px] font-bold tracking-[-0.02em]">{CO.name}</div>
-          <div className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-primary-surface px-2.5 py-0.5 text-[12px] font-medium text-primary"><Target className="size-3" />글로벌 사업 전략 직무를 기준으로 분석하고 있어요.</div>
+          <div className="mt-0.5 inline-flex items-center gap-1.5 rounded-full bg-primary-surface px-2.5 py-0.5 text-[12px] font-medium text-primary"><Target className="size-3" />{v.title} 직무를 기준으로 분석하고 있어요.</div>
         </div>
       </div>
       <div className="mt-4 flex gap-1 overflow-x-auto border-b border-border text-[13px]">{["개요", "재무 분석", "공시 분석", "심층 리포트"].map((t, i) => <span key={t} className={cn("-mb-px shrink-0 border-b-2 px-3 py-2", i === 0 ? "border-fg font-medium text-fg" : "border-transparent text-muted")}>{t}</span>)}</div>
@@ -133,8 +140,8 @@ function StepCompany({ go }: { go: (k: StepKey) => void }) {
   );
 }
 
-function StepDocs({ go }: { go: (k: StepKey) => void }) {
-  const { v, a, m } = useDemo();
+function StepDocs({ go, jobId }: StepProps) {
+  const { JOB, CO, v, a, m } = useDemo(jobId);
   const linked = [
     ["지원 기업", CO.name],
     ["지원 직무", `${v.title} · ${JOB.department}`],
@@ -162,13 +169,13 @@ function StepDocs({ go }: { go: (k: StepKey) => void }) {
   );
 }
 
-function StepInterview({ go }: { go: (k: StepKey) => void }) {
-  const { v, a, m, companyQ } = useDemo();
+function StepInterview({ go, jobId }: StepProps) {
+  const { CO, v, a, m, companyQ } = useDemo(jobId);
   const top = m.topProjects[0]?.project;
   const qs = [
     { src: "공고 기반", q: `'${a.responsibilities[0]?.text}' 업무에서 가장 먼저 확인할 지표는 무엇인가요?` },
     { src: "기업 전략 기반", q: companyQ?.question ?? `${CO.name}의 '${CO.hiringThemes[0]?.change}'에서 이 직무의 역할은?` },
-    { src: "자기소개서 기반", q: "자기소개서에 쓴 시장 조사 경험에서, 처음 가설이 틀렸던 순간이 있었나요?" },
+    { src: "자기소개서 기반", q: "자기소개서에 쓴 경험에서, 처음 가설이 틀렸던 순간이 있었나요?" },
     { src: "프로젝트 기반", q: top ? `'${top.name}'에서 본인이 맡은 역할과 결과를 숫자로 설명해 주세요.` : "대표 프로젝트의 역할과 결과를 설명해 주세요." },
     { src: "경력기술서 꼬리 질문", q: "그 결과를 본인 기여라고 볼 수 있는 근거는 무엇인가요?" },
   ];
@@ -197,7 +204,8 @@ const firstYear = (o: (typeof OFFERS)[number]) => o.base + o.fixedAllowance + o.
 /** 90일 계획 한 줄: 그 시기 할 일 + 익힐 것 (입사 준비 화면과 같은 직무 데이터) */
 const step90 = (lt?: { tasks: string[]; growth: string[] }) => (lt ? [...lt.tasks.slice(0, 2), lt.growth[0]].filter(Boolean).join(" · ") : "");
 
-function StepAfter({ go }: { go: (k: StepKey) => void }) {
+function StepAfter({ go, jobId }: StepProps) {
+  const { JOB, CO } = useDemo(jobId);
   const cur = OFFERS.find((o) => o.isCurrent);
   const offers = OFFERS.filter((o) => !o.isCurrent);
   const best = Math.max(...offers.map(firstYear));
@@ -237,7 +245,7 @@ function StepAfter({ go }: { go: (k: StepKey) => void }) {
             <div className="mt-3 rounded-[10px] bg-surface-2 p-3">
               <div className="text-[12px] font-semibold">아직 모르는 조건 → HR 질문 초안</div>
               <ul className="mt-1.5 flex flex-wrap gap-1.5">{asks.map((a) => <li key={a} className="rounded-full border border-border bg-surface px-2 py-0.5 text-[11.5px] text-fg-2">{a}</li>)}</ul>
-              <p className="mt-1.5 text-[11.5px] text-muted">메일은 내가 승인해야만 보내요.</p>
+              <p className="mt-1.5 text-[11.5px] text-muted">승인하면 모의 발송 기록으로 남아요.</p>
             </div>
           )}
         </div>
@@ -262,7 +270,6 @@ function StepAfter({ go }: { go: (k: StepKey) => void }) {
   );
 }
 
-const AUTO_MS = 3000;
 const RM = "(prefers-reduced-motion: reduce)";
 /** 움직임 줄이기 설정 (서버에서는 꺼진 것으로 본다) */
 function useReducedMotion() {
@@ -274,48 +281,35 @@ function useReducedMotion() {
 }
 
 export function FlowShowcase() {
+  const [jobId, setJobId] = React.useState<DemoJob>("lg-tvod");
   const [step, setStep] = React.useState<StepKey>("job");
   const idx = STEPS.findIndex((s) => s.key === step);
   const panelRef = React.useRef<HTMLDivElement>(null);
-  const sectionRef = React.useRef<HTMLElement>(null);
-  // 자동 넘김(3초): 섹션이 화면에 보일 때만, 마우스를 올리거나 초점이 들어오면 잠시 멈춤, 단계를 직접 누르면 그만둔다
-  const [auto, setAuto] = React.useState(true);
-  const [hover, setHover] = React.useState(false);
-  const [inView, setInView] = React.useState(false);
   const reduce = useReducedMotion();
-  React.useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setInView(e.isIntersecting), { threshold: 0.35 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  const running = auto && !hover && inView && !reduce;
-  React.useEffect(() => {
-    if (!running) return;
-    const t = setTimeout(() => setStep(STEPS[(idx + 1) % STEPS.length].key), AUTO_MS);
-    return () => clearTimeout(t);
-  }, [running, idx]);
 
   const go = (k: StepKey) => {
-    setAuto(false);
     setStep(k);
     // 다음 단계 버튼으로 넘어가면 화면 위쪽이 보이게
     requestAnimationFrame(() => {
       const el = panelRef.current;
-      if (el && el.getBoundingClientRect().top < 80) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (el && el.getBoundingClientRect().top < 80) el.scrollIntoView({ behavior: reduce ? "instant" : "smooth", block: "start" });
     });
   };
   const cur = STEPS[idx];
   return (
-    <section ref={sectionRef} id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
+    <section id="flow" className="mx-auto max-w-[1120px] scroll-mt-20 px-5 py-24">
       <div className="max-w-2xl">
         <Badge tone="primary"><Compass />공고 하나로</Badge>
         <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">채용공고 하나를 넣으면,<br />입사 준비까지 이어져요.</h2>
-        <p className="mt-4 text-[16px] leading-relaxed text-fg-2">같은 정보를 다시 입력할 필요가 없어요. 공고에서 시작해 기업 분석, 지원서, 면접, 합격 후 처우 협의와 입사 준비까지 한 줄로 연결돼요. {CO.name} 글로벌 사업 전략 공고로 따라가 보세요.</p>
+        <p className="mt-4 text-[16px] leading-relaxed text-fg-2">같은 정보를 다시 입력할 필요가 없어요. 공고에서 시작해 기업 분석, 지원서, 면접, 합격 후 처우 협의와 입사 준비까지 한 줄로 연결돼요.</p>
       </div>
 
-      <ol className="no-scrollbar mt-10 flex items-stretch gap-1 overflow-x-auto" aria-label="5단계">
+      <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="이용 흐름 예제 공고">
+        {EXAMPLE_JOBS.map((job) => <Button key={job.id} size="sm" variant={jobId === job.id ? "primary" : "secondary"} aria-pressed={jobId === job.id} onClick={() => { setJobId(job.id); go("job"); }}>{job.label}</Button>)}
+        <Link href={`/jobs/${jobId}?instant=1`} className="inline-flex items-center gap-1 px-2 text-sm font-semibold text-primary hover:underline">선택한 예제 공고 열기<ArrowRight className="size-4" /></Link>
+      </div>
+
+      <ol className="no-scrollbar mt-6 flex items-stretch gap-1 overflow-x-auto" aria-label="5단계">
         {STEPS.map((s, i) => {
           const on = s.key === step;
           const done = i < idx;
@@ -329,10 +323,6 @@ export function FlowShowcase() {
               >
                 <span className={cn("num flex size-6 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-bg text-fg" : done ? "bg-success text-white" : "bg-surface-2 text-fg-2")}>{done ? <Check className="size-3.5" /> : i + 1}</span>
                 <span className="text-[14px] font-semibold whitespace-nowrap">{s.t}</span>
-                {/* 다음 단계까지 남은 시간 */}
-                {on && auto && !reduce && (
-                  <span key={`${step}-${inView}`} aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary" style={{ animation: `flow-progress ${AUTO_MS}ms linear forwards`, animationPlayState: running ? "running" : "paused" }} />
-                )}
               </button>
               {i < STEPS.length - 1 && <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />}
             </li>
@@ -341,18 +331,18 @@ export function FlowShowcase() {
       </ol>
 
 
-      <div ref={panelRef} onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover(true); }} onPointerLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHover(false); }} className="mt-4 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
+      <div ref={panelRef} className="mt-4 scroll-mt-24 overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
         <div className="flex items-center gap-3 border-b border-border bg-surface-2/60 px-4 py-2.5">
           <div className="flex gap-1.5"><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /><span className="size-2.5 rounded-full bg-border-strong" /></div>
           <div className="flex-1 truncate text-center text-[12px] text-muted">Stable Signal · {cur.where}</div>
           <span className="num text-[12px] text-muted">{idx + 1} / {STEPS.length}</span>
         </div>
-        <div key={step} className="min-h-[560px] animate-fade-in p-5 md:p-6">
-          {step === "job" && <StepJob go={go} />}
-          {step === "company" && <StepCompany go={go} />}
-          {step === "docs" && <StepDocs go={go} />}
-          {step === "interview" && <StepInterview go={go} />}
-          {step === "after" && <StepAfter go={go} />}
+        <div key={`${jobId}-${step}`} className="min-h-[560px] animate-fade-in p-5 md:p-6">
+          {step === "job" && <StepJob go={go} jobId={jobId} />}
+          {step === "company" && <StepCompany go={go} jobId={jobId} />}
+          {step === "docs" && <StepDocs go={go} jobId={jobId} />}
+          {step === "interview" && <StepInterview go={go} jobId={jobId} />}
+          {step === "after" && <StepAfter go={go} jobId={jobId} />}
         </div>
       </div>
       <p className="mt-3 text-[12px] text-muted">실제 기업명을 사용한 가상 공고와 데모 사용자 정다라의 가상 프로필로 계산한 화면이에요.</p>

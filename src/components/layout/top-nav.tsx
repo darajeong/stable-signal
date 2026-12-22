@@ -79,7 +79,7 @@ export function TopNav({ className }: { className?: string }) {
       ref={rootRef}
       aria-label="주요 메뉴"
       // --col: 상단 메뉴 한 칸 = 메뉴판 한 칸. 화면 폭에 맞춰 84~116px (로고·아이콘·여백 자리를 뺀 나머지를 8등분)
-      className={cn("h-full [--col:clamp(84px,calc((100vw_-_400px)/8),116px)]", className)}
+      className={cn("h-full [--col:clamp(72px,calc((100vw_-_448px)/8),116px)]", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}

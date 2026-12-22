@@ -346,34 +346,34 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"event_id": event_id, "text": data.event_text(event)}
 
     # 내 노션 실제 자료(R1). 로컬에서 PRIVATE_NOTES=true일 때만 열린다. 배포 서버는 항상 404.
-    def require_notes() -> None:
-        if not private_notes.enabled():
+    def require_notes(request: Request) -> None:
+        if not request.client or request.client.host not in {"127.0.0.1", "::1"} or not private_notes.enabled():
             raise HTTPException(404, "내 노션 자료는 로컬에서만 볼 수 있어요.")
 
     @app.get("/private/notes")
-    def list_notes(_: SessionDep):
-        require_notes()
-        return {"documents": private_notes.documents(), "has_model": app.state.service.model is not None}
+    def list_notes(request: Request, _: SessionDep):
+        require_notes(request)
+        return {"documents": private_notes.documents(), "has_model": False}
 
     @app.get("/private/notes/{doc_id}")
-    def read_note(doc_id: str, _: SessionDep):
-        require_notes()
+    def read_note(doc_id: str, request: Request, _: SessionDep):
+        require_notes(request)
         doc = private_notes.document(doc_id)
         if not doc:
             raise HTTPException(404, "없는 자료입니다.")
         return doc
 
     @app.post("/private/hidden")
-    def hide_notes(body: HideNotes, _: SessionDep):
+    def hide_notes(body: HideNotes, request: Request, _: SessionDep):
         """자료를 숨기거나 다시 보이게 한다. 숨긴 자료는 검색·질문·대시보드에 쓰지 않는다(발표 때 고르기)."""
-        require_notes()
+        require_notes(request)
         return {"hidden": sorted(private_notes.set_hidden(body.ids, body.hidden))}
 
     @app.post("/private/ask")
-    def ask_notes(body: AskNotes, service: ServiceDep, _: SessionDep):
-        require_notes()
+    def ask_notes(body: AskNotes, request: Request, _: SessionDep):
+        require_notes(request)
         try:
-            return private_notes.ask(body.question, body.kinds, service.model, settings.run_token_limit)
+            return private_notes.ask(body.question, body.kinds)
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 

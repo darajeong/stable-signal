@@ -29,7 +29,9 @@ export function hash(s: string) {
   return (h >>> 0).toString(36);
 }
 
-export interface RecordState {
+import { shouldNotify, type NotificationPolicy } from "./notification-policy";
+
+export interface RecordState extends NotificationPolicy {
   userId: string;
   runs: AgentRun[];
   activities: ActivityLog[];
@@ -55,17 +57,18 @@ export interface RecordArgs {
 
 /** 실행 기록 + 활동 기록 + (SILENT가 아니면) 알림을 남긴다 */
 export function recordOutcome<S extends RecordState>(state: S, a: RecordArgs): { state: S; run: AgentRun } {
+  const notified = shouldNotify(state, a.decision);
   const run: AgentRun = {
     id: rid("run"), userId: state.userId, eventId: a.event.id, jobId: a.jobId, applicationId: a.applicationId,
     title: a.title, decision: a.decision, reasonCode: a.reasonCode, reason: a.reason,
     status: a.decision === "ACTION" ? "완료" : a.decision === "HOLD" ? "보류" : "종료(무알림)",
     createdAt: a.nowIso, finishedAt: a.nowIso, evidenceRetries: a.evidenceRetries ?? 0,
-    notified: a.decision !== "SILENT", simulated: true, approvalId: a.approval?.id, steps: a.steps,
+    notified, simulated: true, approvalId: a.approval?.id, steps: a.steps,
     outputs: a.approval ? [{ name: a.approval.output, kind: a.approval.kind, href: `/inbox?tab=approvals&focus=${a.approval.id}` }] : [],
   };
   if (a.approval) a.approval.runId = run.id;
-  const activity: ActivityLog = { id: rid("act"), userId: state.userId, at: a.nowIso, decision: a.decision, title: a.title, detail: a.reason, code: a.reasonCode, runId: run.id, jobId: a.jobId, notified: a.decision !== "SILENT" };
-  const notifications = a.decision === "SILENT" ? state.notifications : [{
+  const activity: ActivityLog = { id: rid("act"), userId: state.userId, at: a.nowIso, decision: a.decision, title: a.title, detail: a.reason, code: a.reasonCode, runId: run.id, jobId: a.jobId, notified };
+  const notifications = !notified || a.decision === "SILENT" ? state.notifications : [{
     id: rid("ntf"), userId: state.userId, at: a.nowIso, title: `${a.notifyTitle} · ${DECISION_COPY[a.decision]}`, body: a.reason,
     href: a.decision === "ACTION" && a.approval ? `/inbox?tab=approvals&focus=${a.approval.id}` : a.holdHref ?? `/inbox?tab=activity&run=${run.id}`, read: false, kind: a.decision,
   } as Notification, ...state.notifications];

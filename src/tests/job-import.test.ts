@@ -1,4 +1,7 @@
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "@/app/api/job-import/route";
+import { isUrlOnly, jobInputError, jobFileError, JOB_FILE_LIMIT, JOB_TEXT_LIMIT } from "@/features/job-import/input";
 import { apiUrlFor, htmlToText, parseJobUrl, toImportedJob } from "@/features/job-import/parse";
 
 it("Greenhouse 주소와 회사 채용 페이지의 gh_jid를 알아본다", () => {
@@ -31,4 +34,47 @@ it("첫 줄을 [회사] 직무로 만들어 분석이 회사 이름을 읽게 �
   const job = toImportedJob({ kind: "greenhouse", board: "coupang", id: "1" }, { title: "운영 관리자", company_name: "Coupang", content: "&lt;p&gt;업무&lt;/p&gt;", absolute_url: "https://x" }, "https://y");
   expect(job.text.split("\n")[0]).toBe("[Coupang] 운영 관리자");
   expect(job).toMatchObject({ source: "Greenhouse", url: "https://x", company: "Coupang" });
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+const requestPosting = (url: string) => GET(new NextRequest(`http://localhost/api/job-import?url=${encodeURIComponent(url)}`));
+const greenhouse = "https://boards.greenhouse.io/acme/jobs/123";
+
+it("본문과 링크를 구분하고 입력·첨부 경계값을 검사한다", () => {
+  expect(isUrlOnly("jobs.lever.co/acme/test")).toBe(true);
+  expect(isUrlOnly("[예시] 직무 설명\nhttps://example.com")).toBe(false);
+  expect(jobInputError("공고")).toContain("20자 이상");
+  expect(jobInputError("가".repeat(JOB_TEXT_LIMIT))).toBeUndefined();
+  expect(jobInputError("가".repeat(JOB_TEXT_LIMIT + 1))).toContain("20,000자");
+  expect(jobFileError({ name: "공고.PDF", size: JOB_FILE_LIMIT })).toBeUndefined();
+  expect(jobFileError({ name: "공고.pdf", size: JOB_FILE_LIMIT + 1 })).toContain("10MB");
+  expect(jobFileError({ name: "공고.txt", size: 0 })).toContain("비어");
+  expect(jobFileError({ name: "공고.png", size: 30 })).toContain("PDF·TXT·MD");
+});
+
+it("지원 주소에서 본문과 출처를 가져오고 미지원 주소는 요청하지 않는다", async () => {
+  const upstream = vi.fn().mockResolvedValue(Response.json({ title: "Analyst", company_name: "Acme", content: "<p>Analyze and report business metrics</p>", absolute_url: greenhouse }));
+  vi.stubGlobal("fetch", upstream);
+  expect((await requestPosting("https://example.com/posting")).status).toBe(400);
+  expect((await requestPosting(`${greenhouse}?${"a".repeat(2000)}`)).status).toBe(400);
+  expect(upstream).not.toHaveBeenCalled();
+  const result = await requestPosting(greenhouse);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toMatchObject({ source: "Greenhouse", url: greenhouse, text: "[Acme] Analyst\n\nAnalyze and report business metrics" });
+  expect(upstream).toHaveBeenCalledWith(apiUrlFor({ kind: "greenhouse", board: "acme", id: "123" }), expect.objectContaining({ redirect: "error" }));
+});
+
+it("종료, 빈 본문, 길이 초과, 연결 실패의 응답을 구분한다", async () => {
+  const upstream = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ title: "Analyst", content: "" }))
+    .mockResolvedValueOnce(Response.json({ content: "A".repeat(JOB_TEXT_LIMIT + 1) }))
+    .mockRejectedValueOnce(new TypeError("connection failed"));
+  vi.stubGlobal("fetch", upstream);
+  for (const [status, detail] of [[404, "공고를 찾지"], [404, "본문이 비어"], [422, "20,000자"], [502, "연결하지"]] as const) {
+    const result = await requestPosting(greenhouse);
+    expect(result.status).toBe(status);
+    expect((await result.json()).detail).toContain(detail);
+  }
 });

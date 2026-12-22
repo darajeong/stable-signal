@@ -52,7 +52,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       ] },
       { label: "지원 관리", href: "/applications", match: /^\/applications(\/|$)/, icon: KanbanSquare, children: [
         { label: "지원 현황", href: "/applications", match: /^\/applications\/?$/ },
-        { label: "기업별 작업 공간", href: "/applications/app-dara-lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
+        { label: "기업별 작업 공간", href: "/applications/lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
@@ -103,6 +103,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/applications\/onboarding/, ["지원 관리", "입사 준비"]],
   [/^\/applications\/[^/]+/, ["지원 관리", "기업별 작업 공간"]],
   [/^\/applications/, ["지원 관리", "지원 현황"]],
+  [/^\/my\/company-fit/, ["더보기", "기업 궁합"]],
   [/^\/my\/values/, ["더보기", "가치관 탐색"]],
   [/^\/my\/strengths/, ["더보기", "강점과 약점 분석"]],
   [/^\/my\/fortune/, ["더보기", "오늘의 면접 운세"]],

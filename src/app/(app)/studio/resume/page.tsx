@@ -7,18 +7,19 @@
  * - 가운데는 문서 하나. AI 수정 제안이 있는 문장만 색으로 표시하고, 누르면 이유·근거와 적용/거절이 펼쳐진다.
  *   제안에는 어느 핵심을 위한 것인지 표시한다. '직접 고치기'를 누르면 같은 자리에서 편집기로 바뀐다.
  * - 오른쪽은 AI 패널: [수정 제안] 목록 | [AI에게 부탁하기] 대화(형준 RAG: 내 경험에서 찾아 답함).
- * - 사건 6(지원서끼리 숫자가 다름)은 발견됐을 때만 알림 한 줄 + [확인하기].
+ * - 사건 6(지원서끼리 숫자가 다름)은 발견됐을 때만 알림 한 줄 + [확인하기]. 이 검사는 화면 안 시뮬레이션이다.
+ *   실제 서버 검증은 맨 아래 '백엔드 검증용 예제'에서 따로 실행한다(편집 중인 문서는 보내지 않음).
+ * - 어떤 문서를 보는지는 주소(?doc=)에 남긴다. 새로고침해도 같은 문서가 열리고, AI 매니저의 답이 다른 문서에 들어가지 않는다.
  */
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { ConsistencyBackendCard } from "@/components/agents/consistency-backend-card";
-import { STUDIO_SAVED_EVENT } from "@/features/backend/consistency";
 import * as React from "react";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, ArrowRight, ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileSearch, FileText, GripVertical, History, MessageSquareText, NotebookPen, PenLine, Quote, RotateCcw, Save, Search, Sparkles, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileSearch, FileText, GripVertical, History, MessageSquareText, SplitSquareHorizontal, NotebookPen, PenLine, Quote, RotateCcw, Save, Search, Sparkles, Wand2, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { RichEditor } from "@/components/editor/rich-editor";
 import { NotionExport } from "@/components/editor/notion-export";
@@ -55,13 +56,20 @@ function JourneyTop() {
 }
 
 export default function ResumeStudioPage() {
-  return <React.Suspense><Studio /></React.Suspense>;
+  return <React.Suspense><StudioRoute /></React.Suspense>;
+}
+
+/** 데모 사용자를 바꾸면 앞 사람의 편집 상태가 남지 않게 처음부터 다시 연다 */
+function StudioRoute() {
+  const { d } = useUserData();
+  return <Studio key={d.userId} />;
 }
 
 const jobLabel = (j: Job) => `${companyNameOf(j)} · ${j.title}`;
 
 function Studio() {
   const sp = useSearchParams();
+  const path = usePathname();
   const { d, user } = useUserData();
   const saveResume = useData((s) => s.saveResume);
   const update = useData((s) => s.update);
@@ -70,11 +78,21 @@ function Studio() {
   const resumes = d.resumes.filter((r) => r.kind === "경력기술서");
   const master = resumes.find((r) => !r.jobId && !r.custom) ?? resumes[0];
   const askedJob = sp.get("job");
-  const [docId, setDocId] = React.useState(sp.get("doc") ?? resumes.find((r) => askedJob && r.jobId === askedJob)?.id ?? resumes.find((r) => r.jobId)?.id ?? resumes[0]?.id);
-  const doc = resumes.find((r) => r.id === docId) ?? resumes[0];
+  const knownJob = JOBS.some((j) => j.id === askedJob);
+  // 공고를 콕 집어 들어왔는데 그 공고용 문서가 없으면, 다른 공고의 문서 대신 기본 문서와 '이 공고용으로 만들기'를 보여 준다
+  const doc = resumes.find((r) => r.id === sp.get("doc"))
+    ?? (knownJob ? resumes.find((r) => r.jobId === askedJob) ?? master : resumes.find((r) => r.jobId) ?? resumes[0]);
+  const setDocId = (id: string, docJob?: string) => {
+    const query = new URLSearchParams({ doc: id });
+    if (docJob) query.set("job", docJob);
+    window.history.replaceState(null, "", `${path}?${query}`);
+  };
   const [html, setHtml] = React.useState(doc?.html ?? "");
   const [savedAt, setSavedAt] = React.useState<string | null>(doc?.updatedAt ?? null);
   const [dirty, setDirty] = React.useState(false);
+  const [compareOpen, setCompareOpen] = React.useState(false);
+  const [showBackend, setShowBackend] = React.useState(false);
+  const [exporting, setExporting] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [imp, setImp] = React.useState<{ tab: "file" | "project"; preselect: string[] } | null>(null);
   const [notion, setNotion] = React.useState(false);
@@ -99,7 +117,7 @@ function Studio() {
       const sum = blocks.find((b) => b.section === "Professional Summary" && b.tag === "p");
       const next = sum ? blocks.map((b) => (b.id === sum.id ? { ...b, text } : b)) : [...blocks, { id: "new", tag: "p" as const, text, section: "" }];
       const h = blocksToHtml(next);
-      setHtml(h); saveResume(doc.id, h, "AI 매니저 제안 반영", "AI 수정안 반영"); setSavedAt(new Date().toISOString());
+      setHtml(h); saveResume(doc.id, h, "AI 매니저 제안 반영", "AI 수정안 반영"); setSavedAt(new Date().toISOString()); setDirty(false);
     };
     window.addEventListener(APPLY_EVENT, fn);
     return () => window.removeEventListener(APPLY_EVENT, fn);
@@ -108,20 +126,25 @@ function Studio() {
   if (!doc) return <Empty icon={<Sig mood="thinking" size={56} />} title="경력기술서가 없어요." />;
   const job = doc.custom ? customPosting(doc.custom) : doc.jobId ? JOBS.find((j) => j.id === doc.jobId) : undefined;
   const askedJobInfo = !job && askedJob ? JOBS.find((j) => j.id === askedJob) : undefined;
-  const commit = (h: string, label: string, source: "AI 수정안 반영" | "직접 수정" | "복원") => { setHtml(h); saveResume(doc.id, h, label, source); setSavedAt(new Date().toISOString()); setDirty(false); };
+  const original = doc.versions.find((v) => v.source === "원본");
+  const commit = (h: string, label: string, source: "AI 수정안 반영" | "직접 수정" | "복원") => {
+    // 되돌리기 전에, 아직 자동 저장되지 않은 글을 먼저 저장해 버전에 남긴다
+    if (dirty && source === "복원") saveResume(doc.id, html);
+    setHtml(h); saveResume(doc.id, h, label, source); setSavedAt(new Date().toISOString()); setDirty(false);
+  };
 
   /** 다른 문서로 옮기기 전에, 아직 자동 저장되지 않은 글을 저장한다 */
   const flush = () => { if (dirty) { saveResume(doc.id, html); setDirty(false); } };
-  const openDoc = (id: string) => { flush(); setDocId(id); };
+  const openDoc = (id: string) => { flush(); setDocId(id, resumes.find((r) => r.id === id)?.jobId); };
   /** 기본 경력기술서를 복사해 그 공고용 문서를 만든다 */
   const createFor = (companyName: string, jobTitle: string, target: Pick<Resume, "jobId" | "custom">) => {
     if (!master) return;
     flush();
     const now = new Date().toISOString();
     const base = master.id === doc.id ? html : master.html;
-    const fresh: Resume = { id: uid("resume"), userId: d.userId, title: `${companyName} ${jobTitle} 경력기술서`, ...target, kind: "경력기술서", html: base, updatedAt: now, versions: [{ id: uid("ver"), label: "기본 경력기술서에서 복사", createdAt: now, html: base, source: "원본" }] };
+    const fresh: Resume = { id: uid("resume"), userId: d.userId, applicationId: d.applications.find((a) => target.jobId && a.jobId === target.jobId)?.id, title: `${companyName} ${jobTitle} 경력기술서`, ...target, kind: "경력기술서", html: base, updatedAt: now, versions: [{ id: uid("ver"), label: "기본 경력기술서에서 복사", createdAt: now, html: base, source: "원본" }] };
     update((u) => ({ resumes: [fresh, ...u.resumes] }));
-    setDocId(fresh.id);
+    setDocId(fresh.id, fresh.jobId);
     toast.success(`${companyName} 공고용 경력기술서를 만들었어요.`, { description: "기본 경력기술서를 복사했어요. '이 공고의 핵심'과 오른쪽 수정 제안을 확인하세요." });
   };
   const pickJob = (id: string) => {
@@ -166,22 +189,28 @@ function Studio() {
 
   const blocks = htmlToBlocks(html);
   const title = `${user.name}_${job ? `${companyNameOf(job)}_${ROLES[job.roleKey].name}_` : ""}경력기술서`;
+  const exportFile = async (label: string, action: () => void | Promise<void>) => {
+    if (exporting) return;
+    setExporting(true);
+    try { await action(); toast.success(`${label} 다운로드를 시작했어요.`); }
+    catch { toast.error(`${label} 파일을 만들지 못했어요. 잠시 후 다시 시도해 주세요.`); }
+    finally { setExporting(false); }
+  };
   const exp = {
-    pdf: async () => { if (printRef.current) { await exportPdf(printRef.current, title); toast.success("PDF를 다운로드했어요."); } },
-    docx: async () => { await exportDocx(title, blocks, title); toast.success("Word(.docx)를 다운로드했어요."); },
-    md: () => { downloadText(blocksToMarkdown(blocks), `${title}.md`, "text/markdown;charset=utf-8"); toast.success("Markdown을 다운로드했어요."); },
+    pdf: () => exportFile("PDF", async () => { if (!printRef.current) throw new Error("missing preview"); await exportPdf(printRef.current, title); }),
+    docx: () => exportFile("Word", () => exportDocx(title, blocks, title)),
+    md: () => exportFile("Markdown", () => downloadText(blocksToMarkdown(blocks), `${title}.md`, "text/markdown;charset=utf-8")),
     copy: async () => { try { await navigator.clipboard.writeText(blocksToMarkdown(blocks)); toast.success("클립보드에 복사했어요."); } catch { toast.error("클립보드 접근이 차단됐어요."); } },
   };
   const saveVersion = () => {
     saveResume(doc.id, html, `수동 저장 ${fmtDateTime(new Date())}`, "직접 수정"); setDirty(false); setSavedAt(new Date().toISOString());
-    // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다 (화면 안 검사 + 실제 백엔드)
+    // 사건 6 · 저장하면 다른 지원서와 같은 프로젝트 수치를 비교한다 (화면 안 시뮬레이션)
     const r = checkConsistency(doc.id);
-    window.dispatchEvent(new Event(STUDIO_SAVED_EVENT));
     if (r.decision === "ACTION") toast.warning("새 버전으로 저장했어요. 다른 지원서와 숫자가 다른 곳이 있어요.", { description: r.run.reason, action: { label: "확인하기", onClick: () => setConsistencyOpen(true) } });
     else if (r.decision === "HOLD") toast.warning(`새 버전으로 저장했어요. ${DECISION_COPY.HOLD}`, { description: r.run.reason });
     else toast.success("새 버전으로 저장했어요.", { description: r.reasonCode === "CONSISTENCY_OK" ? "다른 지원서와 같은 프로젝트의 숫자가 모두 같아요." : r.run.reason });
   };
-  const localConflict = d.approvals.find((a) => a.signal?.type === "consistency" && (a.status === "대기" || a.status === "나중에"));
+  const localConflict = d.approvals.find((a) => a.signal?.type === "consistency" && a.signal.savedResumeId === doc.id && (a.status === "대기" || a.status === "나중에"));
 
   return (
     <div className="-mx-4 md:-mx-8">
@@ -202,13 +231,13 @@ function Studio() {
             <Button variant="secondary" size="sm" onClick={() => setHistoryOpen(true)}><History />버전 {doc.versions.length}개</Button>
             <Button variant="secondary" size="sm" onClick={saveVersion}><Save />버전 저장</Button>
             <Dropdown>
-              <DropdownTrigger asChild><Button size="sm"><Download />내보내기<ChevronDown /></Button></DropdownTrigger>
+              <DropdownTrigger asChild><Button size="sm" loading={exporting}><Download />내보내기<ChevronDown /></Button></DropdownTrigger>
               <DropdownContent>
                 <DropdownItem icon={<FileDown />} onSelect={exp.pdf}>PDF 다운로드</DropdownItem>
                 <DropdownItem icon={<FileText />} onSelect={exp.docx}>Word (.docx) 다운로드</DropdownItem>
                 <DropdownItem icon={<FileText />} onSelect={exp.md}>Markdown 다운로드</DropdownItem>
                 <DropdownItem icon={<ClipboardCopy />} onSelect={exp.copy}>클립보드 복사</DropdownItem>
-                <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>Notion 내보내기</DropdownItem>
+                <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>Notion 내보내기 (모의)</DropdownItem>
               </DropdownContent>
             </Dropdown>
           </>}
@@ -230,7 +259,6 @@ function Studio() {
             }} />
           </>
         )}
-        <ConsistencyBackendCard />
         {askedJobInfo && (
           <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-primary/30 bg-primary-surface/50 px-4 py-3 text-[13px]">
             <span className="min-w-0 flex-1"><b className="font-semibold">{jobLabel(askedJobInfo)}</b>용 경력기술서가 아직 없어요. 기본 경력기술서를 복사해 만들 수 있어요.</span>
@@ -248,14 +276,13 @@ function Studio() {
           onPickJob={() => document.getElementById("rs-company")?.focus()}
           onFill={(ids) => setImp({ tab: "project", preselect: ids })}
           editorRef={editorRef}
-          onRestoreOriginal={() => { const orig = doc.versions[doc.versions.length - 1]; commit(orig.html, "원본 복구", "복원"); toast("처음 상태로 되돌렸어요."); }}
+          onRestoreOriginal={original ? () => { commit(original.html, "원본 복구", "복원"); toast("처음 상태로 되돌렸어요."); } : undefined}
         />
-        {job && !doc.custom && (
-          <details className="group mt-5">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12px] text-muted hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />AI 에이전트가 실제로 만든 수정안 원문 보기 (실행 기록)</summary>
-            <BackendResultCard view="revision" className="mt-3 p-5" />
-          </details>
-        )}
+        {/* 열었을 때만 서버를 부른다. 위 화면의 시뮬레이션과 섞이지 않게 접어 둔다 */}
+        <details className="group mt-5" onToggle={(e) => { if (e.currentTarget.open) setShowBackend(true); }}>
+          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12px] text-muted hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />백엔드 검증용 예제 · 실제 서버가 만든 수정안과 일관성 검사 보기</summary>
+          {showBackend && <><BackendResultCard view="revision" className="mt-3 p-5" /><ConsistencyBackendCard className="mt-3" /></>}
+        </details>
       </div>
 
       <ResumeImport open={!!imp} tab={imp?.tab ?? "file"} preselect={imp?.preselect ?? []} documents={d.documents} projects={d.projects} blocks={blocks}
@@ -263,6 +290,7 @@ function Studio() {
         recommended={job ? matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version: (doc.custom ? undefined : latestVersion(d, job.id)) ?? currentVersion(job), projects: d.projects, profile: d.profile }).topProjects.map((t) => ({ id: t.project.id, reason: t.reason })) : []}
         isMaster={doc.id === master?.id} docLabel={job ? jobLabel(job) : "기본 경력기술서"} onClose={() => setImp(null)} onFile={importFile} onProjects={importProjects} />
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen} title="문서 버전 관리" desc="버전을 선택해 이전 상태로 복원할 수 있어요.">
+        {original && <div className="border-b border-border px-5 py-3"><Button size="sm" variant="secondary" onClick={() => { flush(); setHistoryOpen(false); setCompareOpen(true); }}><SplitSquareHorizontal />원본과 지금 문서 비교</Button></div>}
         <ul className="divide-y divide-border">
           {doc.versions.map((ver, i) => (
             <li key={ver.id} className="flex items-start gap-3 px-5 py-3.5">
@@ -273,8 +301,18 @@ function Studio() {
           ))}
         </ul>
       </Sheet>
+      <Sheet open={compareOpen} onOpenChange={setCompareOpen} title="원본과 지금 문서 비교" desc={doc.title} width={960}>
+        <div className="grid gap-4 p-5 md:grid-cols-2">
+          {[["원본", original?.html ?? ""], ["지금 문서", html]].map(([label, body]) => (
+            <section key={label} className="min-w-0 rounded-[12px] border border-border p-4">
+              <h3 className="mb-3 text-[14px] font-semibold">{label}</h3>
+              <pre className="font-sans text-[13px] leading-relaxed break-words whitespace-pre-wrap">{blocksToMarkdown(htmlToBlocks(body))}</pre>
+            </section>
+          ))}
+        </div>
+      </Sheet>
       <NotionExport open={notion} onOpenChange={setNotion} title={title} preview={blocksToMarkdown(blocks)} />
-      <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden><div ref={printRef} className="force-light ss-prose w-[794px] bg-white p-12" dangerouslySetInnerHTML={{ __html: html }} /></div>
+      <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden><div ref={printRef} className="force-light ss-prose w-[794px] bg-white p-12" dangerouslySetInnerHTML={{ __html: blocksToHtml(blocks) }} /></div>
     </div>
   );
 }
@@ -294,10 +332,11 @@ function NoticeBar({ children, onOpen, label = "확인하기" }: { children: Rea
 function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill, editorRef, onRestoreOriginal }: {
   doc: Resume; job?: Job; html: string; blocks: Block[];
   onEdit: (h: string) => void; onCommit: (h: string, label: string, source: "AI 수정안 반영" | "직접 수정" | "복원") => void;
-  onPickJob: () => void; onFill: (ids: string[]) => void; editorRef: React.MutableRefObject<Editor | null>; onRestoreOriginal: () => void;
+  onPickJob: () => void; onFill: (ids: string[]) => void; editorRef: React.MutableRefObject<Editor | null>; onRestoreOriginal?: () => void;
 }) {
   const { d } = useUserData();
   const [editing, setEditing] = React.useState(false);
+  const [revision, setRevision] = React.useState(0); // 직접 고치기를 끝낼 때마다 +1: 바뀐 문장 기준으로 제안을 다시 만든다
   const [tab, setTab] = React.useState<"sug" | "chat">("sug");
   const [open, setOpen] = React.useState<string | null>(null);
   const [target, setTarget] = React.useState<string | undefined>(blocks.find((b) => b.section === "Professional Summary" && b.tag === "p")?.id);
@@ -306,7 +345,7 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
   const version = job && ((doc.custom ? undefined : latestVersion(d, job.id)) ?? currentVersion(job));
   const match = job && version && matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version, projects: d.projects, profile: d.profile });
   const make = () => (job && match ? generateChanges({ blocks, job, match, projects: d.projects, version }) : []);
-  const sugKey = `${job?.id}|${doc.versions[0]?.id}|${doc.custom?.jdText ?? version?.id}`;
+  const sugKey = `${job?.id}|${doc.versions[0]?.id}|${doc.custom?.jdText ?? version?.id}|${revision}`;
   const [sug, setSug] = React.useState<{ key: string; list: Change[] }>(() => ({ key: sugKey, list: make() }));
   if (sug.key !== sugKey) setSug({ key: sugKey, list: make() });
   const changes = sug.list;
@@ -338,13 +377,13 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
         onSuggestion={(id) => { setEditing(false); setTab("sug"); focus(id); }}
         onFill={(p) => onFill(p.candidateIds.slice(0, 1))} />
     )}
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
       <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-[12px]">
           {editing
             ? <span className="flex-1 text-fg-2"><PenLine className="mr-1 inline size-3.5" />직접 고치는 중이에요. 쓰는 대로 자동 저장돼요.</span>
             : <span className="flex-1 text-muted">{counts.대기 ? <>색칠된 문장이 AI 수정 제안이에요. 눌러서 적용하거나 거절하세요.</> : "문장을 누르면 오른쪽 'AI에게 부탁하기'로 그 문장을 고칠 수 있어요."}</span>}
-          <Button size="xs" variant={editing ? "primary" : "secondary"} onClick={() => setEditing((e) => !e)}>{editing ? <><Check />고치기 끝</> : <><PenLine />직접 고치기</>}</Button>
+          <Button size="xs" variant={editing ? "primary" : "secondary"} onClick={() => { if (editing) setRevision((n) => n + 1); setEditing(!editing); }}>{editing ? <><Check />고치기 끝</> : <><PenLine />직접 고치기</>}</Button>
         </div>
         {editing
           ? <RichEditor html={html} onChange={onEdit} editorRef={editorRef} />
@@ -393,7 +432,7 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
                       <Button variant="secondary" size="sm" className="flex-1" onClick={applyAll} disabled={!counts.대기}><CheckCheck />모두 적용</Button>
                       <Button size="sm" className="flex-1" onClick={commitChanges} disabled={!counts.적용}><Save />문서에 반영{counts.적용 ? ` (${counts.적용})` : ""}</Button>
                     </div>
-                    <button type="button" onClick={onRestoreOriginal} className="flex w-full items-center justify-center gap-1 text-[12px] text-muted hover:text-fg"><RotateCcw className="size-3" />처음 상태로 되돌리기</button>
+                    {onRestoreOriginal && <button type="button" onClick={onRestoreOriginal} className="flex w-full items-center justify-center gap-1 text-[12px] text-muted hover:text-fg"><RotateCcw className="size-3" />처음 상태로 되돌리기</button>}
                   </div>
                 </>
               )

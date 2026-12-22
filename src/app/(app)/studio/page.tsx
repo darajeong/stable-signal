@@ -5,6 +5,8 @@ import { ArrowRight, FileText, FolderOpen, Heading, PenLine } from "lucide-react
 import { useUserData } from "@/stores/data";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { Sig } from "@/components/brand/sig";
+import { coverLetterHref } from "@/features/cover-letter";
+import { withJob } from "@/features/job-journey";
 import { fromNow } from "@/lib/utils";
 import { ApplicationKit, JobPicker, JourneyBar, useJourney } from "@/components/journey/journey";
 
@@ -32,7 +34,7 @@ export default function StudioHome() {
         {tools.map((t) => <Link key={t.href} href={t.href}><Card className="group h-full p-6 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-[10px] bg-primary-surface text-primary"><t.icon className="size-5" /></span><div className="flex-1 text-[17px] font-semibold group-hover:text-primary">{t.t}</div><Badge size="sm">{t.badge}</Badge></div><p className="mt-3 text-[14px] text-fg-2">{t.desc}</p></Card></Link>)}
       </div>
       <div className="mt-8 mb-3 text-[16px] font-semibold">최근 문서</div>
-      <Card><ul className="divide-y divide-border">{[...d.resumes.map((r) => ({ id: r.id, t: r.title, k: r.kind, at: r.updatedAt, href: `/studio/resume?doc=${r.id}&mode=edit` })), ...d.coverLetters.map((c) => ({ id: c.id, t: c.question, k: "자기소개서", at: c.updatedAt, href: `/studio/cover-letter?id=${c.id}` }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map((x) => <li key={x.id}><Link href={x.href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2/50"><FileText className="size-4 text-muted" /><span className="flex-1 truncate text-[14px]">{x.t}</span><Badge size="sm" tone="outline">{x.k}</Badge><span className="text-[12px] text-muted">{fromNow(x.at)}</span></Link></li>)}</ul></Card>
+      <Card><ul className="divide-y divide-border">{[...d.resumes.map((r) => ({ id: r.id, t: r.title, k: r.kind, at: r.updatedAt, href: withJob(`/studio/resume?doc=${encodeURIComponent(r.id)}&mode=edit`, r.jobId) })), ...d.coverLetters.map((c) => ({ id: c.id, t: c.title ?? c.question, k: "자기소개서", at: c.updatedAt, href: coverLetterHref(c) }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map((x) => <li key={x.id}><Link href={x.href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2/50"><FileText className="size-4 text-muted" /><span className="flex-1 truncate text-[14px]">{x.t}</span><Badge size="sm" tone="outline">{x.k}</Badge><span className="text-[12px] text-muted">{fromNow(x.at)}</span></Link></li>)}</ul></Card>
     </div>
   );
 }

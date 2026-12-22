@@ -6,6 +6,7 @@
  */
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { get as idbGet } from "idb-keyval";
 import { ChevronDown, Eye, FileText, GitBranch as Github, Image as ImageIcon, Link2, Loader2, NotebookPen, RefreshCw, Trash2, UploadCloud } from "lucide-react";
 import type { CareerDocument, DocKind } from "@/types";
@@ -24,11 +25,13 @@ const icon = (doc: CareerDocument) => doc.kind === "GitHub 링크" ? <Github cla
 
 export function Materials() {
   const { d } = useUserData();
+  const focusDoc = useSearchParams().get("doc");
   const update = useData((s) => s.update);
   const { uploadFiles, addLink, removeDoc, reread, toggleUse } = useIngest();
   const [drag, setDrag] = React.useState(false);
   const [link, setLink] = React.useState("");
-  const [openList, setOpenList] = React.useState(false);
+  const [openList, setOpenList] = React.useState(!!focusDoc);
+  React.useEffect(() => { if (focusDoc) setOpenList(true); }, [focusDoc]);
   const [preview, setPreview] = React.useState<{ doc: CareerDocument; url?: string } | null>(null);
   const [removing, setRemoving] = React.useState<CareerDocument | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -51,7 +54,7 @@ export function Materials() {
   };
 
   return (
-    <section aria-label="자료 올리기">
+    <section id="career-materials" aria-label="자료 올리기" className="scroll-mt-24">
       <div className="grid gap-2 md:grid-cols-[1fr_340px]">
         <div
           onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
@@ -61,7 +64,7 @@ export function Materials() {
           <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-[12px]", drag ? "bg-primary text-white" : "bg-primary-surface text-primary")}><UploadCloud className="size-5" /></span>
           <div className="min-w-0">
             <div className="text-[15px] font-semibold">경력기술서·이력서·포트폴리오를 끌어 놓거나 클릭하세요</div>
-            <div className="mt-0.5 text-[12.5px] text-muted">올리면 AI가 바로 읽고 프로젝트를 만들어요 · PDF·TXT는 본문까지 읽어요 · 이 브라우저에만 저장</div>
+            <div className="mt-0.5 text-[12.5px] text-muted">PDF·TXT·MD의 본문을 이 브라우저에서 읽어 초안을 만들어요. Word·이미지는 원본만 보관해요.</div>
           </div>
           <input ref={inputRef} type="file" multiple className="hidden" accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
         </div>
@@ -70,9 +73,11 @@ export function Materials() {
             <div className="relative flex-1"><Link2 className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" /><Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="GitHub·Notion·포트폴리오 링크" className="h-9 pl-9" onKeyDown={(e) => { if (e.key === "Enter" && addLink(link)) setLink(""); }} aria-label="링크" /></div>
             <Button variant="secondary" size="sm" onClick={() => { if (addLink(link)) setLink(""); }}>추가</Button>
           </div>
-          <Link href="/career/notion" className="text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline">노션 페이지를 골라서 가져오기 →</Link>
+          <Link href="/career/notion" className="text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline">로컬에서 가져온 내 노션 자료 보기 →</Link>
         </div>
       </div>
+
+      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. 링크는 주소만 등록돼요.</p>
 
       {reading.length > 0 && (
         <div className="mt-2 flex items-center gap-2 rounded-[10px] bg-primary-surface/50 px-3 py-2 text-[13px] text-primary" aria-live="polite">
@@ -93,8 +98,8 @@ export function Materials() {
               <table className="w-full min-w-[760px] text-[13px]">
                 <thead><tr className="border-b border-border text-left text-[12px] text-muted">{["파일명", "자료 유형", "업로드 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <th key={h} title={h === "지원서 사용" ? "끄면 이 자료에서 만든 프로젝트를 '적용 안 함'으로 빼고, 불러오기·추천에도 쓰지 않아요" : undefined} className="px-4 py-2 font-medium">{h}</th>)}</tr></thead>
                 <tbody>{d.documents.map((doc) => (
-                  <tr key={doc.id} className={cn("border-b border-border last:border-0", !doc.inUse && "text-muted")}>
-                    <td className="px-4 py-2.5"><div className={cn("flex items-center gap-2", !doc.inUse && "opacity-60")}>{icon(doc)}<span className="max-w-[260px] truncate font-medium">{doc.name}</span>{doc.simulated && <SimBadge label="샘플" />}</div>
+                  <tr key={doc.id} className={cn("border-b border-border last:border-0", !doc.inUse && "text-muted", focusDoc === doc.id && "bg-primary-surface/30")}>
+                    <td className="px-4 py-2.5"><div className={cn("flex items-center gap-2", !doc.inUse && "opacity-60")}>{icon(doc)}<span className="max-w-[260px] truncate font-medium">{doc.name}</span>{doc.status === "링크" ? <Badge size="sm" tone="outline">주소만 저장</Badge> : doc.simulated ? <SimBadge label="샘플" /> : <Badge size="sm" tone="outline">로컬 파일</Badge>}</div>
                       {doc.inUse && doc.kind !== "자격증" && <div className="mt-0.5 pl-6 text-[11.5px] text-muted">프로젝트 {madeFrom(doc.id)}개 만듦</div>}</td>
                     <td className="px-4 py-2.5"><NativeSelect value={doc.kind} onChange={(e) => setDoc(doc.id, { kind: e.target.value as DocKind })} className="h-8 w-[130px] text-[12px]" aria-label="자료 유형">{KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect></td>
                     <td className="px-4 py-2.5 text-muted">{fmtDateTime(doc.uploadedAt)}</td>
@@ -103,7 +108,7 @@ export function Materials() {
                     <td className="px-4 py-2.5"><Switch checked={doc.inUse} onCheckedChange={(v) => toggleUse(doc, v)} label={`${doc.name} 지원서 사용`} /></td>
                     <td className="px-4 py-2.5"><div className="flex justify-end gap-1">
                       <Button size="icon-sm" variant="ghost" onClick={() => open(doc)} aria-label={`${doc.name} 보기`} title="보기"><Eye /></Button>
-                      <Button size="icon-sm" variant="ghost" onClick={() => reread(doc)} aria-label={`${doc.name} 다시 읽기`} title="다시 읽기 (빠진 프로젝트만 더 만들어요)" disabled={doc.status === "분석 중"}><RefreshCw /></Button>
+                      <Button size="icon-sm" variant="ghost" onClick={() => reread(doc)} aria-label={`${doc.name} 다시 읽기`} title="다시 읽기 (빠진 프로젝트만 더 만들어요)" disabled={!doc.inUse || !doc.extractedText?.trim()}><RefreshCw /></Button>
                       <Button size="icon-sm" variant="ghost" onClick={() => setRemoving(doc)} aria-label={`${doc.name} 빼기`} title="빼기"><Trash2 /></Button>
                     </div></td>
                   </tr>
@@ -129,7 +134,8 @@ export function Materials() {
         {preview && <DialogContent title={preview.doc.name} desc={`${preview.doc.kind} · ${size(preview.doc.size)}`} size="xl">
           {preview.url && preview.doc.mime.startsWith("image") && <img src={preview.url} alt={preview.doc.name} className="mx-auto max-h-[60vh] rounded-[10px]" />}
           {preview.url && preview.doc.mime.includes("pdf") && <iframe src={preview.url} title="PDF 미리보기" className="h-[60vh] w-full rounded-[10px] border border-border" />}
-          {preview.doc.extractedText ? <div className="mt-4"><div className="mb-1 text-[12px] font-semibold text-muted">읽은 본문</div><pre className="max-h-[40vh] overflow-auto rounded-[10px] bg-surface-2 p-4 font-sans text-[13px] whitespace-pre-wrap scroll-thin">{preview.doc.extractedText}</pre></div> : !preview.url && <div className="py-10 text-center text-[13px] text-muted">데모용 샘플 자료라 원본이 없어요.</div>}
+          {preview.url && <a href={preview.url} download={preview.doc.name} className="mt-3 inline-block text-sm text-primary hover:underline">로컬 원본 다운로드</a>}
+          {preview.doc.extractedText ? <div className="mt-4"><div className="mb-1 text-[12px] font-semibold text-muted">읽은 본문</div><pre className="max-h-[40vh] overflow-auto rounded-[10px] bg-surface-2 p-4 font-sans text-[13px] whitespace-pre-wrap scroll-thin">{preview.doc.extractedText}</pre></div> : !preview.url && <div className="py-10 text-center text-[13px] text-muted">{preview.doc.simulated ? "데모용 샘플에는 원본 파일이 없어요." : "이 브라우저에서 원본을 찾을 수 없어요."}</div>}
         </DialogContent>}
       </Dialog>
     </section>

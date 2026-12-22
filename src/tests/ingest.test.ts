@@ -3,10 +3,18 @@ import { findDuplicate, readDocument, recoChanged } from "@/features/ingest";
 import { topRecommended } from "@/features/job-recommend";
 import { DOCUMENTS, PROFILES, PROJECTS } from "@/mocks/users";
 import type { CareerDocument } from "@/types";
+import { extractTextFromFile } from "@/lib/file-extract";
 
 const NOW = new Date("2026-12-20T09:00:00+09:00");
 const dara = { userId: "dara", projects: PROJECTS.filter((p) => p.userId === "dara"), profile: PROFILES.dara };
 const txt = (name: string, text: string, kind: CareerDocument["kind"] = "경력기술서"): CareerDocument => ({ id: `d-${name}`, userId: "dara", name, kind, size: text.length, mime: "text/plain", uploadedAt: "", status: "분석 완료", inUse: true, simulated: false, extractedText: text });
+
+it("본문을 읽지 않은 링크와 이미지에서 경력 초안을 만들지 않는다", () => {
+  for (const doc of [
+    { ...txt("예시 링크", ""), status: "링크" as const, url: "https://example.com/project" },
+    { ...txt("예시 이미지.png", ""), status: "원본 보관" as const, mime: "image/png" },
+  ]) expect(readDocument(dara, doc, NOW).projects).toEqual([]);
+});
 
 const BODY = `[프로젝트] 구독 해지 방어 캠페인
 문제: 해지율 상승
@@ -20,6 +28,14 @@ const BODY = `[프로젝트] 구독 해지 방어 캠페인
 성과: 정산 시간 70% 단축
 도구: Excel VBA
 SQLD 취득`;
+
+it("TXT 파일의 본문을 브라우저 추출 경로에서 읽고 초안에 원본 ID를 연결한다", async () => {
+  const file = new File([BODY], "합성 경력기술서.txt", { type: "text/plain" });
+  const doc = txt(file.name, await extractTextFromFile(file));
+  const { projects } = readDocument(dara, doc, NOW);
+  expect(projects.length).toBeGreaterThan(0);
+  expect(projects.every(project => project.evidence.includes(doc.id))).toBe(true);
+});
 
 describe("자료를 올리면 바로 읽는다", () => {
   it("읽으면 프로젝트를 만들고 NEW로 표시하며, 결과 카드에 수를 남긴다", () => {

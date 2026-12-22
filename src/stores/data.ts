@@ -7,17 +7,21 @@ import type {
 import { type EngineState, approve as engineApprove, reject as engineReject, snooze as engineSnooze, processEvent, makeEvent, latestVersion } from "@/features/agent/engine";
 import { buildSeedState } from "@/features/agent/seed";
 import { applySignalEffect, toSnapshots } from "@/features/agent/signals";
-import { JOBS } from "@/mocks/jobs";
+import { JOBS, LG_DEADLINE, LG_OLD_DEADLINE } from "@/mocks/jobs";
 import type { ScenarioResult } from "@/features/agent/scenarios";
 import { CALENDAR, DOCUMENTS, INTERVIEW_RECORDS, OFFERS, USERS } from "@/mocks/users";
 import { DEMO_VALUE_ANSWERS } from "@/mocks/personal";
+import type { CoverLetterDocument } from "@/features/cover-letter";
+import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
+import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
+import type { WorkspaceLocation } from "@/features/workspace-navigation";
 import type { JobRecord } from "@/features/job-history";
 
-export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[]; sources?: { title: string; text: string; href: string }[] }
-export interface PracticeSession { id: string; at: string; companyId?: string; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; followUp?: string }[]; total: number }
+export interface ChatMessage { id: string; role: "user" | "assistant"; text: string; at: string; context?: string; contextKey?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[]; sources?: { title: string; text: string; href: string }[] }
+export interface PracticeSession { id: string; at: string; companyId?: string; jobId?: string; jobVersion?: number; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; followUp?: string; basis?: import("@/types").InterviewQuestion["basis"] }[]; total: number }
 
 export interface Settings {
   notifications: { action: boolean; hold: boolean; schedule: boolean; email: boolean; push: boolean };
@@ -31,6 +35,8 @@ export interface Settings {
 }
 
 export interface UserData extends EngineState {
+  workspaceId?: string;
+  scheduleDay?: string;
   documents: CareerDocument[];
   calendar: CalendarEvent[];
   resumes: Resume[];
@@ -42,6 +48,7 @@ export interface UserData extends EngineState {
   fortunes: FortuneResult[];
   offers: Offer[];
   favoriteJobs: string[];
+  excludedRecommendationJobs?: string[];
   favoriteCompanies: string[];
   monitoredJobs: string[];
   compareJobs: string[];
@@ -52,26 +59,10 @@ export interface UserData extends EngineState {
   onboarded: boolean;
   checklist90: Record<string, boolean>;
   interviewChecklist: Record<string, boolean>;
-  /**
-   * 자기소개서 문항 하나 = 한 줄. 같은 회사(companyId)의 문항들이 한 자기소개서다.
-   * 뒤의 값들은 예전에 저장된 데이터에는 없을 수 있다.
-   */
-  coverLetters: {
-    id: string; companyId: string; question: string; limit: number; text: string; updatedAt: string;
-    jobId?: string; basis?: "withSpace" | "withoutSpace"; kind?: string; projectId?: string; notes?: Record<string, string>; order?: number;
-    /** 직접 입력한 회사·직무 (기업 분석 목록에 없을 때). companyId는 'custom:회사명' */
-    companyName?: string; jobTitle?: string; roleKey?: RoleKey; need?: string;
-    /** 이 문항에 문단마다 소제목을 넣을지 */
-    headlines?: boolean;
-    /** 이 문항에 쓸 프로젝트 여러 개 (앞에서부터 초안에 씀) */
-    projectIds?: string[];
-    /** projectIds를 AI가 골랐는지 (다시 작성할 때 새로 고른다) */
-    autoPicked?: boolean;
-    /** 직접 붙여넣은 공고(JD) 본문 */
-    jdText?: string;
-  }[];
+  coverLetters: CoverLetterDocument[];
   /** 직무 탐색 > 분석 기록 (예전에 저장된 데이터에는 없을 수 있다) */
   jobHistory?: JobRecord[];
+  recentLocations?: WorkspaceLocation[];
   /** 나와의 적합도 › 객관적 준비사항: 사용자가 직접 고친 현재 수준 (항목 id → 1~5) */
   skillLevels?: Record<string, number>;
   /** 내 경험 · 'AI가 방금 읽었어요' 카드 (자료 하나를 읽은 결과) */
@@ -79,15 +70,23 @@ export interface UserData extends EngineState {
 }
 
 function seedUser(userId: string): UserData {
-  const engine = buildSeedState(userId);
-  const user = USERS.find((u) => u.id === userId)!;
   const now = new Date().toISOString();
+  const day = seoulDay(now);
+  const offset = seoulDaysBetween(FIXTURE_DAY, day);
+  const engine = buildSeedState(userId, day, now);
+  const user = USERS.find((u) => u.id === userId)!;
   const baseHtml = buildBaseResumeHtml(engine.profile, user.name, engine.projects);
   const v0: ResumeVersion = { id: uid("ver"), label: "원본 (업로드 문서 기준)", createdAt: "2026-11-20T21:20:00+09:00", html: baseHtml, source: "원본" };
   return {
     ...engine,
-    documents: DOCUMENTS.filter((d) => d.userId === userId),
-    calendar: CALENDAR.filter((c) => c.userId === userId),
+    scheduleDay: day,
+    workspaceId: uid("workspace"),
+    documents: structuredClone(DOCUMENTS.filter((d) => d.userId === userId)),
+    calendar: CALENDAR.filter(c => c.userId === userId).map(c => {
+      const app = engine.applications.find(a => a.id === c.applicationId);
+      const date = c.kind === "마감" && app ? seoulDay(app.deadline) : shiftDemoDate(c.date, offset);
+      return { ...c, date };
+    }),
     resumes: [
       { id: `resume-${userId}-master`, userId, title: "마스터 경력기술서", kind: "경력기술서", html: baseHtml, updatedAt: now, versions: [v0] },
       ...(userId === "dara" ? [
@@ -96,27 +95,27 @@ function seedUser(userId: string): UserData {
         (() => { const html = baseHtml.replace("TVOD 매출 +38%", "TVOD 매출 +45%"); return { id: `resume-${userId}-toss`, userId, title: "토스 PM 경력기술서 (제출본)", kind: "경력기술서" as const, jobId: "toss-pm", applicationId: "app-dara-toss-pm", html, updatedAt: "2026-12-05T10:00:00+09:00", versions: [{ ...v0, id: uid("ver"), label: "토스 제출본", html }] }; })(),
       ] : []),
     ],
-    interviewRecords: INTERVIEW_RECORDS.filter((r) => r.userId === userId),
+    interviewRecords: structuredClone(INTERVIEW_RECORDS.filter(r => r.userId === userId).map(r => ({ ...r, date: shiftDemoDate(r.date, offset) }))),
     practice: [],
     valueAnswers: userId === "dara" ? Object.entries(DEMO_VALUE_ANSWERS).map(([k, v]) => ({ qid: Number(k), answer: v, updatedAt: now })) : [],
     valueKeywords: [],
     valuesUseInApplications: false,
     fortunes: [],
-    offers: userId === "dara" ? OFFERS : [],
+    offers: userId === "dara" ? OFFERS.map(offer => ({ ...offer, unknown: [...offer.unknown], startDate: offer.startDate === "-" ? "-" : shiftDemoDate(offer.startDate, offset) })) : [],
     favoriteJobs: userId === "dara" ? ["lg-tvod", "samsung-gbs"] : [],
     favoriteCompanies: userId === "dara" ? ["lg", "naver"] : [],
-    monitoredJobs: userId === "dara" ? ["lg-tvod", "naver-ai-svc", "samsung-gbs"] : ["lg-tvod"],
+    monitoredJobs: userId === "dara" ? ["lg-tvod", "naver-ai-svc", "samsung-gbs"] : userId === "jihoon" ? [] : ["lg-tvod", "samsung-gbs"],
     compareJobs: [],
     chat: [],
     settings: {
       notifications: { action: true, hold: true, schedule: true, email: false, push: true },
       aiTone: "기본(상황별)", writingStyle: "성과 중심",
-      autoScope: { roles: true, companies: true, keywords: ["제휴", "플랫폼", "TVOD"] },
+      autoScope: { roles: true, companies: true, keywords: userId === "dara" ? ["제휴", "플랫폼", "TVOD"] : [...engine.profile.desiredRoles] },
       notion: { connected: false, workspace: "" }, email: { connected: false, address: "" }, plan: "Pro",
     },
     demoResults: {},
     personalityInput: "",
-    onboarded: userId !== "seoyun",
+    onboarded: true,
     checklist90: {},
     interviewChecklist: {},
     coverLetters: [],
@@ -140,7 +139,7 @@ interface DataState {
   ingest: (e: JobEvent) => ReturnType<typeof processEvent>;
   approveRequest: (id: string, opts?: { choices?: Record<string, string> }) => ReturnType<typeof engineApprove> & { effect?: string };
   rejectRequest: (id: string) => boolean;
-  snoozeRequest: (id: string) => void;
+  snoozeRequest: (id: string) => boolean;
   moveApplication: (appId: string, stage: AppStage) => ReturnType<typeof processEvent> | null;
   // 사건 2·3·4·6
   sendDisclosure: (disclosureId: string) => ReturnType<typeof processEvent>;
@@ -160,6 +159,27 @@ const mutateUser = (s: DataState, fn: (d: UserData) => Partial<UserData>) => {
   return { byUser: { ...s.byUser, [s.currentUserId]: { ...d, ...fn(d) } } };
 };
 
+// 전환·초기화 전에 시작된 비동기 작업은 새 작업 공간에 쓰지 않는다.
+function scopedUpdate(set: (fn: (s: DataState) => Partial<DataState>) => void): DataState["update"] {
+  const update: DataState["update"] = (fn) => set((s) => s.update === update ? mutateUser(s, fn) : s);
+  return update;
+}
+
+const STORAGE_KEY = "ss-data-v1";
+
+/** 예전에 저장한 LG전자 공고 마감(12/23)을 새 날짜로 옮긴다. 승인·지원서·기록은 그대로 둔다 */
+function moveLgDeadline(d: UserData): UserData {
+  const versions = d.jobVersions?.["lg-tvod"];
+  if (!versions?.some((v) => v.deadline === LG_OLD_DEADLINE)) return d;
+  const appIds = new Set(d.applications.filter((a) => a.jobId === "lg-tvod").map((a) => a.id));
+  return {
+    ...d,
+    jobVersions: { ...d.jobVersions, "lg-tvod": versions.map((v) => (v.deadline === LG_OLD_DEADLINE ? { ...v, deadline: LG_DEADLINE } : v)) },
+    applications: d.applications.map((a) => (appIds.has(a.id) && a.deadline === LG_OLD_DEADLINE ? { ...a, deadline: LG_DEADLINE } : a)),
+    calendar: d.calendar.map((c) => (c.kind === "마감" && c.applicationId && appIds.has(c.applicationId) && c.date === seoulDay(LG_OLD_DEADLINE) ? { ...c, date: seoulDay(LG_DEADLINE) } : c)),
+  };
+}
+
 export const useData = create<DataState>()(
   persist(
     (set, get) => ({
@@ -169,17 +189,24 @@ export const useData = create<DataState>()(
       byUser: {},
       hydrated: false,
       setHydrated: () => set({ hydrated: true }),
-      login: (userId, guest = false) => set((s) => ({ currentUserId: userId, isGuest: guest, loggedIn: true, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
-      logout: () => set({ loggedIn: false }),
-      switchUser: (userId) => set((s) => ({ currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
-      resetUser: (userId) => set((s) => ({ byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId) } })),
-      resetAll: () => set((s) => ({ byUser: { [s.currentUserId]: seedUser(s.currentUserId) } })),
-      update: (fn) => set((s) => mutateUser(s, fn)),
+      login: (userId, guest = false) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, isGuest: guest, loggedIn: true, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
+      logout: () => set({ loggedIn: false, update: scopedUpdate(set) }),
+      switchUser: (userId) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
+      resetUser: (userId) => set((s) => ({ update: !userId || userId === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId) } })),
+      resetAll: () => set((s) => ({ update: scopedUpdate(set), byUser: { [s.currentUserId]: seedUser(s.currentUserId) } })),
+      update: scopedUpdate(set),
       ingest: (e) => {
         const s = get();
         const d = s.byUser[s.currentUserId] ?? seedUser(s.currentUserId);
         const r = processEvent(d, { ...e, userId: s.currentUserId });
-        set((st) => mutateUser(st, () => r.state));
+        const app = (e.type === "JOB_UPDATED" || e.type === "JOB_CREATED")
+          ? r.state.applications.find(a => a.jobId === e.jobId && a.userId === s.currentUserId)
+          : undefined;
+        set((st) => mutateUser(st, () => app ? {
+          ...r.state,
+          calendar: d.calendar.map(item => item.applicationId === app.id && item.kind === "마감"
+            ? { ...item, date: seoulDay(app.deadline) } : item),
+        } : r.state));
         return r;
       },
       approveRequest: (id, opts) => {
@@ -208,7 +235,14 @@ export const useData = create<DataState>()(
         set((st) => mutateUser(st, () => ({ approvals: r.state.approvals })));
         return r.ok;
       },
-      snoozeRequest: (id) => set((st) => mutateUser(st, (d) => ({ approvals: engineSnooze(d, id).approvals }))),
+      snoozeRequest: (id) => {
+        const s = get();
+        const before = s.byUser[s.currentUserId];
+        const result = engineSnooze(before, id);
+        if (result === before) return false;
+        set(st => mutateUser(st, () => ({ approvals: result.approvals })));
+        return result.approvals.find(item => item.id === id)?.status === "나중에";
+      },
       moveApplication: (appId, stage) => {
         const s = get();
         const d = s.byUser[s.currentUserId];
@@ -257,20 +291,43 @@ export const useData = create<DataState>()(
         resumes: d.resumes.map((r) => {
           if (r.id !== id) return r;
           const now = new Date().toISOString();
-          const versions = versionLabel ? [{ id: uid("ver"), label: versionLabel, createdAt: now, html, source }, ...r.versions].slice(0, 40) : r.versions;
-          return { ...r, html, updatedAt: now, versions };
+          return versionLabel
+            ? appendResumeVersion(r, { id: uid("ver"), label: versionLabel, createdAt: now, html, source })
+            : { ...r, html, updatedAt: now };
         }),
       }))),
       markRead: (id) => set((st) => mutateUser(st, (d) => ({ notifications: d.notifications.map((n) => (!id || n.id === id ? { ...n, read: true } : n)) }))),
     }),
     {
-      name: "ss-data-v1",
+      name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({ currentUserId: s.currentUserId, isGuest: s.isGuest, loggedIn: s.loggedIn, byUser: s.byUser }),
+      merge: (saved, current) => {
+        const s = saved as Partial<DataState> | undefined;
+        if (!s?.byUser) return { ...current, ...s };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, moveLgDeadline(d)])) };
+      },
       onRehydrateStorage: () => (state) => { state?.setHydrated(); },
     },
   ),
 );
+
+/**
+ * 같은 브라우저의 다른 탭이 저장하면 이 탭도 바로 따라간다.
+ * 맞추지 않으면 한 탭에서 거절한 요청을 다른 탭의 옛 화면에서 승인할 수 있고, 나중에 저장한 탭이 앞선 기록을 지운다.
+ */
+export function syncFromOtherTab(event: Pick<StorageEvent, "key" | "newValue">) {
+  if (event.key !== STORAGE_KEY || !event.newValue) return;
+  const before = useData.getState();
+  const workspace = before.byUser[before.currentUserId]?.workspaceId;
+  void useData.persist.rehydrate();
+  const after = useData.getState();
+  // 다른 탭이 사용자를 바꾸거나 초기화했으면, 그 전에 시작한 작업은 새 작업 공간에 쓰지 않는다
+  if (after.currentUserId !== before.currentUserId || after.byUser[after.currentUserId]?.workspaceId !== workspace) {
+    useData.setState({ update: scopedUpdate(useData.setState) });
+  }
+}
+if (typeof window !== "undefined") window.addEventListener("storage", syncFromOtherTab);
 
 /** 현재 사용자 데이터 (없으면 시드) */
 export function useMe() {

@@ -23,7 +23,7 @@ export function useOpenRecord() {
   const router = useRouter();
   return React.useCallback((r: JobRecord, to: "day" | "match" = "day") => {
     if (r.kind === "catalog" && r.jobId) { router.push(`/jobs/${r.jobId}${to === "match" ? "?tab=match" : ""}`); return; }
-    sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({ text: r.text, segment: r.segment, source: r.source }));
+    sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({ text: r.text, segment: r.segment, source: r.source, filename: r.filename }));
     router.push(`/jobs/analyze?tab=${to}&instant=1&t=${stamp()}`);
   }, [router]);
 }

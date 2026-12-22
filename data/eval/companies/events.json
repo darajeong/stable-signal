@@ -1,0 +1,140 @@
+[
+  {
+    "event_id": "LG-TVOD-v1",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 1,
+    "received_at": "2026-12-06T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v1.md",
+    "content_hash": "a25dcd47b1eec83ee7c155df3b32f92751d4eb1b171023c06969ffb45232eed9"
+  },
+  {
+    "event_id": "LG-TVOD-v2",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-12T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "LG-TVOD-v3",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 3,
+    "received_at": "2026-12-22T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v3.md",
+    "content_hash": "14895c412dfbc10c2f1c4a4195508f7e2121e991458fec72ae60449eb34107de"
+  },
+  {
+    "event_id": "LG-TVOD-v4",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 4,
+    "received_at": "2027-01-01T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v4.md",
+    "content_hash": "b4c720d7fb66e2500b25b698ef1063a2be3d239ad21feed14f515a992eacdf3c"
+  },
+  {
+    "event_id": "SAMSUNG-GBS-v1",
+    "source": "replay",
+    "job_id": "SAMSUNG-GBS",
+    "version": 1,
+    "received_at": "2026-12-11T09:00:00+09:00",
+    "file": "jobs/SAMSUNG-GBS/v1.md",
+    "content_hash": "885adac7e2e4ddc62d3ce3cfddded180798102be65e5b16acbec621536ccc869"
+  },
+  {
+    "event_id": "SAMSUNG-GBS-v2",
+    "source": "replay",
+    "job_id": "SAMSUNG-GBS",
+    "version": 2,
+    "received_at": "2026-12-17T09:00:00+09:00",
+    "file": "jobs/SAMSUNG-GBS/v2.md",
+    "content_hash": "2c342d51930f2ec31548ef427abe8c351714244ab8da657cb8357e4b9c8bf40c"
+  },
+  {
+    "event_id": "SAMSUNG-GBS-v3",
+    "source": "replay",
+    "job_id": "SAMSUNG-GBS",
+    "version": 3,
+    "received_at": "2026-12-18T09:00:00+09:00",
+    "file": "jobs/SAMSUNG-GBS/v3.md",
+    "content_hash": "2c342d51930f2ec31548ef427abe8c351714244ab8da657cb8357e4b9c8bf40c"
+  },
+  {
+    "event_id": "SAMSUNG-GBS-v4",
+    "source": "replay",
+    "job_id": "SAMSUNG-GBS",
+    "version": 4,
+    "received_at": "2026-12-19T09:00:00+09:00",
+    "file": "jobs/SAMSUNG-GBS/v4.md",
+    "content_hash": "c3f186b4d090868c08565b2347bdb014f5281790f1763fb5af6071135bcd6f1e"
+  },
+  {
+    "event_id": "U1-LG-TVOD-deadline",
+    "user_id": "U1",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-28T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "U2-LG-TVOD-deadline",
+    "user_id": "U2",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-28T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "U3-LG-TVOD-deadline",
+    "user_id": "U3",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-28T09:00:00+09:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "U1-LG-TVOD-demo-day",
+    "user_id": "U1",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-24T15:00:00+09:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "U1-LG-TVOD-kst-before",
+    "user_id": "U1",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-27T14:59:00+00:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  },
+  {
+    "event_id": "U1-LG-TVOD-kst-after",
+    "user_id": "U1",
+    "event_type": "DEADLINE_CHECK",
+    "source": "replay",
+    "job_id": "LG-TVOD",
+    "version": 2,
+    "received_at": "2026-12-27T15:00:00+00:00",
+    "file": "jobs/LG-TVOD/v2.md",
+    "content_hash": "49e81ae7555d91131f404c9c3191604ec89a5b88f01b8b14de1d180f750fd92a"
+  }
+]

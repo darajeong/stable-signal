@@ -1,6 +1,8 @@
 "use client";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { RunTimeline } from "@/components/agents/run-timeline";
+import { applicationDeadline, canCompareOffers } from "@/features/application-status";
+import { coverLetterHref, coverLetterJob } from "@/features/cover-letter";
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
@@ -22,8 +24,8 @@ import { latestVersion } from "@/features/agent/engine";
 import { analyzeVersion, matchJob } from "@/features/analysis";
 import { buildBaseResumeHtml } from "@/features/resume";
 import { FINANCIALS, ratios } from "@/mocks/companies";
-import { QUESTIONS } from "@/mocks/interview";
-import { cn, dday, fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
+import { journeyFor, tailoredQuestions } from "@/features/job-journey";
+import { cn, fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
 import { toast } from "sonner";
 
 export default function WorkspacePage() {
@@ -38,12 +40,14 @@ function Inner() {
   const update = useData((s) => s.update);
   const move = useData((s) => s.moveApplication);
   const app = d.applications.find((a) => a.id === id);
-  const [tab, setTab] = React.useState(sp.get("tab") ?? "strategy");
+  const requestedTab = sp.get("tab");
+  const tab = requestedTab ?? "strategy";
+  const setTab = (value: string) => { const q = new URLSearchParams(window.location.search); q.set("tab", value); window.history.replaceState(null, "", `?${q}`); };
   const [runOpen, setRunOpen] = React.useState<string | null>(null);
   // 다른 사용자의 지원 건 주소(예: 메뉴의 '기업별 작업 공간')로 들어오면
   // 지금 사용자의 같은 공고 지원 건으로, 없으면 대표 지원 건으로 옮긴다.
   const fallback = app ? undefined
-    : d.applications.find((a) => a.jobId === id.replace(/^app-[^-]+-/, "")) ?? d.applications.find((a) => a.starred) ?? d.applications[0];
+    : d.applications.find((a) => a.jobId === id.replace(/^app-[^-]+-/, "")) ;
   React.useEffect(() => {
     if (fallback) router.replace(`/applications/${fallback.id}${sp.toString() ? `?${sp.toString()}` : ""}`);
   }, [fallback, router, sp]);
@@ -62,7 +66,8 @@ function Inner() {
   const runs = d.runs.filter((r) => r.jobId === app.jobId);
   const resume = d.resumes.find((r) => r.applicationId === app.id);
   const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
-  const qs = QUESTIONS.filter((q) => q.companyId === c.id || (!q.companyId && q.roleKey === undefined)).slice(0, 8);
+  const journey = journeyFor(d, job.id);
+  const qs = journey ? tailoredQuestions(journey) : [];
 
   const ensureResume = () => {
     if (resume) return resume.id;
@@ -84,12 +89,19 @@ function Inner() {
           <div className="mt-3 grid grid-cols-2 gap-4 rounded-[14px] border border-border bg-surface p-4 sm:grid-cols-3 lg:grid-cols-6">
             <div><div className="text-[12px] text-muted">공고 버전</div><div className="mt-1 flex items-center gap-1.5 font-semibold">v{v.version}{app.jobVersion < v.version && <Badge size="sm" tone="warning">지원서 v{app.jobVersion} 기준</Badge>}</div></div>
             <div><div className="text-[12px] text-muted">지원 상태</div><NativeSelect value={app.stage} onChange={(e) => { const rr = move(app.id, e.target.value as AppStage); if (rr) (rr.decision === "ACTION" ? toast.success : toast)(`${e.target.value}로 변경했어요.`, { description: rr.run.reason }); }} className="mt-1 h-8 text-[13px]" aria-label="지원 상태">{APP_STAGES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></div>
-            <div><div className="text-[12px] text-muted">마감일</div><div className="mt-1 font-semibold">{fmtDate(v.deadline)} <span className="text-error">{dday(v.deadline)}</span></div></div>
+            <div><div className="text-[12px] text-muted">마감일</div><div className="mt-1 font-semibold">{fmtDate(app.deadline)} <span className="text-xs text-muted">{applicationDeadline(app)}</span></div></div>
             <div><div className="text-[12px] text-muted">마지막 업데이트</div><div className="mt-1 font-semibold">{fromNow(app.updatedAt)}</div></div>
             <div><div className="text-[12px] text-muted">AI 분석 상태</div><div className="mt-1"><Badge tone={app.aiStatus === "최신" ? "success" : app.aiStatus === "확인 필요" ? "warning" : "primary"}><Sparkles />{app.aiStatus}</Badge></div></div>
             <div><div className="text-[12px] text-muted">필수요건 근거</div><div className="num mt-1 font-semibold">{m.requiredMet}/{m.requiredTotal}</div></div>
           </div>
         </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-3 text-sm">
+        <Link className="text-primary hover:underline" href="/applications?view=list">지원 목록으로</Link>
+        <Link className="text-primary hover:underline" href={`/my/company-fit?job=${job.id}`}>기업 궁합 보기</Link>
+        {canCompareOffers(app.stage) && <><Link className="text-primary hover:underline" href={`/applications/offers?app=${app.id}`}>이 지원 건의 처우 비교</Link><Link className="text-primary hover:underline" href={`/applications/onboarding?app=${app.id}`}>이 지원 건의 입사 준비</Link></>}
+        {(app.stage === "지원 철회" || app.stage === "불합격") && <Link className="text-primary hover:underline" href={`/applications/${app.id}?tab=history`}>종료 사유와 재도전 근거</Link>}
       </div>
 
       {/* 실제 백엔드 지원 전략서 (노션 12/17 다라) */}
@@ -175,19 +187,19 @@ function Inner() {
             </Card>
           </TabsContent>
           <TabsContent value="cover">
-            <Card className="p-6"><div className="text-[15px] font-semibold">{c.name} 자기소개서</div><p className="mt-1 text-[13px] text-muted">{d.coverLetters.filter((x) => x.companyId === c.id).length}개 문항 작성됨</p>
-              <ul className="mt-3 space-y-2">{d.coverLetters.filter((x) => x.companyId === c.id).map((cl) => <li key={cl.id} className="rounded-[10px] border border-border p-3 text-[13px]"><div className="font-medium">{cl.question}</div><div className="mt-1 line-clamp-2 text-fg-2">{cl.text}</div></li>)}</ul>
+            <Card className="p-6"><div className="text-[15px] font-semibold">{c.name} 자기소개서</div><p className="mt-1 text-[13px] text-muted">{d.coverLetters.filter((x) => coverLetterJob(x)?.id === job.id).length}개 문항 작성됨</p>
+              <ul className="mt-3 space-y-2">{d.coverLetters.filter((x) => coverLetterJob(x)?.id === job.id).map((cl) => <li key={cl.id} className="rounded-[10px] border border-border p-3 text-[13px]"><Link href={coverLetterHref(cl)} className="font-medium hover:text-primary">{cl.title ?? cl.question}</Link><div className="mt-1 line-clamp-2 text-fg-2">{cl.text}</div></li>)}</ul>
               <Link href={`/studio/cover-letter?company=${c.id}&job=${job.id}`}><Button size="sm" className="mt-4">자기소개서 작성<ArrowRight /></Button></Link></Card>
           </TabsContent>
           <TabsContent value="interview">
             <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-              <Card><CardHeader title="이 지원 건 예상 질문" action={<Link href={`/interview/questions?company=${c.id}`} className="text-[13px] text-primary">전체 보기</Link>} /><ul className="divide-y divide-border border-t border-border">{qs.map((q) => <li key={q.id} className="px-5 py-3"><div className="flex items-center gap-2"><Badge size="sm">{q.type}</Badge><span className="text-[12px] text-muted">{q.interviewer}</span></div><div className="mt-1 text-[14px] font-medium">{q.question}</div></li>)}</ul></Card>
-              <Card className="p-5"><Sig size={44} mood="cheer" /><div className="mt-3 text-[15px] font-semibold">면접 패키지</div><p className="mt-1 text-[13px] text-fg-2">서류 합격으로 상태를 바꾸면 기업 요약, 예상 질문·꼬리 질문, 역질문, 체크리스트, 전날 브리핑이 준비돼요.</p><Link href={`/interview?company=${c.id}`}><Button size="sm" className="mt-4 w-full">면접 홈으로</Button></Link><Link href={`/interview/practice?company=${c.id}`}><Button size="sm" variant="secondary" className="mt-2 w-full">AI 모의 면접</Button></Link></Card>
+              <Card><CardHeader title="이 지원 건 예상 질문" action={<Link href={`/interview/questions?job=${job.id}`} className="text-[13px] text-primary">전체 보기</Link>} /><ul className="divide-y divide-border border-t border-border">{qs.map((q) => <li key={q.id} className="px-5 py-3"><div className="flex items-center gap-2"><Badge size="sm">{q.type}</Badge><span className="text-[12px] text-muted">{q.interviewer}</span></div><div className="mt-1 text-[14px] font-medium">{q.question}</div></li>)}</ul></Card>
+              <Card className="p-5"><Sig size={44} mood="cheer" /><div className="mt-3 text-[15px] font-semibold">면접 패키지</div><p className="mt-1 text-[13px] text-fg-2">서류 합격으로 상태를 바꾸면 기업 요약, 예상 질문·꼬리 질문, 역질문, 체크리스트, 전날 브리핑이 준비돼요.</p><Link href={`/interview?job=${job.id}`}><Button size="sm" className="mt-4 w-full">면접 홈으로</Button></Link><Link href={`/interview/practice?job=${job.id}`}><Button size="sm" variant="secondary" className="mt-2 w-full">AI 모의 면접</Button></Link></Card>
             </div>
           </TabsContent>
           <TabsContent value="hr"><HRTab appId={app.id} companyName={c.name} /></TabsContent>
           <TabsContent value="offer">
-            <Card className="p-6"><div className="text-[15px] font-semibold">처우 협의</div><p className="mt-1 text-[13px] text-fg-2">{app.stage === "처우 협의" || app.stage === "최종 합격" ? "오퍼레터나 HR 메일을 입력하면 현재 회사·복수 오퍼와 확정/변동 보상을 나눠 비교해요." : `현재 단계는 '${app.stage}'예요. 최종 합격 이후 처우 비교를 시작할 수 있어요.`}</p><Link href={`/applications/offers?app=${app.id}`}><Button size="sm" className="mt-4">처우 비교 열기<ArrowRight /></Button></Link></Card>
+            <Card className="p-6"><div className="text-[15px] font-semibold">처우 협의</div><p className="mt-1 text-[13px] text-fg-2">{canCompareOffers(app.stage) ? "오퍼레터나 HR 메일을 입력하면 현재 회사·복수 오퍼와 확정/변동 보상을 나눠 비교해요." : `현재 단계는 '${app.stage}'예요. 최종 합격 이후 처우 비교를 시작할 수 있어요.`}</p>{canCompareOffers(app.stage) && <Link href={`/applications/offers?app=${app.id}`}><Button size="sm" className="mt-4">처우 비교 열기<ArrowRight /></Button></Link>}</Card>
           </TabsContent>
           <TabsContent value="history">
             <div className="grid gap-4 lg:grid-cols-[1fr_360px]">

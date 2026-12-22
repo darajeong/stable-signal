@@ -1,0 +1,236 @@
+[
+  {
+    "scenario_id": "LG-중복",
+    "name": "같은 사건 두 번",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v2"
+      },
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v2"
+      }
+    ],
+    "expect": {
+      "action": "SILENT",
+      "reason_code": "DUPLICATE_EVENT",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "승인 요청이 늘지 않는다."
+  },
+  {
+    "scenario_id": "LG-정정",
+    "name": "정정 뒤 옛 요청 승인",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": []
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v1"
+      },
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "LG-TVOD-v1"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "옛 요청은 막히고 새 요청만 남는다."
+  },
+  {
+    "scenario_id": "LG-승인",
+    "name": "승인 두 번",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "LG-TVOD-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "LG-TVOD-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 0,
+      "outbox": 1,
+      "request_status": "발송됨"
+    },
+    "note": "모의 발송은 정확히 1건이다."
+  },
+  {
+    "scenario_id": "LG-거절",
+    "name": "거절",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "LG-TVOD-v2"
+      },
+      {
+        "do": "reject",
+        "request_for": "LG-TVOD-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 0,
+      "outbox": 0,
+      "request_status": "거절"
+    },
+    "note": "발송하지 않는다."
+  },
+  {
+    "scenario_id": "SS-중복",
+    "name": "같은 사건 두 번",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v2"
+      },
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v2"
+      }
+    ],
+    "expect": {
+      "action": "SILENT",
+      "reason_code": "DUPLICATE_EVENT",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "승인 요청이 늘지 않는다."
+  },
+  {
+    "scenario_id": "SS-정정",
+    "name": "정정 뒤 옛 요청 승인",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": []
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v1"
+      },
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "SAMSUNG-GBS-v1"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 1,
+      "outbox": 0
+    },
+    "note": "옛 요청은 막히고 새 요청만 남는다."
+  },
+  {
+    "scenario_id": "SS-승인",
+    "name": "승인 두 번",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "SAMSUNG-GBS-v2"
+      },
+      {
+        "do": "approve",
+        "request_for": "SAMSUNG-GBS-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 0,
+      "outbox": 1,
+      "request_status": "발송됨"
+    },
+    "note": "모의 발송은 정확히 1건이다."
+  },
+  {
+    "scenario_id": "SS-거절",
+    "name": "거절",
+    "user_id": "U1",
+    "start": {
+      "application_status": "작성 중",
+      "processed_versions": [
+        1
+      ]
+    },
+    "steps": [
+      {
+        "do": "send_event",
+        "event_id": "SAMSUNG-GBS-v2"
+      },
+      {
+        "do": "reject",
+        "request_for": "SAMSUNG-GBS-v2"
+      }
+    ],
+    "expect": {
+      "action": "ACTION",
+      "pending_approvals": 0,
+      "outbox": 0,
+      "request_status": "거절"
+    },
+    "note": "발송하지 않는다."
+  }
+]
