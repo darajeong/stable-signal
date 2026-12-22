@@ -27,6 +27,7 @@ const PANEL_ONLY: Record<string, NavChild[]> = {
     { label: "승인 대기", href: "/inbox?tab=approvals" },
     { label: "보낸 기록", href: "/inbox?tab=outbox" },
     { label: "전체 처리 기록", href: "/inbox?tab=activity" },
+    { label: "지켜보는 대상", href: "/inbox?tab=watch" },
   ],
   "기업 분석": [{ label: "기업 탐색", href: "/companies" }],
 };
@@ -112,7 +113,8 @@ export function TopNav({ className }: { className?: string }) {
                 }}
               >
                 {item.label}
-                {item.badgeKey === "approvals" && pending > 0 && <span aria-label={`승인 대기 ${pending}건`} className="num max-xl:-ml-2 max-xl:-mr-2 max-xl:-translate-y-[11px] min-w-[17px] rounded-full bg-primary px-1 text-center text-[11px] leading-[17px] xl:ml-1 font-semibold text-primary-fg">{pending}</span>}
+                {/* 숫자는 글자 오른쪽 위에 띄운다. 자리를 차지하면 옆 메뉴와의 간격과 밑줄 길이가 달라진다 */}
+                {item.badgeKey === "approvals" && pending > 0 && <span aria-label={`승인 대기 ${pending}건`} className="num absolute top-1/2 left-full -ml-1.5 xl:-ml-0.5 min-w-[17px] -translate-y-[19px] rounded-full bg-primary px-1 text-center text-[11px] leading-[17px] font-semibold text-primary-fg">{pending}</span>}
               </Link>
             </li>
           );
