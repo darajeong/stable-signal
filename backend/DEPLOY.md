@@ -38,9 +38,9 @@
    | `EVIDENCE_JUDGE`, `EVIDENCE_FALLBACK` | 둘 다 `1` (12/21부터 켜 둠). AI 재확인과 AI 근거 찾기이고 같이 켠다. 끄려면 두 줄을 지운다. 기록: `data/eval/evidence_rules.md` 4·5차 |
    | `DATABASE_URL` | 1번에서 정한 대로. 비우려면 이 줄을 넣지 않는다 |
    | `LANGSMITH_TRACING` | `false` (기록을 켜려면 `true`와 `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT=stable-signal`) |
-   | `SLACK_ENABLED` | 발표 때만 `true`. 평소에는 넣지 않는다(아래 '슬랙 시연 알림') |
+   | `SLACK_ENABLED` | `true`면 시연 알림과 매일 아침 자동 알림을 보낸다. 안 쓸 때는 넣지 않는다 |
    | `SLACK_WEBHOOK_URL` | 슬랙 웹훅 주소(`https://hooks.slack.com/...`). 비밀번호처럼 다룬다 |
-   | `DEMO_KEY` | 팀만 아는 아무 문자열. 이 키로 승인한 요청만 슬랙에 알린다 |
+   | `DEMO_KEY` | 팀만 아는 아무 문자열. 이 키로 보낸 사건만 슬랙에 알린다 |
 
 5. **Create Web Service**를 누른다. 빌드 로그 끝에 `Application startup complete`가 나오면 된다(처음 빌드는 몇 분 걸린다).
 6. 확인한다. 내 컴퓨터 `backend` 폴더에서:
@@ -76,15 +76,24 @@
 - 이미지에는 `.env`가 들어가지 않는다(`.dockerignore`가 `backend/requirements.txt`, `backend/app`, `data`만 넣는다. 평가 자료 `data/eval`도 뺀다).
 - 실제 Docker 빌드는 이 컴퓨터에서 Docker Desktop이 꺼져 있어 해 보지 못했다. Render에서 처음 빌드할 때 확인한다.
 
+## 매일 아침 자동 알림 (`app/daily.py`)
+
+`.github/workflows/daily-alerts.yml`이 한국 시간 09:07, 10:07, 12:07에 `POST /alerts/run`을 부른다. 비밀값은 필요 없다. 이미 보낸 소식은 다시 보내지 않고, 응답과 로그에는 건수만 남는다.
+
+- `SLACK_ENABLED=true`일 때만 보낸다. 자동 알림을 쓰려면 평소에도 켜 둔다. 끄면 `{"ok": false, "reason": "slack_off"}`이고 Actions에 빨간불이 뜬다.
+- 시연 키가 있는 브라우저가 사이트를 열면 마감일, 면접일, 희망 직무가 서버에 저장된다. 30일 동안 열지 않으면 지운다.
+- 새 공고는 쿠팡, 당근, 크래프톤, 센드버드, 몰로코, 포티투닷의 공개 채용 목록에서 찾는다. 다른 회사는 `BOARDS`에 더한다.
+- 바로 확인하려면 Actions 탭 → 매일 아침 알림 → Run workflow, 또는 사이트의 알림·승인 → '지금 확인하기'.
+
 ## 슬랙 시연 알림 (노션 9. 알림 정책)
 
-발표 중 승인 버튼을 누르면 슬랙 시연 채널에 "승인했어요 · 모의 발송함 1건" 글이 올라가게 한다. 실제 메일은 보내지 않는다.
+발표 중 사건을 보내고 AI가 준비를 마치면(ACTION) 슬랙 시연 채널에 소식이 1건 올라가게 한다. 새 공고, 재도전, 마감 임박, 서류 합격, 면접 전날 다섯 가지와, 새 공고의 지원서 수정안을 승인했을 때의 '지원 준비 끝'까지 모두 여섯 가지다. 실제 메일은 보내지 않는다.
 
 1. Render 환경변수에 `SLACK_ENABLED=true`, `SLACK_WEBHOOK_URL`, `DEMO_KEY`를 넣고 저장·배포한다.
 2. 발표용 브라우저에서 `https://stable-signal.vercel.app/demo#demo-key=DEMO_KEY와같은값`을 한 번 연다. 키는 그 브라우저에만 저장되고 주소창에서는 바로 지워진다. 지우려면 `/demo#demo-key=`로 연다.
-3. /demo '실제 백엔드' 카드에서 승인한다. 슬랙에 1건이 올라오고, 실행 기록 `result.slack`에 `보냄`이 남는다.
+3. /demo '실제 백엔드' 카드에서 사건을 보낸다. 준비가 끝나면 슬랙에 1건이 올라오고, 실행 기록 `result.slack`에 `보냄`이 남는다.
 
-- 시연 키가 없는 일반 방문자의 승인은 모의 발송함에만 남고 슬랙에는 가지 않는다. 거절, 무효, 같은 승인 두 번째도 보내지 않는다.
-- 슬랙이 실패해도 승인은 그대로 성공이다. `result.slack`에 `보내지 못함(이유)`만 남기고 다시 보내지 않는다. 이유에 웹훅 주소는 들어가지 않는다.
+- 시연 키가 없는 일반 방문자의 사건은 슬랙에 가지 않는다. SILENT, HOLD, 다른 승인, 거절, 이미 본 공고의 새 버전도 알리지 않는다.
+- 슬랙이 실패해도 실행 결과는 그대로다. `result.slack`에 `보내지 못함(이유)`만 남기고 다시 보내지 않는다. 이유에 웹훅 주소는 들어가지 않는다.
 - 메시지에는 공고 ID·버전·실행 ID만 넣는다. 받는 사람, 메일 제목·본문, 경력 내용은 넣지 않는다.
 - 발표가 끝나면 `SLACK_ENABLED`를 지우거나 `false`로 바꾼다.

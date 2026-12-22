@@ -10,9 +10,9 @@ const dara = PROFILES.dara;
 
 describe("희망 조건 → 공고 판단", () => {
   it("희망 직무가 다르면 조용히 제외하고, 이유에 직무 이름을 남긴다", () => {
-    const r = judgePosting(dara, J("toss-data-analyst"));
+    const r = judgePosting(dara, J("toss-digital-mkt"));
     expect(r).toEqual(expect.objectContaining({ decision: "조용히 제외", code: "NOT_RELEVANT" }));
-    expect(r.detail).toContain("데이터 분석");
+    expect(r.detail).toContain("디지털 마케팅");
   });
 
   it("지역·근무 형태·규모가 다르면 조용히 제외 (관심 기업·지원 중인 공고는 예외)", () => {
@@ -82,7 +82,7 @@ describe("엔진이 희망 조건으로 판단하고 이유를 기록한다", ()
   });
 
   it("🔔 변경 알림을 켠 공고는 희망 직무·지역과 달라도 조용히 빼지 않는다", () => {
-    const job = J("toss-data-analyst");
+    const job = J("toss-digital-mkt");
     expect(judgePosting(dara, job).decision).toBe("조용히 제외");
     const r = judgePosting(dara, job, { watchedJobIds: [job.id] });
     expect(r.decision).toBe("알림");
@@ -93,7 +93,7 @@ describe("엔진이 희망 조건으로 판단하고 이유를 기록한다", ()
 describe("에이전트 엔진 + 변경 알림", () => {
   it("변경 알림을 켠 공고는 희망 조건 밖이어도 공고 변경을 조용히 넘기지 않는다", () => {
     const base = buildSeedState("dara");
-    const job = J("toss-data-analyst");
+    const job = J("toss-digital-mkt");
     const off = processEvent({ ...base, monitoredJobs: [] }, makeEvent("dara", "JOB_UPDATED", job.id, 2));
     expect(off.reasonCode).toBe("NOT_RELEVANT");
     const on = processEvent({ ...base, monitoredJobs: [job.id] }, makeEvent("dara", "JOB_UPDATED", job.id, 2));

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, Trash2, X } from "lucide-react";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
@@ -17,9 +17,12 @@ export const APPLY_EVENT = "ss:apply-to-doc";
 
 export function AIChat({ compact }: { compact?: boolean }) {
   const path = usePathname();
+  const query = useSearchParams();
+  const contextKey = `${path}?${query.toString()}`;
+  const closePanel = useUI((state) => state.setAiPanel);
   const { data, user } = useMe();
   const update = useData((s) => s.update);
-  const ctx = contextFromPath(path, data);
+  const ctx = React.useMemo(() => contextFromPath(path, data, new URLSearchParams(query.toString())), [path, data, query]);
   const [input, setInput] = React.useState("");
   const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "깨우는 중">(false);
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -30,11 +33,11 @@ export function AIChat({ compact }: { compact?: boolean }) {
   const send = React.useCallback((text: string) => {
     if (!text.trim() || !data || typing) return;
     const userId = data.userId;
-    const u: ChatMessage = { id: uid("msg"), role: "user", text, at: new Date().toISOString(), context: ctx.label };
+    const u: ChatMessage = { id: uid("msg"), role: "user", text, at: new Date().toISOString(), context: ctx.label, contextKey };
     const before = data.chat.slice(-6).map((c) => ({ role: c.role, text: c.text.slice(0, 800) }));
     // 답을 기다리는 동안 데모 사용자를 바꿨으면 다른 사람의 대화에 넣지 않는다
     const reply = (a: ChatMessage) => {
-      if (useData.getState().currentUserId === userId) update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label }].slice(-60) }));
+      if (useData.getState().currentUserId === userId) update((dd) => ({ chat: [...dd.chat, { ...a, context: ctx.label, contextKey }].slice(-60) }));
       setTyping(false);
     };
     update((d) => ({ chat: [...d.chat, u].slice(-60) }));
@@ -45,7 +48,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
     ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"))
       .then((a) => reply(fromServer(a, ctx)))
       .catch((error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() }));
-  }, [ctx, data, path, typing, update, user.name]);
+  }, [contextKey, ctx, data, path, typing, update, user.name]);
 
   React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
   React.useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [chat.length, typing]);
@@ -84,6 +87,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
           <div key={m.id} className={cn("flex gap-2.5", m.role === "user" && "flex-row-reverse")}>
             {m.role === "assistant" && <Sig size={28} mood="calm" className="mt-0.5 shrink-0" />}
             <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-primary text-primary-fg" : "border border-border bg-surface-2 text-fg")}>
+              {m.context && m.context !== ctx.label && <p className="mb-1 text-[11px] opacity-75">{m.context}</p>}
               {m.text}
               {m.sources?.length ? (
                 <details className="mt-2.5 rounded-[9px] bg-surface px-2.5 py-1.5 text-[12px] whitespace-normal">
@@ -95,11 +99,11 @@ export function AIChat({ compact }: { compact?: boolean }) {
               ) : null}
               {(m.actions?.length || m.evidence?.length) ? (
                 <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  {m.actions?.map((a) => (
+                  {m.contextKey === contextKey && path === "/studio/resume" && m.actions?.map((a) => (
                     <button key={a.label} onClick={() => { window.dispatchEvent(new CustomEvent(APPLY_EVENT, { detail: a.payload })); toast.success("현재 문서에 반영했어요.", { description: "경력기술서 편집 화면에서 확인할 수 있어요." }); }} className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-primary px-2.5 text-[12px] font-medium text-primary-fg"><FileInput className="size-3.5" />{a.label}</button>
                   ))}
                   {m.evidence?.map((e) => (
-                    <Link key={e.href} href={e.href} className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:text-fg"><ExternalLink className="size-3" />{e.label}</Link>
+                    <Link key={e.href} href={e.href} onClick={() => closePanel(false)} className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:text-fg"><ExternalLink className="size-3" />{e.label}</Link>
                   ))}
                 </div>
               ) : null}
@@ -162,12 +166,15 @@ export function AIPanel() {
   const { user } = useMe();
   const hello = useHelloBubble(aiPanelOpen);
   const dismissHello = hello.dismiss;
+  const panelRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     if (!aiPanelOpen) return;
     dismissHello(); // 한 번 열어 봤으면 말풍선은 다시 띄우지 않는다
+    const origin = document.activeElement;
+    panelRef.current?.querySelector<HTMLTextAreaElement>("textarea")?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAiPanel(false); };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); if (origin instanceof HTMLElement && origin.isConnected) origin.focus({ preventScroll: true }); };
   }, [aiPanelOpen, setAiPanel, dismissHello]);
   const launcher = "fixed right-6 bottom-6 z-[61] hidden items-center rounded-full bg-gradient-to-br from-[#7c6cf6] via-primary to-[#4338ca] text-white shadow-[0_12px_32px_-10px_rgba(79,70,229,0.75)] outline-offset-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-10px_rgba(79,70,229,0.85)] active:translate-y-0 lg:inline-flex";
   return (
@@ -207,6 +214,7 @@ export function AIPanel() {
       {aiPanelOpen && (
         <section
           id="ai-manager"
+          ref={panelRef}
           role="dialog"
           aria-label="AI 매니저"
           className="fixed inset-0 z-[60] flex animate-slide-up flex-col overflow-hidden bg-surface shadow-pop sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(660px,calc(100dvh-140px))] sm:w-[400px] sm:rounded-[22px] sm:border sm:border-border max-lg:sm:bottom-[88px]"

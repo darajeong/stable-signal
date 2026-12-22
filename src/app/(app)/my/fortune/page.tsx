@@ -1,19 +1,29 @@
 "use client";
+/**
+ * 오늘의 면접 운세 (재미로 보는 콘텐츠): 카드 세 장 중 한 장을 고르면 오늘의 카드·점수·행운·미션을 보여 준다.
+ * 카드를 고르면 AI가 카드·생일·희망 직무로 오늘의 풀이를 쓰고(backend/app/fortune.py, 형준), 내 프로젝트로 예상 질문을 만든다.
+ * 생일은 이 브라우저에 저장하고, 카드를 골랐을 때 풀이를 만들려고 서버로 보낸다(서버에는 저장하지 않음).
+ * 점수·행운의 숫자·오행의 기운은 AI가 아니라 계산한 재미용 값이다.
+ */
 import * as React from "react";
-import { Check, Pencil, RotateCw, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { Check, MessageCircleQuestion, Mic, Pencil, Sparkles, Sun } from "lucide-react";
+import { AiStatus } from "@/components/ai/ai-status";
+import { AiBadge } from "@/components/jobs/sections";
+import { projectDoc } from "@/features/rag/docs";
+import { questionsBody } from "@/features/site-ai/interview";
+import type { FortuneAi, QuestionsAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { ELEMENT_HANJA, expectedQuestion, sajuReading } from "@/features/fortune-saju";
 import { useData, useUserData } from "@/stores/data";
 import { TAROT } from "@/mocks/personal";
 import { TarotArt, TarotBack } from "@/components/brand/tarot-art";
 import { Sig } from "@/components/brand/sig";
-import { Badge, Callout, Card, Label, NativeSelect, PageHeader, Progress, Separator, Skeleton } from "@/components/ui/primitives";
+import { Badge, Card, Label, NativeSelect, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { cn, hashString, seeded } from "@/lib/utils";
-import { api, BackendError, wakeBackend } from "@/features/backend/client";
-import type { FortuneReading } from "@/types";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
-
-type TarotCard = (typeof TAROT)[number];
 
 /**
  * 12시진: 사주는 태어난 시각을 2시간 단위로 본다. 서버에는 각 시진의 가운데 시각을 보낸다.
@@ -34,102 +44,44 @@ function birthLabel(date?: string, time?: string) {
   return `${y}년 ${m}월 ${d}일 · ${sj ? `${sj}생` : "태어난 시간 모름"}`;
 }
 
-export default function FortunePage() {
-  const { userId } = useUserData();
-  return <DailyFortune key={userId} />;
-}
+const ZODIAC = ["원숭이", "닭", "개", "돼지", "쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양"];
+const zodiacOf = (date?: string) => (date ? `${ZODIAC[Number(date.slice(0, 4)) % 12]}띠` : "");
 
-function DailyFortune() {
+export default function FortunePage() {
   const { d, userId } = useUserData();
   const update = useData((s) => s.update);
   const setProfile = useData((s) => s.setProfile);
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+  const today = format(new Date(), "yyyy-MM-dd");
   const saved = d.fortunes.find((f) => f.date === today && f.userId === userId);
+  const [flipping, setFlipping] = React.useState<number | null>(null);
+  const rnd = React.useMemo(() => seeded(hashString(`${userId}:${today}`)), [userId, today]);
   const deck = React.useMemo(() => { const r = seeded(hashString(`${userId}:${today}:deck`)); return [...TAROT].sort(() => r() - 0.5).slice(0, 3); }, [userId, today]);
-
   const birth = d.profile.birthDate ?? "";
   const birthTime = d.profile.birthTime ?? "";
   const [editing, setEditing] = React.useState(!birth);
-  const [busy, setBusy] = React.useState(false);
-  const [waking, setWaking] = React.useState(false);
-  const [error, setError] = React.useState("");
-  const picked = saved?.pickedIndex ?? null;
-  const result = picked === null ? null : TAROT.find((card) => card.id === saved?.cardId) ?? deck[picked];
-  const reading = saved?.reading;
-
-  // 무료 서버는 잠들어 있으면 깨는 데 1분쯤 걸린다. 화면을 여는 순간 미리 깨워 두면 카드를 누를 때 바로 읽힌다.
-  React.useEffect(() => { wakeBackend().catch(() => {}); }, []);
-
-  function pick(index: number) {
-    update((current) => {
-      if (current.fortunes.some((f) => f.date === today && f.userId === userId)) return {};
-      const random = seeded(hashString(`${userId}:${today}`));
-      const score = () => 60 + Math.floor(random() * 40);
-      const entry = {
-        date: today, userId, cardId: deck[index].id, pickedIndex: index, missionDone: false,
-        scores: { 자신감: score(), 순발력: score(), 커뮤니케이션: score(), 집중력: score() },
-        luckyNumber: 1 + Math.floor(random() * 9),
-      };
-      return { fortunes: [entry, ...current.fortunes].slice(0, 60) };
-    });
-  }
-
-  /** 저장된 생일과 고른 카드로 면접운을 읽는다. 생일은 서버에 보내기만 하고 저장하지 않는다(서버도 저장하지 않음). */
-  async function readFortune(card: TarotCard) {
-    const state = useData.getState();
-    const profile = state.byUser[state.currentUserId]?.profile;
-    if (!profile?.birthDate || busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      await wakeBackend(() => setWaking(true));
-      setWaking(false);
-      if (useData.getState().currentUserId !== userId) return;
-      const role = profile.currentRole.trim() || "취업 준비";
-      const target = profile.desiredRoles.find((value) => value.trim()) || role;
-      const data = await api<FortuneReading>("fortune", {
-        method: "POST",
-        body: {
-          birth_date: profile.birthDate, birth_time: profile.birthTime || null, card: card.name, keyword: card.keyword,
-          role: role.slice(0, 80), goal: target.slice(0, 80),
-          skills: profile.skills.filter((skill) => skill.trim()).slice(0, 3).map((skill) => skill.slice(0, 80)),
-        },
-      });
-      if (useData.getState().currentUserId !== userId) return;
-      if (data.date !== today) {
-        setError("날짜가 바뀌었어요. 새로고침한 뒤 카드를 다시 골라 주세요.");
-        return;
-      }
-      update((current) => {
-        const existing = current.fortunes.find((f) => f.date === today && f.userId === userId);
-        if (!existing || existing.reading?.ai || existing.cardId !== card.id) return {};
-        return { fortunes: current.fortunes.map((f) => f === existing ? { ...f, reading: data, missionDone: false } : f) };
-      });
-    } catch (err) {
-      if (err instanceof BackendError && err.status === 429) setError("이 세션의 AI 체험 횟수를 모두 사용했어요. 오늘의 카드와 미션은 그대로 볼 수 있어요.");
-      else if (err instanceof BackendError && err.status === 422) { setError("저장된 생일을 확인해 주세요."); setEditing(true); }
-      else if (err instanceof BackendError && err.status === 503) setError("운세 서버 주소가 아직 설정되지 않았어요. 오늘의 카드와 미션은 그대로 볼 수 있어요.");
-      else if (err instanceof BackendError && err.status === 504) setError("서버 준비가 늦어지고 있어요. 잠시 후 다시 불러와 주세요.");
-      else setError("면접운을 가져오지 못했어요. 잠시 후 다시 불러와 주세요.");
-    } finally {
-      setWaking(false);
-      setBusy(false);
-    }
-  }
-
-  function onPick(index: number) {
-    if (saved || busy) return;
-    pick(index);
-    if (birth) void readFortune(deck[index]);
-  }
-
-  function onSaveBirth(date: string, time: string) {
-    setProfile({ birthDate: date, birthTime: time || undefined });
-    setEditing(false);
-    if (result && !reading) void readFortune(result);
-  }
-
-  const dateLabel = format(new Date(today + "T12:00:00"), "M월 d일 EEEE", { locale: ko });
+  const pick = (i: number) => {
+    if (saved || flipping !== null) return;
+    setFlipping(i);
+    const card = deck[i];
+    const sc = () => 60 + Math.floor(rnd() * 40);
+    setTimeout(() => update((dd) => dd.fortunes.some((f) => f.date === today && f.userId === userId) ? {} : ({ fortunes: [{ date: today, userId, cardId: card.id, pickedIndex: i, scores: { 자신감: sc(), 순발력: sc(), 커뮤니케이션: sc(), 집중력: sc() }, luckyNumber: 1 + Math.floor(rnd() * 9), missionDone: false }, ...dd.fortunes].slice(0, 60) })), 750);
+  };
+  const result = saved ? TAROT.find((t) => t.id === saved.cardId) ?? null : null;
+  const picked = saved?.pickedIndex ?? flipping;
+  const dateLabel = format(new Date(), "M월 d일 EEEE", { locale: ko });
+  const saju = birth ? sajuReading(birth, today) : null;
+  const eq = result ? expectedQuestion(result.id, d.projects, hashString(`${userId}:${today}:q`)) : null;
+  // 같은 날 같은 카드면 다시 부르지 않는다 (day는 하루에 한 번 새로 쓰게 하는 값이라 서버로 보내는 글에는 넣지 않는다)
+  const short = (text: string | undefined, fallback: string) => (text?.trim() || fallback).slice(0, 80);
+  const reading = useSiteAi<FortuneAi>("fortune", result && birth && !editing ? {
+    birth_date: birth, birth_time: birthTime || null, card: short(result.name, "카드"), keyword: short(result.keyword, "준비"),
+    role: short(d.profile.currentRole, "구직자"), goal: short(d.profile.desiredRoles[0], "새로운 직무"), skills: d.profile.skills.filter((s) => s.trim()).slice(0, 3).map((s) => s.trim().slice(0, 80)),
+  } : null, 0, today);
+  // 카드의 기본 질문에 프로젝트가 없으면 오늘의 프로젝트 하나를 골라 묻는다
+  const live = d.projects.filter((p) => !p.archived);
+  const about = eq ? eq.project ?? live[hashString(`${userId}:${today}:p`) % Math.max(1, live.length)] : undefined;
+  const asked = useSiteAi<QuestionsAi>("questions", about ? questionsBody({ documents: [projectDoc(about)], count: 1, profile: d.profile, projectsOnly: true }) : null, 0, today);
+  const aiQ = asked.data?.questions[0];
 
   return (
     <div>
@@ -139,27 +91,19 @@ function DailyFortune() {
         desc={`${dateLabel} · ${saved ? "오늘 고른 카드는 하루 동안 유지돼요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
       />
 
-      {/* 내 사주 정보: 한 번 저장하면 매일 카드를 누르는 즉시 읽는다 */}
+      {/* 내 사주 정보: 이 브라우저에 저장 */}
       <Card className="mb-4 p-5">
         {editing ? (
-          <BirthForm
-            key={`${birth}:${birthTime}`}
-            initialDate={birth}
-            initialTime={birthTime}
-            defaultYear={d.profile.birthYear}
-            today={today}
-            canCancel={!!birth}
-            onCancel={() => setEditing(false)}
-            onSave={onSaveBirth}
-          />
+          <BirthForm key={`${birth}:${birthTime}`} initialDate={birth} initialTime={birthTime} defaultYear={d.profile.birthYear} today={today} canCancel={!!birth}
+            onCancel={() => setEditing(false)} onSave={(date, time) => { setProfile({ birthDate: date, birthTime: time || undefined }); setEditing(false); }} />
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[12px] font-medium text-muted">내 사주 정보</div>
-              <div className="mt-0.5 text-[15px] font-semibold text-fg">{birthLabel(birth, birthTime)}</div>
+              <div className="mt-0.5 text-[15px] font-semibold text-fg">{birthLabel(birth, birthTime)} · {zodiacOf(birth)}</div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="hidden text-[12px] text-muted sm:inline">이 브라우저에만 저장돼요</span>
+              <span className="hidden text-[12px] text-muted sm:inline">이 브라우저에 저장돼요</span>
               <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil />수정</Button>
             </div>
           </div>
@@ -167,119 +111,115 @@ function DailyFortune() {
       </Card>
 
       {/* 카드 세 장 */}
-      <Card className="p-6 md:p-8">
+      <Card className="p-6 md:p-10">
         <div className="flex justify-center gap-4 md:gap-8">
           {deck.map((card, i) => {
-            const flipped = picked === i;
+            const flipped = picked === i && (!!saved || flipping === i);
             const dim = picked !== null && picked !== i;
             return (
-              <button key={card.id} onClick={() => onPick(i)} aria-pressed={flipped} disabled={!!saved || busy}
-                className={cn("flip-scene w-[96px] transition duration-500 sm:w-[128px] md:w-[148px]", dim && "scale-95 opacity-35", !saved && !busy && "hover:-translate-y-1.5")}
-                aria-label={`카드 ${i + 1} 선택`}>
+              <button key={card.id} onClick={() => pick(i)} disabled={!!saved || flipping !== null} className={cn("flip-scene w-[104px] transition duration-500 sm:w-[150px] md:w-[180px]", dim && "scale-95 opacity-40", !saved && flipping === null && "hover:-translate-y-2")} aria-label={`카드 ${i + 1} 선택`}>
                 <div className={cn("flip-card relative aspect-[2/3]", flipped && "is-flipped")}>
-                  <div className="flip-face absolute inset-0 rounded-[14px] bg-gradient-to-b from-[#4f46e5] to-[#2e2a8f] p-1.5 shadow-[0_18px_36px_-18px_rgba(79,70,229,.7)]"><TarotBack /></div>
-                  <div className="flip-face flip-back absolute inset-0 flex flex-col rounded-[14px] bg-gradient-to-b from-[#4f46e5] to-[#2e2a8f] p-3 shadow-[0_18px_36px_-18px_rgba(79,70,229,.7)]">
-                    <div className="text-center text-[9px] tracking-[0.2em] text-white/70 uppercase">{card.nameEn}</div>
-                    <div className="flex-1 p-1.5"><TarotArt motif={card.motif} color={card.color} /></div>
-                    <div className="text-center text-[14px] font-semibold text-white">{card.name}</div>
+                  <div className="flip-face absolute inset-0 rounded-[14px] border border-primary/20 bg-gradient-to-b from-primary-surface to-surface p-1.5 shadow-[var(--shadow-md)]"><TarotBack /></div>
+                  <div className="flip-face flip-back absolute inset-0 flex flex-col rounded-[14px] border border-primary/40 bg-gradient-to-b from-surface to-primary-surface p-3 shadow-[var(--shadow-md)]">
+                    <div className="text-center text-[10px] tracking-[0.2em] text-primary uppercase">{card.nameEn}</div>
+                    <div className="flex-1 p-2"><TarotArt motif={card.motif} color={card.color} /></div>
+                    <div className="text-center text-[15px] font-semibold text-fg">{card.name}</div>
                   </div>
                 </div>
               </button>
             );
           })}
         </div>
-        {!saved && (
-          <p className="mt-5 text-center text-[13px] text-muted">
-            {birth ? "카드를 고르면 바로 면접운을 읽어 드려요." : "카드를 먼저 골라도 돼요. 생일을 저장하면 사주와 카드를 엮은 해석이 이어져요."}
-          </p>
-        )}
+        {!saved && <p className="mt-6 text-center text-[13px] text-muted">카드를 누르면 뒤집혀요. 오늘은 한 장만 고를 수 있어요.</p>}
       </Card>
 
       {result && saved && (
         <div className="mt-4 grid gap-4 animate-slide-up md:grid-cols-[1.2fr_1fr]">
           <Card className="p-6">
             <div className="text-[12px] font-medium text-primary">오늘의 카드 · {result.name}</div>
-            <div className="mt-1 text-[22px] font-bold tracking-[-0.02em] text-fg">{reading?.summary ?? result.meaning}</div>
-
-            <div className="mt-4" aria-live="polite">
-              {busy ? (
-                <div className="space-y-2.5">
-                  <p className="text-[13px] font-medium text-primary">{waking ? "서버를 깨우고 있어요 · 처음 한 번은 1분쯤 걸릴 수 있어요" : "면접운을 읽고 있어요…"}</p>
-                  <Skeleton className="w-11/12" /><Skeleton className="w-4/5" /><Skeleton className="w-3/5" />
-                </div>
-              ) : reading ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {reading.ai ? <Badge tone="primary"><Sparkles />AI 맞춤 해석</Badge> : <Badge>예시 해석 · AI 모델이 꺼져 있어요</Badge>}
-                    {Object.entries(reading.pillars).map(([key, value]) => value && <Badge key={key} tone="outline">{key} {value}</Badge>)}
-                  </div>
-                  <ReadingRow title="취업·이직운" text={reading.career} />
-                  <ReadingRow title="면접에서 해 볼 말" text={reading.interview} />
-                  <ReadingRow title="주의할 점" text={reading.caution} />
-                  {!reading.ai && (
-                    <Button variant="ghost" size="xs" onClick={() => void readFortune(result)}><RotateCw />AI 해석 다시 불러오기</Button>
-                  )}
-                </div>
-              ) : error ? (
-                <Callout tone="warning">
-                  <p>{error}</p>
-                  {birth && <Button variant="secondary" size="xs" className="mt-2" onClick={() => void readFortune(result)}><RotateCw />다시 불러오기</Button>}
-                </Callout>
-              ) : !birth ? (
-                <Callout tone="primary">
-                  <p>위에 생일을 저장하면 사주와 오늘의 카드를 엮은 면접운이 바로 이어져요.</p>
-                </Callout>
-              ) : (
-                <p className="text-[15px] leading-relaxed text-fg-2">{result.message}</p>
-              )}
+            <div className="mt-1 text-[22px] font-bold tracking-[-0.02em]">{result.meaning}</div>
+            <p className="mt-3 text-[15px] leading-relaxed text-fg-2">{result.message}</p>
+            <div className="mt-6 space-y-3">{Object.entries(saved.scores).map(([k, v]) => <div key={k} className="grid grid-cols-[86px_1fr_36px] items-center gap-3 text-[13px]"><span className="text-muted">{k}</span><span className="h-1.5 overflow-hidden rounded-full bg-surface-2"><span className="block h-full rounded-full bg-primary" style={{ width: `${v}%` }} /></span><span className="num text-right font-semibold">{v}</span></div>)}</div>
+          </Card>
+          <div className="space-y-4">
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <Card className="p-3"><span className="mx-auto block size-6 rounded-full border border-border" style={{ background: result.color }} /><div className="mt-1.5 text-[11px] text-muted">행운의 컬러</div><div className="text-[13px] font-semibold">{result.colorName}</div></Card>
+              <Card className="p-3"><div className="num text-[24px] leading-6 font-bold text-primary">{saved.luckyNumber}</div><div className="mt-1.5 text-[11px] text-muted">행운의 숫자</div></Card>
+              <Card className="p-3"><Sparkles className="mx-auto size-6 text-primary" /><div className="mt-1.5 text-[11px] text-muted">행운의 키워드</div><div className="text-[13px] font-semibold">{result.keyword}</div></Card>
             </div>
+            <Card className="p-5"><div className="text-[12px] font-medium text-primary">오늘의 면접 미션</div><div className="mt-1 text-[15px] font-semibold">{result.mission}</div><Button size="sm" variant={saved.missionDone ? "primary" : "secondary"} className="mt-3" onClick={() => update((dd) => ({ fortunes: dd.fortunes.map((f) => (f.date === today && f.userId === userId ? { ...f, missionDone: !f.missionDone } : f)) }))}><Check />{saved.missionDone ? "미션 완료!" : "미션 완료하기"}</Button></Card>
+            <Card className="flex items-center gap-3 p-4"><Sig size={48} mood={saved.missionDone ? "cheer" : "wink"} /><p className="text-[14px] text-fg-2">{saved.missionDone ? "멋져요! 오늘의 준비는 이미 충분해요. 응원할게요 ✦" : `${d.profile.currentRole}로 쌓아 온 시간이 오늘 빛날 거예요. 숨 한 번 고르고 들어가요!`}</p></Card>
+          </div>
+        </div>
+      )}
 
-            <Separator className="my-5" />
-            <div className="text-[12px] font-medium text-muted">재미로 보는 오늘의 점수</div>
-            <div className="mt-3 space-y-3">
-              {Object.entries(saved.scores).map(([k, v]) => (
-                <div key={k} className="grid grid-cols-[86px_1fr_36px] items-center gap-3 text-[13px]">
-                  <span className="text-fg-2">{k}</span><Progress value={v} /><span className="num text-right font-semibold text-fg">{v}</span>
-                </div>
+      {result && saved && birth && !editing && (
+        <Card className="mt-4 p-6 animate-slide-up">
+          <h2 className="flex items-center gap-2 text-[16px] font-semibold">AI가 풀어 본 오늘의 면접{reading.data && <AiBadge label="AI 풀이" />}</h2>
+          <AiStatus ai={reading} doing="AI가 카드와 사주를 함께 풀고 있어요." fallback="카드의 기본 풀이는 위에서 볼 수 있어요." className="mt-3" />
+          {reading.loading && <Skeleton className="mt-3 h-32" />}
+          {reading.data && (<>
+            <p className="mt-3 text-[16px] leading-relaxed font-medium">{reading.data.summary}</p>
+            <dl className="mt-4 grid gap-3 md:grid-cols-2">
+              {([["일과 커리어", reading.data.career], ["오늘의 면접", reading.data.interview], ["조심할 것", reading.data.caution], ["해 볼 일", reading.data.mission]] as const).map(([k, v]) => (
+                <div key={k} className="rounded-[12px] bg-surface-2/70 p-3.5"><dt className="text-[13px] font-semibold">{k}</dt><dd className="mt-1 text-[13px] leading-relaxed text-fg-2">{v}</dd></div>
               ))}
-            </div>
+            </dl>
+          </>)}
+        </Card>
+      )}
+
+      {result && saved && eq && (
+        <div className="mt-4 grid gap-4 animate-slide-up md:grid-cols-2">
+          {/* 사주로 보는 오늘의 면접 기운 */}
+          <Card className="p-6">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><Sun className="size-3.5" />사주로 보는 오늘의 면접 기운</div>
+            {saju ? (
+              <>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
+                  <Badge tone="outline">나 · {saju.myStem} {saju.me}의 기운</Badge>
+                  <span className="text-muted">×</span>
+                  <Badge tone="outline">오늘 · {saju.todayStem} {saju.today}의 기운</Badge>
+                  <Badge tone="primary">{saju.relation}</Badge>
+                </div>
+                <div className="mt-3 flex items-end justify-between gap-3">
+                  <div className="text-[20px] font-bold tracking-[-0.02em]">{saju.title}</div>
+                  <div className="shrink-0 text-right"><div className="num text-[26px] leading-none font-bold text-primary">{saju.score}</div><div className="text-[11px] text-muted">오늘의 기운</div></div>
+                </div>
+                <p className="mt-2 text-[14px] leading-relaxed text-fg-2">{saju.line}</p>
+                <div className="mt-4 space-y-2 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed">
+                  <div><span className="font-semibold">내 기운({ELEMENT_HANJA[saju.me]}) · {saju.trait}</span> <span className="text-fg-2">{saju.shine} 가장 빛나요.</span></div>
+                  <div><span className="font-semibold">오늘의 팁</span> <span className="text-fg-2">{saju.tip}</span></div>
+                </div>
+                <p className="mt-2 text-[11px] text-muted">태어난 해(입춘 기준)와 오늘 일진의 오행으로 본 재미용 해석이에요.</p>
+              </>
+            ) : (
+              <>
+                <div className="mt-2 text-[16px] font-semibold">생일을 넣으면 AI 풀이와 오늘의 기운을 볼 수 있어요</div>
+                <p className="mt-1 text-[13px] text-fg-2">태어난 해의 오행과 오늘 일진의 오행을 견줘, 오늘 면접에서 어떤 모습이 빛나는지 알려 드려요.</p>
+                <Button size="sm" variant="secondary" className="mt-3" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil />내 사주 정보 넣기</Button>
+              </>
+            )}
           </Card>
 
-          <div className="space-y-4">
-            <div className="grid grid-cols-3 gap-3 text-center">
-              <Card className="p-3.5"><span className="mx-auto block size-6 rounded-full border border-border" style={{ background: result.color }} /><div className="mt-1.5 text-[11px] text-muted">행운의 컬러</div><div className="text-[13px] font-semibold text-fg">{result.colorName}</div></Card>
-              <Card className="p-3.5"><div className="num text-[24px] leading-6 font-bold text-primary">{saved.luckyNumber}</div><div className="mt-1.5 text-[11px] text-muted">행운의 숫자</div></Card>
-              <Card className="p-3.5"><Sparkles className="mx-auto size-6 text-primary" /><div className="mt-1.5 text-[11px] text-muted">행운의 키워드</div><div className="text-[13px] font-semibold text-fg">{result.keyword}</div></Card>
+          {/* 오늘의 예상 질문 */}
+          <Card className="flex flex-col p-6">
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary"><MessageCircleQuestion className="size-3.5" />오늘의 예상 질문{aiQ && <AiBadge label="AI 생성" />}</div>
+            {asked.loading ? <Skeleton className="mt-3 h-32" /> : (<>
+            <div className="mt-3 text-[19px] leading-snug font-bold tracking-[-0.02em]">&ldquo;{aiQ?.question ?? eq.question}&rdquo;</div>
+            <p className="mt-2 text-[13px] text-muted">{aiQ ? `질문 의도 · ${aiQ.intent.replace(/\.$/, "")}.` : eq.why}{(aiQ ? about : eq.project) ? ` 내 프로젝트 '${(aiQ ? about : eq.project)!.name}'로 물어볼 수 있어요.` : ""}</p>
+            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{aiQ ? `${aiQ.keywords.join(", ")}을(를) 넣어 답해 보세요. 피할 것: ${aiQ.avoid[0] ?? "근거 없는 말"}` : eq.tip}</span></div>
+            </>)}
+            <div className="mt-auto flex justify-end pt-4">
+              <Link href={about ? `/interview/practice?mode=projects&projects=${about.id}` : "/interview/practice"} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-fg transition hover:bg-primary-hover"><Mic className="size-4" />이 프로젝트로 모의 면접</Link>
             </div>
-            <Card className="p-5">
-              <div className="text-[12px] font-medium text-primary">오늘의 면접 미션</div>
-              <div className="mt-1 text-[15px] font-semibold text-fg">{reading?.mission ?? result.mission}</div>
-              <Button size="sm" variant={saved.missionDone ? "success" : "secondary"} className="mt-3"
-                onClick={() => update((dd) => ({ fortunes: dd.fortunes.map((f) => (f.date === today && f.userId === userId ? { ...f, missionDone: !f.missionDone } : f)) }))}>
-                <Check />{saved.missionDone ? "미션 완료!" : "미션 완료하기"}
-              </Button>
-            </Card>
-            <Card className="flex items-center gap-3 p-4">
-              <Sig size={48} mood={saved.missionDone ? "cheer" : "wink"} />
-              <p className="text-[14px] text-fg-2">{saved.missionDone ? "멋져요! 오늘의 준비는 이미 충분해요. 응원할게요." : `${d.profile.currentRole}로 쌓아 온 시간이 오늘 빛날 거예요. 숨 한 번 고르고 들어가요!`}</p>
-            </Card>
-          </div>
+          </Card>
         </div>
       )}
     </div>
   );
 }
 
-function ReadingRow({ title, text }: { title: string; text: string }) {
-  return (
-    <div>
-      <div className="text-[13px] font-semibold text-fg">{title}</div>
-      <p className="mt-0.5 text-[14px] leading-relaxed text-fg-2">{text}</p>
-    </div>
-  );
-}
-
-/** 생년월일은 년·월·일 선택칸으로, 태어난 시간은 12시진(모름 포함)으로 받는다. */
 function BirthForm({ initialDate, initialTime, defaultYear, today, canCancel, onCancel, onSave }: {
   initialDate: string; initialTime: string; defaultYear?: number; today: string; canCancel: boolean;
   onCancel: () => void; onSave: (date: string, time: string) => void;
@@ -298,7 +238,7 @@ function BirthForm({ initialDate, initialTime, defaultYear, today, canCancel, on
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (date && !future) onSave(date, time); }}>
       <div className="text-[15px] font-semibold text-fg">내 사주 정보</div>
-      <p className="mt-0.5 text-[13px] text-muted">생일을 한 번만 저장하면, 매일 카드를 누르는 즉시 면접운이 나와요. 데모에서는 가상의 생일을 넣어 주세요.</p>
+      <p className="mt-0.5 text-[13px] text-muted">생일을 한 번 저장해 두면 띠와 태어난 시진을 함께 보여 드려요. 데모에서는 가상의 생일을 넣어 주세요.</p>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-[1.2fr_1fr_1fr_1.6fr] sm:gap-3">
         <div><Label htmlFor="by">년</Label>
           <NativeSelect id="by" value={year || ""} onChange={(e) => setYear(Number(e.target.value))}>
@@ -322,7 +262,7 @@ function BirthForm({ initialDate, initialTime, defaultYear, today, canCancel, on
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button type="submit" size="sm" disabled={!date || future}><Check />저장하기</Button>
         {canCancel && <Button type="button" variant="ghost" size="sm" onClick={onCancel}>취소</Button>}
-        <span className="text-[12px] text-muted">이 브라우저에만 저장되고, 서버에는 남지 않아요.</span>
+        <span className="text-[12px] text-muted">입력한 정보는 브라우저에 저장되며, 해석 요청 시 서버에 전송돼요.</span>
       </div>
     </form>
   );

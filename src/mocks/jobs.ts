@@ -1,3 +1,4 @@
+import { FIXTURE_DAY, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import type { JobPosting, JobVersion, RoleKey, JobRequirement } from "@/types";
 import { ROLES } from "./roles";
 import { COMPANIES } from "./companies";
@@ -72,12 +73,30 @@ const req = (jobId: string, kind: "r" | "p", i: number, text: string, c: JobRequ
 
 function addDays(base: string, d: number) {
   const dt = new Date(base + "T09:00:00+09:00");
-  dt.setDate(dt.getDate() + d);
+  dt.setUTCDate(dt.getUTCDate() + d);
   return dt.toISOString();
 }
 
-const BASE = "2026-12-14";
+const BASE = FIXTURE_DAY;
+/** 대표 시연 공고의 마감. 발표일(12/24)과 그 뒤에 열어 봐도 접수 중이도록 12/23에서 옮겼다 */
+export const LG_DEADLINE = addDays("2026-12-31", 0);
+export const LG_OLD_DEADLINE = addDays("2026-12-23", 0);
 let n = 0;
+
+export function scheduledJobs(day: string): JobPosting[] {
+  const offset = seoulDaysBetween(FIXTURE_DAY, day);
+  return JOBS.map(job => {
+    if (FIXED_JOB_IDS.has(job.id)) return job;
+    const versions = job.versions.map(version => ({
+      ...version,
+      publishedAt: shiftDemoDate(version.publishedAt, offset),
+      deadline: shiftDemoDate(version.deadline, offset),
+    }));
+    return { ...job, versions, postedAt: shiftDemoDate(job.postedAt, offset), deadline: versions.at(-1)!.deadline };
+  });
+}
+
+export const FIXED_JOB_IDS = new Set(["lg-tvod", "samsung-gbs", "naver-ai-svc"]);
 
 export const JOBS: JobPosting[] = [];
 for (const co of COMPANIES) {
@@ -86,7 +105,7 @@ for (const co of COMPANIES) {
     const rt = ROLES[p.role];
     const id = p.id ?? `${co.id}-${p.role}`;
     const posted = addDays(BASE, -((n * 7) % 26) - 1);
-    const deadline = addDays(BASE, ((n * 5) % 33) + 4);
+    const deadline = id === "lg-tvod" ? LG_DEADLINE : addDays(BASE, ((n * 5) % 33) + 4);
     const careerMin = p.role === "data-analyst" || p.role === "crm-mkt" || p.role === "digital-mkt" ? 2 : 3;
     const v1: JobVersion = {
       id: `${id}-v1`, jobId: id, version: 1, publishedAt: posted, title: p.title,
@@ -122,17 +141,38 @@ function bump(jobId: string, mut: (v: JobVersion) => JobVersion) {
 }
 
 // 대표: LG전자 TVOD — 데이터 분석 경험이 우대 → 필수로 변경
+export const LG_ANALYSIS_ID = "lg-tvod-r5";
+const analysisText = "데이터 분석 경험(SQL 등 데이터 추출·분석 도구 활용)";
+export const LG_CORRECTED_TEXT = "데이터 분석 실무 경험 2년 이상(SQL 활용)";
+
+export function correctLgPosting(v2: JobVersion): JobVersion {
+  const before = v2.required.find(r => r.id === LG_ANALYSIS_ID);
+  if (v2.jobId !== "lg-tvod" || v2.version !== 2 || !before) {
+    throw new Error("LG전자 TVOD v2의 데이터 분석 요건이 필요합니다.");
+  }
+  return {
+    ...v2, id: "lg-tvod-v3", version: 3, publishedAt: new Date().toISOString(),
+    required: v2.required.map(r => r.id === LG_ANALYSIS_ID ? { ...r, text: LG_CORRECTED_TEXT } : r),
+    changeNote: `[정정] 필수 요건 ‘${before.text}’ → ‘${LG_CORRECTED_TEXT}’`,
+  };
+}
+
 bump("lg-tvod", (v) => {
   const moved = v.preferred.find((r) => r.text.includes("SQL"))!;
   return {
     ...v,
-    required: [...v.required, { id: "lg-tvod-r5", text: "데이터 분석 경험(SQL 등 데이터 추출·분석 도구 활용)", competencies: ["data", "sql"] }],
+    required: [...v.required, { id: LG_ANALYSIS_ID, text: analysisText, competencies: ["data", "sql"] }],
     preferred: v.preferred.filter((r) => r.id !== moved.id),
     documents: ["이력서", "경력기술서", "포트폴리오(선택)"],
-    changeNote: "우대사항 'SQL 등을 활용한 데이터 추출·분석 경험'이 필수사항 '데이터 분석 경험'으로 변경되었습니다.",
+    changeNote: `우대 ‘${moved.text}’ → 필수 ‘${analysisText}’`,
   };
 });
-bump("samsung-gbs", (v) => ({ ...v, deadline: addDays(v.deadline.slice(0, 10), 7), changeNote: "지원 마감일이 7일 연장되었습니다." }));
+export function extendSamsungDeadline(v: JobVersion): JobVersion {
+  const before = v.deadline.slice(0, 10);
+  const deadline = addDays(before, 7);
+  return { ...v, deadline, changeNote: `지원 마감 7일 연장 · ${before} → ${deadline.slice(0, 10)}` };
+}
+bump("samsung-gbs", extendSamsungDeadline);
 bump("naver-ai-svc", (v) => ({ ...v, documents: undefined, changeNote: "공고 개편 중 필수 제출 서류 항목이 비어 있습니다(원문에 표기 없음)." }));
 bump("kakao-dmkt", (v) => ({ ...v, preferred: [...v.preferred, { id: "kakao-dmkt-p9", text: "생성형 AI를 활용한 마케팅 자동화 경험", competencies: ["ai", "performance"] }], changeNote: "우대사항에 생성형 AI 마케팅 자동화 경험이 추가되었습니다." }));
 bump("toss-pm", (v) => ({ ...v, responsibilities: [...v.responsibilities, "신규 금융 상품 출시 실험 설계"], changeNote: "주요 업무에 신규 금융 상품 실험이 추가되었습니다." }));

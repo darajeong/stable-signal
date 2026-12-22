@@ -50,7 +50,7 @@ def notes(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(settings):
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), client=("127.0.0.1", 53000)) as client:
         session = client.post("/sessions").json()["session_id"]
         client.headers["Authorization"] = f"Bearer {session}"
         yield client
@@ -74,6 +74,13 @@ def test_needs_session(settings, notes):
         assert anonymous.get("/private/notes").status_code == 401
 
 
+def test_local_library_rejects_non_loopback_session(settings, notes):
+    with TestClient(create_app(settings), client=("192.0.2.10", 53000)) as remote:
+        session = remote.post("/sessions").json()["session_id"]
+        remote.headers["Authorization"] = f"Bearer {session}"
+        assert remote.get("/private/notes").status_code == 404
+
+
 def test_list_and_read(client, notes):
     docs = client.get("/private/notes").json()["documents"]
     assert {doc["id"] for doc in docs} == {"resume-a", "resume-b", "interview-c"}
@@ -89,7 +96,9 @@ def test_short_paragraphs_are_grouped():
     assert pieces[1].startswith("[경력] 광고 성과")
 
 
-def test_ask_without_model_returns_passages(client, notes):
+def test_ask_returns_passages_without_using_configured_model(client, notes):
+    client.app.state.service.model = object()
+    assert client.get("/private/notes").json()["has_model"] is False
     body = client.post("/private/ask", json={"question": "SQL 추출 경험"}).json()
     assert body["ai"] is False and body["answer"] is None
     texts = [hit["text"] for hit in body["evidence"]]

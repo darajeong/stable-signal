@@ -24,7 +24,7 @@ import { CompanyPicker } from "@/components/ui/company-picker";
 import { LanguageInput } from "@/components/ui/language-input";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
-import { previewPrefs } from "@/features/preferences";
+import { judgePosting, previewPrefs } from "@/features/preferences";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -58,6 +58,7 @@ function PrefPreviewCard({ control, appliedJobIds, watchedJobIds }: { control: C
     () => previewPrefs({ desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary: Number(desiredSalary) || 0 }, JOBS, { appliedJobIds, watchedJobIds }),
     [desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary, appliedJobIds, watchedJobIds],
   );
+  const showcase = JOBS.filter((job) => job.id === "lg-tvod" || job.id === "samsung-gbs").map((job) => ({ job, outcome: judgePosting({ desiredRoles, interestCompanies, locations, workStyle, companySize, desiredSalary: Number(desiredSalary) || 0 }, job, { appliedJobIds, watchedJobIds }) }));
   const co = (id: string) => COMPANIES.find((c) => c.id === id);
   const tiles: [string, number, string, typeof BellRing][] = [["알림", pv.counts["알림"], "text-primary", BellRing], ["확인 필요", pv.counts["확인 필요"], "text-warning", CircleHelp], ["조용히 제외", pv.counts["조용히 제외"], "text-muted", BellOff]];
   return (
@@ -74,6 +75,7 @@ function PrefPreviewCard({ control, appliedJobIds, watchedJobIds }: { control: C
           </div>
         ))}
       </dl>
+      <ul className="mt-3 space-y-2 text-sm" aria-label="대표 공고 희망 조건 미리보기">{showcase.map(({ job, outcome }) => <li key={job.id} className="rounded-lg bg-surface p-2"><span className="font-medium">{co(job.companyId)?.name} · {job.title}</span><p className="text-xs text-muted">{outcome.decision} · {outcome.detail}</p></li>)}</ul>
       <details className="group mt-3">
         <summary className="flex cursor-pointer list-none items-center gap-1 text-[12.5px] font-medium text-fg-2 hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />어떤 공고가 어떻게 판단되는지 보기</summary>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -153,7 +155,7 @@ function ProfileInner() {
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
-      <PageHeader title="내 프로필" desc="나에 대한 정보와 알림 받을 공고 조건을 정해요. 언제든 수정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(p as unknown as F)} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
+      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(p as unknown as F)} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
         <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
@@ -161,7 +163,7 @@ function ProfileInner() {
           <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
         </Card>
 
-        <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 내 경험에 올린 자료에서 불러올 수 있어요."
+        <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 내 경험에서 추출한 항목을 확인하고 선택해 불러올 수 있어요."
           action={<Button type="button" size="sm" variant={blankFacts ? "primary" : "secondary"} onClick={() => setImportOpen(true)}><Download />자료에서 불러오기</Button>}>
           {blankFacts && (
             <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-3 rounded-[12px] border border-dashed border-primary/40 bg-primary-surface/30 px-4 py-3 text-left text-[13px] transition hover:bg-primary-surface/60 sm:col-span-2">

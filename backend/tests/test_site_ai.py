@@ -1,0 +1,95 @@
+"""화면의 AI 기능(app/site_ai.py): 근거 없는 제안과 자료에 없는 숫자는 서버가 거른다. 모델이 없거나 실패하면 화면이 기본 결과로 돌아갈 수 있게 알린다."""
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import site_ai
+from app.config import Settings
+from app.main import create_app
+
+POSTING = {"company": "LG전자", "title": "TVOD 제휴 마케팅", "responsibilities": ["공동 프로모션 기획", "매출 분석"], "required": ["협상 경험"], "preferred": ["영어 가능자"]}
+DOCS = [{"id": "p-ott", "title": "OTT 제휴", "text": "한 일: 제공사 6곳과 할인 조건을 협상했다.\n성과: TVOD 매출 38% 증가"}]
+BLOCKS = [{"id": "b0", "tag": "h1", "text": "이력서"}, {"id": "b1", "tag": "p", "text": "협업한 마케터입니다."}, {"id": "b2", "tag": "li", "text": "담당 역할: 협상"}]
+
+
+def fake(*answers):
+    model = Mock()
+    model.with_structured_output.return_value.invoke.side_effect = list(answers)
+    return model
+
+
+def run(task, body, *answers):
+    return site_ai.run(task, site_ai.TASKS[task][0].model_validate(body), fake(*answers), 0)
+
+
+def edit(line, after, refs, kind="변경"):
+    return {"type": kind, "line": line, "after": after, "reason": "이유", "requirement": 1, "focus": 1, "refs": refs}
+
+
+def review(*edits):
+    return {"focus": [{"label": "협상", "requirement": 1, "status": "약함", "note": "말만 있어요.", "refs": [101]}], "edits": list(edits), "order": [101, 999]}
+
+
+def test_resume_drops_unbacked_edits():
+    answer = review(edit(2, "제공사 6곳과 협상했습니다.", [101]), edit(3, "매출 90% 증가", [102]), edit(3, "협상", []), edit(1, "새 이름", [101]), edit(9, "없는 줄", [101]))
+    made = run("resume", {"posting": POSTING, "documents": DOCS, "blocks": BLOCKS}, answer, answer, {"unsupported": []})
+    assert [(e["block"], e["quote"], e["focus"]) for e in made["edits"]] == [("b1", "협상 경험", 0)]
+    assert made["order"] == ["p-ott"] and made["focus"][0]["must"]
+
+
+def test_resume_drops_edits_the_checker_doubts():
+    made = run("resume", {"posting": POSTING, "documents": DOCS, "blocks": BLOCKS}, review(edit(2, "팀을 이끌며 협상했습니다.", [101])), {"unsupported": ["팀을 이끌며"]})
+    assert made["edits"] == []
+
+
+def test_cover_letter_is_rewritten_once_and_reports_what_is_left():
+    good = "제공사 6곳과 협상했습니다. " * 8
+    made = run("cover", {"posting": POSTING, "documents": DOCS, "question": "협업 경험", "limit": 200}, {"answer": "매출을 90% 높였습니다."}, {"answer": good}, {"unsupported": []})
+    assert made["answer"] == good.strip() and made["unverified"] == []
+
+
+def test_read_keeps_only_what_is_written():
+    empty = {"org": "", "start": "", "end": "", "purpose": "", "problem": "", "process": "", "role": "", "outcome": ""}
+    project = {**empty, "name": "해지 방어", "org": "없는회사", "start": "2024-03", "end": "2031-01", "outcome": "50% 감소", "quantitative": ["12% → 8%", "90% 증가"], "tools": ["SQL", "Tableau"]}
+    profile = {"totalYears": 9, "currentCompany": "", "currentRole": "마케터", "skills": ["SQL"], "certificates": ["PMP"], "languages": [], "awards": []}
+    made = run("read", {"name": "이력서", "text": "직무: 마케터\n경력 4년\n해지 방어 2024.03\nSQL로 분석. 해지율 12% → 8%"}, {"projects": [project], "profile": profile})
+    p = made["projects"][0]
+    assert (p["org"], p["start"], p["end"], p["outcome"], p["quantitative"], p["tools"]) == ("", "2024-03", "", "", ["12% → 8%"], ["SQL"])
+    assert made["profile"] == {**profile, "totalYears": 0, "certificates": []}
+
+
+def test_feedback_total_is_added_by_code():
+    made = run("feedback", {"question": "협상 경험은?", "answer": "했습니다."}, {"relevance": 99, "structure": -3, "evidence": 5, "clarity": 5, "feedback": ["짧아요."], "followUp": "왜요?"})
+    assert made["score"] == 35
+
+
+def test_labels_do_not_leak_and_tasks_line_up():
+    made = run("posting", {"posting": POSTING}, {"overview": "제휴 자리예요 [101].", "why": "이유", "tasks": [{"number": 2, "meaning": "분석"}], "competencies": [], "skills": [], "tools": []})
+    assert "[101]" not in made["overview"] and made["tasks"] == ["", "분석"]
+
+
+@pytest.fixture
+def client(tmp_path):
+    def make(model=None, **more):
+        app = create_app(Settings(_env_file=None, database_url=f"sqlite:///{(tmp_path / 'ai.db').as_posix()}", model="", **more), model=model)
+        return TestClient(app)
+    return make
+
+
+def test_endpoint(client):
+    body = {"posting": POSTING}
+    with client() as c:
+        headers = {"Authorization": f"Bearer {c.post('/sessions').json()['session_id']}"}
+        assert c.post("/ai/posting", json=body, headers=headers).json() == {"ai": False}
+        assert c.post("/ai/nothing", json=body, headers=headers).status_code == 404
+        bad = c.post("/ai/read", json={"name": "비밀 이름", "text": "가" * 30_000}, headers=headers)
+        assert bad.status_code == 422 and "비밀" not in bad.text
+
+
+def test_endpoint_limits_and_failures(client):
+    model = Mock()
+    model.with_structured_output.return_value.invoke.side_effect = RuntimeError("실패")
+    with client(model, rag_limit=1) as c:
+        headers = {"Authorization": f"Bearer {c.post('/sessions').json()['session_id']}"}
+        assert [c.post("/ai/posting", json={"posting": POSTING}, headers=headers).status_code for _ in range(2)] == [502, 429]

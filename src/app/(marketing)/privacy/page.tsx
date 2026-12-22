@@ -4,11 +4,11 @@
  * 코드가 바뀌면(받는 정보, 쓰는 외부 서비스) 이 페이지도 같이 고친다.
  */
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PROJECT_CONTACT_EMAIL } from "@/lib/contact";
+import { WorkspaceReturn } from "@/components/layout/workspace-return";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
-const CONTACT = "dara0994@gmail.com";
 const EFFECTIVE = "2026년 12월 18일";
 const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
@@ -16,7 +16,7 @@ const PROCESSORS: [string, string, string][] = [
   ["Supabase, Inc. (미국 회사, 서버 싱가포르)", "로그인(구글·카카오·깃허브)과 데이터베이스", "로그인 계정 정보, 경력 문서, 지원 기록, 실행 결과"],
   ["Render Services, Inc. (미국 회사, 서버 싱가포르)", "백엔드 서버 운영", "서버로 보낸 요청 전부(경력 문서, 실행 결과 포함)"],
   ["Vercel Inc. (미국)", "웹 화면 운영", "화면 요청과 백엔드로 넘기는 요청"],
-  ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태, 운세 풀이용 사주 간지"],
+  ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태, 운세 풀이용 사주 간지, AI 기능을 쓸 때의 경력기술서·자기소개서·면접 답변·올린 자료 본문"],
   ["Anthropic, PBC (미국)", "발표 시연 때 쓸 수 있는 AI 모델 API", "시연 실행에 필요한 경력 문단, 공고 원문, 지원 상태"],
   ["LangChain, Inc. (미국) · LangSmith", "에이전트 실행 기록(개발·개선용)", "동의하면 실행 입력·출력 전부, 동의하지 않으면 계정 id·단계 이름·걸린 시간·토큰 수·오류 종류만"],
 ];
@@ -44,7 +44,7 @@ export default function PrivacyPage() {
       <Section title="1. 받는 정보">
         <ul className="list-disc space-y-1 pl-5">
           <li><b className="font-medium text-fg">로그인할 때</b>(Supabase Auth가 자동으로 저장): 계정 id, 로그인 제공자 이름(구글·카카오·깃허브), 이메일(카카오는 선택 동의), 이름·닉네임, 프로필 사진 주소(카카오는 선택 동의), 가입·마지막 로그인 시각</li>
-          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 모의 발송 기록), 실행 기록 저장 동의 여부</li>
+          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 보낸 기록), 실행 기록 저장 동의 여부</li>
           <li><b className="font-medium text-fg">접속 기록</b>: Supabase 로그인 기록과 서버(Render) 로그에 IP 주소와 접속 시각이 남아요.</li>
           <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요. 생년월일로 계산한 사주 간지(년·월·일·시주)는 풀이를 위해 AI 모델에 보내요.</li>
         </ul>
@@ -61,7 +61,7 @@ export default function PrivacyPage() {
 
       <Section title="3. 처리 위탁과 국외 이전">
         <p>서비스를 운영하려고 아래 회사의 서비스를 써요. 모두 미국 회사이고, 정보가 싱가포르·미국 서버로 옮겨져 저장·처리될 수 있어요. 옮기는 때는 로그인하거나 기능을 쓸 때이고, 인터넷(암호화된 연결)으로 보내요.</p>
-        <p><b className="font-medium text-fg">경력 문서 내용은 결과물을 만들 때 AI 모델 API(OpenAI, 발표 시연 때는 Anthropic)로 보내져요.</b> 두 회사 모두 API로 받은 내용을 기본적으로 모델 학습에 쓰지 않는다고 밝히고 있어요.</p>
+        <p><b className="font-medium text-fg">경력 문서 내용은 결과물을 만들 때 AI 모델 API(OpenAI, 발표 시연 때는 Anthropic)로 보내져요.</b> 화면의 AI 기능(공고 분석, 지원서, 자료 읽기, 모의 면접)도 그 화면에 필요한 글을 보내고, 우리 서버에는 저장하지 않아요. 올린 자료의 전화번호·이메일·주민등록번호는 찾아서 가린 뒤 보내요. 두 회사 모두 API로 받은 내용을 기본적으로 모델 학습에 쓰지 않는다고 밝히고 있어요.</p>
         <div className="mt-3 overflow-x-auto rounded-[12px] border border-border">
           <table className="w-full min-w-[560px] text-left text-[13px]">
             <thead className="bg-surface-2 text-fg"><tr><th className="px-3 py-2 font-semibold">회사 (나라)</th><th className="px-3 py-2 font-semibold">맡기는 일</th><th className="px-3 py-2 font-semibold">옮겨지는 정보</th></tr></thead>
@@ -70,7 +70,7 @@ export default function PrivacyPage() {
             ))}</tbody>
           </table>
         </div>
-        <p className="text-[13px] text-muted">팀 시연 키로 승인할 때만 팀 슬랙 채널(Slack Technologies, 미국)에 결과물 제목 알림이 가요. 일반 사용자의 승인은 슬랙으로 보내지 않아요.</p>
+        <p className="text-[13px] text-muted">팀 시연 키가 있는 발표용 브라우저에서만 팀 슬랙 채널(Slack Technologies, 미국)에 새 공고·지원 준비·서류 합격·마감·면접 소식이 가요. 경력 내용은 넣지 않고, 일반 사용자의 소식은 슬랙으로 보내지 않아요. 매일 아침 스스로 알리기 위해 이 브라우저의 이름(성 제외), 희망 직무, 경력 연수, 지원 마감일, 면접일, 지난 지원의 결과 사유를 서버에 저장하고, 30일 동안 사이트를 열지 않거나 알림·승인에서 자동 알림을 끄면 지워요.</p>
       </Section>
 
       <Section title="4. 실행 기록 저장 동의 (LangSmith)">
@@ -96,11 +96,11 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="8. 연락처">
-        <p>개인정보 담당: 정다라(STABLE 팀) · <a href={`mailto:${CONTACT}`} className="text-primary hover:underline">{CONTACT}</a></p>
+        <p>개인정보 담당: 정다라(STABLE 팀) · <a href={`mailto:${PROJECT_CONTACT_EMAIL}`} className="text-primary hover:underline">{PROJECT_CONTACT_EMAIL}</a></p>
         <p>방침이 바뀌면 이 페이지에 시행일과 함께 알려 드려요.</p>
       </Section>
 
-      <p className="mt-12 text-[13px] text-muted"><Link href="/" className="hover:text-fg">← 처음으로</Link></p>
+      <p className="mt-12 text-[13px] text-muted"><WorkspaceReturn /></p>
     </div>
   );
 }

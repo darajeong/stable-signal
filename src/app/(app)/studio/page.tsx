@@ -5,6 +5,8 @@ import { ArrowRight, FileText, FolderOpen, Heading, PenLine } from "lucide-react
 import { useUserData } from "@/stores/data";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { Sig } from "@/components/brand/sig";
+import { coverLetterHref } from "@/features/cover-letter";
+import { withJob } from "@/features/job-journey";
 import { fromNow } from "@/lib/utils";
 import { ApplicationKit, JobPicker, JourneyBar, useJourney } from "@/components/journey/journey";
 
@@ -20,7 +22,7 @@ export default function StudioHome() {
   const tools = [
     { href: "/studio/resume", icon: FileText, t: "경력기술서", desc: "AI 대화형 작성 · Notion 스타일 편집 · 원본/수정본 문장 단위 비교", badge: `${d.resumes.filter((r) => r.kind === "경력기술서").length}개 문서` },
     { href: "/studio/cover-letter", icon: PenLine, t: "자기소개서", desc: "문항·글자 수·문체를 정하고, 실제 경험으로 초안을 만들어요", badge: `${d.coverLetters.length}개 문항` },
-    { href: "/studio/cover-letter?headlines=1", icon: Heading, t: "소제목 만들기", desc: "자기소개서 화면에서 쓰고 있는 본문을 읽고, 소제목 후보를 골라 바로 넣어요", badge: "자기소개서 안 · 7가지 스타일" },
+    { href: "/studio/cover-letter?headlines=1", icon: Heading, t: "소제목 만들기", desc: "자기소개서 화면에서 '문단마다 소제목 넣기'를 켜면 문단 내용에 맞춘 소제목이 함께 들어가요", badge: "자기소개서 안 · 7가지 스타일" },
     { href: "/studio/documents", icon: FolderOpen, t: "문서 보관함", desc: "모든 지원 문서와 버전을 한곳에서 관리", badge: "다운로드 지원" },
   ];
   return (
@@ -32,7 +34,7 @@ export default function StudioHome() {
         {tools.map((t) => <Link key={t.href} href={t.href}><Card className="group h-full p-6 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-[10px] bg-primary-surface text-primary"><t.icon className="size-5" /></span><div className="flex-1 text-[17px] font-semibold group-hover:text-primary">{t.t}</div><Badge size="sm">{t.badge}</Badge></div><p className="mt-3 text-[14px] text-fg-2">{t.desc}</p></Card></Link>)}
       </div>
       <div className="mt-8 mb-3 text-[16px] font-semibold">최근 문서</div>
-      <Card><ul className="divide-y divide-border">{[...d.resumes.map((r) => ({ id: r.id, t: r.title, k: r.kind, at: r.updatedAt, href: `/studio/resume?doc=${r.id}&mode=edit` })), ...d.coverLetters.map((c) => ({ id: c.id, t: c.question, k: "자기소개서", at: c.updatedAt, href: `/studio/cover-letter?id=${c.id}` }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map((x) => <li key={x.id}><Link href={x.href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2/50"><FileText className="size-4 text-muted" /><span className="flex-1 truncate text-[14px]">{x.t}</span><Badge size="sm" tone="outline">{x.k}</Badge><span className="text-[12px] text-muted">{fromNow(x.at)}</span></Link></li>)}</ul></Card>
+      <Card><ul className="divide-y divide-border">{[...d.resumes.map((r) => ({ id: r.id, t: r.title, k: r.kind, at: r.updatedAt, href: withJob(`/studio/resume?doc=${encodeURIComponent(r.id)}&mode=edit`, r.jobId) })), ...d.coverLetters.map((c) => ({ id: c.id, t: c.title ?? c.question, k: "자기소개서", at: c.updatedAt, href: coverLetterHref(c) }))].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6).map((x) => <li key={x.id}><Link href={x.href} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2/50"><FileText className="size-4 text-muted" /><span className="flex-1 truncate text-[14px]">{x.t}</span><Badge size="sm" tone="outline">{x.k}</Badge><span className="text-[12px] text-muted">{fromNow(x.at)}</span></Link></li>)}</ul></Card>
     </div>
   );
 }

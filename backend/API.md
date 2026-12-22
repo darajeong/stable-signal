@@ -16,8 +16,8 @@
 | --- | --- | --- |
 | `POST /events` → {run_id, decision, reason_code} | `POST /events` | 공고 사건을 보낸다. 바로 `처리 중` 실행을 돌려주고, 판단은 1번 아래 방법으로 읽는다. |
 | `GET /runs/{run_id}` → 단계, 결과물, LangSmith 링크 | `GET /runs/{run_id}` | 실행 하나의 상태, 판단, 근거, 결과물 |
-| `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false}` | 승인하면 모의 발송함에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. |
-| `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 모의 발송함 |
+| `POST /approvals/{id}/approve`, `.../reject` | `POST /runs/{run_id}/decision` `{approved: true/false}` | 승인하면 보낸 기록에 1건, 거절하면 0건. 승인 요청 ID는 실행 ID와 같다. |
+| `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 보낸 기록 |
 | `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
 
 그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /runs/{run_id}/stream`(진행 기록 SSE, 6번), `GET /postings/{event_id}`(공고 원문), `GET /health`.
@@ -56,19 +56,19 @@
 `GET /state`의 `events`에 `event_type: "RESUME_SAVED"`로 보이고, 그 지원서를 낸 사용자(U1)에게만 보인다.
 같은 프로젝트를 다른 지원서와 비교해 수치가 다르면 원본 경력 기록 기준 수정안(`draft`, 승인 대기),
 같으면 `CONSISTENCY_OK`(완료), 원본에서도 못 찾으면 `CONSISTENCY_SOURCE_MISSING`(완료, `missing`에 다른 값)이다.
-승인하면 모의 발송함에 `[일관성 경보] … 지원서 수치 수정안` 1건이 남는다. 실제 지원서 파일은 고치지 않는다.
+승인하면 보낸 기록에 `[일관성 경보] … 지원서 수치 수정안` 1건이 남는다. 실제 지원서 파일은 고치지 않는다.
 
 사건 5 서류 합격은 먼저 `POST /applications`로 상태를 `서류 합격`으로 바꾼 뒤 `{"user_id": "U1", "event_id": "U1-JOB-001-docpass"}`를 보낸다.
 `GET /state`의 `events`에 `event_type: "STAGE_CHANGED"`, `to: "서류 합격"`으로 보인다. 면접 일정·형식(`data/interviews.json`)이 있으면
 면접 패키지(`draft.kind: "interview_package"`, 기업 요약 + 예상 질문 10개 + 역질문 3개, 승인 대기), 이미 만든 패키지가 있으면
 `INTERVIEW_PACKAGE_READY`(완료), 일정이나 형식이 비어 있으면 `INTERVIEW_INFO_MISSING`(완료, `missing`에 빠진 항목)이다.
-상태가 아직 `서류 합격`이 아니면 `NO_ACTION_NEEDED`. 승인하면 본인 주소로 `[면접 준비] … 면접 패키지` 1건이 모의 발송함에 남는다.
+상태가 아직 `서류 합격`이 아니면 `NO_ACTION_NEEDED`. 승인하면 본인 주소로 `[면접 준비] … 면접 패키지` 1건이 보낸 기록에 남는다.
 
 사건 3 숨은 강점은 `{"user_id": "U1", "event_id": "MARKET-001"}`를 보낸다(모든 사용자에게 보인다). `GET /state`의 `events`에 `event_type: "MARKET_TREND"`로 보인다.
 사건의 `window` 공고 5건의 필수 요건에서 3건 이상 나온 경험을 세고, 그 경험이 경력기술서 '주요 업무' 3번째 이후나 밖에 있으면
 `MARKET_BURIED`(맨 앞으로 올린 순서 수정안 `draft`, 승인 대기), 이미 1~2번째면 `MARKET_ALREADY_FRONT`, 경력에 없으면 `MARKET_NOT_IN_CAREER`,
 3건 이상 나온 경험이 없으면 `MARKET_NO_TREND`, 그 프로젝트에 성과 수치나 역할이 없으면 `MARKET_PROOF_MISSING`(HOLD, `missing`에 빠진 항목)이다.
-같은 제안이 승인 대기 중이면 `SIGNAL_DUPLICATE`. 집계와 위치는 `result.market`에 있다. 승인하면 `[숨은 강점] …` 1건이 모의 발송함에 남고, 다음 판단부터 그 프로젝트를 앞쪽으로 본다.
+같은 제안이 승인 대기 중이면 `SIGNAL_DUPLICATE`. 집계와 위치는 `result.market`에 있다. 승인하면 `[숨은 강점] …` 1건이 보낸 기록에 남고, 다음 판단부터 그 프로젝트를 앞쪽으로 본다.
 
 사건 2 재도전은 공고 사건 그대로 `{"user_id": "U1", "event_id": "JOB-005-v1"}`를 보낸다(`event_type: "NEW_POSTING"`). 공고의 회사와 같은 회사에서
 불합격·지원 철회한 기록(`data/past_applications.json`)이 있으면 재도전으로 본다. 지난 직무와 같은 유형(`role_key`)이면 `RETRY_SAME_ROLE`(완료),
@@ -79,7 +79,7 @@
 지원 상태가 `서류 합격`이고 면접 시간·장소(`data/interviews.json`)가 있으면 1페이지 브리핑(`draft.kind: "interview_briefing"`,
 기업 요약 + 예상 질문 5개와 내 경력 근거 + 오늘의 면접 운세, 승인 대기)을 모델 없이 만든다(`INTERVIEW_EVE_BRIEFING`).
 이미 만든 브리핑이 있으면 `INTERVIEW_BRIEFING_READY`(완료), 시간이나 장소가 비어 있으면 `INTERVIEW_TIME_PLACE_MISSING`(완료, `missing`에 빠진 항목),
-아직 서류 합격 전이면 `NO_ACTION_NEEDED`. 운세는 면접 날의 일진만 쓰고 개인정보는 쓰지 않는다. 승인하면 본인 주소로 `[면접 전날] … 브리핑` 1건이 모의 발송함에 남는다.
+아직 서류 합격 전이면 `NO_ACTION_NEEDED`. 운세는 면접 날의 일진만 쓰고 개인정보는 쓰지 않는다. 승인하면 본인 주소로 `[면접 전날] … 브리핑` 1건이 보낸 기록에 남는다.
 
 사건 4 새 공시는 `{"user_id": "U1", "event_id": "DIS-D-001"}`처럼 보낸다(`DIS-D-001` 관련, `DIS-D-002` 무관, `DIS-D-003` 정정). `GET /state`의 `events`에 `event_type: "DISCLOSURE"`로 보인다.
 공시 회사(무신사)의 지원 건(JOB-001)이 진행 중이 아니면 `DISCLOSURE_NOT_APPLIED`(SILENT). 공시 본문 문단과 지원 직무 요건의 BM25 최고 점수가 3 미만이면 `DISCLOSURE_UNRELATED`(SILENT).
@@ -163,9 +163,19 @@
 
 승인 내용 지문(payload_hash): 승인할 때 화면에 보인 결과물(받는 사람·제목·본문)의 sha256을 저장하고, 발송 직전(recheck)에 보낼 결과물의 지문과 다시 비교한다. 다르면 보내지 않고 `"status": "실패"`, `result.outcome_reason`에 "승인한 내용과 보낼 내용이 달라 보내지 않았습니다."를 남긴다(발송 0건). 같은 승인을 두 번 눌러도 발송함에는 1건만 남는다(S06). 오류: 404 없는 승인 요청, 409 같은 공고의 새 버전을 확인하는 중.
 
-슬랙 시연 알림: 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 모의 발송함에 새로 기록될 때 슬랙 시연 채널에 1건을 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 헤더가 없거나 다르면 알림 없이 승인만 된다(DEPLOY.md '슬랙 시연 알림').
+슬랙 소식 알림은 사건을 보낼 때(`POST /events`) 정해진다. 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 준비가 끝났을 때(ACTION) 새 공고·재도전·마감 임박·서류 합격·면접 전날 다섯 가지만 1건씩 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 같은 헤더로 새 공고의 지원서 수정안을 승인하면 '지원 준비가 끝났어요' 1건을 보내고 `result.slack_approved`에 남긴다. 다른 사건, SILENT·HOLD, 나머지 승인·거절은 알리지 않는다(DEPLOY.md '슬랙 시연 알림').
 
-## 4. 모의 발송함 `GET /outbox?user_id=U1`
+매일 아침 스스로 가는 알림(`app/daily.py`). `/alerts/run`을 뺀 나머지는 헤더 `X-Demo-Key`가 필요하고 없으면 403이다.
+
+- `POST /alerts/watch` `{"id", "watch", "check"}`: 지켜볼 마감일, 면접일, 희망 직무, 지난 지원 사유를 저장한다. `check: true`면 시간과 상관없이 바로 확인한다.
+- `DELETE /alerts/watch/{id}`: 저장한 정보를 지운다(자동 알림 끄기).
+- `GET /alerts?id=`: 보낸 소식 20건. 재도전이면 `detail.strategy`에 전략이 있다.
+- `POST /alerts/now` `{"id", "name", "kind": "passed" | "ready", "company", "ref"}`: 서류 합격, 지원 준비 끝을 바로 알린다. 같은 `ref`는 한 번만.
+- `POST /alerts/run`: 오늘 소식을 확인해 보내고 건수를 돌려준다. 한국 시간 8시 전에는 하지 않는다.
+
+알림이 안 갈 때는 `GET /slack/check`(헤더 `X-Demo-Key`)로 이유를 본다. `{"key": 키가 맞는지, "slack": "ready" | "off" | "address" | null}`을 돌려주고, 키나 주소는 돌려주지 않는다. 슬랙에는 아무것도 보내지 않는다.
+
+## 4. 보낸 기록 `GET /outbox?user_id=U1`
 
 ```json
 [

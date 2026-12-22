@@ -1,0 +1,98 @@
+/**
+ * 화면의 AI 기능(backend/app/site_ai.py) 부르기.
+ * 서버가 자고 있으면 깨운 뒤 한 번 더 부른다. ai=false(모델 없음)나 실패면 화면은 규칙으로 만든 기본 결과를 보여 주고 'AI' 표시를 붙이지 않는다.
+ */
+import { api, BackendError, wakeBackend } from "@/features/backend/client";
+import { companyDoc, type RagDoc } from "@/features/rag/docs";
+import type { RagEvidence } from "@/features/rag/client";
+import type { CareerProfile, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project } from "@/types";
+import { hashString } from "@/lib/utils";
+
+export interface AiPosting { company: string; title: string; company_info?: string; responsibilities: string[]; required: string[]; preferred: string[]; text?: string }
+
+export interface PostingAi { overview: string; why: string; tasks: string[]; competencies: { label: string; weight: number }[]; skills: string[]; tools: string[] }
+export interface StrategyAi { resume: string; portfolio: string; interview: string; refs: RagEvidence[] }
+export interface ResumeAi {
+  focus: { label: string; quote: string; must: boolean; status: "있음" | "약함" | "없음"; note: string; projects: string[] }[];
+  edits: { type: "변경" | "추가" | "삭제"; block: string; after: string; reason: string; quote: string; focus: number; refs: RagEvidence[] }[];
+  order: string[];
+}
+export interface PicksAi { picks: { id: string; reason: string }[] }
+export interface CoverAi { answer: string; unverified: string[]; unsupported: string[] }
+export interface ReadAi {
+  projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string })[];
+  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
+}
+export interface QuestionAi {
+  question: string; type: InterviewType; interviewer: Interviewer; intent: string; about: "공고" | "기업" | "자기소개서" | "경력" | "프로필"; basis: string;
+  refs: RagEvidence[]; followUps: string[]; avoid: string[]; keywords: string[]; difficulty: InterviewQuestion["difficulty"];
+}
+export interface QuestionsAi { questions: QuestionAi[] }
+export interface AnswerAi { s20: string; s30: string; m1: string; m2: string; star: Record<"S" | "T" | "A" | "R", string>; keywords: string[]; refs: RagEvidence[] }
+export interface FeedbackAi { score: number; feedback: string[]; followUp: string }
+export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
+
+/** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "fortune";
+type Reply<T> = { ai: boolean } & T;
+
+const post = <T>(task: SiteAiTask, body: unknown) => api<Reply<T>>(task === "fortune" ? "fortune" : `ai/${task}`, { method: "POST", body });
+
+/** AI 결과. 모델이 꺼져 있으면 null */
+export async function siteAi<T>(task: SiteAiTask, body: unknown, onWaking?: () => void): Promise<T | null> {
+  let reply: Reply<T>;
+  try {
+    reply = await post<T>(task, body);
+  } catch (error) {
+    // 502는 '서버가 자는 중'일 수도, 'AI가 완성하지 못함'일 수도 있다. 서버가 깨어 있으면 바로 한 번만 다시 부르게 된다
+    if (!(error instanceof BackendError) || (error.status !== 502 && error.status !== 504)) throw error;
+    await wakeBackend(onWaking);
+    reply = await post<T>(task, body);
+  }
+  return reply.ai ? reply : null;
+}
+
+export function siteAiError(error: unknown): string {
+  if (error instanceof BackendError && error.status === 429) return error.message;
+  if (error instanceof BackendError && error.status === 422) return "보낼 글이 너무 길어서 AI가 읽지 못했어요.";
+  return "지금은 AI에 연결하지 못했어요.";
+}
+
+const lines = (list: string[], max = 400) => list.map((t) => t.trim().slice(0, max)).filter(Boolean).slice(0, 30);
+
+export function postingOf(o: { companyName: string; title: string; version: Pick<JobVersion, "responsibilities" | "required" | "preferred">; companyId?: string; text?: string }): AiPosting {
+  return {
+    company: o.companyName.slice(0, 100), title: o.title.slice(0, 200), company_info: (o.companyId && companyDoc(o.companyId)?.text) || "",
+    responsibilities: lines(o.version.responsibilities), required: lines(o.version.required.map((r) => r.text)), preferred: lines(o.version.preferred.map((r) => r.text)),
+    text: o.text?.trim().slice(0, 8000) ?? "",
+  };
+}
+
+/** 올린 자료를 보내기 전에 전화번호·이메일·주민등록번호를 가린다 */
+export const hidePersonal = (text: string) => text
+  .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[이메일]")
+  .replace(/\d{6}\s?-\s?[1-8]\d{6}/g, "[주민등록번호]")
+  .replace(/(?:\+82[\s.-]?|0)1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}/g, "[전화번호]")
+  .replace(/\b0\d{1,2}[.-]\d{3,4}[.-]\d{4}\b/g, "[전화번호]");
+
+const SOURCE = { 공고: "채용공고", 기업: "기업 사업 방향", 자기소개서: "개인 경력기술서", 경력: "개인 경력기술서", 프로필: "내 프로필" } as const;
+const TAG = { 공고: "공고 기반", 기업: "기업 전략 기반", 자기소개서: "자기소개서 기반", 경력: "프로젝트 기반", 프로필: "내 프로필 기반" } as const;
+export type AiQuestion = InterviewQuestion & { source: string; ai: true; projectName?: string };
+
+/** 서버가 만든 질문 → 화면이 쓰는 질문 모양 */
+export function toQuestions(result: QuestionsAi, o: { companyId?: string; projects: Pick<Project, "id" | "name">[] }): AiQuestion[] {
+  return result.questions.map((q) => {
+    const project = q.refs.map((r) => o.projects.find((p) => p.id === r.doc_id)).find(Boolean);
+    return {
+      id: `ai-${hashString(q.question).toString(36)}`, ai: true, source: TAG[q.about], type: q.type, interviewer: q.interviewer, question: q.question, intent: q.intent,
+      basis: [{ kind: SOURCE[q.about], text: q.basis }, ...q.refs.map((r) => ({
+        kind: r.kind === "프로필" ? "내 프로필" as const : "개인 경력기술서" as const, text: `${r.title} · ${r.text}`,
+        href: o.projects.some((p) => p.id === r.doc_id) ? `/career/experience?open=${encodeURIComponent(r.doc_id)}#project-archive` : undefined,
+      }))],
+      companyId: o.companyId, projectId: project?.id, projectName: project?.name, followUps: q.followUps, avoid: q.avoid, keywords: q.keywords, difficulty: q.difficulty,
+    };
+  });
+}
+
+/** 자기소개서·경력기술서처럼 프로젝트가 아닌 내 글 */
+export const textDoc = (id: string, title: string, text: string): RagDoc => ({ id, kind: "지원서", title, text: text.trim().slice(0, 5000) });

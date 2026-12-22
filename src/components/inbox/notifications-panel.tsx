@@ -2,19 +2,22 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, BellRing, CheckCheck, Sparkles } from "lucide-react";
+import { approvalForDisplay, notificationHref, outboxHref } from "@/features/agent/inbox";
+import { approvalReviewHref } from "@/features/agent/review";
+import { useApprovalClock } from "./use-approval-clock";
+import { unreadNotificationCount } from "@/features/agent/briefing";
 import type { Notification } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Card, Chip, Empty } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
-import { ApprovalActions, ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
+import { ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
 import { ApprovalMark, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
 import { RunView } from "@/components/agents/run-view";
 import { cn, fmtDateTime, fromNow } from "@/lib/utils";
 
 /** 알림이 가리키는 대상 (예전 주소와 새 주소 모두 해석) */
-function target(n: Notification) {
-  const href = n.href ?? "";
+function target(href = "") {
   const focus = href.match(/[?&]focus=([^&]+)/)?.[1];
   const run = href.match(/[?&]run=([^&]+)/)?.[1];
   if (focus) return { kind: "approval" as const, id: focus };
@@ -25,19 +28,25 @@ function target(n: Notification) {
 type Filter = "전체" | "안 읽음" | "ACTION" | "HOLD";
 
 /** 받은 알림 — 왼쪽 목록, 오른쪽에서 바로 확인·승인 */
-export function NotificationsPanel({ onGo }: { onGo: (tab: string, q?: Record<string, string>) => void }) {
+export function NotificationsPanel({ unreadOnly = false }: { unreadOnly?: boolean }) {
   const { d } = useUserData();
+  const now = useApprovalClock(d.approvals);
   const markRead = useData((s) => s.markRead);
-  const [f, setF] = React.useState<Filter>("전체");
-  const [sel, setSel] = React.useState<string | null>(d.notifications[0]?.id ?? null);
+  const [f, setF] = React.useState<Filter>(unreadOnly ? "안 읽음" : "전체");
+  const [sel, setSel] = React.useState<string | null>(null);
   const list = d.notifications.filter((n) => f === "전체" || (f === "안 읽음" ? !n.read : n.kind === f));
-  const cur = d.notifications.find((n) => n.id === sel);
-  const t = cur ? target(cur) : undefined;
-  const approval = t?.kind === "approval" ? d.approvals.find((a) => a.id === t.id) : undefined;
+  const cur = d.notifications.find(n => n.id === sel) ?? list[0];
+  const t = cur ? target(notificationHref(cur, d)) : undefined;
+  const stored = t?.kind === "approval" ? d.approvals.find(a => a.id === t.id) : undefined;
+  const approval = stored ? approvalForDisplay(stored, d.knownVersions, now) : undefined;
+  const sent = approval && d.outbox.some(row => row.approvalId === approval.id);
   const run = t?.kind === "run" ? d.runs.find((r) => r.id === t.id) : approval ? d.runs.find((r) => r.id === approval.runId) : undefined;
-  const unread = d.notifications.filter((n) => !n.read).length;
+  const unread = unreadNotificationCount(d.notifications);
 
-  const pick = (n: Notification) => { setSel(n.id); if (!n.read) markRead(n.id); };
+  const pick = (n: Notification) => {
+    setSel(n.id);
+    if (!n.read) markRead(n.id);
+  };
 
   return (
     <div>
@@ -45,14 +54,14 @@ export function NotificationsPanel({ onGo }: { onGo: (tab: string, q?: Record<st
         <p className="text-[13px] text-muted">검토할 작업(ACTION)과 확인이 필요한 정보(HOLD)만 알림으로 와요. 추가 작업이 없는 결과(SILENT)는 알림 없이 &lsquo;전체 처리 기록&rsquo;에만 남아요.</p>
         {unread > 0 && <Button size="xs" variant="ghost" onClick={() => markRead()}><CheckCheck />모두 읽음</Button>}
       </div>
-      <div className="mb-4 flex flex-wrap gap-1.5">{(["전체", "안 읽음", "ACTION", "HOLD"] as const).map((x) => <Chip key={x} active={f === x} onClick={() => setF(x)}>{x === "ACTION" ? "검토할 작업" : x === "HOLD" ? "확인 필요" : x}{x === "안 읽음" && <span className="num text-[11px] opacity-70">{unread}</span>}</Chip>)}</div>
+      <div className="mb-4 flex flex-wrap gap-1.5">{(["전체", "안 읽음", "ACTION", "HOLD"] as const).map((x) => <Chip key={x} active={f === x} onClick={() => { setF(x); setSel(null); }}>{x === "ACTION" ? "검토할 작업" : x === "HOLD" ? "확인 필요" : x}{x === "안 읽음" && <span className="num text-[11px] opacity-70">{unread}</span>}</Chip>)}</div>
       {d.notifications.length === 0 ? <Card><Empty icon={<Sig size={60} mood="calm" />} title="받은 알림이 없어요." desc="새 공고·공시·지원서 변화가 감지되면 여기로 알려 드릴게요." /></Card> : (
         <div className="grid gap-4 lg:grid-cols-[400px_1fr]">
           <Card className="h-fit overflow-hidden">
             <ul className="max-h-[70vh] divide-y divide-border overflow-y-auto scroll-thin">
               {list.map((n) => (
                 <li key={n.id}>
-                  <button onClick={() => pick(n)} className={cn("flex w-full gap-3 px-4 py-3 text-left transition hover:bg-surface-2/50", sel === n.id ? "bg-primary-surface/50" : !n.read && "bg-primary-surface/20")}>
+                  <button onClick={() => pick(n)} className={cn("flex w-full gap-3 px-4 py-3 text-left transition hover:bg-surface-2/50", cur?.id === n.id ? "bg-primary-surface/50" : !n.read && "bg-primary-surface/20")}>
                     <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.kind === "ACTION" ? "bg-primary" : n.kind === "HOLD" ? "bg-warning" : "bg-muted", n.read && "opacity-30")} />
                     <span className="min-w-0 flex-1">
                       <span className={cn("block truncate text-[13px]", n.read ? "text-fg-2" : "font-semibold text-fg")}>{n.title}</span>
@@ -84,10 +93,9 @@ export function NotificationsPanel({ onGo }: { onGo: (tab: string, q?: Record<st
                       </div>
                     </div>
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
-                      <button type="button" onClick={() => onGo("approvals", { focus: approval.id })} className="text-[13px] text-primary">승인 대기 탭에서 보기</button>
-                      <ApprovalActions a={approval} />
+                      <Link href={approvalReviewHref(approval.id)} className="text-[13px] font-medium text-primary hover:underline">검토 패널 열기</Link>
                     </div>
-                    {approval.status === "승인" && <div className="mt-3 flex items-center justify-between rounded-[10px] bg-success-surface px-3 py-2 text-[13px] text-success"><span>승인 완료 · 모의 발송함에 기록됐어요.</span><button type="button" onClick={() => onGo("outbox")} className="inline-flex items-center gap-1 font-medium">보낸 기록 보기<ArrowRight className="size-3.5" /></button></div>}
+                    {approval.status === "승인" && sent && <Link href={outboxHref(approval.id)} className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-success">이 요청의 보낸 기록 보기<ArrowRight className="size-3.5" /></Link>}
                   </Card>
                 )}
                 {!approval && t?.kind === "link" && t.href && <Card className="p-5 text-[13px]"><div className="text-fg-2">확인이 필요한 화면으로 이동해 정보를 채워 주세요.</div><Link href={t.href}><Button size="sm" className="mt-3">확인하러 가기<ArrowRight /></Button></Link></Card>}

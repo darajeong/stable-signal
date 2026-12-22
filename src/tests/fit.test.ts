@@ -3,7 +3,7 @@ import { analyzeJob, matchJob } from "@/features/analysis";
 import { compareRows, objectiveItems, prepTop5, readiness, subjectiveItems } from "@/features/fit";
 import { buildSavedReport } from "@/features/saved-report";
 import { buildSeedState } from "@/features/agent/seed";
-import { currentVersion, JOBS } from "@/mocks/jobs";
+import { correctLgPosting, currentVersion, JOBS, LG_ANALYSIS_ID } from "@/mocks/jobs";
 import { jobPostingSections } from "@/mocks/jd-text";
 import { JD_DETAIL } from "@/mocks/jd-detail";
 import { recordId } from "@/features/job-history";
@@ -29,6 +29,26 @@ describe("공고 원문 (예시 공고 36건)", () => {
 });
 
 describe("나와의 적합도", () => {
+  it("LG의 구매 로그 경험을 연결하고 정정 공고의 실무 기간은 확인 대상으로 남긴다", () => {
+    const { job, m } = setup("lg-tvod");
+    const result = m.required.find((row) => row.req.id === LG_ANALYSIS_ID);
+    expect(result?.evidence[0]?.projectId).toBe("p-data");
+    expect(result?.status).toBe("충족");
+    const v3 = matchJob({ jobId: job.id, userId: s.userId, roleKey: job.roleKey,
+      version: correctLgPosting(currentVersion(job)), projects: s.projects, profile: s.profile });
+    const corrected = compareRows(v3, s.projects, s.profile).find((row) => row.id === LG_ANALYSIS_ID);
+    expect(corrected?.status).toBe("확인 필요");
+    expect(corrected?.lack).toContain("실제 데이터 분석 실무 기간");
+  });
+
+  it("삼성의 시장 조사와 재무 근거를 나누고 전략 기간과 컨설팅 실무를 확인 대상으로 남긴다", () => {
+    const { m } = setup("samsung-gbs");
+    expect(m.required.find((row) => row.req.text === "시장 조사")?.evidence[0]?.projectId).toBe("p-sea");
+    expect(m.required.find((row) => row.req.text === "재무 분석")?.evidence[0]?.projectId).toBe("p-kaist");
+    expect(m.required.find((row) => row.req.text.includes("3년 이상"))?.status).toBe("확인 필요");
+    expect(m.preferred.find((row) => row.req.text === "컨설팅 경력")?.status).toBe("부분 충족");
+    expect(m.topProjects.find((row) => row.project.id === "p-kaist")?.jdQuote).toBe("재무 분석");
+  });
   it("지원 가능 판단: 경력이 크게 모자라면 '준비 후 도전'", () => {
     const { job, m } = setup("coupang-customer-insight");
     expect(readiness(m, s.profile, job.careerMin).verdict).toBe("지금 지원 가능");

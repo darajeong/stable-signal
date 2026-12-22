@@ -2,7 +2,7 @@
 /**
  * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
  * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
- * - outbox: 백엔드 모의 발송함 (GET /state의 outbox)
+ * - outbox: 백엔드 보낸 기록 (GET /state의 outbox)
  * - activity: 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
  * 아래 목업 목록은 그대로 둔다. 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
  */
@@ -14,7 +14,7 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
 import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
-import { traceUrl, useBackendState } from "@/features/backend/use-backend";
+import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { cn, fromNow } from "@/lib/utils";
 
 type Tab = "approvals" | "outbox" | "activity";
@@ -29,6 +29,7 @@ function statusTone(status: string) {
 }
 
 export function BackendInbox({ tab }: { tab: Tab }) {
+  const accountId = useAccountId();
   const { userId, state, error, waking, loading, decide } = useBackendState();
   const [busy, setBusy] = React.useState<string | null>(null);
 
@@ -36,7 +37,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
     setBusy(run.id);
     try {
       const next = await decide(run.id, approved);
-      if (next.status === "발송됨") toast.success("승인했어요. 모의 발송함에 1건 남겼어요(실제 발송 없음).");
+      if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 1건 남겼어요(실제 발송 없음).");
       else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
       else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
     } catch (e) {
@@ -49,7 +50,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
   const header = (count?: number) => (
     <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
       <Server className="size-4 text-primary" />실제 백엔드 (LangGraph)
-      <Badge tone="outline" size="sm">가상 사용자 {userId}</Badge>
+      <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${userId}`}</Badge>
       {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
       <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">사건 보내기 →</Link>
     </div>
@@ -74,7 +75,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
                 <RunLine run={run} />
                 {run.result.draft && <div className="mt-1 text-[12px] text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
                 <div className="mt-2 flex gap-2">
-                  <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하고 모의 발송</Button>
+                  <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하기</Button>
                   <Button size="xs" variant="secondary" onClick={() => onDecide(run, false)} disabled={!!busy}><XCircle />거절</Button>
                 </div>
               </li>
@@ -89,11 +90,11 @@ export function BackendInbox({ tab }: { tab: Tab }) {
     return (
       <Card className="mb-5 p-4">
         {header(state.outbox.length)}
-        {state.outbox.length === 0 ? <p className="mt-2 text-[12px] text-muted">모의 발송함이 비어 있어요. 승인하면 여기에 1건씩 남아요.</p> : (
+        {state.outbox.length === 0 ? <p className="mt-2 text-[12px] text-muted">보낸 기록이 비어 있어요. 승인하면 여기에 1건씩 남아요.</p> : (
           <ul className="mt-3 divide-y divide-border text-[13px]">
             {state.outbox.map((row) => (
               <li key={row.run_id} className="flex flex-wrap items-center gap-2 py-2">
-                <Badge tone="success" size="sm">모의 발송</Badge>
+                <Badge tone="success" size="sm">보냄</Badge>
                 <span className="font-medium">{row.subject}</span>
                 <span className="text-[12px] text-muted">→ {row.recipient || "받는 곳 없음"} · {fromNow(row.created_at)}</span>
                 <span className="ml-auto font-mono text-[11px] text-muted">{row.run_id.slice(0, 8)}</span>

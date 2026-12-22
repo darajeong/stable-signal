@@ -52,8 +52,10 @@ export interface BackendRun {
     matching?: BackendMatching;
     outcome_reason?: string;
     error?: string;
-    /** 팀 시연 키로 승인했을 때만: "보냄" 또는 "보내지 못함(이유)" */
+    /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
+    /** 지원서 수정안을 승인해 '지원 준비가 끝났어요'를 알렸을 때 */
+    slack_approved?: string;
   };
 }
 
@@ -82,7 +84,7 @@ export class BackendError extends Error {
 /**
  * 팀 시연 키(슬랙 시연 채널 알림용, 노션 9. 알림 정책). 발표용 브라우저에서 /demo#demo-key=키 로 한 번 열면 저장된다.
  * 주소창의 키는 바로 지운다(화면 공유에 보이지 않게). /demo#demo-key= 로 열면 지운다.
- * 키가 없으면(일반 방문자) 승인은 그대로 되고 모의 발송함에만 남는다.
+ * 키가 없으면(일반 방문자) 사건과 승인은 그대로 되고 슬랙 알림만 가지 않는다.
  */
 export function demoKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -96,15 +98,14 @@ export function demoKey(): string | null {
   return window.localStorage.getItem(DEMO_KEY);
 }
 
+/** 저장된 시연 키가 있는지. 주소창은 건드리지 않아서 화면을 그리는 중에도 쓸 수 있다 */
+export const hasDemoKey = () => typeof window !== "undefined" && !!window.localStorage.getItem(DEMO_KEY);
+
 if (typeof window !== "undefined") demoKey(); // 이 파일을 쓰는 화면(/demo)이 열리자마자 주소창의 키를 치운다
 
-function storedSession(): string | null {
-  return typeof window === "undefined" ? null : window.localStorage.getItem(SESSION_KEY);
-}
-
 /** 지금 세션을 붙인 헤더(진행 기록 스트림처럼 api()를 못 쓰는 곳용). 세션이 없으면 빈 값. */
-export function authHeader(): Record<string, string> {
-  const session = storedSession();
+export function authHeader(kind: SessionKind = "main"): Record<string, string> {
+  const session = typeof window === "undefined" ? null : window.localStorage.getItem(sessionKey(kind));
   return session ? { authorization: `Bearer ${session}` } : {};
 }
 
@@ -192,8 +193,28 @@ export async function wakeBackend(onWaking?: () => void, timeoutMs = 120_000): P
 export const readState = (userId: string, session?: SessionKind) =>
   api<BackendState>(`state?user_id=${encodeURIComponent(userId)}`, { session });
 
-export const sendEvent = (userId: string, eventId: string, session?: SessionKind) =>
-  api<BackendRun>("events", { method: "POST", body: { user_id: userId, event_id: eventId }, session });
+/** 사건 보내기. 팀 시연 키가 있는 브라우저면 준비가 끝났을 때 슬랙 시연 채널에도 소식이 간다. */
+export const sendEvent = (userId: string, eventId: string, session?: SessionKind) => {
+  const key = demoKey();
+  return api<BackendRun>("events", {
+    method: "POST", body: { user_id: userId, event_id: eventId }, headers: key ? { "x-demo-key": key } : undefined, session,
+  });
+};
+
+/** 이 브라우저의 시연 키로 슬랙 알림이 갈 수 있는지. 키가 없으면 null(일반 방문자에게는 아무것도 보여 주지 않는다) */
+export async function slackStatus(session?: SessionKind): Promise<{ ok: boolean; text: string } | null> {
+  const key = demoKey();
+  if (!key) return null;
+  try {
+    const s = await api<{ key: boolean; slack: "ready" | "off" | "address" | null }>("slack/check", { headers: { "x-demo-key": key }, session });
+    if (!s.key) return { ok: false, text: "슬랙 알림 안 됨: 이 브라우저의 시연 키가 서버의 DEMO_KEY와 달라요" };
+    if (s.slack === "off") return { ok: false, text: "슬랙 알림 안 됨: 서버의 SLACK_ENABLED가 꺼져 있어요" };
+    if (s.slack === "address") return { ok: false, text: "슬랙 알림 안 됨: 서버의 SLACK_WEBHOOK_URL이 비었거나 형식이 달라요" };
+    return { ok: true, text: "슬랙 알림 켜짐" };
+  } catch {
+    return { ok: false, text: "슬랙 알림 상태를 확인하지 못했어요" };
+  }
+}
 
 /** 지원 상태 바꾸기. 사건 5(서류 합격)는 상태를 먼저 바꾼 뒤 사건을 보낸다. */
 export const changeStatus = (userId: string, jobId: string, status: string, session?: SessionKind) =>

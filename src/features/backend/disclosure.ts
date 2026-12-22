@@ -7,7 +7,6 @@ import type { BackendState } from "./client";
 
 export const DISCLOSURE = "DISCLOSURE";
 /** 공시 화면 '사건으로 보내기'를 눌렀을 때 보내는 화면 안 신호 */
-export const DISCLOSURE_SENT_EVENT = "stable-signal:disclosure-sent";
 
 /** 예제 공시 사건 이름 → 화면에 보일 짧은 이름 */
 export const DISCLOSURE_LABELS: Record<string, string> = {

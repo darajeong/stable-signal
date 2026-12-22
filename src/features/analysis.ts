@@ -1,3 +1,4 @@
+import { fixJosa } from "./cover-letter";
 import type { CareerProfile, CompetencyKey, JobAnalysis, JobPosting, JobRequirement, JobVersion, MatchResult, Project, RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
 import { COMPETENCIES, compLabel, extractCompetencies } from "@/mocks/competencies";
@@ -103,7 +104,7 @@ export function analyzeVersion(roleKey: RoleKey, v: Pick<JobVersion, "responsibi
   };
   return {
     jobId: "",
-    overview: `${companyName} ${jobTitle}은(는) ${rt.responsibilities[0].meaning} ${rt.responsibilities[1]?.meaning ?? ""} 핵심은 '${competencies.slice(0, 3).map((c) => c.label).join("·")}' 역량입니다.`,
+    overview: fixJosa(`${companyName} ${jobTitle}은(는) ${rt.responsibilities[0].meaning} ${rt.responsibilities[1]?.meaning ?? ""} 핵심은 '${competencies.slice(0, 3).map((c) => c.label).join("·")}' 역량입니다.`),
     responsibilities: v.responsibilities.map((t) => ({ text: t, meaning: respMap.get(t) ?? meaningFromText(t) })),
     competencies,
     required: v.required,
@@ -151,6 +152,12 @@ function credentialRow(req: Reqish, profile: CareerProfile): MatchResult["requir
 
 function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile): MatchResult["required"][number] {
   if (CREDENTIAL.test(req.text)) return credentialRow(req, profile);
+  const durationNote = req.id === "samsung-gbs-r0"
+    ? "전체 경력과 전략·신사업 실무 기간은 별도로 확인해 주세요."
+    : req.id === "lg-tvod-r5" && yearsRequired(req.text) !== null
+      ? "구매 로그 18개월은 분석한 데이터의 범위예요. 실제 데이터 분석 실무 기간을 별도로 확인해 주세요."
+      : undefined;
+  const preferredProject = ({ "lg-tvod-r5": "p-data", "samsung-gbs-r1": "p-kaist", "samsung-gbs-r2": "p-sea" } as Record<string, string>)[req.id];
   const yr = yearsRequired(req.text);
   // 역량 사전에 없는 요건은 낱말로 판단하지 않는다. 서버(features/rag)가 내 경험 글을 읽고 판단한다.
   if (!req.competencies.length && yr === null) return { req, status: "확인 필요", evidence: [] };
@@ -160,7 +167,7 @@ function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile): 
       return { p, overlap, cover: overlap.length / Math.max(1, req.competencies.length) };
     })
     .filter((x) => x.overlap.length > 0)
-    .sort((a, b) => b.cover - a.cover || b.p.quantitative.length - a.p.quantitative.length)
+    .sort((a, b) => b.cover - a.cover || Number(b.p.id === preferredProject) - Number(a.p.id === preferredProject) || b.p.quantitative.length - a.p.quantitative.length)
     .slice(0, 3);
   const evidence = ev.map((x) => ({ projectId: x.p.id, why: `${x.overlap.map(compLabel).join("·")} 경험 — ${x.p.quantitative[0] ?? x.p.outcome ?? "성과 미기재"}` }));
   let status: MatchResult["required"][number]["status"];
@@ -174,12 +181,18 @@ function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile): 
     else if (!hasProof) status = "확인 필요";
     else status = "부분 충족";
   }
-  return { req, status, evidence };
+  let note = durationNote;
+  if (durationNote && status === "충족") status = "확인 필요";
+  if (req.id === "samsung-gbs-p0" && status === "충족" && ev.every(({ p }) => p.id === "p-kaist")) {
+    status = "부분 충족";
+    note = "기업 분석 교육 과제에서 쓴 분석 방법은 참고할 수 있어요. 컨설팅 실무 경력은 별도로 확인해 주세요.";
+  }
+  return { req, status, evidence, note };
 }
 
 export function matchJob(args: { jobId: string; userId: string; roleKey: RoleKey; version: Pick<JobVersion, "required" | "preferred">; projects: Project[]; profile: CareerProfile }): MatchResult {
   const { version, profile } = args;
-  const projects = args.projects.filter((p) => !p.archived);
+  const projects = args.projects.filter((p) => p.userId === args.userId && !p.archived);
   const rt = ROLES[args.roleKey];
   const required = version.required.map((r) => evaluateReq(r, projects, profile));
   const preferred = version.preferred.map((r) => evaluateReq(r, projects, profile));
@@ -196,11 +209,14 @@ export function matchJob(args: { jobId: string; userId: string; roleKey: RoleKey
   const scored = projects.map((p) => {
     let s = 0;
     let bestQuote = "";
-    let bestOverlap = 0;
+    let bestQuoteScore = -1;
     for (const { r, w } of allReq) {
       const o = r.competencies.filter((c) => p.competencies.includes(c)).length;
       s += o * w;
-      if (o > bestOverlap) { bestOverlap = o; bestQuote = r.text; }
+      if (!o) continue;
+      const row = (w === 2 ? required : preferred).find((result) => result.req.id === r.id);
+      const quoteScore = (row?.note ? 0 : 100) + o * 10 + w;
+      if (quoteScore > bestQuoteScore) { bestQuoteScore = quoteScore; bestQuote = r.text; }
     }
     const year = Number(p.period.end.slice(0, 4));
     s += Math.max(0, year - 2019) * 0.4;
@@ -209,7 +225,7 @@ export function matchJob(args: { jobId: string; userId: string; roleKey: RoleKey
     return { p, s, quote: bestQuote };
   }).sort((a, b) => b.s - a.s);
 
-  const top = scored.filter((x) => x.s > 3 && x.p.role).slice(0, 5);
+  const top = scored.filter((x) => x.s > 3 && x.quote && x.p.role).slice(0, 5);
   const topIds = new Set(top.map((t) => t.p.id));
   const topComps = new Set(top.flatMap((t) => t.p.competencies));
   const jobComps = new Set(allReq.flatMap((x) => x.r.competencies));

@@ -1,12 +1,12 @@
 "use client";
 /**
  * 기업 공시 화면 · 사건 4 새 공시를 실제 백엔드로 돌리는 카드 (노션 12/18 ① 사건 4 '사건으로 보내기').
- * - 공시 화면의 '사건으로 보내기'(DISCLOSURE_SENT_EVENT)나 카드의 버튼을 누르면, 고른 예제 공시 사건(DIS-D-001~003)을 백엔드로 보낸다.
+ * - 카드에서 고른 검증용 공시 사건(DIS-D-001~003)을 백엔드로 보낸다.
  *   화면 공시 목록은 목업 데이터라 실제 백엔드는 예제 공시(무신사 D-001~003)로 판단한다는 것을 카드에 적는다.
  * - 관련 공시는 면접 포인트(공시 핵심 요약 + 지원 직무와의 연결 + 포인트 3개, 공시 문단 출처) → 승인 대기.
  *   무관 공시는 조용히 끝(SILENT), 정정 공시(숫자 바뀜)는 보류(HOLD).
  * - 이미 승인 대기거나 보낸 포인트가 있으면 다시 보내지 않는다(세션 체험 횟수 절약). 백엔드도 두 번째는 SILENT다.
- * - 승인하면 모의 발송함과 화면 '보낸 기록'에 1건.
+ * - 승인하면 화면 '보낸 기록'에 1건.
  */
 import * as React from "react";
 import { CheckCircle2, ChevronDown, ChevronUp, Landmark, Loader2, RotateCcw, Send, Server, XCircle } from "lucide-react";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useData } from "@/stores/data";
 import { BackendError, sendEvent, waitRun } from "@/features/backend/client";
 import { recordSent, useBackendState } from "@/features/backend/use-backend";
-import { DISCLOSURE_LABELS, DISCLOSURE_SENT_EVENT, disclosureEvents, summarizePoints } from "@/features/backend/disclosure";
+import { DISCLOSURE_LABELS, disclosureEvents, summarizePoints } from "@/features/backend/disclosure";
 import { DraftText } from "@/components/agents/draft-text";
 
 const STATUS_TONE: Record<string, "primary" | "success" | "error" | "neutral"> = { "승인 대기": "primary", 발송됨: "success", 거절: "error", 무효: "error", 실패: "error", 완료: "neutral" };
@@ -36,10 +36,9 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
   const draft = run?.result.draft?.kind === "disclosure_points" ? run.result.draft : undefined;
   const summary = draft ? summarizePoints(draft.body) : null;
 
-  const send = async (fromScreen: boolean) => {
+  const send = async () => {
     if (!event || busy) return;
     if (run?.status === "승인 대기" || run?.status === "발송됨") {
-      if (fromScreen) toast.message("실제 백엔드에는 이 공시의 면접 포인트가 이미 있어요.", { description: "아래 카드에서 확인해 주세요." });
       return;
     }
     setBusy(true);
@@ -62,22 +61,13 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     }
   };
 
-  // 공시 화면에서 '사건으로 보내기' → 실제 백엔드 새 공시 사건
-  const sendRef = React.useRef(send);
-  React.useEffect(() => { sendRef.current = send; });
-  React.useEffect(() => {
-    const fn = () => { void sendRef.current(true); };
-    window.addEventListener(DISCLOSURE_SENT_EVENT, fn);
-    return () => window.removeEventListener(DISCLOSURE_SENT_EVENT, fn);
-  }, []);
-
   const decidePoints = async (approved: boolean) => {
     if (!run) return;
     setBusy(true);
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).", { description: done.result.slack === "보냄" ? "슬랙 시연 채널에도 알렸어요." : undefined });
+      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).");
       else if (done.status === "거절") toast.message("거절했어요. 보내지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {
@@ -104,8 +94,8 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
   } else if (!run) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
-        <span>위의 <b className="font-medium text-fg">사건으로 보내기</b>를 누르거나 여기서 보내면, 고른 예제 공시로 판단해요.</span>
-        <Button size="xs" variant="secondary" onClick={() => send(false)} disabled={busy} loading={busy}><Send />이 공시 보내기</Button>
+        <span>이 카드에서 고른 무신사 검증용 공시로 판단해요.</span>
+        <Button size="xs" variant="secondary" onClick={() => send()} disabled={busy} loading={busy}><Send />이 공시 보내기</Button>
       </div>
     );
   } else if (decision?.action === "HOLD") {
@@ -135,8 +125,8 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
         {full && <DraftText className="mt-3 max-h-[360px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "포인트 전체 보기"}</Button>
-          {run.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""}</span>}
-          {run.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send(false)} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}
+          {run.status === "발송됨" && <span className="text-[12px] text-muted">{draft.recipient}에게 보낸 것으로 기록했어요(모의)</span>}
+          {run.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send()} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}
           {run.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">
               <Button size="xs" onClick={() => decidePoints(true)} disabled={busy} loading={busy}><CheckCircle2 />승인하고 보내기</Button>
@@ -150,7 +140,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
         <span>{decision ? decision.reason : run.status === "실패" ? `만들지 못했어요. ${run.result.error ?? ""}` : `상태: ${run.status}`}</span>
-        <Button size="xs" variant="secondary" onClick={() => send(false)} disabled={busy} loading={busy}><RotateCcw />다시 보내기</Button>
+        <Button size="xs" variant="secondary" onClick={() => send()} disabled={busy} loading={busy}><RotateCcw />다시 보내기</Button>
       </div>
     );
   }

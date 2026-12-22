@@ -1,14 +1,17 @@
 """슬랙 시연 채널 알림(웹훅). 노션 '9. 알림 정책'을 따른다.
 
-- 승인 뒤 모의 발송함에 '새로' 기록됐을 때만 1건 보낸다. 두 번 눌러도 1건, 거절·무효는 0건.
-- 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트는 모의 발송함에만 남는다.
-- 실패해도 승인은 그대로 성공이다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
-  주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 승인이 '승인 처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
+- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 5가지만 1건씩 보낸다: 새 공고, 재도전, 마감 임박, 서류 합격, 면접 전날.
+- 새 공고에 맞춘 지원서 수정안을 승인하면 '지원 준비가 끝났어요' 1건을 더 보낸다.
+  SILENT·HOLD와 나머지 사건, 다른 승인·거절은 알리지 않는다(12/22 팀 결정). 결과물을 밖으로 보내는 일은 지금처럼 승인 뒤에만 한다.
+- 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트에게는 보내지 않는다.
+- 실패해도 실행 결과는 그대로다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
+  주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 실행이 '처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
 - 웹훅 주소는 비밀번호처럼 다룬다: 로그·응답·실행 기록·LangSmith에 남기지 않는다.
-- 메시지에는 받는 사람, 메일 제목과 본문, 경력 내용을 넣지 않는다.
+- 메시지에는 받는 주소, 메일 제목과 본문, 경력 내용을 넣지 않는다. 이름은 예제 사용자만 넣는다.
 """
 import hmac
 import logging
+import re
 
 import httpx
 
@@ -19,31 +22,86 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def is_demo_request(settings: Settings, demo_key: str | None) -> bool:
-    return bool(settings.demo_key and demo_key and hmac.compare_digest(settings.demo_key, demo_key))
+    return bool(settings.demo_key and demo_key and hmac.compare_digest(settings.demo_key.encode(), demo_key.encode()))
 
 
 def slack_ready(settings: Settings) -> bool:
     return settings.slack_enabled and settings.slack_webhook_url.startswith("https://hooks.slack.com/")
 
 
-# 결과물 종류 이름과 조사(contracts.Draft.kind). 제목·본문 대신 어떤 결과물을 승인했는지만 알린다.
-KINDS = {
-    "resume_revision": "경력기술서 수정안을",
-    "interview_questions": "면접 예상 질문을",
-    "interview_package": "면접 패키지를",
-    "interview_briefing": "면접 전날 브리핑을",
-    "retry_strategy": "재도전 전략서를",
-    "disclosure_points": "공시 면접 포인트를",
-    "deadline_checklist": "마감 D-3 체크리스트를",
-}
+def check(settings: Settings, demo_key: str | None) -> dict:
+    """데모 화면이 슬랙이 안 가는 이유를 보여 주는 데 쓴다. 키가 맞을 때만 슬랙 설정 상태를 알려 주고, 값은 돌려주지 않는다."""
+    if not is_demo_request(settings, demo_key):
+        return {"key": False, "slack": None}
+    if not settings.slack_enabled:
+        return {"key": True, "slack": "off"}
+    return {"key": True, "slack": "ready" if slack_ready(settings) else "address"}
 
 
-def build_message(run: dict) -> str:
-    kind = KINDS.get(((run.get("result") or {}).get("draft") or {}).get("kind"), "승인 요청을")
-    return (
-        f"[Stable Signal] {run['job_id']} v{run['version']} {kind} 승인했어요. "
-        f"모의 발송함에 1건 기록(실제 메일은 보내지 않음) · 실행 {run['id']}"
-    )
+# 예제 사용자 이름(화면의 src/mocks/users.ts와 같다). 로그인한 사람의 이름은 슬랙에 넣지 않는다.
+NAMES = {"U1": "다라", "U2": "형준", "U3": "지훈", "U4": "서윤"}
+
+
+def hiring(title: str) -> str:
+    """공고 제목 → '데이터 분석가를 모집해요.' 한글로 끝나지 않으면 조사를 고를 수 없어 다르게 쓴다."""
+    job = re.sub(r"\s*채용(?:\s*\([^)]*\))?\s*$", "", title).strip()
+    if not job:
+        return "새로운 채용 공고가 나왔어요."
+    if not "가" <= job[-1] <= "힣":
+        return f"{job} 채용 공고가 나왔어요."
+    return f"{job}{'을' if (ord(job[-1]) - ord('가')) % 28 else '를'} 모집해요."
+
+
+# 두 줄 문구. 데모 사건(아래)과 매일 아침 자동 알림(daily.py)이 같이 쓴다.
+def new_text(name: str, company: str, title: str) -> str:
+    return f"{name + ' 님, ' if name else ''}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"
+
+
+def retry_text(company: str) -> str:
+    return f"{company}에서 새로운 채용 공고가 나왔어요\n지난 경험을 살린 재도전 전략을 준비했어요."
+
+
+def deadline_text(company: str, left: int) -> str:
+    when = f"오늘은 {company} 지원 마감일이에요" if left == 0 else f"{company} 지원 마감이 {left}일 남았어요"
+    return f"{when}\n빠진 서류가 없는지 함께 확인해 볼까요?"
+
+
+def passed_text(company: str) -> str:
+    return f"{company} 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요."
+
+
+def eve_text(company: str) -> str:
+    return f"내일은 {company} 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!"
+
+
+def ready_text(company: str) -> str:
+    return f"{company} 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
+
+
+def ready_message(event_type: str, result: dict, user_id: str, company: str, title: str, first: bool) -> str | None:
+    """AI 준비가 끝났을 때(ACTION) 보내는 소식 5가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
+
+    first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라서 알리지 않는다.
+    """
+    kind = (result.get("draft") or {}).get("kind")
+    if event_type == "NEW_POSTING" and first and kind == "retry_strategy":
+        return retry_text(company)
+    if event_type == "NEW_POSTING" and first and kind == "resume_revision":
+        return new_text(NAMES.get(user_id, ""), company, title)
+    if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
+        return deadline_text(company, (result.get("deadline_check") or {}).get("days_left"))
+    if event_type == "STAGE_CHANGED" and kind == "interview_package":
+        return passed_text(company)
+    if event_type == "INTERVIEW_EVE" and kind == "interview_briefing":
+        return eve_text(company)
+    return None
+
+
+def approved_message(event_type: str, result: dict, company: str) -> str | None:
+    """승인했을 때 보내는 소식은 하나뿐이다: 새 공고에 맞춘 지원서 수정안을 승인하면 지원 준비가 끝난 것."""
+    if event_type == "NEW_POSTING" and (result.get("draft") or {}).get("kind") == "resume_revision":
+        return ready_text(company)
+    return None
 
 
 def send_slack(settings: Settings, text: str) -> str | None:

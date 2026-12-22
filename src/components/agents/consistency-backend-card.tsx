@@ -1,10 +1,10 @@
 "use client";
 /**
- * 경력기술서 스튜디오 · 사건 6 일관성 검사를 실제 백엔드로 돌리는 카드 (노션 사건 6 'studio 저장 버튼 → 백엔드 연결').
- * - 스튜디오 '버전 저장'을 누르면(STUDIO_SAVED_EVENT) 고른 예제 지원서의 저장 사건(RESUME_SAVED)을 백엔드로 보낸다.
+ * 경력기술서 스튜디오 · 검증용 예제의 일관성 검사를 실제 백엔드에서 돌리는 카드.
+ * - '지금 검사'를 누르면 고른 검증용 저장 사건(RESUME_SAVED)을 백엔드로 보낸다.
  *   같은 사건의 수정안이 이미 승인 대기면 다시 보내지 않는다(세션 체험 횟수 절약).
  * - 백엔드는 예제 지원서 파일(data/submissions)끼리 비교한다. 편집 중인 문서 본문은 보내지 않는다.
- * - 승인해도 지원서 파일은 고치지 않고, 모의 발송함과 화면 '보낸 기록'에 1건 남긴다(12/17 팀 결정).
+ * - 승인해도 지원서 파일은 고치지 않고, 화면 '보낸 기록'에 1건 남긴다(12/17 팀 결정).
  * - 저장 사건이 없는 사용자(U2, U4)와 서버가 꺼진 경우에는 짧은 안내만 보이고 목업 화면은 그대로다.
  */
 import * as React from "react";
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useData } from "@/stores/data";
 import { BackendError, sendEvent, waitRun } from "@/features/backend/client";
 import { recordSent, useBackendState } from "@/features/backend/use-backend";
-import { consistencyItems, savedEvents, savedRun, STUDIO_SAVED_EVENT } from "@/features/backend/consistency";
+import { consistencyItems, savedEvents, savedRun } from "@/features/backend/consistency";
 import { DraftText } from "@/components/agents/draft-text";
 
 const STATUS_TONE: Record<string, "primary" | "success" | "error" | "neutral"> = { "승인 대기": "primary", 발송됨: "success", 거절: "error", 무효: "error", 실패: "error", 완료: "neutral" };
@@ -32,10 +32,9 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
   const decision = run?.result.decision;
   const items = consistencyItems(run);
 
-  const check = async (fromSave: boolean) => {
+  const check = async () => {
     if (!eventId || busy) return;
     if (run?.status === "승인 대기") {
-      if (fromSave) toast.message("실제 백엔드에 승인 대기 중인 일관성 수정안이 이미 있어요.", { description: "아래 카드에서 승인하거나 거절해 주세요." });
       return;
     }
     setBusy(true);
@@ -49,22 +48,13 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
       await refresh();
     } catch (e) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
-        : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 한 번 더 저장해 주세요."
+        : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 검사를 다시 눌러 주세요."
         : e instanceof Error ? e.message : String(e);
       toast.error("실제 백엔드로 보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
     }
   };
-
-  // 스튜디오 '버전 저장' → 실제 백엔드 저장 사건
-  const checkRef = React.useRef(check);
-  React.useEffect(() => { checkRef.current = check; });
-  React.useEffect(() => {
-    const fn = () => { void checkRef.current(true); };
-    window.addEventListener(STUDIO_SAVED_EVENT, fn);
-    return () => window.removeEventListener(STUDIO_SAVED_EVENT, fn);
-  }, []);
 
   const decideFix = async (approved: boolean) => {
     if (!run) return;
@@ -105,8 +95,8 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
   } else if (!run) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
-        <span><b className="font-medium text-fg">버전 저장</b>을 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요.</span>
-        <Button size="xs" variant="secondary" onClick={() => check(false)} disabled={busy} loading={busy}><Scale />지금 검사</Button>
+        <span><b className="font-medium text-fg">지금 검사</b>를 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요.</span>
+        <Button size="xs" variant="secondary" onClick={() => check()} disabled={busy} loading={busy}><Scale />지금 검사</Button>
       </div>
     );
   } else if (decision?.action === "HOLD") {
@@ -147,8 +137,8 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
         {full && <DraftText className="mt-3 max-h-[320px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[12px] leading-5 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "수정안 전체 보기"}</Button>
-          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 보낸 기록에 1건 남겼어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""}</span>}
-          {(run.status === "거절" || run.status === "발송됨" || run.status === "무효") && <Button size="xs" variant="ghost" onClick={() => check(false)} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>}
+          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 보낸 기록에 1건 남겼어요(모의)</span>}
+          {(run.status === "거절" || run.status === "발송됨" || run.status === "무효") && <Button size="xs" variant="ghost" onClick={() => check()} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>}
           {run.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">
               <Button size="xs" onClick={() => decideFix(true)} disabled={busy} loading={busy}><CheckCircle2 />승인</Button>
@@ -162,7 +152,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
         <span>{run.status === "실패" ? `검사하지 못했어요. ${run.result.error ?? ""}` : `상태: ${run.status}`}</span>
-        <Button size="xs" variant="secondary" onClick={() => check(false)} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>
+        <Button size="xs" variant="secondary" onClick={() => check()} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>
       </div>
     );
   }
@@ -172,7 +162,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
       <CardHeader
         icon={<Scale className="size-[18px] text-primary" />}
         title="실제 백엔드 일관성 검사 (사건 6)"
-        desc="버전 저장을 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요. 편집 중인 본문은 보내지 않아요."
+        desc="지금 검사를 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요. 편집 중인 본문은 보내지 않아요."
         action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">

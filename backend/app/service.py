@@ -19,6 +19,7 @@ from . import data, notify, run_log as rl, store as st
 from .config import Settings
 from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
+from .steps.deadline import company, title
 from .steps.search import search_career
 
 log = logging.getLogger(__name__)
@@ -75,7 +76,6 @@ class Service:
         light = settings.model_light if settings.model_light != settings.model else ""
         self.model_light = model_light or (init_chat_model(light) if light and self.model else None)
         self.notifier = notify.send_slack  # 테스트에서 바꿔 끼운다
-        self._fresh: set[str] = set()  # 이번 승인에서 모의 발송함에 새로 기록한 실행
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
@@ -86,8 +86,7 @@ class Service:
         )
 
     def _send(self, run_id: str, draft: dict) -> None:
-        if self.store.send(run_id, draft):
-            self._fresh.add(run_id)
+        self.store.send(run_id, draft)
 
     def close(self) -> None:
         self._context.__exit__(None, None, None)
@@ -111,7 +110,8 @@ class Service:
             event_id=event_id, application_status=status,
         )
 
-    def execute(self, run_id: str) -> dict:
+    def execute(self, run_id: str, demo: bool = False) -> dict:
+        """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 소식을 알린다(app/notify.py)."""
         run = self.store.run(run_id)
         event = data.events()[run["event_id"]]
         posting = event.get("event_type", "NEW_POSTING") == "NEW_POSTING"
@@ -171,12 +171,28 @@ class Service:
             elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         status = st.PENDING if decision["action"] == "ACTION" else st.DONE
+        if demo and status == st.PENDING:
+            posting_text = data.event_text(event)
+            self._tell_slack(result, "slack", notify.ready_message(
+                event.get("event_type", "NEW_POSTING"), result, run["user_id"], company(posting_text), title(posting_text), claimed and not history,
+            ))
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.WAITING if status == st.PENDING else rl.FINISHED, status=status)
         return self.store.run(run_id)
 
+    def _tell_slack(self, result: dict, key: str, text: str | None) -> None:
+        """알릴 소식이면 슬랙에 1건 보내고 성공·실패를 result[key]에 남긴다. 어떻게 실패해도 실행은 끝까지 기록한다."""
+        if text is None or not notify.slack_ready(self.settings):
+            return
+        try:
+            error = self.notifier(self.settings, text)
+        except Exception as failure:
+            log.warning("슬랙 알림 실패: %s", type(failure).__name__)
+            error = type(failure).__name__
+        result[key] = "보냄" if error is None else f"보내지 못함({error})"
+
     def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False) -> dict:
-        """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 알린다(app/notify.py)."""
+        """demo: 팀 시연 키가 맞는 요청. 지원서 수정안을 승인했을 때만 슬랙에 '지원 준비가 끝났어요'를 알린다."""
         run = self.store.run(run_id)
         if run is None or run["session_id"] != session_id:
             raise KeyError(run_id)
@@ -190,20 +206,15 @@ class Service:
         try:
             state = self._run_graph(run_id, Command(resume=approved), self._config(run))
         except Exception:
-            self._fresh.discard(run_id)
             self.store.transition(run_id, st.DECIDING, st.PENDING)
             raise
         status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID, "mismatch": st.FAILED}[state["outcome"]]
         result = {**run["result"], "outcome_reason": state["outcome_reason"]}
-        fresh = run_id in self._fresh
-        self._fresh.discard(run_id)
-        if status == st.SENT and fresh and demo and notify.slack_ready(self.settings):
-            try:
-                error = self.notifier(self.settings, notify.build_message(run))
-            except Exception as failure:  # 알림이 어떻게 실패해도 승인 결과는 끝까지 기록한다
-                log.warning("슬랙 알림 실패: %s", type(failure).__name__)
-                error = type(failure).__name__
-            result["slack"] = "보냄" if error is None else f"보내지 못함({error})"
+        if demo and status == st.SENT:
+            event = data.events()[run["event_id"]]
+            self._tell_slack(result, "slack_approved", notify.approved_message(
+                event.get("event_type", "NEW_POSTING"), result, company(data.event_text(event)),
+            ))
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.FINISHED, status=status, reason=state["outcome_reason"])
         return self.store.run(run_id)

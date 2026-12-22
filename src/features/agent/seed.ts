@@ -1,25 +1,44 @@
 import type { JobEvent } from "@/types";
-import { APPLICATIONS, PROFILES, PROJECTS } from "@/mocks/users";
-import { JOBS } from "@/mocks/jobs";
+import { APPLICATIONS, CALENDAR, PROFILES, PROJECTS } from "@/mocks/users";
+import { FIXTURE_CLOCK, FIXTURE_DAY, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
+import { JOBS, scheduledJobs } from "@/mocks/jobs";
 import { type EngineState, initialJobState, makeEvent, processEvent } from "./engine";
 
-export function emptyEngineState(userId: string): EngineState {
-  const { knownVersions, jobVersions } = initialJobState();
+export function emptyEngineState(userId: string, day = FIXTURE_DAY): EngineState {
+  const { knownVersions, jobVersions } = initialJobState(scheduledJobs(day));
+  const offset = seoulDaysBetween(FIXTURE_DAY, day);
   return {
     userId,
     profile: structuredClone(PROFILES[userId]),
     projects: structuredClone(PROJECTS.filter((p) => p.userId === userId)),
-    applications: structuredClone(APPLICATIONS.filter((a) => a.userId === userId)),
+    applications: structuredClone(APPLICATIONS.filter(a => a.userId === userId).map(a => ({
+      ...a,
+      createdAt: shiftDemoDate(a.createdAt, offset),
+      updatedAt: shiftDemoDate(a.updatedAt, offset),
+      history: a.history.map(item => ({ ...item, at: shiftDemoDate(item.at, offset) })),
+      deadline: (jobVersions[a.jobId].find(v => v.version === a.jobVersion) ?? jobVersions[a.jobId].at(-1)!).deadline,
+      hrMails: a.hrMails.map(mail => {
+        const meeting = CALENDAR.find(c => c.applicationId === a.id && c.kind === "면접");
+        const start = CALENDAR.find(c => c.applicationId === a.id && c.kind === "입사");
+        const label = (date: string, year = false) => new Intl.DateTimeFormat("ko-KR", {
+          timeZone: "Asia/Seoul", ...(year ? { year: "numeric" } : {}), month: "long", day: "numeric",
+        }).format(new Date(shiftDemoDate(date, offset)));
+        let body = mail.body;
+        if (meeting) body = body.replace("12월 19일(목)", label(meeting.date));
+        if (start) body = body.replace("2027년 2월 2일", label(start.date, true));
+        return { ...mail, body, at: shiftDemoDate(mail.at, offset) };
+      }),
+    }))),
     approvals: [], outbox: [], runs: [], activities: [], notifications: [], processedKeys: [],
     knownVersions, jobVersions,
   };
 }
 
 /** 과거 이벤트 처리 이력을 엔진으로 실제 재생해 시드를 만든다 (하드코딩된 결과 없음) */
-export function buildSeedState(userId: string): EngineState {
-  let s = emptyEngineState(userId);
+export function buildSeedState(userId: string, day = FIXTURE_DAY, now?: string): EngineState {
+  let s = emptyEngineState(userId, day);
   const evs: { e: JobEvent; at: string }[] = [];
-  const base = new Date("2026-12-14T08:00:00+09:00").getTime();
+  const base = now ? Date.parse(now) : Date.parse(FIXTURE_CLOCK) + seoulDaysBetween(FIXTURE_DAY, day) * 86_400_000;
   const push = (type: JobEvent["type"], jobId: string, hoursAgo: number, payload?: JobEvent["payload"]) => {
     const j = JOBS.find((x) => x.id === jobId)!;
     evs.push({ e: makeEvent(userId, type, jobId, j.currentVersion, payload, "사람인·잡코리아 Mock Adapter"), at: new Date(base - hoursAgo * 3600_000).toISOString() });
@@ -39,17 +58,16 @@ export function buildSeedState(userId: string): EngineState {
     push("JOB_CREATED", "samsung-global-mkt", 50);
     push("JOB_UPDATED", "naver-ai-svc", 30);
     push("JOB_UPDATED", "naver-ai-svc", 29); // 중복
-    push("JOB_CREATED", "samsung-gbs", 20);
+    push("JOB_UPDATED", "samsung-gbs", 20);
     push("APPLICATION_STATUS_CHANGED", "kakao-dmkt", 12, { toStage: "서류 합격" });
     push("JOB_UPDATED", "lg-tvod", 3);
     push("JOB_UPDATED", "lg-tvod", 2.5); // 중복
-    push("JOB_CREATED", "lg-data-analyst", 2);
+    push("JOB_CREATED", "cjenm-global-mkt", 2);
     push("JOB_CREATED", "naver-customer-insight", 1.5);
-    push("JOB_CREATED", "toss-data-analyst", 1);
-  } else if (userId === "hyungjun") {
-    push("JOB_UPDATED", "lg-tvod", 3);
-    push("JOB_CREATED", "cjenm-partner-mkt", 40);
+    push("JOB_CREATED", "toss-digital-mkt", 1);
   } else {
+    if (userId === "hyungjun") push("JOB_CREATED", "cjenm-partner-mkt", 40);
+    push("JOB_UPDATED", "samsung-gbs", 20);
     push("JOB_UPDATED", "lg-tvod", 3);
   }
   for (const { e, at } of evs.sort((a, b) => a.at.localeCompare(b.at))) {

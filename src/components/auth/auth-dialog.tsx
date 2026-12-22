@@ -10,12 +10,11 @@ import { supabase, type Provider } from "@/lib/supabase";
 import { currentAccount, leaveAccount } from "@/features/backend/account";
 import { cn } from "@/lib/utils";
 import { LOGIN_OPTIONS as OPTIONS } from "@/components/auth/providers";
+import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY } from "@/lib/entry-navigation";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 
 /** 로그인 뒤 이어서 분석할 공고를 잠시 담아 두는 곳 (OAuth로 다른 사이트에 다녀와도 같은 탭이면 남는다) */
 const stamp = () => Date.now();
-
-export const PENDING_ANALYZE_KEY = "ss-pending-analyze";
 
 /**
  * 러버블의 '계정 만들기' 화면 같은 로그인 창.
@@ -33,7 +32,7 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
     else sessionStorage.removeItem(PENDING_ANALYZE_KEY);
   };
   // 로그인 뒤 갈 곳: 넣어 둔 공고가 있으면 분석, 없으면 가입은 온보딩·로그인은 대시보드
-  const continueAfterLogin = (userId: string) => {
+  const continueAfterLogin = (userId: string, guest: boolean) => {
     const raw = sessionStorage.getItem(PENDING_ANALYZE_KEY);
     if (raw) {
       sessionStorage.removeItem(PENDING_ANALYZE_KEY);
@@ -42,7 +41,7 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
       return;
     }
     const onboarded = useData.getState().byUser[userId]?.onboarded;
-    router.push(mode === "signup" || !onboarded ? "/onboarding" : "/dashboard");
+    router.push(!guest && (mode === "signup" || !onboarded) ? "/onboarding" : "/dashboard");
   };
 
   const choose = async (id: Provider | "guest") => {
@@ -50,20 +49,23 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
     setPending(id);
     keepText();
     if (id !== "guest" && real) {
+      sessionStorage.setItem(AUTH_DESTINATION_KEY, JSON.stringify({ signup: mode === "signup" }));
       const { error } = await supabase()!.auth.signInWithOAuth({ provider: id, options: { redirectTo: `${window.location.origin}/auth/callback` } });
       if (error) {
         toast.error("로그인 화면을 열지 못했어요.", { description: error.message });
+        sessionStorage.removeItem(AUTH_DESTINATION_KEY);
         setPending(null);
       }
       return;
     }
     if (currentAccount()) void leaveAccount();
     setTimeout(() => {
-      login("dara", id === "guest");
+      const userId = id === "guest" ? useData.getState().currentUserId : "dara";
+      login(userId, id === "guest");
       toast.success(id === "guest" ? "게스트로 시작했어요." : `${OPTIONS.find((o) => o.id === id)?.label} 계정으로 계속했어요 (시뮬레이션).`, { description: id === "guest" ? undefined : "지금은 실제 계정 인증 없이 데모 계정으로 들어가요." });
       setPending(null);
       onOpenChange(false);
-      continueAfterLogin("dara");
+      continueAfterLogin(userId, id === "guest");
     }, 500);
   };
 

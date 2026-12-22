@@ -10,7 +10,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowRight, Bookmark, BookmarkCheck, Building2, Check, ClipboardList, Compass, FileText, Mic, PenLine, Target, X } from "lucide-react";
-import { useUserData } from "@/stores/data";
+import { useData, useUserData } from "@/stores/data";
 import { Badge, Card, CompanyMark } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useRecordSave } from "@/components/jobs/job-records";
@@ -18,7 +18,9 @@ import { companyUses, journeyFor, withJob, type Journey } from "@/features/job-j
 import { recordId } from "@/features/job-history";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS, currentVersion } from "@/mocks/jobs";
-import { cn, dday } from "@/lib/utils";
+import { coverLetterHref } from "@/features/cover-letter";
+import { prepareResumeDraft } from "@/features/resume-versions";
+import { cn, deadlineText } from "@/lib/utils";
 
 /** 주소의 ?job= 로 흐름 맥락을 읽는다 */
 export function useJourney(): Journey | undefined {
@@ -90,7 +92,7 @@ export function JourneyBar({ j, current }: { j: Journey; current: Stage }) {
         <CompanyMark name={j.company.name} color={j.company.color} size={30} className="rounded-[8px]" />
         <div className="min-w-0">
           <div className="truncate text-[13.5px] font-semibold">{j.company.name} · {j.version.title}</div>
-          <div className="text-[11.5px] text-muted">이 공고로 준비 중 · 마감 {dday(j.version.deadline)}</div>
+          <div className="text-[11.5px] text-muted">이 공고로 준비 중 · {deadlineText(j.version.deadline)}</div>
         </div>
         <Link href={clear} className="ml-1 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="공고 기준 해제" title="공고 기준 해제"><X className="size-3.5" /></Link>
       </div>
@@ -172,6 +174,8 @@ export function CompanyNextStep({ companyId, j }: { companyId: string; j?: Journ
 
 /** STEP 3: 지원서 작성 첫 화면의 공고별 지원서 묶음 */
 export function ApplicationKit({ j }: { j: Journey }) {
+  const update = useData((state) => state.update);
+  const prepareResume = () => update((d) => ({ resumes: prepareResumeDraft(d, j.job).resumes }));
   const q = `job=${j.job.id}`;
   const linked: [string, React.ReactNode][] = [
     ["지원 기업", j.company.name],
@@ -182,8 +186,8 @@ export function ApplicationKit({ j }: { j: Journey }) {
     ["MY 커리어", <Link key="p" href="/career/experience" className="text-primary hover:underline">이 공고에 맞는 프로젝트 {j.match.topProjects.length}개 (필수요건 {j.match.requiredMet}/{j.match.requiredTotal})</Link>],
   ];
   const docs = [
-    { t: "경력기술서 작성", icon: FileText, href: `/studio/resume?${q}`, done: !!j.resume, note: j.resume ? "작성함" : "" },
-    { t: "자기소개서 작성", icon: PenLine, href: `/studio/cover-letter?company=${j.company.id}&${q}`, done: !!j.coverLetter, note: j.coverLetter ? "작성함" : "" },
+    { t: "경력기술서 작성", icon: FileText, href: `/studio/resume?${q}`, onClick: prepareResume, done: !!j.resume, note: j.resume ? "작성함" : "" },
+    { t: "자기소개서 작성", icon: PenLine, href: j.coverLetter ? coverLetterHref(j.coverLetter) : `/studio/cover-letter?${q}`, done: !!j.coverLetter, note: j.coverLetter ? "작성함" : "" },
     { t: "강점과 약점 분석", icon: ClipboardList, href: `/my/strengths`, done: false, note: "" },
   ];
   return (
@@ -194,7 +198,7 @@ export function ApplicationKit({ j }: { j: Journey }) {
           <div className="text-[19px] font-bold tracking-[-0.02em]">{j.company.name} {j.version.title} 지원서</div>
           <p className="mt-0.5 text-[13px] text-fg-2">공고·기업 분석·내 경력이 자동으로 연결돼 있어요. 필요한 문서를 골라 작성하세요.</p>
         </div>
-        <Badge tone="outline">마감 {dday(j.version.deadline)}</Badge>
+        <Badge tone="outline">{deadlineText(j.version.deadline)}</Badge>
       </div>
       <div className="grid gap-6 p-6 lg:grid-cols-[1.1fr_1fr]">
         <ul className="space-y-1.5">
@@ -210,7 +214,7 @@ export function ApplicationKit({ j }: { j: Journey }) {
           <div className="mb-2 text-[12px] font-semibold text-muted">작성할 문서</div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {docs.map((x) => (
-              <Link key={x.t} href={x.href} className="flex items-center gap-2.5 rounded-[12px] border border-border bg-surface px-3.5 py-3 transition hover:border-primary/50 hover:bg-primary-surface/40">
+              <Link key={x.t} href={x.href} onClick={x.onClick} className="flex items-center gap-2.5 rounded-[12px] border border-border bg-surface px-3.5 py-3 transition hover:border-primary/50 hover:bg-primary-surface/40">
                 <x.icon className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 text-[13.5px] font-semibold">{x.t}</span>
                 {x.done && <Badge size="sm" tone="success">{x.note}</Badge>}

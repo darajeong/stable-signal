@@ -13,18 +13,18 @@
   --surface-3: #ececf0;
   --fg: #111113;
   --fg-2: #52525b;
-  --muted: #71717a;
+  --muted: #6b6b74;
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-surface: #eef2ff;
   --primary-fg: #ffffff;
-  --success: #059669;
+  --success: #047857;
   --success-surface: #ecfdf5;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-surface: #fffbeb;
-  --error: #dc2626;
+  --error: #c81e1e;
   --error-surface: #fef2f2;
   --info: #2563eb;
   --info-surface: #eff6ff;
@@ -82,18 +82,18 @@
   --surface-3: #ececf0;
   --fg: #111113;
   --fg-2: #52525b;
-  --muted: #71717a;
+  --muted: #6b6b74;
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
   --primary: #4f46e5;
   --primary-hover: #4338ca;
   --primary-surface: #eef2ff;
   --primary-fg: #ffffff;
-  --success: #059669;
+  --success: #047857;
   --success-surface: #ecfdf5;
-  --warning: #d97706;
+  --warning: #b45309;
   --warning-surface: #fffbeb;
-  --error: #dc2626;
+  --error: #c81e1e;
   --error-surface: #fef2f2;
   --info: #2563eb;
   --info-surface: #eff6ff;
@@ -179,7 +179,8 @@ body {
   border-radius: 8px;
 }
 
-:root { --app-header: 101px; }
+/* 상단 헤더 높이: 메뉴 한 줄 56px + 아래 선 1px (components/layout/header.tsx). 헤더 바로 아래에 붙는 막대가 이 값을 쓴다. */
+:root { --app-header: 57px; }
 
 @keyframes flow-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 

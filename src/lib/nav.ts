@@ -20,11 +20,13 @@ export interface NavItem {
 
 /**
  * 상단 메뉴 8개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
- * 홈은 로고, 환경설정은 프로필 메뉴, 데모 시뮬레이터는 '데모 모드' 배지로 들어간다.
+ * 홈은 로고, 시그 데모·환경설정은 프로필 메뉴로 들어간다.
+ * 알림·승인이 맨 앞: 묻지 않아도 알아차리고 준비한 일을 승인받는 곳이라 이 서비스의 핵심이다. 승인 대기 수를 같이 보여 준다.
  */
 export const NAV: { group?: string; items: NavItem[] }[] = [
   {
     items: [
+      { label: "알림·승인", href: "/inbox", match: /^\/inbox(\/|$)/, icon: BellRing, badgeKey: "approvals" },
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
         // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(알림 기준)
         { label: "내 프로필", href: "/career/profile" },
@@ -52,14 +54,13 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       ] },
       { label: "지원 관리", href: "/applications", match: /^\/applications(\/|$)/, icon: KanbanSquare, children: [
         { label: "지원 현황", href: "/applications", match: /^\/applications\/?$/ },
-        { label: "기업별 작업 공간", href: "/applications/app-dara-lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
+        { label: "기업별 작업 공간", href: "/applications/lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
-      { label: "알림·승인", href: "/inbox", match: /^\/inbox(\/|$)/, icon: BellRing },
       { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, hoverMenu: true, children: [
-        { label: "가치관 탐색", href: "/my/values" },
         { label: "강점과 약점 분석", href: "/my/strengths" },
+        { label: "가치관 탐색", href: "/my/values" },
         { label: "오늘의 면접 운세", href: "/my/fortune" },
       ] },
     ],
@@ -103,12 +104,13 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/applications\/onboarding/, ["지원 관리", "입사 준비"]],
   [/^\/applications\/[^/]+/, ["지원 관리", "기업별 작업 공간"]],
   [/^\/applications/, ["지원 관리", "지원 현황"]],
+  [/^\/my\/company-fit/, ["더보기", "기업 궁합"]],
   [/^\/my\/values/, ["더보기", "가치관 탐색"]],
   [/^\/my\/strengths/, ["더보기", "강점과 약점 분석"]],
   [/^\/my\/fortune/, ["더보기", "오늘의 면접 운세"]],
   [/^\/settings/, ["환경설정"]],
   [/^\/inbox/, ["알림·승인"]],
-  [/^\/demo/, ["데모", "이벤트 시뮬레이터"]],
+  [/^\/demo/, ["시그 데모"]],
 ];
 
 export const crumbs = (path: string) => ROUTE_LABELS.find(([re]) => re.test(path))?.[1] ?? [];

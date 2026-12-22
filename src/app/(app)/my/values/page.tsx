@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import * as React from "react";
 import { ArrowLeft, ArrowRight, Check, Lock, SkipForward, Sparkles, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
@@ -12,6 +13,11 @@ import { cn, differenceInDaysSafe } from "./util";
 import { toast } from "sonner";
 
 export default function ValuesPage() {
+  const { d } = useUserData();
+  return <ValueQuestions key={d.userId} />;
+}
+
+function ValueQuestions() {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const [mode, setMode] = React.useState<"one" | "daily" | "all">("one");
@@ -33,14 +39,18 @@ export default function ValuesPage() {
     if (mode === "one" && cur < 29) setIdx(cur + 1);
   };
   const analyze = () => {
-    const res = VALUE_LEXICON.map((v) => ({ value: v.value, desc: v.desc, evidence: d.valueAnswers.filter((a) => a.answer && v.patterns.some((p) => p.test(a.answer))).map((a) => a.qid) })).filter((r) => r.evidence.length).sort((a, b) => b.evidence.length - a.evidence.length).slice(0, 5);
+    const res = VALUE_LEXICON.map((v) => ({ value: v.value, desc: v.desc, evidence: d.valueAnswers.filter((a) => !a.private && !SENSITIVE_QIDS.includes(a.qid) && a.answer && v.patterns.some((p) => p.test(a.answer))).map((a) => a.qid) })).filter((r) => r.evidence.length).sort((a, b) => b.evidence.length - a.evidence.length).slice(0, 5);
     setAnalysis(res);
     update(() => ({ valueKeywords: res.map((r) => r.value) }));
     toast.success("가치관 후보를 추출했어요.", { description: "키워드를 직접 수정할 수 있어요." });
   };
   return (
     <div>
-      <PageHeader title="가치관 탐색" desc="30가지 자기이해 질문에 답하면 핵심 가치관 후보를 찾아드려요. 정답은 없어요." actions={<Segmented value={mode} onChange={setMode} options={[{ value: "one", label: "한 질문씩" }, { value: "daily", label: "하루 한 질문" }, { value: "all", label: "전체 질문 보기" }]} />} />
+      <PageHeader title="가치관 탐색" desc="바쁜 일상과 알고리즘에 끌려다니다 보면 나만의 생각을 정리할 틈이 없어요. 시간이 있을 때 30가지 질문에 하나씩 답하며 내 생각과 가치관을 차곡차곡 쌓아 두세요. 정답은 없어요." actions={<Segmented value={mode} onChange={setMode} options={[{ value: "one", label: "한 질문씩" }, { value: "daily", label: "하루 한 질문" }, { value: "all", label: "전체 질문 보기" }]} />} />
+      <Callout tone="primary" title="왜 미리 정리해 둬야 할까요?" className="mb-5">
+        면접은 생각보다 길어요. 가치관을 얄팍하게 정리해 두면 준비한 답을 금방 다 쓰고, 그 뒤로는 질문에 끌려다니며 답하게 돼요. 그러면 나를 제대로 보여 주지 못한 채 면접이 끝나요. 평소 고민한 내용을 여기에 하나씩 쌓아 두면, 어떤 질문이 와도 내 기준으로 답할 수 있어요.
+      </Callout>
+      <div className="mb-3 flex flex-wrap gap-3 text-sm text-primary"><Link href="/my/company-fit" className="hover:underline">기업 궁합 비교</Link><Link href="/my/fortune" className="hover:underline">오늘의 면접 운세</Link></div>
       <div className="mb-5 flex items-center gap-3"><span className="num text-[13px] text-muted">{progress} / 30 답변</span><Progress value={(progress / 30) * 100} className="flex-1" /></div>
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         {mode !== "all" ? (
@@ -67,7 +77,7 @@ export default function ValuesPage() {
           <Card className="p-5">
             <div className="text-[14px] font-semibold">나의 가치관 키워드</div>
             <TagInput className="mt-2" value={d.valueKeywords} onChange={(v) => update(() => ({ valueKeywords: v }))} suggestions={VALUE_LEXICON.map((v) => v.value)} />
-            <div className="mt-4 flex items-center justify-between gap-3"><div><div className="text-[13px] font-medium">지원서 작성에 활용</div><div className="text-[12px] text-muted">민감 답변(가족·용서 등)은 제외돼요</div></div><Switch checked={d.valuesUseInApplications} onCheckedChange={(v) => { update(() => ({ valuesUseInApplications: v })); toast(v ? "키워드를 자기소개서·면접 준비에 활용할게요." : "지원서 활용을 껐어요."); }} label="지원서 활용" /></div>
+            <div className="mt-4 flex items-center justify-between gap-3"><div><div className="text-[13px] font-medium">지원서 작성에 활용</div><div className="text-[12px] text-muted">민감 답변(가족·용서 등)은 제외돼요</div></div><Switch checked={d.valuesUseInApplications} onCheckedChange={(v) => { update(() => ({ valuesUseInApplications: v })); toast(v ? "자기소개서에 키워드를 선택할 수 있게 표시해요." : "지원서 활용을 껐어요."); }} label="지원서 활용" /></div>
           </Card>
           <Callout tone="info" icon={<Lock className="size-4" />}>민감한 답변은 동의 없이 다른 지원서에 활용하지 않아요. 답변은 이 브라우저에만 저장돼요.</Callout>
         </div>

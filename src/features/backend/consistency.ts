@@ -6,7 +6,6 @@ import type { BackendRun, BackendState } from "./client";
 
 export const SAVED = "RESUME_SAVED";
 /** 스튜디오 '버전 저장'을 눌렀을 때 보내는 화면 안 신호 */
-export const STUDIO_SAVED_EVENT = "stable-signal:studio-saved";
 
 export interface ConsistencyItem {
   project: string;

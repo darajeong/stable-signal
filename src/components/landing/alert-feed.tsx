@@ -1,6 +1,6 @@
 "use client";
 /**
- * 첫 화면 입력창 아래: 접속하지 않는 동안 Stable Signal이 감지·판단·준비한 일이 알림 카드로 차례로 쌓이는 장면.
+ * 첫 화면 입력창 아래: 고정 예제 사건의 판단과 준비 결과를 보여 준다.
  * 새 카드가 위에서 들어오고, 최대 3장만 보인다. 움직임 줄이기 설정이면 움직이지 않고 3장을 그대로 보여 준다.
  */
 import * as React from "react";
@@ -14,11 +14,11 @@ interface Alert { time: string; co: string; event: string; title: string; result
 
 /** 데모 사용자 다라의 하루 (가상 공고·가상 공시 기준) */
 const ALERTS: Alert[] = [
-  { time: "오전 8:12", co: "samsung", event: "공고 변경 감지", title: "글로벌 사업 전략 · 지원 마감 7일 연장", result: "바뀐 일정에 맞춰 지원 전략서를 고쳐 두었어요", decision: "ACTION" },
-  { time: "오전 9:40", co: "lg", event: "기업 공시 감지", title: "주요경영사항 공시 · webOS 사업 확대", result: "공시를 근거로 면접 예상 질문 3개를 준비했어요", decision: "ACTION" },
-  { time: "오전 10:05", co: "kakao", event: "지원 상태 변경", title: "데이터 기반 마케팅 · 서류 합격", result: "면접 준비 자료를 만들고 일정을 캘린더에 넣었어요", decision: "ACTION" },
-  { time: "오전 11:30", co: "toss", event: "새 공고 감지", title: "Product Manager · 이미 지원한 버전과 같음", result: "할 일이 없어서 알림 없이 기록만 남겼어요", decision: "SILENT" },
-  { time: "오후 1:15", co: "naver", event: "공고 변경 감지", title: "AI 서비스 기획 · 필수 제출 서류 정보 없음", result: "근거가 부족해 멈추고 확인을 요청했어요", decision: "HOLD" },
+  { time: "오전 8:12", co: "samsung", event: "공고 변경 예제", title: "글로벌 사업 전략 · 지원 마감 7일 연장", result: "바뀐 일정에 맞춰 지원 전략서를 고쳐 두었어요", decision: "ACTION" },
+  { time: "오전 9:40", co: "lg", event: "공고 변경 예제", title: "TVOD 제휴마케팅 · SQL 분석 경험 필수", result: "구매 데이터 분석 경험을 연결한 경력기술서 수정안을 준비했어요", decision: "ACTION" },
+  { time: "오전 10:05", co: "kakao", event: "지원 상태 변경", title: "데이터 기반 마케팅 · 서류 합격", result: "면접 준비 자료와 캘린더 등록안을 준비했어요", decision: "ACTION" },
+  { time: "오전 11:30", co: "toss", event: "새 공고 예제", title: "Product Manager · 이미 지원한 버전과 같음", result: "할 일이 없어서 알림 없이 기록만 남겼어요", decision: "SILENT" },
+  { time: "오후 1:15", co: "naver", event: "공고 변경 예제", title: "AI 서비스 기획 · 필수 제출 서류 정보 없음", result: "근거가 부족해 멈추고 확인을 요청했어요", decision: "HOLD" },
 ];
 
 const DECISION: Record<Decision, { label: string; icon: React.ElementType; pill: string; icoTone: string }> = {
@@ -57,9 +57,9 @@ export function AlertFeed() {
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[12px]">
         <span className="inline-flex items-center gap-2 font-medium text-fg-2">
           <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" /><span className="relative size-2 rounded-full bg-success" /></span>
-          내가 접속하지 않은 동안 챙긴 일
+          시그가 준비한 작업 예시
         </span>
-        <span className="text-muted">모든 판단은 LangSmith에 기록돼요</span>
+        <span className="text-muted">가상 사건 재생 · 판단 과정 기록</span>
       </div>
       <ol className="space-y-2" aria-live="off">
         {shown.map(({ key, a }, i) => {

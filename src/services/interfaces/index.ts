@@ -24,7 +24,7 @@ export interface JobAnalysisInput { jobId?: string; text?: string; url?: string;
 export interface JobDiff { previous: JobVersion; current: JobVersion; added: string[]; removed: string[]; movedToRequired: string[]; note?: string }
 
 export interface JobService {
-  searchJobs(filters: JobFilters): Promise<JobPosting[]>;
+  searchJobs(filters: JobFilters, scheduleDay?: string): Promise<JobPosting[]>;
   getJob(id: string): Promise<JobPosting>;
   analyzeJob(input: JobAnalysisInput): Promise<{ analysis: JobAnalysis; parsed?: ParsedJD; job?: JobPosting; roleKey: RoleKey; companyName: string; title: string; version: Pick<JobVersion, "required" | "preferred" | "responsibilities" | "documents"> }>;
   compareVersions(previousId: string, currentId: string): Promise<JobDiff>;

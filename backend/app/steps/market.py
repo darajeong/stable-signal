@@ -9,7 +9,7 @@
   이미 1~2번째면 SILENT(MARKET_ALREADY_FRONT), 경력에 없으면 SILENT(MARKET_NOT_IN_CAREER),
   그 프로젝트에 성과 수치나 역할이 없으면 HOLD(MARKET_PROOF_MISSING).
 - ACTION이면 프로젝트 순서를 바꾼 '주요 업무' 수정안과 이유(공고 몇 건 중 몇 건, 출처)를 만든다.
-  승인하면 모의 발송함에 남기고 다음 판단부터 그 프로젝트를 앞쪽으로 본다. 실제 경력기술서 파일은 고치지 않는다.
+  승인하면 보낸 기록에 남기고 다음 판단부터 그 프로젝트를 앞쪽으로 본다. 실제 경력기술서 파일은 고치지 않는다.
 """
 import json
 import re
@@ -180,7 +180,7 @@ def draft(state: State, found: dict, evidence: dict[str, list[Evidence]], total:
         "수정 후",
         *(f"{index}. {item}" for index, item in enumerate(found["after"], start=1)),
         "",
-        "승인하면 수정안을 모의 발송함에 남겨요. 실제 경력기술서 파일은 바꾸지 않아요.",
+        "승인하면 수정안을 보낸 기록에 남겨요. 실제 경력기술서 파일은 바꾸지 않아요.",
     ]
     return Draft(
         kind="resume_revision", made_by="template", recipient=f"{state['user_id'].lower()}@example.com",

@@ -17,7 +17,7 @@ export const CANDIDATES: { title: string; role: RoleKey; extra: Partial<Record<C
 ];
 
 
-export function recommendRoles(projects: Project[]) {
+export function recommendRoles(projects: Project[], primaryGoal?: string) {
   const d = { projects };
   return CANDIDATES.map((c) => {
     const w = { ...ROLES[c.role].weights, ...c.extra };
@@ -32,12 +32,15 @@ export function recommendRoles(projects: Project[]) {
     }
     const projects = [...related.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => d.projects.find((p) => p.id === id)!);
     const jobs = JOBS.filter((j) => j.roleKey === c.role).slice(0, 3);
-    return { ...c, fit: Math.round((have / total) * 100), gaps, projects, jobs };
-  }).sort((a, b) => b.fit - a.fit);
+    const name = ROLES[c.role].name;
+    const goal = primaryGoal?.trim();
+    const goalAligned = !!goal && (goal.includes(name) || name.includes(goal));
+    return { ...c, goalAligned, fit: Math.round((have / total) * 100), gaps, projects, jobs };
+  }).sort((a, b) => Number(b.goalAligned && b.fit > 0) - Number(a.goalAligned && a.fit > 0) || b.fit - a.fit);
 }
 export type RoleRec = ReturnType<typeof recommendRoles>[number];
 
 /** 추천 상위 n개 직무 (적합도 0보다 큰 것만) */
-export function topRecommended(projects: Project[], n = 3) {
-  return recommendRoles(projects).filter((r) => r.fit > 0).slice(0, n);
+export function topRecommended(projects: Project[], n = 3, primaryGoal?: string) {
+  return recommendRoles(projects, primaryGoal).filter((r) => r.fit > 0).slice(0, n);
 }

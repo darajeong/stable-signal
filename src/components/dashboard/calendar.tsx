@@ -1,12 +1,17 @@
 "use client";
+import Link from "next/link";
+import { co, job } from "@/lib/lookup";
+import { calendarConflicts, sortCalendar, upcomingCalendar } from "@/features/agent/calendar";
+import { seoulDay } from "@/lib/schedule";
+import { seoulDisplayDate } from "@/lib/utils";
 import * as React from "react";
-import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay, isSameMonth, startOfMonth, startOfWeek, parseISO } from "date-fns";
+import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek, parseISO } from "date-fns";
 import { ko } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import type { CalendarEvent, CalendarKind } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Button } from "@/components/ui/button";
-import { Input, Label, NativeSelect, Segmented, Textarea } from "@/components/ui/primitives";
+import { Callout, Input, NativeSelect, Segmented, Textarea } from "@/components/ui/primitives";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
@@ -21,94 +26,168 @@ export const KIND_STYLE: Record<CalendarKind, string> = {
 
 export function CalendarWidget({ initialView = "month", compact }: { initialView?: "month" | "week"; compact?: boolean }) {
   const { d } = useUserData();
-  const update = useData((s) => s.update);
+  const update = useData(s => s.update);
+  const agendaId = React.useId();
   const [view, setView] = React.useState<"month" | "week">(initialView);
-  const [cursor, setCursor] = React.useState(new Date());
-  const [edit, setEdit] = React.useState<CalendarEvent | null>(null);
-  const events = d.calendar;
-
-  const start = view === "month" ? startOfWeek(startOfMonth(cursor), { weekStartsOn: 0 }) : startOfWeek(cursor, { weekStartsOn: 0 });
-  const end = view === "month" ? endOfWeek(endOfMonth(cursor), { weekStartsOn: 0 }) : endOfWeek(cursor, { weekStartsOn: 0 });
+  const [cursor, setCursor] = React.useState(() => seoulDisplayDate());
+  const [edit, setEdit] = React.useState<CalendarEvent>();
+  const [detail, setDetail] = React.useState<string>();
+  const today = seoulDay();
+  const selected = format(cursor, "yyyy-MM-dd");
+  const events = sortCalendar(d.calendar.filter(event => event.userId === d.userId));
+  const event = events.find(item => item.id === detail);
+  const upcoming = upcomingCalendar(events, today);
+  const agenda = events.filter(item => item.date === selected);
+  const collisions = new Map(events.map(item => [item.id, calendarConflicts(item, events)]));
+  const start = startOfWeek(view === "month" ? startOfMonth(cursor) : cursor, { weekStartsOn: 0 });
+  const end = endOfWeek(view === "month" ? endOfMonth(cursor) : cursor, { weekStartsOn: 0 });
   const days: Date[] = [];
-  for (let x = start; x <= end; x = addDays(x, 1)) days.push(x);
+  for (let day = start; day <= end; day = addDays(day, 1)) days.push(day);
 
-  const save = (e: CalendarEvent) => {
-    update((dd) => ({ calendar: dd.calendar.some((c) => c.id === e.id) ? dd.calendar.map((c) => (c.id === e.id ? e : c)) : [...dd.calendar, e] }));
+  const blank = (): CalendarEvent => ({ id: uid("cal"), userId: d.userId, title: "", date: selected, kind: "면접", time: "10:00", durationMinutes: 60 });
+  const save = (item: CalendarEvent) => {
+    update(current => ({
+      calendar: current.calendar.some(existing => existing.id === item.id)
+        ? current.calendar.map(existing => existing.id === item.id ? item : existing)
+        : [...current.calendar, item],
+    }));
+    setCursor(parseISO(item.date));
+    setEdit(undefined);
+    setDetail(item.id);
     toast.success("일정을 저장했어요.");
-    setEdit(null);
   };
-  const remove = (id: string) => { update((dd) => ({ calendar: dd.calendar.filter((c) => c.id !== id) })); toast("일정을 삭제했어요."); setEdit(null); };
-  const blank = (date: Date): CalendarEvent => ({ id: uid("cal"), userId: d.userId, title: "", date: format(date, "yyyy-MM-dd"), kind: "면접", time: "10:00" });
+
+  const move = (direction: number) => setCursor(current => view === "month" ? addMonths(current, direction) : addDays(current, direction * 7));
+  const show = (item: CalendarEvent) => { setCursor(parseISO(item.date)); setDetail(item.id); };
+  const renderRow = (item: CalendarEvent, showDate: boolean) => (
+    <li key={item.id}>
+      <button type="button" onClick={() => show(item)} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-surface-2">
+        <span className="shrink-0 text-xs text-muted">{showDate && format(parseISO(item.date), "M/d", { locale: ko }) + " · "}{item.time || "시간 미정"}</span>
+        <span className={cn("rounded px-1.5 py-0.5 text-xs", KIND_STYLE[item.kind])}>{item.kind}</span>
+        <span className="min-w-0 flex-1 break-words text-sm font-medium">{item.title}</span>
+        {!!collisions.get(item.id)?.length && <span className="shrink-0 text-xs text-warning">시간 겹침</span>}
+      </button>
+    </li>
+  );
 
   return (
-    <div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+    <div className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" onClick={() => setCursor(view === "month" ? addMonths(cursor, -1) : addDays(cursor, -7))} aria-label="이전"><ChevronLeft /></Button>
-          <div className="num min-w-[110px] text-center text-[14px] font-semibold">{format(cursor, view === "month" ? "yyyy년 M월" : "M월 d일 주", { locale: ko })}</div>
-          <Button variant="ghost" size="icon-sm" onClick={() => setCursor(view === "month" ? addMonths(cursor, 1) : addDays(cursor, 7))} aria-label="다음"><ChevronRight /></Button>
-          <Button variant="ghost" size="xs" onClick={() => setCursor(new Date())}>오늘</Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => move(-1)} aria-label="이전 기간"><ChevronLeft /></Button>
+          <div aria-live="polite" className="num text-center text-sm font-semibold">
+            {view === "month" ? format(cursor, "yyyy년 M월", { locale: ko }) : `${format(start, "M/d")}–${format(end, "M/d")}`}
+          </div>
+          <Button variant="ghost" size="icon-sm" onClick={() => move(1)} aria-label="다음 기간"><ChevronRight /></Button>
+          <Button variant="ghost" size="xs" onClick={() => setCursor(seoulDisplayDate())}>오늘</Button>
         </div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Segmented size="sm" value={view} onChange={setView} options={[{ value: "month", label: "월간" }, { value: "week", label: "주간" }]} />
-          <Button size="xs" variant="secondary" onClick={() => setEdit(blank(new Date()))}><Plus />일정 등록</Button>
+          <Button size="xs" variant="secondary" onClick={() => setEdit(blank())}><Plus />일정 등록</Button>
         </div>
       </div>
-      <div className="grid grid-cols-7 overflow-hidden rounded-[12px] border border-border">
-        {["일", "월", "화", "수", "목", "금", "토"].map((w, i) => <div key={w} className={cn("border-b border-border bg-surface-2 py-1.5 text-center text-[11px] font-medium text-muted", i === 0 && "text-error/80")}>{w}</div>)}
-        {days.map((day) => {
-          const evs = events.filter((e) => isSameDay(parseISO(e.date), day));
-          const today = isSameDay(day, new Date());
+      <div aria-label="캘린더 날짜" className="grid grid-cols-7 overflow-hidden rounded-xl border border-border">
+        {["일", "월", "화", "수", "목", "금", "토"].map(name => <div key={name} className="border-b border-border bg-surface-2 py-1.5 text-center text-xs text-muted">{name}</div>)}
+        {days.map(day => {
+          const date = format(day, "yyyy-MM-dd");
+          const items = events.filter(item => item.date === date);
+          const limit = view === "week" ? 4 : 2;
           return (
-            <div key={day.toISOString()} onDoubleClick={() => setEdit(blank(day))} className={cn("group relative border-r border-b border-border p-1.5 [&:nth-child(7n)]:border-r-0", view === "week" ? "min-h-[140px]" : compact ? "min-h-[72px]" : "min-h-[92px]", view === "month" && !isSameMonth(day, cursor) && "bg-surface-2/50 text-muted")}>
-              <div className="flex items-center justify-between">
-                <span className={cn("num inline-flex size-6 items-center justify-center rounded-full text-[12px]", today && "bg-primary font-semibold text-primary-fg")}>{format(day, "d")}</span>
-                <button onClick={() => setEdit(blank(day))} className="opacity-0 transition group-hover:opacity-100" aria-label="이 날짜에 일정 추가"><Plus className="size-3.5 text-muted" /></button>
-              </div>
-              <div className="mt-1 space-y-1">
-                {evs.slice(0, view === "week" ? 6 : 2).map((e) => (
-                  <button key={e.id} onClick={() => setEdit(e)} className={cn("block w-full truncate rounded-[5px] px-1.5 py-0.5 text-left text-[11px] font-medium", KIND_STYLE[e.kind])} title={e.title}>
-                    {e.time && <span className="num mr-1 opacity-75">{e.time}</span>}{e.title}
+            <div key={date} className={cn("min-w-0 border-b border-r border-border p-0.5 sm:p-1", compact ? "sm:min-h-16" : "sm:min-h-20",
+              !isSameMonth(day, cursor) && view === "month" && "bg-surface-2/40 text-muted")}>
+              <button type="button" aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
+                aria-label={`${format(day, "M월 d일")} 일정 ${items.length}건`}
+                onClick={() => setCursor(day)}
+                className={cn("flex min-h-9 w-full min-w-0 flex-col items-center justify-center rounded-md text-xs hover:bg-surface-2 sm:min-h-7",
+                  date === selected && "bg-primary-surface font-semibold text-primary")}>
+                {format(day, "d")}
+                {!!items.length && <span className="size-1 rounded-full bg-primary sm:hidden" aria-hidden="true" />}
+              </button>
+              <div className="hidden space-y-0.5 sm:block">
+                {items.slice(0, limit).map(item => (
+                  <button key={item.id} onClick={() => show(item)} title={item.title}
+                    className={cn("block w-full truncate rounded px-1 py-0.5 text-left text-[11px]", KIND_STYLE[item.kind])}>
+                    {item.time && <span className="mr-1">{item.time}</span>}{item.title}
                   </button>
                 ))}
-                {evs.length > (view === "week" ? 6 : 2) && <div className="px-1 text-[10px] text-muted">+{evs.length - 2}개</div>}
+                {items.length > limit && <button onClick={() => { setCursor(day); document.getElementById(agendaId)?.scrollIntoView({ block: "nearest" }); }} className="px-1 text-xs text-primary">+{items.length - limit}개</button>}
               </div>
             </div>
           );
         })}
       </div>
-      <div className="mt-2 flex flex-wrap gap-3">
-        {(Object.keys(KIND_STYLE) as CalendarKind[]).map((k) => <span key={k} className="inline-flex items-center gap-1.5 text-[11px] text-muted"><span className={cn("size-2 rounded-full", KIND_STYLE[k].split(" ")[0])} style={{ filter: "saturate(3)" }} />{k}</span>)}
-      </div>
-      <EventDialog ev={edit} onClose={() => setEdit(null)} onSave={save} onDelete={remove} isNew={!!edit && !events.some((e) => e.id === edit.id)} />
+      <section id={agendaId} aria-label="선택한 날짜 일정" className="mt-4 rounded-lg bg-surface-2/50 p-3">
+        <h3 className="text-sm font-semibold">{format(cursor, "M월 d일 EEEE", { locale: ko })} 일정</h3>
+        {agenda.length ? <ul className="mt-1">{agenda.map(item => renderRow(item, false))}</ul>
+          : <p className="mt-1 text-xs text-muted">선택한 날짜에 등록된 일정이 없어요.</p>}
+      </section>
+      <section aria-label="다가오는 일정" className="mt-4 border-t border-border pt-3">
+        <h3 className="text-sm font-semibold">다가오는 일정 <span className="font-normal text-muted">· 오늘부터 7일 뒤까지</span></h3>
+        {upcoming.length ? <ul className="mt-1">{upcoming.map(item => renderRow(item, true))}</ul>
+          : <p className="mt-1 text-xs text-muted">다가오는 일정이 없어요.</p>}
+      </section>
+      {edit ? <EventDialog key={edit.id} ev={edit} events={events} isNew={!events.some(item => item.id === edit.id)}
+        onClose={() => setEdit(undefined)} onSave={save} onDelete={id => {
+          update(current => ({ calendar: current.calendar.filter(item => item.id !== id) }));
+          setEdit(undefined);
+          setDetail(undefined);
+          toast.success("일정을 삭제했어요.");
+        }} /> : event && (
+        <Dialog open onOpenChange={open => { if (!open) setDetail(undefined); }}>
+          <DialogContent title={event.title} desc="일정 상세" size="sm" footer={<>
+            <Button variant="secondary" size="sm" onClick={() => setDetail(undefined)}>닫기</Button>
+            <Button size="sm" onClick={() => setEdit(event)}>일정 수정</Button>
+          </>}>
+            <p className="text-sm">{format(parseISO(event.date), "yyyy년 M월 d일 EEEE", { locale: ko })} · {event.time || "시간 미정"}</p>
+            <p className="mt-1 text-sm text-muted">{event.kind}{event.durationMinutes && event.time ? ` · ${event.durationMinutes}분` : ""}</p>
+            {event.memo && <p className="mt-3 whitespace-pre-wrap break-words text-sm">{event.memo}</p>}
+            {!!collisions.get(event.id)?.length && <Callout className="mt-3" tone="warning" title="시간이 겹치는 일정이 있어요">{collisions.get(event.id)?.map(item => item.title).join(" · ")}</Callout>}
+            {event.applicationId && <Link href={`/applications/${event.applicationId}`} className="mt-3 inline-block text-sm text-primary hover:underline">연결된 지원 건 열기</Link>}
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }
 
-function EventDialog({ ev, onClose, onSave, onDelete, isNew }: { ev: CalendarEvent | null; onClose: () => void; onSave: (e: CalendarEvent) => void; onDelete: (id: string) => void; isNew: boolean }) {
-  const [f, setF] = React.useState<CalendarEvent | null>(ev);
-  React.useEffect(() => setF(ev), [ev]);
-  if (!f) return null;
+function EventDialog({ ev, events, onClose, onSave, onDelete, isNew }: {
+  ev: CalendarEvent; events: CalendarEvent[]; onClose: () => void;
+  onSave: (event: CalendarEvent) => void; onDelete: (id: string) => void; isNew: boolean;
+}) {
+  const { d } = useUserData();
+  const [f, setF] = React.useState(ev);
+  const applications = d.applications.filter((app) => app.userId === d.userId && (app.id === f.applicationId || !["불합격", "지원 철회", "입사 확정"].includes(app.stage)));
+  const formId = React.useId();
+  const conflicts = calendarConflicts(f, events);
   return (
-    <Dialog open={!!ev} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent title={isNew ? "일정 등록" : "일정 수정"} size="sm" footer={<>
+    <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
+      <DialogContent title={isNew ? "일정 등록" : "일정 수정"} desc="날짜와 시간은 한국 시간 기준이에요." size="sm" footer={<>
         {!isNew && <Button variant="danger-soft" size="sm" className="mr-auto" onClick={() => onDelete(f.id)}><Trash2 />삭제</Button>}
         <Button variant="secondary" size="sm" onClick={onClose}>취소</Button>
-        <Button size="sm" onClick={() => { if (!f.title.trim()) { toast.error("일정 제목을 입력해 주세요."); return; } onSave(f); }}>저장</Button>
+        <Button size="sm" form={formId} type="submit">{conflicts.length ? "겹쳐도 저장" : "저장"}</Button>
       </>}>
-        <div className="space-y-4">
-          <div><Label htmlFor="ev-title">제목</Label><Input id="ev-title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="예: 네이버 1차 면접" /></div>
+        <form id={formId} className="space-y-4" onSubmit={event => {
+          event.preventDefault();
+          if (!f.title.trim()) { toast.error("일정 제목을 입력해 주세요."); return; }
+          onSave({ ...f, title: f.title.trim(), durationMinutes: f.time ? f.durationMinutes : undefined });
+        }}>
+          <label className="block text-sm font-medium">제목<Input className="mt-1" required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
+          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
+            <label className="min-w-0 text-sm font-medium">날짜<Input className="mt-1 w-full min-w-0" type="date" required value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+            <label className="min-w-0 text-sm font-medium">시간<Input className="mt-1 w-full min-w-0" type="time" value={f.time ?? ""} onChange={e => setF({ ...f, time: e.target.value })} /></label>
+          </div>
           <div className="grid grid-cols-2 gap-3">
-            <div><Label htmlFor="ev-date">날짜</Label><Input id="ev-date" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-            <div><Label htmlFor="ev-time">시간</Label><Input id="ev-time" type="time" value={f.time ?? ""} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
+            <label className="text-sm font-medium">유형<NativeSelect className="mt-1 w-full" value={f.kind}
+              onChange={e => setF({ ...f, kind: e.target.value as CalendarKind, durationMinutes: e.target.value === "면접" ? f.durationMinutes ?? 60 : undefined })}>
+              {(Object.keys(KIND_STYLE) as CalendarKind[]).map(kind => <option key={kind}>{kind}</option>)}
+            </NativeSelect></label>
+            <label className="text-sm font-medium">소요 시간(분)<Input className="mt-1" type="number" min={1} max={1440} disabled={!f.time} value={f.durationMinutes ?? ""}
+              onChange={e => setF({ ...f, durationMinutes: e.target.value ? Number(e.target.value) : undefined })} /></label>
           </div>
-          <div><Label htmlFor="ev-kind">유형</Label>
-            <NativeSelect id="ev-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as CalendarKind })}>
-              <option value="마감">지원 마감</option><option value="면접">면접</option><option value="과제">과제 제출</option><option value="처우">처우 협의</option><option value="입사">입사 예정</option>
-            </NativeSelect>
-          </div>
-          <div><Label htmlFor="ev-memo">메모</Label><Textarea id="ev-memo" rows={3} value={f.memo ?? ""} onChange={(e) => setF({ ...f, memo: e.target.value })} /></div>
-        </div>
+          {(f.kind === "면접" || f.kind === "입사") && <label className="block text-sm font-medium">연결할 지원 공고<NativeSelect className="mt-1 w-full" value={f.applicationId ?? ""} onChange={(event) => setF({ ...f, applicationId: event.target.value || undefined })}><option value="">연결하지 않음</option>{applications.map((app) => <option key={app.id} value={app.id}>{co(app.companyId)?.name ?? app.companyId} · {job(app.jobId)?.title ?? app.jobId}</option>)}</NativeSelect></label>}
+          <label className="block text-sm font-medium">메모<Textarea className="mt-1" rows={3} value={f.memo ?? ""} onChange={e => setF({ ...f, memo: e.target.value })} /></label>
+          {!!conflicts.length && <Callout tone="warning" title="시간이 겹치는 일정이 있어요">{conflicts.map(item => item.title).join(" · ")}</Callout>}
+        </form>
       </DialogContent>
     </Dialog>
   );

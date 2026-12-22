@@ -16,14 +16,15 @@ export function ReadResults({ onShowNew }: { onShowNew: () => void }) {
   const update = useData((s) => s.update);
   const list = (d.readResults ?? []).filter((r) => !r.seen).slice(0, 3);
   if (!list.length) return null;
+  const byAi = list.some((r) => r.ai);
   const done = () => update((dd) => ({ readResults: (dd.readResults ?? []).map((r) => ({ ...r, seen: true })) }));
   const live = (ids: string[]) => ids.filter((id) => d.projects.some((p) => p.id === id)).length;
 
   return (
-    <section aria-label="AI가 방금 읽었어요" className="rounded-[16px] border border-primary/30 bg-primary-surface/30 p-4">
+    <section aria-label="방금 읽은 자료" className="rounded-[16px] border border-primary/30 bg-primary-surface/30 p-4">
       <div className="flex items-center gap-2">
-        <Sparkles className="size-4 text-primary" />
-        <div className="text-[14px] font-semibold">AI가 방금 읽었어요</div>
+        {byAi && <Sparkles className="size-4 text-primary" />}
+        <div className="text-[14px] font-semibold">{byAi ? "AI가 방금 읽었어요" : "방금 읽었어요"}</div>
         <Button size="xs" variant="ghost" className="ml-auto" onClick={done}><Check />확인했어요</Button>
       </div>
       <ul className="mt-2 space-y-2">
@@ -32,7 +33,7 @@ export function ReadResults({ onShowNew }: { onShowNew: () => void }) {
           const changed = recoChanged(r);
           return (
             <li key={r.id} className="rounded-[12px] bg-surface p-3.5">
-              <div className="flex items-center gap-2 text-[13px]"><FileText className="size-4 text-muted" /><span className="min-w-0 truncate font-semibold">{r.docName}</span><span className="shrink-0 text-[11.5px] text-muted">{fromNow(r.at)}</span></div>
+              <div className="flex items-center gap-2 text-[13px]"><FileText className="size-4 text-muted" /><span className="min-w-0 truncate font-semibold">{r.docName}</span><span className="shrink-0 text-[11.5px] text-muted">{fromNow(r.at)}{!r.ai && " · AI 없이 기본 규칙으로 읽음"}</span></div>
               <ul className="mt-2 grid gap-1.5 text-[13px] md:grid-cols-3">
                 <li className="flex items-center gap-2 rounded-[9px] bg-surface-2 px-3 py-2">
                   <FolderKanban className="size-4 shrink-0 text-primary" />

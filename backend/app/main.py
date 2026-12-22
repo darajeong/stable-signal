@@ -3,6 +3,7 @@
 쓸 수 있는 사용자 id는 Access 하나로 정한다(형준 12/18): 게스트는 예제 사용자(U1~U4)만, 로그인 계정 세션은 자기 계정 id만.
 """
 import json
+import logging
 import os
 import time
 from contextlib import asynccontextmanager
@@ -11,12 +12,14 @@ from typing import Annotated, Literal
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, data, notify, private_notes, store as st
+from . import auth, career_rag, daily, data, notify, private_notes, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
+
+log = logging.getLogger(__name__)
 
 
 class RunEvent(BaseModel):
@@ -123,6 +126,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
+        app.state.daily = daily.Daily(app.state.service)
         yield
         app.state.service.close()
 
@@ -226,6 +230,26 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
+    ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+
+    @app.post("/ai/{task}")
+    def run_site_ai(task: str, body: dict, service: ServiceDep, session_id: SessionDep):
+        """화면의 AI 기능(app/site_ai.py). 보낸 글은 저장하지 않는다. 모델이 없으면 {"ai": false}."""
+        if task not in site_ai.TASKS:
+            raise HTTPException(404, "없는 AI 기능입니다.")
+        try:
+            checked = site_ai.TASKS[task][0].model_validate(body)
+        except ValidationError:  # 보낸 글이 오류 내용에 섞여 나가지 않게 이유만 짧게 알린다
+            raise HTTPException(422, "보낸 글이 너무 길거나 형식이 맞지 않아요.") from None
+        model = service.model_light or service.model
+        if model is not None and not ai_limit.use(session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            return site_ai.run(task, checked, model, settings.run_token_limit)
+        except Exception as error:  # noqa: BLE001 - 화면은 기본 결과로 돌아간다
+            log.warning("화면 AI 실패 %s: %s", task, type(error).__name__)
+            raise HTTPException(502, "AI가 결과를 완성하지 못했어요. 다시 시도해 주세요.") from None
+
     @app.get("/state")
     def read_state(user_id: str, service: ServiceDep, access: AccessDep):
         user_id, session_id = access.user(user_id), access.session_id
@@ -301,16 +325,61 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return service.store.outbox(access.session_id, access.user(user_id))
 
     @app.post("/events", status_code=202)
-    def run_event(body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep):
-        """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다."""
+    def run_event(
+        body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep,
+        x_demo_key: Annotated[str | None, Header()] = None,
+    ):
+        """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다.
+
+        팀 시연 키(X-Demo-Key)로 보낸 사건은 준비가 끝나면 슬랙 시연 채널에도 소식을 알린다(app/notify.py).
+        """
         try:
             run = service.start(access.session_id, access.user(body.user_id), body.event_id)
         except KeyError:
             raise HTTPException(404, "없는 공고이거나 관심 공고가 아닙니다.") from None
         except LimitReached:
             raise HTTPException(429, f"체험 횟수 {settings.run_limit}회를 모두 사용했습니다.") from None
-        tasks.add_task(service.execute, run["id"])
+        tasks.add_task(service.execute, run["id"], notify.is_demo_request(settings, x_demo_key))
         return run
+
+    @app.get("/slack/check")
+    def check_slack(_: SessionDep, x_demo_key: Annotated[str | None, Header()] = None):
+        """이 브라우저의 시연 키가 맞는지, 슬랙 알림이 켜져 있는지. 슬랙에는 아무것도 보내지 않는다."""
+        return notify.check(settings, x_demo_key)
+
+    # 매일 아침 스스로 확인하는 슬랙 알림 (app/daily.py)
+    def require_key(x_demo_key: Annotated[str | None, Header()] = None) -> None:
+        if not notify.is_demo_request(settings, x_demo_key):
+            raise HTTPException(403, "팀 시연 키가 있는 브라우저만 쓸 수 있습니다.")
+
+    @app.post("/alerts/watch", dependencies=[Depends(require_key)])
+    def save_watch(body: daily.SaveWatch, request: Request, tasks: BackgroundTasks):
+        """이 브라우저가 지켜볼 것(마감일, 면접일, 희망 직무)을 저장하고, 오늘 아직 안 보낸 소식이 있으면 뒤에서 확인한다."""
+        request.app.state.daily.save(body.id, body.watch)
+        tasks.add_task(request.app.state.daily.run, force=body.check)
+        return {"ok": True}
+
+    @app.delete("/alerts/watch/{watch_id}", dependencies=[Depends(require_key)])
+    def remove_watch(watch_id: str, request: Request):
+        request.app.state.daily.remove(watch_id)
+        return {"ok": True}
+
+    @app.get("/alerts", dependencies=[Depends(require_key)])
+    def list_alerts(id: str, request: Request):
+        """보낸 자동 알림. id는 브라우저가 만든 id."""
+        return {"slack": notify.slack_ready(settings), "alerts": request.app.state.daily.listed(id)}
+
+    @app.post("/alerts/now", dependencies=[Depends(require_key)])
+    def tell_now(body: daily.TellNow, request: Request):
+        """화면에서 서류 합격으로 바꾸거나 지원서 수정안을 승인한 순간. 같은 지원 건은 한 번만 보낸다(이미 보냈으면 null)."""
+        if not notify.slack_ready(settings):
+            return {"slack": None}
+        return {"slack": request.app.state.daily.tell_now(body)}
+
+    @app.post("/alerts/run")
+    def run_alerts(request: Request):
+        """매일 아침 GitHub Actions가 부른다. 이미 보낸 소식은 다시 보내지 않고 건수만 돌려주므로 키가 없어도 된다."""
+        return request.app.state.daily.run(gap=300)
 
     @app.post("/applications")
     def change_status(body: ChangeStatus, service: ServiceDep, access: AccessDep):
@@ -325,7 +394,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep,
         x_demo_key: Annotated[str | None, Header()] = None,
     ):
-        """승인·거절. 팀 시연 키(X-Demo-Key)로 승인하면 슬랙 시연 채널에도 알린다."""
+        """승인·거절. 팀 시연 키로 지원서 수정안을 승인하면 슬랙에 '지원 준비가 끝났어요'를 알린다."""
         try:
             return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key))
         except KeyError:
@@ -346,34 +415,34 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"event_id": event_id, "text": data.event_text(event)}
 
     # 내 노션 실제 자료(R1). 로컬에서 PRIVATE_NOTES=true일 때만 열린다. 배포 서버는 항상 404.
-    def require_notes() -> None:
-        if not private_notes.enabled():
+    def require_notes(request: Request) -> None:
+        if not request.client or request.client.host not in {"127.0.0.1", "::1"} or not private_notes.enabled():
             raise HTTPException(404, "내 노션 자료는 로컬에서만 볼 수 있어요.")
 
     @app.get("/private/notes")
-    def list_notes(_: SessionDep):
-        require_notes()
-        return {"documents": private_notes.documents(), "has_model": app.state.service.model is not None}
+    def list_notes(request: Request, _: SessionDep):
+        require_notes(request)
+        return {"documents": private_notes.documents(), "has_model": False}
 
     @app.get("/private/notes/{doc_id}")
-    def read_note(doc_id: str, _: SessionDep):
-        require_notes()
+    def read_note(doc_id: str, request: Request, _: SessionDep):
+        require_notes(request)
         doc = private_notes.document(doc_id)
         if not doc:
             raise HTTPException(404, "없는 자료입니다.")
         return doc
 
     @app.post("/private/hidden")
-    def hide_notes(body: HideNotes, _: SessionDep):
+    def hide_notes(body: HideNotes, request: Request, _: SessionDep):
         """자료를 숨기거나 다시 보이게 한다. 숨긴 자료는 검색·질문·대시보드에 쓰지 않는다(발표 때 고르기)."""
-        require_notes()
+        require_notes(request)
         return {"hidden": sorted(private_notes.set_hidden(body.ids, body.hidden))}
 
     @app.post("/private/ask")
-    def ask_notes(body: AskNotes, service: ServiceDep, _: SessionDep):
-        require_notes()
+    def ask_notes(body: AskNotes, request: Request, _: SessionDep):
+        require_notes(request)
         try:
-            return private_notes.ask(body.question, body.kinds, service.model, settings.run_token_limit)
+            return private_notes.ask(body.question, body.kinds)
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 

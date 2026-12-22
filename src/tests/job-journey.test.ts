@@ -39,4 +39,16 @@ describe("공고 하나로 이어지는 흐름", () => {
     expect(withJob("/interview/practice?company=samsung", "samsung-gbs")).toBe("/interview/practice?company=samsung&job=samsung-gbs");
     expect(withJob("/studio", null)).toBe("/studio");
   });
+  it("대표 공고별 질문이 서로 다른 경험과 같은 기업의 예시 자료를 참조한다", () => {
+    const lg = tailoredQuestions(journeyFor(base(), "lg-tvod")!);
+    const samsung = tailoredQuestions(journeyFor(base(), "samsung-gbs")!);
+    expect(lg.find((q) => q.source === "프로젝트 기반")?.projectId).toBe("p-data");
+    expect(samsung.find((q) => q.source === "프로젝트 기반")?.projectId).toBe("p-sea");
+    const strategy = samsung.find((q) => q.source === "기업 전략 기반");
+    expect(strategy?.projectId).toBe("p-kaist");
+    expect(strategy?.basis.map((item) => item.href)).toEqual(expect.arrayContaining([
+      "/companies/samsung?tab=strategy&job=samsung-gbs",
+      expect.stringMatching(/^\/companies\/samsung\/disclosures\?id=.+&job=samsung-gbs$/),
+    ]));
+  });
 });

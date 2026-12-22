@@ -5,15 +5,18 @@ import * as D from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Briefcase, Moon, RefreshCw, Search, Sparkles, LayoutGrid } from "lucide-react";
 import { useUI } from "@/stores/ui";
-import { useData } from "@/stores/data";
+import { useData, useMe } from "@/stores/data";
 import { NAV } from "@/lib/nav";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
 import { Kbd } from "@/components/ui/primitives";
+import { workspaceFavorites } from "@/features/workspace-navigation";
+import { latestVersion } from "@/features/agent/engine";
 import { toast } from "sonner";
 
 export function CommandPalette() {
   const { cmdOpen, setCmd, setTheme, theme, setAiPanel } = useUI();
+  const { data } = useMe();
   const resetUser = useData((s) => s.resetUser);
   const router = useRouter();
   React.useEffect(() => {
@@ -30,7 +33,7 @@ export function CommandPalette() {
     // 상단 메뉴에는 없지만 찾아 들어갈 수 있는 화면
     { label: "MY 커리어 › 내 경험 (자료·프로젝트)", href: "/career/experience" },
     { label: "환경설정", href: "/settings" },
-    { label: "데모 시뮬레이터", href: "/demo" },
+    { label: "시그 데모", href: "/demo" },
   ];
   const item = "flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] text-fg aria-selected:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted";
   return (
@@ -39,7 +42,7 @@ export function CommandPalette() {
         <D.Overlay className="fixed inset-0 z-[85] bg-black/40 backdrop-blur-[2px]" />
         <D.Content className="fixed top-[12vh] left-1/2 z-[86] w-[calc(100vw-24px)] max-w-[620px] -translate-x-1/2 overflow-hidden rounded-[16px] border border-border bg-surface shadow-pop data-[state=open]:animate-slide-up">
           <D.Title className="sr-only">통합 검색</D.Title>
-          <D.Description className="sr-only">메뉴, 기업, 채용공고를 검색합니다</D.Description>
+          <D.Description className="sr-only">메뉴, 기업, 채용공고와 내 지원 건을 검색합니다</D.Description>
           <Command loop label="통합 검색">
             <div className="flex items-center gap-3 border-b border-border px-4">
               <Search className="size-4 text-muted" />
@@ -52,7 +55,7 @@ export function CommandPalette() {
                 <Command.Item className={item} onSelect={() => go("/jobs/analyze")}><Sparkles />새 채용공고 분석하기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setCmd(false); setAiPanel(true); }}><Sparkles />AI 매니저 열기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setTheme(theme === "dark" ? "light" : "dark"); setCmd(false); }}><Moon />테마 전환</Command.Item>
-                <Command.Item className={item} onSelect={() => { resetUser(); setCmd(false); toast("데모 데이터를 초기화했어요."); }}><RefreshCw />현재 사용자 데모 초기화</Command.Item>
+                <Command.Item className={item} onSelect={() => { if (!window.confirm("현재 사용자의 데모 데이터를 초기화할까요?")) return; resetUser(); setCmd(false); toast("데모 데이터를 초기화했어요."); }}><RefreshCw />현재 사용자 데모 초기화</Command.Item>
               </Command.Group>
               <Command.Group heading="메뉴" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
                 {pages.map((p) => <Command.Item key={p.href + p.label} value={p.label} className={item} onSelect={() => go(p.href)}><LayoutGrid />{p.label}<ArrowRight className="ml-auto opacity-0" /></Command.Item>)}
@@ -60,8 +63,11 @@ export function CommandPalette() {
               <Command.Group heading="기업" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
                 {COMPANIES.map((c) => <Command.Item key={c.id} value={`${c.name} ${c.nameEn} ${c.industry}`} className={item} onSelect={() => go(`/companies/${c.id}`)}><Building2 />{c.name}<span className="ml-auto text-[12px] text-muted">{c.industry}</span></Command.Item>)}
               </Command.Group>
+              {data && <><Command.Group heading="내 지원 건">{data.applications.map((app) => { const posting = JOBS.find((j) => j.id === app.jobId); const company = COMPANIES.find((c) => c.id === app.companyId); return <Command.Item key={app.id} value={`지원 건 ${company?.name} ${posting?.title} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{company?.name} · {posting?.title}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
+              <Command.Group heading="최근 항목">{(data.recentLocations ?? []).slice(0, 5).map((entry) => <Command.Item key={entry.href} value={`최근 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group>
+              <Command.Group heading="즐겨찾기">{workspaceFavorites(data).slice(0, 10).map((entry) => <Command.Item key={entry.href} value={`즐겨찾기 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group></>}
               <Command.Group heading="채용공고 (가상)" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
-                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; return <Command.Item key={j.id} value={`${co.name} ${j.title} ${j.keywords.join(" ")}`} className={item} onSelect={() => go(`/jobs/${j.id}`)}><Briefcase />{co.name} · {j.title}</Command.Item>; })}
+                {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; const title = data ? latestVersion(data, j.id)?.title ?? j.title : j.title; return <Command.Item key={j.id} value={`공고 ${co.name} ${co.nameEn} ${title} ${j.keywords.join(" ")} ${j.id}`} className={item} onSelect={() => go(`/jobs/${j.id}?instant=1`)}><Briefcase />{co.name} · {title}</Command.Item>; })}
               </Command.Group>
             </Command.List>
           </Command>

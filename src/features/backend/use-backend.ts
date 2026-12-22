@@ -1,15 +1,13 @@
 "use client";
 /**
  * 화면 여러 곳(알림·발송, 적합도, 지원 작업 공간, 경력기술서 스튜디오)이 같은 실제 백엔드 상태를 읽는 도우미.
- * 화면 사용자와 같은 상황의 백엔드 가상 사용자를 고른다(다라=U1 작성 중, 형준=U2 지원 완료, 서윤=U4 근거 부족).
+ * 화면 사용자와 같은 상황의 백엔드 가상 사용자를 고른다(다라=U1 작성 중, 형준=U2 지원 완료, 지훈=U3 지원 포기, 서윤=U4 근거 부족).
  * 백엔드가 꺼져 있거나 깨는 중이면 error/waking으로 알려 주고, 각 화면은 목업 화면을 그대로 보여 준다.
  */
 import * as React from "react";
-import { useData } from "@/stores/data";
+import { type useData, useMe } from "@/stores/data";
 import { uid } from "@/lib/utils";
 import { ACCOUNT_EVENT, ACCOUNT_KEY, decideRun, readState, wakeBackend, type BackendRun, type BackendState } from "./client";
-
-export const SCREEN_TO_BACKEND: Record<string, string> = { dara: "U1", hyungjun: "U2", seoyun: "U4" };
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("storage", onChange);
@@ -28,10 +26,10 @@ export function useAccountId(): string | null {
 }
 
 export function useBackendState() {
-  const screenUserId = useData((s) => s.currentUserId);
+  const { user } = useMe();
   const accountId = useAccountId();
   // 로그인했으면 내 계정, 아니면 화면 사용자와 같은 상황의 예제 사용자
-  const userId = accountId ?? SCREEN_TO_BACKEND[screenUserId] ?? "U1";
+  const userId = accountId ?? user.backendId;
   const [state, setState] = React.useState<BackendState | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);
@@ -68,7 +66,7 @@ export function useBackendState() {
 
 type Update = ReturnType<typeof useData.getState>["update"];
 
-/** 백엔드 모의 발송함에 들어간 1건을 화면 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만). */
+/** 백엔드 보낸 기록에 들어간 1건을 화면 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만). */
 export function recordSent(update: Update, run: BackendRun, draft = run.result.draft) {
   if (run.status !== "발송됨" || !draft) return;
   const key = `backend:${run.id}`;
