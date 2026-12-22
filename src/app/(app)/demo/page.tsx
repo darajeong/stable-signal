@@ -16,6 +16,7 @@ import { UserComparison } from "@/components/agents/user-comparison";
 import { SignalDemo } from "@/components/agents/signal-demo";
 import { DeadlineCard } from "@/components/dashboard/deadline-card";
 import { EveCard } from "@/components/dashboard/eve-card";
+import { DemoNav } from "@/components/agents/demo-nav";
 import { BackendPanel } from "@/components/agents/backend-panel";
 import { co } from "@/lib/lookup";
 import { fmtDateTime } from "@/lib/utils";
@@ -97,12 +98,7 @@ export default function DemoPage() {
     <div className="space-y-8">
       <PageHeader title="시그 데모" desc="사용자를 선택한 뒤 서버 실행, 공고 시뮬레이션, 고정 시나리오 검증을 체험해요." />
 
-      <nav aria-label="데모 영역" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-primary">
-        <a href="#backend-execution">실제 백엔드 실행</a>
-        <a href="#quick-simulation">빠른 시뮬레이션</a>
-        <a href="#user-comparison">4명 비교</a>
-        <a href="#verification-records">검증 기록</a>
-      </nav>
+      <DemoNav />
 
       <section id="demo-user" aria-labelledby="demo-user-title" className="scroll-mt-24">
         <h2 id="demo-user-title" className="text-[16px] font-semibold">데모 사용자</h2>
@@ -140,7 +136,7 @@ export default function DemoPage() {
         {showPreparationDemo && <div className="mt-4 space-y-4"><DeadlineCard /><EveCard /></div>}
       </details>
 
-      <section id="quick-simulation" aria-labelledby="quick-simulation-title" className="space-y-4 scroll-mt-24">
+      <section id="quick-simulation" aria-labelledby="quick-simulation-title" className="space-y-4 scroll-mt-32">
         <div>
           <div className="flex flex-wrap items-center gap-2"><h2 id="quick-simulation-title" className="text-lg font-semibold">빠른 시뮬레이션</h2><SimBadge label="브라우저 시뮬레이션" /></div>
           <p className="mt-1 text-sm text-muted">현재 사용자 작업 공간에서 공고 변경을 재생하고 판단과 결과를 확인해요.</p>
@@ -172,7 +168,7 @@ export default function DemoPage() {
 
       <UserComparison />
 
-      <section id="verification-records" aria-labelledby="verification-title" className="scroll-mt-24">
+      <section id="verification-records" aria-labelledby="verification-title" className="scroll-mt-32">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="verification-title" className="text-lg font-semibold">검증 기록</h2>
           <Button size="sm" onClick={runAll}><PlayCircle />S01–S07 전체 검증 실행</Button>
