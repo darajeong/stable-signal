@@ -161,6 +161,24 @@ def test_passage_labels_are_removed_from_answers():
     assert result["answer"] == "협상이 강점이에요. 문의도 줄였어요." and result["unverified"] == []
 
 
+def test_not_found_answer_does_not_promise_what_sig_cannot_do():
+    """자료 밖 질문에 '알려 주시면 추천해 드릴게요'처럼 할 수 없는 일을 약속하면 서버가 그 문장을 빼고 시그가 하는 일을 적는다."""
+    promise = {"answer": "자료에서 대전 맛집 정보는 찾지 못했어요. 원하는 동네나 음식 종류를 알려 주시면 추천 범위를 좁혀 드릴게요.", "refs": [], "found": False}
+    result = rag.ask(question("대전 맛집 알려줘"), fake(promise, promise), 0)
+    assert result["answer"] == "자료에서 대전 맛집 정보는 찾지 못했어요. " + rag.OUT_OF_SCOPE and result["found"] is False
+    # 사용자가 자료를 더 적어 두라는 안내는 할 수 있는 일이라 남긴다
+    hint = {"answer": "자료에서 토익 점수는 찾지 못했어요. 프로필 어학 칸에 적어 두면 다음부터 찾아 답해요.", "refs": [], "found": False}
+    assert rag.ask(question("토익 점수 있어?"), fake(hint, hint), 0)["answer"] == hint["answer"]
+    # 자료에서 찾은 답은 건드리지 않는다
+    found = answer("있어요. CP 6곳과 협상했어요. 어느 공고인지 알려 주시면 맞춰 볼게요.", [102])
+    assert rag.ask(question("협상해 본 경험 있어?"), fake(found), 0)["answer"] == found["answer"]
+    assert rag.no_promise("음식 종류를 말씀해 주시면 골라 드릴게요.") == "내 자료에서 찾지 못했어요. " + rag.OUT_OF_SCOPE
+
+
+def test_ask_prompt_says_sig_only_answers_from_materials():
+    assert "할 수 없는 일을 해 주겠다고 하거나" in rag.ASK_PROMPT and "이직 준비와 상관없는 질문" in rag.ASK_PROMPT
+
+
 def test_career_is_shown_even_when_postings_fill_the_ranking(monkeypatch):
     """공고만 가득한 질문에도 내 경험을 함께 보여 준다. 보고 있는 공고와 비교하거나 지원서를 고칠 때는 내 경험을 모두 본다."""
     monkeypatch.setattr(rag, "CAREER_DOCS", 1)
