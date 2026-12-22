@@ -16,9 +16,7 @@ import tempfile
 from pathlib import Path
 
 # 아직 못 푼 문제. 기대값을 낮추지 않고 '남은 문제'로 따로 센다. 고쳐져서 통과하면 실패로 알려 주니 그때 지운다.
-SQL_LOST = "search.py가 '2년 이상(SQL 활용)'에서 SQL까지 지워, SQL과 상관없는 문단이 근거로 붙는다"
-RESEARCH = "공고의 '시장 조사'와 경력의 '리서치'를 같은 일로 보지 못해 HOLD가 된다"
-KNOWN = {"K07": SQL_LOST, "K15": RESEARCH, "K16": RESEARCH, "SS-중복": RESEARCH, "SS-정정": RESEARCH, "SS-승인": RESEARCH, "SS-거절": RESEARCH}
+KNOWN: dict[str, str] = {}  # 12/22: 7건(괄호 속 SQL, '시장 조사' ← '리서치')을 search.py에서 고쳐 비었다
 
 ROOT = Path(__file__).resolve().parents[2] / "data" / "eval" / "companies"
 

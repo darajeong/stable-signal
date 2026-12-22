@@ -161,7 +161,7 @@ def search_career(user_id: str, query: str) -> list[Evidence]:
     ]
 
 
-GENERIC = re.compile(r"(경험|경력|활용|사용|실무|직접|이상)\S*")
+GENERIC = re.compile(r"(경험|경력|활용|사용|실무|직접|이상)[^\s(]*")  # 괄호 앞에서 멈춘다: '2년 이상(SQL 활용)'의 SQL을 지우지 않게
 
 # 공고 표현 → 경력 문서에서 같은 일을 가리키는 다른 표현. 세 번째 검색에서만 더한다.
 # 예: 공고는 '대시보드'라고 쓰지만 경력에는 'Looker Studio로 한 화면에 모았다'고 적혀 있다(A01).
@@ -178,6 +178,7 @@ SYNONYMS = {
     "메시지": "문자",
     # 12/18 2차(confirm에서 본 원인, dev Q06)
     "추출": "조회",
+    "조사": "리서치",  # 12/22: 공고 '시장 조사' ← 경력 '데스크 리서치'(data/eval/companies)
     "세분화": "그룹 나눠",
 }
 

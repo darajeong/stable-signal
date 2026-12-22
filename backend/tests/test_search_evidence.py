@@ -78,3 +78,21 @@ def test_posting_ref_matches_paragraph_rule():
     rows = [doc for doc in index_postings.posting_chunks() if doc.id.startswith("JOB-001/v2#")]
     assert [doc.page_content for doc in rows] == expected
     assert rows[-1].id == f"JOB-001/v2#{len(expected)}"
+
+
+def test_tool_in_parentheses_survives():
+    """'이상(SQL'이 통째로 지워지면 SQL과 상관없는 문단이 근거로 붙는다(작업표 33 K07)."""
+    from app.steps.search import rewrite, supports
+
+    requirement = "데이터 분석 실무 경험 2년 이상(SQL 활용)"
+    assert "SQL" in rewrite(requirement, 1)
+    row = {"ref": "U1/P-04#3", "title": "댓글 분석", "score": 1.0}
+    assert not supports(requirement, {**row, "text": "댓글 4만 건을 분석해 주제별 리포트를 공개했다."})
+    assert supports(requirement, {**row, "text": "SQL로 구매 로그를 추출해 분석했다."})
+
+
+def test_market_survey_matches_research():
+    from app.steps.search import rewrite, supports
+
+    row = {"ref": "U1/P-09#2", "title": "동남아 OTT 시장 조사", "score": 1.0, "text": "6개국 데스크 리서치와 현지 파트너 인터뷰를 했다."}
+    assert "리서치" in rewrite("시장 조사", 2) and supports("시장 조사", row)
