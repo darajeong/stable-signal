@@ -2,10 +2,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, Menu, Search, CheckCheck, History, Star } from "lucide-react";
+import { ArrowLeft, Bell, Menu, Search, CheckCheck, CheckCircle2, History, Star } from "lucide-react";
 import { notificationHref } from "@/features/agent/inbox";
 import { unreadNotificationCount } from "@/features/agent/briefing";
 import { cn, fromNow } from "@/lib/utils";
+import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
 import { Popover, PopoverContent, PopoverTrigger, Tip } from "@/components/ui/overlay";
@@ -19,6 +20,7 @@ export function NotificationCenter() {
   const markRead = useData((s) => s.markRead);
   const { notifOpen, setNotif } = useUI();
   const router = useRouter();
+  const pending = usePendingCount();
   const list = data?.notifications ?? [];
   const unread = unreadNotificationCount(list);
   return (
@@ -34,6 +36,11 @@ export function NotificationCenter() {
           <div className="text-[14px] font-semibold">알림 센터</div>
           <button onClick={() => markRead()} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg"><CheckCheck className="size-3.5" />모두 읽음</button>
         </div>
+        {pending > 0 && (
+          <button onClick={() => { setNotif(false); router.push("/inbox?tab=approvals"); }} className="flex w-full items-center gap-2 border-b border-border bg-primary-surface px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:underline">
+            <CheckCircle2 className="size-4" /><span className="flex-1">승인 대기 <span className="num">{pending}</span>건</span>확인하기 →
+          </button>
+        )}
         <div className="max-h-[420px] overflow-y-auto scroll-thin">
           {list.length === 0 && <div className="p-8 text-center text-[13px] text-muted">새로운 알림이 없어요.</div>}
           {list.slice(0, 20).map((n) => (

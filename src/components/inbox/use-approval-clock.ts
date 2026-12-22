@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { briefingItems } from "@/features/agent/briefing";
+import { useMe } from "@/stores/data";
 import type { ApprovalRequest } from "@/types";
 
 /** 만료 경계에서 집계와 목록을 다시 계산한다. 탭으로 복귀할 때도 시계를 갱신한다. */
@@ -25,4 +27,11 @@ export function useApprovalClock(approvals?: readonly ApprovalRequest[]) {
     };
   }, [nextExpiry, tick]);
   return now;
+}
+
+/** 지금 승인을 기다리는 결과물 수. 종 아이콘과 프로필 메뉴가 같이 쓴다. */
+export function usePendingCount(): number {
+  const { data } = useMe();
+  const now = useApprovalClock(data?.approvals);
+  return data ? briefingItems(data, now).awaitingReview.length : 0;
 }
