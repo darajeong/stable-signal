@@ -147,7 +147,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware, allow_origins=settings.allowed_origins.split(","),
-        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "X-Model", "X-Effort", "Last-Event-ID"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Demo-Key", "X-Model", "X-Effort", "X-Tone", "Last-Event-ID"],
     )
 
     @app.get("/health")
@@ -245,11 +245,13 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return career_rag.match(body, model, settings.run_token_limit, career_rag.embeddings())
 
     @app.post("/rag/ask")
-    def rag_ask(body: career_rag.AskBody, model: ChosenModel, session_id: SessionDep):
+    def rag_ask(body: career_rag.AskBody, model: ChosenModel, session_id: SessionDep, x_tone: Annotated[str | None, Header()] = None):
         """AI 매니저: 화면이 보낸 내 경험·공고·기업 글에서 찾아 출처와 함께 답한다. 보낸 글은 저장하지 않는다."""
         if not rag_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 질문 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
+            if model is not None and x_tone in models.TONES:
+                model = models.Toned(model, x_tone)
             return career_rag.ask(body, model, settings.run_token_limit, career_rag.embeddings())
         except Exception:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None

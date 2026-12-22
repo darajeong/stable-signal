@@ -8,7 +8,7 @@ import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
 export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean }; slack: boolean }
-export interface Parsed { wants: boolean; title: string; at: string | null; channels: ReminderChannel[]; ask: string | null }
+export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; channels: ReminderChannel[]; ask: string | null }
 export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
 
 export const CHANNELS: { id: ReminderChannel; label: string }[] = [
@@ -28,8 +28,8 @@ async function call<T>(path: string, init?: Parameters<typeof api>[1], onWaking?
 const keyHeader = (): Record<string, string> => { const key = demoKey(); return key ? { "x-demo-key": key } : {}; };
 
 export const readConnections = () => call<Connections>("connections", { headers: keyHeader() });
-export const parseReminder = (text: string, before: string[], onWaking?: () => void) =>
-  call<Parsed>("reminders/parse", { method: "POST", body: { text: text.trim().slice(0, 500), before } }, onWaking);
+export const parseReminder = (text: string, before: string[], booked: { title: string; at: string; channels: ReminderChannel[] }[], onWaking?: () => void) =>
+  call<Parsed>("reminders/parse", { method: "POST", body: { text: text.trim().slice(0, 500), before, booked: booked.map(({ title, at, channels }) => ({ title, at, channels })) } }, onWaking);
 export const listReminders = () => call<ServerReminder[]>("reminders");
 export async function createReminder(title: string, at: string, channels: ReminderChannel[]) {
   await wakeBackend(); // 두 번 예약되지 않게, 먼저 깨우고 한 번만 부른다
@@ -63,7 +63,7 @@ export const disconnectGoogle = () => call<{ ok: boolean }>("google", { method: 
 export function mayBeReminder(text: string): boolean {
   if (/(알림|알람|리마인드|리마인더)/.test(text) && /(설정|예약|맞춰|보내|울리|오도록|오게|해\s?줘|해\s?주세요|걸어|등록|추가|넣어)/.test(text)) return true;
   if (/(캘린더|일정).{0,14}(등록|추가|넣어|잡아|적어)/.test(text)) return true;
-  return /(\d+\s*(시|분)|내일|모레|이따|오전|오후|아침|저녁).{0,20}(알려|말해|깨워|리마인드)/.test(text);
+  return /(\d+\s*(시|분)|내일|모레|이따|오전|오후|아침|저녁).{0,20}(알려|말해|깨워|리마인드|보내)/.test(text) || /(슬랙|지?메일|gmail).{0,6}(보내|알려)/i.test(text);
 }
 export const asksList = (text: string) => /(예약|설정|맞춘?|등록)\S*\s?(알림|알람).{0,10}(보여|뭐|목록|있|확인)/.test(text);
 
@@ -84,9 +84,9 @@ export function calendarLink(title: string, at: string): string {
 
 export const assistant = (text: string, extra?: Partial<ChatMessage>): ChatMessage => ({ id: uid("msg"), role: "assistant", text, at: new Date().toISOString(), ...extra });
 
-export function parsedReply(p: Parsed): ChatMessage {
+export function parsedReply(p: Parsed, replaces?: string): ChatMessage {
   if (!p.at) return assistant(p.ask ?? "언제 알려 드릴까요?", { asksTime: true });
-  return assistant("이렇게 예약할까요?", { reminder: { title: p.title, at: p.at, channels: p.channels, state: "확인" } });
+  return assistant(replaces ? "이렇게 바꿀까요?" : "이렇게 예약할까요?", { reminder: { title: p.title, at: p.at, channels: p.channels, state: "확인", replaces } });
 }
 export function listReply(reminders: Reminder[] = [], now = Date.now()): ChatMessage {
   const coming = reminders.filter((r) => !r.shown && Date.parse(r.at) > now).sort((a, b) => a.at.localeCompare(b.at));

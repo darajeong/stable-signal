@@ -22,8 +22,8 @@ import type { JobRecord } from "@/features/job-history";
 
 export type ReminderChannel = "calendar" | "gmail" | "slack";
 /** 말로 예약한 알림. shown이면 사이트에 이미 띄웠다. serverId가 있으면 서버도 다른 곳으로 알린다 */
-export interface Reminder { id: string; title: string; at: string; serverId?: string; shown?: boolean }
-export interface ChatReminder { title: string; at: string; channels: ReminderChannel[]; state: "확인" | "예약" | "취소" }
+export interface Reminder { id: string; title: string; at: string; serverId?: string; shown?: boolean; channels?: ReminderChannel[] }
+export interface ChatReminder { title: string; at: string; channels: ReminderChannel[]; state: "확인" | "예약" | "취소"; /** 예약한 알림의 id */ reminderId?: string; /** 이 알림을 대신한다(바꾸기) */ replaces?: string; /** 취소한 이유 */ note?: string }
 export interface ChatMessage { /** 알림 예약 확인 카드 */ reminder?: ChatReminder; /** 알림 시각을 되물은 말 */ asksTime?: boolean; id: string; role: "user" | "assistant"; text: string; at: string; context?: string; contextKey?: string; tone?: string; actions?: { label: string; kind: "apply" | "open"; payload: string }[]; evidence?: { label: string; href: string }[]; sources?: { title: string; text: string; href: string }[] }
 export interface PracticeSession { id: string; at: string; companyId?: string; jobId?: string; jobVersion?: number; type: string; interviewer: string; difficulty: string; items: { q: string; a: string; secs: number; score: number; feedback: string[]; /** AI가 채점했는지 */ ai?: boolean; followUp?: string; basis?: import("@/types").InterviewQuestion["basis"] }[]; total: number }
 

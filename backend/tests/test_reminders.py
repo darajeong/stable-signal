@@ -69,23 +69,23 @@ def case(tmp_path, monkeypatch):
 
 
 def asked(**changes):
-    return reminders.Asked(**({"wants": True, "title": "LG전자 자기소개서 제출", "day": "2026-12-23", "time": "13:00", "channels": []} | changes))
+    return reminders.Asked(**({"action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "day": "2026-12-23", "time": "13:00", "channels": []} | changes))
 
 
-def read(answer, text="내일 LG전자 자소서 제출해야해. 오후 1시에 알림 오도록 설정해줘."):
+def read(answer, text="내일 LG전자 자소서 제출해야해. 오후 1시에 알림 오도록 설정해줘.", booked=()):
     model = MagicMock()
     model.with_structured_output.return_value.invoke.return_value = answer
-    return reminders.parse(reminders.ParseBody(text=text), model, 0, NOW), model
+    return reminders.parse(reminders.ParseBody(text=text, booked=list(booked)), model, 0, NOW), model
 
 
 def test_parse_with_model():
     got, model = read(asked())
-    assert got == {"wants": True, "title": "LG전자 자기소개서 제출", "at": "2026-12-23T13:00:00+09:00", "channels": [], "ask": None}
+    assert got == {"wants": True, "action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "at": "2026-12-23T13:00:00+09:00", "channels": [], "ask": None}
     human = model.with_structured_output.return_value.invoke.call_args[0][0][1][1]
     assert "지금: 2026-12-22 (화) 16:00" in human
     assert read(asked(time=""))[0]["at"] is None and "언제" in read(asked(time=""))[0]["ask"]
     assert "지난" in read(asked(day="2026-12-22", time="13:00"))[0]["ask"]
-    assert read(asked(wants=False))[0]["wants"] is False
+    assert read(asked(action="none"))[0]["wants"] is False
 
 
 @pytest.mark.parametrize(("text", "at"), [
@@ -103,6 +103,42 @@ def test_parse_without_model_title_and_other_talk():
     assert got["title"] == "LG전자 자소서 제출"
     assert not reminders.parse(reminders.ParseBody(text="내 강점이 뭐야?"), None, 0, NOW)["wants"]
     assert reminders.parse(reminders.ParseBody(text="알림 설정해 줘"), None, 0, NOW)["ask"]
+
+
+BOOKED = [{"title": "LG전자 자소서 제출", "at": "2026-12-23T13:00:00+09:00", "channels": ["slack"]}, {"title": "카카오 면접 준비", "at": "2026-12-24T10:30:00+09:00"}]
+
+
+def test_change_and_cancel_with_model():
+    got, model = read(asked(action="change", targets=[1], title="", time="15:00"), "그거 3시로 바꿔줘", BOOKED)
+    assert (got["targets"], got["title"], got["at"], got["channels"]) == ([0], "LG전자 자소서 제출", "2026-12-23T15:00:00+09:00", ["slack"])
+    assert "1. LG전자 자소서 제출 | 2026-12-23 (수) 13:00 | 알릴 곳: 슬랙" in model.with_structured_output.return_value.invoke.call_args[0][0][1][1]
+    assert read(asked(action="cancel", targets=[2, 9]), "카카오 취소", BOOKED)[0]["targets"] == [1]
+    assert "어떤 알림" in read(asked(action="cancel"), "취소해줘", BOOKED)[0]["ask"]
+    assert "없어요" in read(asked(action="cancel", targets=[1]), "취소해줘")[0]["ask"]
+    assert read(asked(targets=[1]), booked=BOOKED)[0]["targets"] == []  # 새 예약은 있던 것을 건드리지 않는다
+
+
+@pytest.mark.parametrize(("text", "action", "at", "channels"), [
+    ("그거 3시로 바꿔줘", "change", "2026-12-23T15:00:00+09:00", ["slack"]),
+    ("모레로 미뤄줘", "change", "2026-12-24T13:00:00+09:00", ["slack"]),
+    ("메일로 보내줘", "change", "2026-12-23T13:00:00+09:00", ["gmail"]),
+    ("그 알림 취소해줘", "cancel", None, []),
+    ("모레 오전 10시 반에 카카오 면접 준비 캘린더에 넣어줘", "new", "2026-12-24T10:30:00+09:00", ["calendar"]),
+])
+def test_follow_ups_without_model(text, action, at, channels):
+    got = reminders.parse(reminders.ParseBody(text=text, booked=BOOKED), None, 0, NOW)
+    assert (got["action"], got["at"], got["channels"]) == (action, at, channels)
+    assert got["targets"] == ([] if action == "new" else [0])
+
+
+def test_tone_is_added_only_to_the_answer():
+    from app.career_rag import Answer, Checked
+    model = MagicMock()
+    toned = models.Toned(model, "direct")
+    toned.with_structured_output(Answer).invoke([("system", "규칙"), ("human", "질문")])
+    sent = model.with_structured_output.return_value.invoke.call_args[0][0]
+    assert "코치" in sent[0][1] and sent[1] == ("human", "질문")
+    assert toned.with_structured_output(Checked) is model.with_structured_output.return_value
 
 
 def test_slack_is_sent_once_at_the_time(case):
