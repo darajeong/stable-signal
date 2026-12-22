@@ -1,18 +1,19 @@
 "use client";
 /**
- * 입사 후 미리보기 (직무 유형별 예상 시나리오)
+ * 입사 후 미리보기: AI가 이 공고를 읽고 쓴 예상 시나리오. AI를 못 쓰면 직무 유형별로 준비한 글(ROLE_INSIGHT)을 보여 준다.
  * 나의 하루 → 실제로 해결하게 될 문제 → 커리어 성장 → 확장할 수 있는 직무
  */
 import * as React from "react";
 import { ArrowDown, ArrowRight, Briefcase, Info, MessageCircle, Moon, Sun } from "lucide-react";
-import type { RoleKey } from "@/types";
 import { Card } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
-import { fillCo, ROLE_INSIGHT } from "@/mocks/role-insight";
+import { fillCo, type RoleInsight } from "@/mocks/role-insight";
+
+export type DayPreview = Pick<RoleInsight, "essence" | "day" | "problem">;
+export type CareerPreview = Pick<RoleInsight, "growth" | "tracks" | "take">;
 
 /** 입사 후 나의 하루: 오전·오후로 나눠 시간순으로 */
-export function MyDay({ roleKey }: { roleKey: RoleKey }) {
-  const ins = ROLE_INSIGHT[roleKey];
+export function MyDay({ ins }: { ins: DayPreview }) {
   return (
     <div className="space-y-4">
       <p className="rounded-[12px] bg-primary-surface/50 px-5 py-4 text-[15px] leading-relaxed text-fg">{ins.essence}</p>
@@ -26,7 +27,7 @@ export function MyDay({ roleKey }: { roleKey: RoleKey }) {
           </div>
           <ol className="mt-4 space-y-5">
             {p.items.map((it) => (
-              <li key={it.time} className="grid grid-cols-[50px_1fr] gap-3">
+              <li key={`${it.time}-${it.title}`} className="grid grid-cols-[50px_1fr] gap-3">
                 <div className="num pt-0.5 text-[14px] font-semibold text-primary">{it.time}</div>
                 <div className="min-w-0 border-l border-border pl-3.5">
                   <div className="text-[15px] font-semibold">{it.title}</div>
@@ -51,7 +52,7 @@ function Flow({ tone, label, steps, value, metric }: { tone: "before" | "after";
       <div className={cn("text-[12px] font-semibold tracking-wide", tone === "after" ? "text-primary" : "text-muted")}>{label}</div>
       <ol className="mt-3 flex-1 space-y-1">
         {steps.map((s, i) => (
-          <li key={s}>
+          <li key={`${i}-${s}`}>
             <div className={cn("rounded-[10px] border px-3.5 py-2.5 text-[14px]", tone === "after" ? "border-primary/25 bg-surface" : "border-border bg-surface-2/60")}>{s}</div>
             {i < steps.length - 1 && <ArrowDown className="mx-auto my-0.5 size-3.5 text-muted" aria-hidden />}
           </li>
@@ -66,8 +67,8 @@ function Flow({ tone, label, steps, value, metric }: { tone: "before" | "after";
 }
 
 /** 내가 실제로 해결하게 될 문제: AS-IS → TO-BE */
-export function SolveProblem({ roleKey }: { roleKey: RoleKey }) {
-  const pr = ROLE_INSIGHT[roleKey].problem;
+export function SolveProblem({ ins }: { ins: DayPreview }) {
+  const pr = ins.problem;
   return (
     <div>
       <p className="text-[15px] leading-relaxed">{pr.setup}</p>
@@ -83,8 +84,8 @@ export function SolveProblem({ roleKey }: { roleKey: RoleKey }) {
 }
 
 /** 입사 후 나의 커리어 성장: 1년 · 3년 · 5년 · 10년 */
-export function CareerGrowth({ roleKey, companyName }: { roleKey: RoleKey; companyName: string }) {
-  const g = ROLE_INSIGHT[roleKey].growth;
+export function CareerGrowth({ ins, companyName }: { ins: CareerPreview; companyName: string }) {
+  const g = ins.growth;
   return (
     <ol className="relative grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {g.map((s, i) => (
@@ -107,8 +108,8 @@ export function CareerGrowth({ roleKey, companyName }: { roleKey: RoleKey; compa
 }
 
 /** 향후 확장할 수 있는 직무 + AI 매니저의 한마디 + 안내 */
-export function CareerTracks({ roleKey, companyName }: { roleKey: RoleKey; companyName: string }) {
-  const { tracks, take } = ROLE_INSIGHT[roleKey];
+export function CareerTracks({ ins, companyName }: { ins: CareerPreview; companyName: string }) {
+  const { tracks, take } = ins;
   return (
     <div className="space-y-5">
       <Card className="p-5 sm:p-6">

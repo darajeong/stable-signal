@@ -97,6 +97,8 @@ export interface CareerDocument {
   status: "대기" | "분석 중" | "분석 완료" | "추출 실패" | "링크" | "원본 보관";
   inUse: boolean;
   extractedText?: string;
+  /** AI가 본문에서 찾은 내 프로필 정보 (본문에 적힌 값만) */
+  aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
   simulated: boolean;
   url?: string;
   pages?: number;

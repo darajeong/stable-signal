@@ -36,6 +36,10 @@ import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, in
 import { ResumeTarget, type Target } from "@/components/studio/resume-target";
 import { ResumeImport } from "@/components/studio/resume-import";
 import { FOCUS_NO, ResumeFocusPanel } from "@/components/studio/resume-focus-panel";
+import { postingOf, type ResumeAi } from "@/features/site-ai/client";
+import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { aiChanges, aiPoints } from "@/features/site-ai/resume";
+import { AiStatus } from "@/components/ai/ai-status";
 import { ragAsk, ragError } from "@/features/rag/client";
 import { careerDocs } from "@/features/rag/docs";
 import { latestVersion } from "@/features/agent/engine";
@@ -346,15 +350,28 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
   const match = job && version && matchJob({ jobId: job.id, userId: d.userId, roleKey: job.roleKey, version, projects: d.projects, profile: d.profile });
   const make = () => (job && match ? generateChanges({ blocks, job, match, projects: d.projects, version }) : []);
   const sugKey = `${job?.id}|${doc.versions[0]?.id}|${doc.custom?.jdText ?? version?.id}|${revision}`;
-  const [sug, setSug] = React.useState<{ key: string; list: Change[] }>(() => ({ key: sugKey, list: make() }));
-  if (sug.key !== sugKey) setSug({ key: sugKey, list: make() });
+  // AI에게 보낼 글은 제안을 새로 만들 때만 바꾼다 (직접 고치는 동안 글자마다 부르지 않게)
+  const request = () => (job && version && blocks.length ? {
+    posting: postingOf({ companyName: companyNameOf(job), title: version.title || job.title, version, companyId: job.companyId, text: doc.custom?.jdText }),
+    documents: careerDocs(d.projects, d.profile), blocks: blocks.slice(0, 300).map((b) => ({ id: b.id, tag: b.tag, section: b.section.slice(0, 200), text: b.text.slice(0, 3000) })),
+  } : null);
+  const [asked, setAsked] = React.useState(() => ({ key: sugKey, body: request(), blocks }));
+  if (asked.key !== sugKey) setAsked({ key: sugKey, body: request(), blocks });
+  const ai = useSiteAi<ResumeAi>("resume", asked.body);
+  // AI가 읽는 동안은 비워 두고, AI를 못 쓰면 규칙으로 만든 기본 제안을 보여 준다
+  const listKey = `${sugKey}|${ai.state.status}`;
+  const makeList = () => (ai.data ? aiChanges(ai.data, asked.blocks, d.projects) : ai.loading ? [] : make());
+  const [sug, setSug] = React.useState<{ key: string; list: Change[] }>(() => ({ key: listKey, list: makeList() }));
+  if (sug.key !== listKey) setSug({ key: listKey, list: makeList() });
   const changes = sug.list;
   const set = (id: string, patch: Partial<Change>) => setSug((s) => ({ ...s, list: s.list.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
   const counts = { 대기: changes.filter((c) => c.status === "대기").length, 적용: changes.filter((c) => c.status === "적용" || c.status === "직접 수정").length, 거절: changes.filter((c) => c.status === "거절").length };
 
   // 이 공고의 핵심과, 제안마다 어느 핵심을 위한 것인지
-  const points = version ? focusPoints({ version, blocks, projects: d.projects }) : [];
-  const focusNo = (c: Change) => (version ? focusIndexOf(c, points, version, d.projects) : -1);
+  const rulePoints = version && !ai.data && !ai.loading ? focusPoints({ version, blocks, projects: d.projects }) : [];
+  const points = ai.data ? aiPoints(ai.data, blocks, d.projects) : rulePoints;
+  const focusNo = (c: Change) => c.focus ?? (version ? focusIndexOf(c, rulePoints, version, d.projects) : -1);
+  const order = ai.data?.order.length ? ai.data.order.flatMap((id) => d.projects.find((p) => p.id === id) ?? []) : ai.loading ? [] : match?.topProjects.map((t) => t.project) ?? [];
 
   const applyAll = () => setSug((s) => ({ ...s, list: s.list.map((c) => (c.status === "대기" ? { ...c, status: "적용" } : c)) }));
   const commitChanges = () => {
@@ -370,10 +387,10 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
   return (
     <>
     {job && version && match && (
-      <ResumeFocusPanel companyName={companyNameOf(job)} points={points} generic={!!doc.custom && !doc.custom.jdText?.trim()}
+      <ResumeFocusPanel ai={ai} companyName={companyNameOf(job)} points={points} generic={!!doc.custom && !doc.custom.jdText?.trim()}
         linked={points.map((_, i) => changes.find((c) => c.status !== "거절" && focusNo(c) === i)?.id)}
-        unread={version.required.filter((r) => !r.competencies.length).map((r) => r.text)}
-        order={match.topProjects.map((t) => ({ name: t.project.name, inDoc: inDocument(blocks, t.project) }))}
+        unread={ai.data || ai.loading ? [] : version.required.filter((r) => !r.competencies.length).map((r) => r.text)}
+        order={order.map((p) => ({ name: p.name, inDoc: inDocument(blocks, p) }))}
         onSuggestion={(id) => { setEditing(false); setTab("sug"); focus(id); }}
         onFill={(p) => onFill(p.candidateIds.slice(0, 1))} />
     )}
@@ -382,7 +399,7 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-surface-2/50 px-5 py-2.5 text-[12px]">
           {editing
             ? <span className="flex-1 text-fg-2"><PenLine className="mr-1 inline size-3.5" />직접 고치는 중이에요. 쓰는 대로 자동 저장돼요.</span>
-            : <span className="flex-1 text-muted">{counts.대기 ? <>색칠된 문장이 AI 수정 제안이에요. 눌러서 적용하거나 거절하세요.</> : "문장을 누르면 오른쪽 'AI에게 부탁하기'로 그 문장을 고칠 수 있어요."}</span>}
+            : <span className="flex-1 text-muted">{counts.대기 ? <>색칠된 문장이 {ai.data ? "AI " : ""}수정 제안이에요. 눌러서 적용하거나 거절하세요.</> : "문장을 누르면 오른쪽 'AI에게 부탁하기'로 그 문장을 고칠 수 있어요."}</span>}
           <Button size="xs" variant={editing ? "primary" : "secondary"} onClick={() => { if (editing) setRevision((n) => n + 1); setEditing(!editing); }}>{editing ? <><Check />고치기 끝</> : <><PenLine />직접 고치기</>}</Button>
         </div>
         {editing
@@ -412,12 +429,13 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
               ) : (
                 <>
                   <div className="border-b border-border px-4 py-3">
-                    <div className="text-[13px] font-semibold">{companyNameOf(job)} 공고 기준 수정 제안 {changes.length}건</div>
+                    <div className="text-[13px] font-semibold">{companyNameOf(job)} 공고 기준 {ai.data ? "AI " : ""}수정 제안 {ai.loading ? "만드는 중" : `${changes.length}건`}</div>
                     <p className="mt-0.5 text-[12px] text-muted">내 프로젝트와 자료에 있는 내용만 써요. 하지 않은 일·없는 숫자는 넣지 않아요.</p>
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[12px]"><Badge tone="primary" size="sm">확인 전 {counts.대기}</Badge><Badge tone="success" size="sm">적용 {counts.적용}</Badge><Badge tone="neutral" size="sm">거절 {counts.거절}</Badge></div>
                   </div>
+                  <AiStatus ai={ai} doing="AI가 문장마다 고칠 곳을 찾고 있어요." fallback="지금 보이는 건 규칙으로 만든 기본 제안이에요." className="m-3" />
                   <ul className="min-h-0 flex-1 divide-y divide-border/70 overflow-y-auto scroll-thin">
-                    {changes.length === 0 && <li className="p-5 text-[13px] text-muted">더 제안할 수정이 없어요. 지금 문서가 공고 요건을 잘 담고 있어요.</li>}
+                    {!ai.loading && changes.length === 0 && <li className="p-5 text-[13px] text-muted">더 제안할 수정이 없어요. 지금 문서가 공고 요건을 잘 담고 있어요.</li>}
                     {changes.map((c) => (
                       <li key={c.id}>
                         <button type="button" onClick={() => focus(c.id)} className={cn("w-full px-4 py-3 text-left hover:bg-surface-2/60", open === c.id && "bg-primary-surface/40")}>

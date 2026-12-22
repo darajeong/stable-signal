@@ -60,6 +60,14 @@ export function findProfileFacts(docs: CareerDocument[], projects: Project[], no
     if (doc.kind === "자격증") addTag(out.certificates, doc.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_\s-]*(합격증|자격증|증명서|사본)$/, "").replace(/_/g, " "), doc.name);
     if (!t) continue;
     out.scanned.withText += 1;
+    // AI가 읽은 값이 있으면 먼저 쓰고, 아래 규칙은 빠진 것만 채운다
+    const ai = doc.aiFacts;
+    if (ai) {
+      if (ai.totalYears && !out.totalYears) out.totalYears = { value: ai.totalYears, sources: [doc.name] };
+      if (ai.currentCompany && !out.currentCompany) out.currentCompany = { value: ai.currentCompany, sources: [doc.name] };
+      if (ai.currentRole && !out.currentRole) out.currentRole = { value: ai.currentRole, sources: [doc.name] };
+      for (const key of TAG_FACTS) for (const value of ai[key]) addTag(out[key], value, doc.name);
+    }
     const years = t.match(/(?:총\s*)?경력\s*[:：]?\s*(\d+(?:\.\d)?)\s*년/) ?? t.match(/(\d+(?:\.\d)?)\s*년\s*차/);
     if (years && !out.totalYears) out.totalYears = { value: Number(years[1]), sources: [doc.name] };
     const company = t.match(/(?:현\s*직장|현재\s*회사|재직\s*중|소속)\s*[:：]\s*([^\n,|]{2,30})/);

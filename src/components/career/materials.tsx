@@ -64,7 +64,7 @@ export function Materials() {
           <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-[12px]", drag ? "bg-primary text-white" : "bg-primary-surface text-primary")}><UploadCloud className="size-5" /></span>
           <div className="min-w-0">
             <div className="text-[15px] font-semibold">경력기술서·이력서·포트폴리오를 끌어 놓거나 클릭하세요</div>
-            <div className="mt-0.5 text-[12.5px] text-muted">PDF·TXT·MD의 본문을 이 브라우저에서 읽어 초안을 만들어요. Word·이미지는 원본만 보관해요.</div>
+            <div className="mt-0.5 text-[12.5px] text-muted">PDF·TXT·MD의 본문을 AI가 읽고 초안을 만들어요. Word·이미지는 원본만 보관해요.</div>
           </div>
           <input ref={inputRef} type="file" multiple className="hidden" accept=".pdf,.doc,.docx,.txt,.md,.png,.jpg,.jpeg" onChange={(e) => { if (e.target.files) uploadFiles(e.target.files); e.target.value = ""; }} />
         </div>
@@ -77,7 +77,7 @@ export function Materials() {
         </div>
       </div>
 
-      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. 링크는 주소만 등록돼요.</p>
+      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. 링크는 주소만 등록돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호는 가리고, 서버에는 저장하지 않아요).</p>
 
       {reading.length > 0 && (
         <div className="mt-2 flex items-center gap-2 rounded-[10px] bg-primary-surface/50 px-3 py-2 text-[13px] text-primary" aria-live="polite">

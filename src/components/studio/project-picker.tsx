@@ -1,7 +1,7 @@
 "use client";
 /**
  * 프로젝트 가져오기: MY 커리어 > 내 경험에 등록한 프로젝트 중 이 문항에 쓸 것을 여러 개 고른다.
- * 공고와 잘 맞는 프로젝트는 'AI 추천'으로 위에 올리고 이유를 보여 준다. 다른 문항에 쓴 프로젝트는 표시만 한다.
+ * 공고와 잘 맞는 프로젝트는 추천으로 위에 올리고 이유를 보여 준다. AI가 골랐을 때만 'AI 추천'으로 표시한다. 다른 문항에 쓴 프로젝트는 표시만 한다.
  * 고른 순서는 상관없다. 초안은 고른 것 중 공고와 잘 맞는 것부터 쓴다.
  */
 import * as React from "react";
@@ -15,7 +15,9 @@ import type { Project } from "@/types";
 
 export interface PickerRec { project: Project; reason: string }
 
-export function ProjectPicker({ open, onOpenChange, projects, recommended, selectedIds, usedIn, onApply }: {
+export function ProjectPicker({ byAi, open, onOpenChange, projects, recommended, selectedIds, usedIn, onApply }: {
+  /** 추천을 AI가 골랐는지 */
+  byAi: boolean;
   open: boolean;
   onOpenChange: (v: boolean) => void;
   projects: Project[];
@@ -27,12 +29,12 @@ export function ProjectPicker({ open, onOpenChange, projects, recommended, selec
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && <Body key="body" {...{ onOpenChange, projects, recommended, selectedIds, usedIn, onApply }} />}
+      {open && <Body key="body" {...{ byAi, onOpenChange, projects, recommended, selectedIds, usedIn, onApply }} />}
     </Dialog>
   );
 }
 
-function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onApply }: Omit<Parameters<typeof ProjectPicker>[0], "open">) {
+function Body({ byAi, onOpenChange, projects, recommended, selectedIds, usedIn, onApply }: Omit<Parameters<typeof ProjectPicker>[0], "open">) {
   const [q, setQ] = React.useState("");
   const [picked, setPicked] = React.useState<string[]>(selectedIds);
   const recIds = recommended.map((r) => r.project.id);
@@ -53,7 +55,7 @@ function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onAppl
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-1.5">
               <span className="text-[14px] font-semibold">{p.name}</span>
-              {rec && <Badge size="sm" tone="primary"><Sparkles />AI 추천 {rec.n}</Badge>}
+              {rec && <Badge size="sm" tone="primary">{byAi && <Sparkles />}{byAi ? "AI 추천" : "추천"} {rec.n}</Badge>}
               {used.length > 0 && <Badge size="sm" tone="info">문항 {used.join(", ")}에서 씀</Badge>}
             </span>
             <span className="mt-0.5 block text-[12px] text-muted">{p.org} · {p.period.start}~{p.period.end} · {p.role}</span>
@@ -79,7 +81,7 @@ function Body({ onOpenChange, projects, recommended, selectedIds, usedIn, onAppl
         </div>
         {recs.length > 0 && (
           <section>
-            <div className="mb-2 text-[13px] font-semibold">AI 추천 <span className="font-normal text-muted">· 이 공고와 비슷한 경험</span></div>
+            <div className="mb-2 text-[13px] font-semibold">{byAi ? "AI 추천" : "추천"} <span className="font-normal text-muted">· 이 문항과 공고에 맞는 경험</span></div>
             <ul className="space-y-2">{recs.map((r) => row(r.project, { n: recIds.indexOf(r.project.id) + 1, reason: r.reason }))}</ul>
           </section>
         )}

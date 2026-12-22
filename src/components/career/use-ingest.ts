@@ -3,6 +3,7 @@
  * 자료 올리기 → AI가 읽기 → 프로젝트 자동 생성까지 한 번에 (내 경험 화면과 내 프로필 '다른 파일에서 불러오기'가 같이 쓴다).
  * - 같은 파일(이름·크기)을 다시 올리면 새로 만들지 않고 알려 준다
  * - 파일은 이 브라우저(IndexedDB)에만 저장하고 본문은 브라우저에서 추출한다 (PDF·TXT·MD)
+ * - 뽑은 본문은 전화번호·이메일·주민등록번호를 가리고 AI에게 보내 읽게 한다. AI를 못 쓰면 규칙으로 읽는다
  */
 import * as React from "react";
 import { del as idbDel, set as idbSet } from "idb-keyval";
@@ -11,6 +12,7 @@ import type { CareerDocument, DocKind } from "@/types";
 import { useData } from "@/stores/data";
 import { extractTextFromFile, guessKind } from "@/lib/file-extract";
 import { findDuplicate, readDocument } from "@/features/ingest";
+import { hidePersonal, siteAi, type ReadAi } from "@/features/site-ai/client";
 import { uid } from "@/lib/utils";
 
 export function useIngest() {
@@ -22,14 +24,24 @@ export function useIngest() {
   const setDoc = React.useCallback((id: string, patch: Partial<CareerDocument>) => update((dd) => ({ documents: dd.documents.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
 
   /** 읽은 자료로 프로젝트를 만들고 결과 카드 한 장을 남긴다 */
-  const read = React.useCallback((docId: string) => {
-    const ud = current();
-    const doc = ud?.documents.find((x) => x.id === docId);
-    if (!ud || !doc || !doc.inUse || !doc.extractedText?.trim()) return null;
-    const r = readDocument(ud, doc);
+  const read = React.useCallback(async (docId: string) => {
+    const find = () => { const ud = current(); const doc = ud?.documents.find((x) => x.id === docId); return ud && doc?.inUse && doc.extractedText?.trim() ? { ud, doc, text: doc.extractedText } : null; };
+    const before = find();
+    if (!before) return null;
+    let ai: ReadAi | null = null;
+    if (before.doc.kind !== "자격증") {
+      const wait = toast.loading(`AI가 ${before.doc.name}을(를) 읽고 있어요…`);
+      try { ai = await siteAi<ReadAi>("read", { name: hidePersonal(before.doc.name).slice(0, 300), kind: before.doc.kind, text: hidePersonal(before.text).slice(0, 20_000) }); } catch { /* 아래에서 규칙으로 읽는다 */ }
+      toast.dismiss(wait);
+    }
+    const now = find(); // 읽는 동안 자료를 빼거나 사용자를 바꿨으면 만들지 않는다
+    if (!now || now.ud.userId !== before.ud.userId) return null;
+    const doc = ai ? { ...now.doc, aiFacts: ai.profile } : now.doc;
+    const r = readDocument(now.ud, doc, new Date(), ai);
+    if (ai) setDoc(docId, { aiFacts: ai.profile });
     update((dd) => ({ projects: [...r.projects, ...dd.projects], readResults: [r.result, ...(dd.readResults ?? []).filter((x) => x.docId !== docId)].slice(0, 20) }));
     return r;
-  }, [update, current]);
+  }, [update, current, setDoc]);
 
   const uploadFiles = React.useCallback(async (files: FileList | File[]): Promise<string[]> => {
     const ud = current();
@@ -76,8 +88,9 @@ export function useIngest() {
           continue;
         }
         setDoc(id, { status: "분석 완료", extractedText: text.slice(0, 20000) });
-        const r = read(id);
-        toast.success(`${f.name}을(를) 읽었어요.`, { description: r?.projects.length ? `프로젝트 ${r.projects.length}개를 새로 만들었어요.` : doc.kind === "자격증" ? "자격증은 내 프로필 정보로 써요." : "새로 만든 프로젝트는 없어요." });
+        const r = await read(id);
+        if (!r) continue;
+        toast.success(`${r.result.ai ? "AI가 " : ""}${f.name}을(를) 읽었어요.`, { description: r?.projects.length ? `프로젝트 ${r.projects.length}개를 새로 만들었어요.` : doc.kind === "자격증" ? "자격증은 내 프로필 정보로 써요." : "새로 만든 프로젝트는 없어요." });
       } catch { setDoc(id, { status: "추출 실패" }); toast.error(`${f.name}: 본문을 읽지 못했어요.`); }
     }
     return ids;
@@ -118,13 +131,14 @@ export function useIngest() {
       documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, inUse: on } : x)),
       projects: dd.projects.map((p) => (p.evidence.includes(doc.id) ? { ...p, archived: !on } : p)),
     }));
-    if (on && !mine.length && doc.kind !== "자격증") { read(doc.id); }
+    if (on && !mine.length && doc.kind !== "자격증") void read(doc.id);
     toast(on ? `${doc.name} 사용으로 바꿨어요` : `${doc.name} 사용 안 함 · 프로젝트 ${mine.length}개를 '적용 안 함'으로 뺐어요`, { description: on ? undefined : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
   }, [update, read, current]);
 
   /** 다시 읽기: 이 자료에서 아직 없는 프로젝트만 더 만든다 */
-  const reread = React.useCallback((doc: CareerDocument) => {
-    const r = read(doc.id);
+  const reread = React.useCallback(async (doc: CareerDocument) => {
+    const r = await read(doc.id);
+    if (!r) return;
     toast(r?.projects.length ? `새 프로젝트 ${r.projects.length}개를 더 찾았어요.` : "다시 읽었어요. 새로 찾은 프로젝트는 없어요.");
   }, [read]);
 
