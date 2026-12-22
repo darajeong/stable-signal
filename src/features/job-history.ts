@@ -21,6 +21,7 @@ export interface JobRecord {
   text?: string;
   segment: "신입" | "경력";
   source?: { source: string; url: string; company?: string };
+  filename?: string;
   at: string;
   saved: boolean;
   requiredMet: number;

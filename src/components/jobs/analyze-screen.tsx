@@ -2,25 +2,28 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Clock, History, MapPin, Wallet } from "lucide-react";
+import { Bell, BellRing, Building2, Bookmark, BookmarkCheck, Clock, History, MapPin, PenLine, Wallet } from "lucide-react";
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
 import { recordId, upsertRecord } from "@/features/job-history";
 import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
-import { AnalyzeInput, ANALYZE_KEY, isUrlOnly, type ImportSource } from "@/components/dashboard/analyze-input";
+import { AnalyzeInput, ANALYZE_KEY, type ImportSource } from "@/components/dashboard/analyze-input";
+import { jobInputError, JOB_TEXT_LIMIT } from "@/features/job-import/input";
 import { RunView } from "@/components/agents/run-view";
 import { Badge, MockBadge, PageHeader } from "@/components/ui/primitives";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { latestVersion } from "@/features/agent/engine";
 import { JOBS } from "@/mocks/jobs";
 import { dday, fmtDate } from "@/lib/utils";
+import { withJob } from "@/features/job-journey";
+import { buttonVariants } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { FitPanel } from "@/components/jobs/fit-panel";
 import { JobGlance, PastedOriginal, PostingVersions, Tasks, ToolsNeeded } from "@/components/jobs/posting-sections";
 import { AiBadge, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CareerGrowth, CareerTracks, MyDay, SolveProblem } from "@/components/jobs/role-preview";
-import { matchJob } from "@/features/analysis";
+import { analyzeVersion, matchJob } from "@/features/analysis";
 import { applyRagMatch } from "@/features/rag/match";
 import { useRagMatch } from "@/features/rag/use-rag-match";
 import { makeAnalysisRun } from "@/features/agent/display-run";
@@ -28,6 +31,8 @@ import { ROLES } from "@/mocks/roles";
 import { COMPANIES } from "@/mocks/companies";
 import type { AgentRun, MatchResult } from "@/types";
 import { cn } from "@/lib/utils";
+
+type AnalysisInput = { text?: string; jobId?: string; segment?: "신입" | "경력"; source?: ImportSource; filename?: string };
 
 type Result = Awaited<ReturnType<typeof services.jobs.analyzeJob>>;
 
@@ -42,32 +47,49 @@ export function AnalyzeScreen({ jobId }: { jobId?: string }) {
 
 function Keyed({ jobId }: { jobId?: string }) {
   const sp = useSearchParams();
-  return <AnalyzeInner key={`${jobId ?? ""}?${sp.toString()}`} jobId={jobId} />;
+  const key = new URLSearchParams(sp.toString());
+  key.delete("tab");
+  return <AnalyzeInner key={`${jobId ?? ""}?${key.toString()}`} jobId={jobId} />;
 }
 
 function AnalyzeInner({ jobId }: { jobId?: string }) {
   const sp = useSearchParams();
   const { d, user } = useUserData();
-  const [phase, setPhase] = React.useState<"input" | "running" | "done">("input");
+  const [phase, setPhase] = React.useState<"input" | "loading" | "running" | "done">("input");
+  const [error, setError] = React.useState("");
+  const [filename, setFilename] = React.useState<string>();
   const [res, setRes] = React.useState<Result | null>(null);
   const [run, setRun] = React.useState<AgentRun | null>(null);
   const [segment, setSegment] = React.useState<"신입" | "경력">("경력");
   const [source, setSource] = React.useState<ImportSource | null>(null);
   const tabParam = sp.get("tab");
-  const [tab, setTab] = React.useState(tabParam === "day" || tabParam === "match" ? tabParam : "analysis");
+  const tab = tabParam === "day" || tabParam === "match" ? tabParam : "analysis";
+  const setTab = (value: string) => { const q = new URLSearchParams(window.location.search); q.set("tab", value); window.history.replaceState(null, "", `?${q}`); };
   const [recId, setRecId] = React.useState("");
   const [rawText, setRawText] = React.useState("");
   const update = useData((s) => s.update);
   const { isSaved, toggle: toggleSave } = useRecordSave();
   const instant = sp.get("instant") === "1";
-  const start = React.useCallback((input: { text?: string; jobId?: string; segment?: "신입" | "경력"; url?: string; source?: ImportSource }) => {
-    if (!input.jobId && isUrlOnly(input.text || input.url || "")) return;
-    void services.jobs.analyzeJob({ jobId: input.jobId, text: input.text }).then((r) => {
-      const seg = input.segment ?? "경력";
+  const start = React.useCallback((input: AnalysisInput) => {
+    setRawText(typeof input.text === "string" ? input.text : "");
+    const issue = input.jobId
+      ? (JOBS.some((job) => job.id === input.jobId) ? undefined : "이 공고를 찾을 수 없어요. 검색에서 다시 열거나 공고 본문을 붙여넣어 주세요.")
+      : jobInputError(typeof input.text === "string" ? input.text : "");
+    if (issue) { setError(issue); return; }
+    setPhase("loading");
+    void services.jobs.analyzeJob({ jobId: input.jobId, text: input.text }).then((result) => {
+      const job = result.job;
+      const latest = job ? latestVersion(d, job.id) : undefined;
+      const r = job && latest ? {
+        ...result, version: latest, title: latest.title,
+        analysis: { ...analyzeVersion(job.roleKey, latest, result.companyName, latest.title), jobId: job.id },
+      } : result;
+      const postingSegment = job?.segment === "무관" ? undefined : job?.segment;
+      const seg = input.segment ?? postingSegment ?? d.profile.segment ?? "경력";
       setSegment(seg);
       setSource(input.source ?? null);
       setRes(r);
-      setRawText(input.text ?? "");
+      setFilename(input.filename);
       setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: user.name.slice(1) }));
       // 실제 분석 기록이 있는 공고만 다시 실행 과정을 생략한다. 관심 공고로 저장만 한 경우에는 첫 분석 과정을 보여 준다.
       const seen = (d.jobHistory ?? []).some((h) => h.id === recordId({ jobId: r.job?.id, text: input.text }));
@@ -78,19 +100,30 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       setRecId(id);
       update((dd) => ({ jobHistory: upsertRecord(dd.jobHistory, {
         id, kind: r.job ? "catalog" : "custom", via: jobId ? "search" : "direct", jobId: r.job?.id, companyName: r.companyName, title: r.title, roleKey: r.roleKey,
-        text: r.job ? undefined : input.text?.slice(0, 20000), segment: seg, source: input.source, at: new Date().toISOString(),
+        text: r.job ? undefined : input.text?.slice(0, JOB_TEXT_LIMIT), segment: seg, source: input.source, filename: input.filename, at: new Date().toISOString(),
         requiredMet: m.requiredMet, requiredTotal: m.requiredTotal,
       }) }));
-    });
-  }, [d.projects, d.profile, d.userId, d.jobHistory, d.favoriteJobs, user.name, instant, update, jobId]);
+    }).catch(() => setError("분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요."));
+  }, [d.projects, d.profile, d.userId, d.jobHistory, d.jobVersions, d.knownVersions, user.name, instant, update, jobId]);
 
   const started = React.useRef(false);
   React.useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const raw = sessionStorage.getItem(ANALYZE_KEY);
-    const job = jobId ?? sp.get("job");
-    if (raw) { sessionStorage.removeItem(ANALYZE_KEY); start(JSON.parse(raw)); }
+    if (jobId) { start({ jobId }); return; }
+    const job = sp.get("job");
+    let input: AnalysisInput | null = null;
+    try {
+      const raw = sessionStorage.getItem(ANALYZE_KEY);
+      if (raw) {
+        sessionStorage.removeItem(ANALYZE_KEY);
+        input = JSON.parse(raw);
+        if (!input || typeof input !== "object") throw new Error("invalid analysis input");
+      }
+    } catch {
+      if (!job) { setError("이전 입력을 불러오지 못했어요. 공고를 다시 입력해 주세요."); return; }
+    }
+    if (input && (!job || job === input.jobId)) start(input);
     else if (job) start({ jobId: job });
   }, [sp, start, jobId]);
 
@@ -114,18 +147,22 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
     return () => clearTimeout(t);
   }, [phase, tabParam]);
 
-  // 공고를 열고 들어온 경우엔 입력창을 잠깐도 보여 주지 않는다
-  if (phase === "input") return jobId || sp.get("job") ? <Loading /> : <InputPhase />;
-  if (!res || !run || !match) return <Loading />;
+  // 공고를 열고 들어온 경우엔 입력창을 잠깐도 보여 주지 않는다. 읽지 못한 입력은 이유와 함께 입력창으로 돌려보낸다
+  if (error || (phase === "input" && !jobId && !sp.get("job"))) return <InputPhase error={error} initialValue={rawText} />;
+  if (phase === "loading" || phase === "input" || !res || !run || !match) return <Loading />;
   const rt = ROLES[res.roleKey];
   const a = res.analysis;
+  const versions = res.job ? d.jobVersions[res.job.id] ?? res.job.versions : undefined;
+  const isRepresentative = res.job?.id === "lg-tvod" || res.job?.id === "samsung-gbs";
+  const previewSections = isRepresentative ? PREVIEW_SECTIONS : PREVIEW_SECTIONS.slice(1);
   const jdText = rawText || [res.title, ...a.responsibilities.map((r) => r.text), ...a.required.map((r) => r.text), ...a.preferred.map((r) => r.text)].join("\n");
   const companyId = res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id;
 
   return (
     <div className="space-y-6">
+      {sp.get("from") === "recommendations" && <Link href="/dashboard#recommended-jobs" className="inline-block text-sm text-primary hover:underline">맞춤 추천 공고로 돌아가기</Link>}
       <PageHeader
-        eyebrow={<><AiBadge label="AI 분석 · 무료" />{res.job ? <MockBadge label="가상 공고" /> : source ? <a href={source.url} target="_blank" rel="noreferrer"><Badge tone="success">실제 공고 · 출처 {source.source}</Badge></a> : <Badge tone="outline">직접 입력한 공고</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
+        eyebrow={<><AiBadge label="공고 분석 · 시뮬레이션" />{res.job ? <MockBadge label="가상 공고" /> : source ? <a href={source.url} target="_blank" rel="noreferrer"><Badge tone="success">실제 공고 · 출처 {source.source}</Badge></a> : <Badge tone="outline">{filename ? `첨부 자료 · ${filename}` : "직접 입력한 공고"}</Badge>}<Badge tone="outline">{segment} 기준</Badge><span>직무 분류 · {rt.name}</span></>}
         title={<span className="inline-flex flex-wrap items-center gap-x-2">{res.companyName} · {res.title}
           {(() => { const rec = { kind: (res.job ? "catalog" : "custom") as "catalog" | "custom", jobId: res.job?.id, id: recId, saved: (d.jobHistory ?? []).find((x) => x.id === recId)?.saved ?? false }; const on = isSaved(rec); return (
             <button type="button" onClick={() => toggleSave(rec)} aria-pressed={on} disabled={!recId} aria-label={on ? "관심 공고에서 빼기" : "관심 공고에 저장"} title={on ? "저장됨 · 직무 탐색 › 관심 공고에 있어요" : "관심 공고에 저장"}
@@ -137,6 +174,10 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
         desc={a.overview}
       />
       {res.job && <JobMeta jobId={res.job.id} />}
+      <div className="flex flex-wrap gap-2">
+      {res.job && <Link href={withJob("/studio", res.job.id)} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
+      {companyId && <Link href={withJob(`/companies/${companyId}`, res.job?.id)} className={buttonVariants({ variant: "secondary", size: "sm" })}><Building2 />{res.companyName} 기업 분석</Link>}
+      </div>
       {phase === "running" ? (
         <div className="mx-auto max-w-[720px]"><RunView run={run} live speed={1.4} onDone={() => setTimeout(() => setPhase("done"), 400)} /></div>
       ) : (
@@ -149,24 +190,25 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
             <TabsContent value="analysis">
               <JumpBar items={ANALYSIS_SECTIONS} />
               <div className="space-y-12 pt-6">
-                <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={res.job.versions} current={res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
+                <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={versions ?? res.job.versions} current={d.knownVersions[res.job.id] ?? res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
                 <Sec s={ANALYSIS_SECTIONS[1]}><JobGlance roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} /></Sec>
-                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} /></Sec>
+                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} /></Sec>
                 <Sec s={ANALYSIS_SECTIONS[3]}><ToolsNeeded roleKey={res.roleKey} text={jdText} /></Sec>
               </div>
             </TabsContent>
             {/* 입사 후 미리보기: 하루 → 장기 업무 → 현직자의 시선 → 주요 업무 해석을 위에서 아래로 */}
             <TabsContent value="day">
-              <JumpBar items={PREVIEW_SECTIONS} />
+              <JumpBar items={previewSections} />
               <div className="space-y-12 pt-6">
-                <Sec s={PREVIEW_SECTIONS[0]}><MyDay roleKey={res.roleKey} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[1]}><SolveProblem roleKey={res.roleKey} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[2]}><CareerGrowth roleKey={res.roleKey} companyName={res.companyName} /></Sec>
-                <Sec s={PREVIEW_SECTIONS[3]}><CareerTracks roleKey={res.roleKey} companyName={res.companyName} /></Sec>
+                {isRepresentative && <Sec s={PREVIEW_SECTIONS[0]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} examplesOnly /></Sec>}
+                <Sec s={PREVIEW_SECTIONS[1]}><MyDay roleKey={res.roleKey} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[2]}><SolveProblem roleKey={res.roleKey} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[3]}><CareerGrowth roleKey={res.roleKey} companyName={res.companyName} /></Sec>
+                <Sec s={PREVIEW_SECTIONS[4]}><CareerTracks roleKey={res.roleKey} companyName={res.companyName} /></Sec>
               </div>
             </TabsContent>
             <TabsContent value="match">
-              {res.job && <BackendResultCard view="match" className="mt-4 p-5" />}
+              {res.job && <BackendResultCard view="match" jobId={res.job.id} className="mt-4 p-5" />}
               <FitPanel m={match} rag={rag} onRetry={ragRetry} jobId={res.job?.id} companyId={companyId} companyName={res.companyName} title={res.title} roleKey={res.roleKey} responsibilities={a.responsibilities.map((r) => r.text)} careerMin={res.job?.careerMin} />
             </TabsContent>
           </div>
@@ -193,7 +235,7 @@ function Loading() {
 }
 
 /** 입력 단계: JD 입력창 + 최근·저장한 분석으로 바로 들어가는 줄 */
-function InputPhase() {
+function InputPhase({ error, initialValue }: { error?: string; initialValue?: string }) {
   const all = useAllRecords();
   const { isSaved } = useRecordSave();
   const recent = [...all].filter((r) => r.at).sort((a, b) => b.at.localeCompare(a.at));
@@ -201,8 +243,9 @@ function InputPhase() {
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 직접 분석" desc="공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요. 채용 페이지 URL을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever), 그 밖의 공고는 본문을 복사해 붙여넣거나 + 버튼으로 PDF·TXT를 올려 주세요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
-      <AnalyzeInput />
+      <PageHeader title="공고 직접 분석" desc="공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요. 채용 페이지 URL을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever), 그 밖의 공고는 본문을 복사해 붙여넣거나 + 버튼으로 PDF·TXT·MD를 올려 주세요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
+      <AnalyzeInput initialValue={initialValue} />
       {show.length > 0 && (
         <section className="mt-10" aria-label="최근·저장한 분석">
           <div className="mb-3 flex items-center justify-between">
@@ -253,7 +296,8 @@ const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "tools", label: "필요한 기술과 도구", kind: "ai", desc: "이 일을 하려면 알아야 할 기술과 쓰게 될 도구" },
 ];
 const PREVIEW_SECTIONS: SecDef[] = [
-  { id: "dayline", label: "입사 후 나의 하루", kind: "ai", desc: "공고에 적힌 업무로 그려 본 하루 일과예요." },
+  { id: "preview-evidence", label: "업무와 연결되는 내 경험", kind: "mine", desc: "예시 공고의 주요 업무와 관련 프로젝트를 나란히 볼 수 있어요." },
+  { id: "dayline", label: "입사 후 나의 하루", kind: "ai", desc: "직무 유형을 바탕으로 구성한 예시 일과예요." },
   { id: "solve", label: "내가 실제로 해결하게 될 문제", kind: "ai", desc: "이 자리에서 바꾸게 될 일의 예시예요." },
   { id: "growth", label: "입사 후 나의 커리어 성장", kind: "ai", desc: "1년 · 3년 · 5년 · 10년 뒤의 모습" },
   { id: "tracks", label: "향후 확장할 수 있는 직무", kind: "ai", desc: "이 경험으로 옮겨 갈 수 있는 길" },

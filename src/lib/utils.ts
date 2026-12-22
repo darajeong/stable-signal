@@ -1,6 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
-import { format, formatDistanceToNowStrict, differenceInCalendarDays, parseISO } from "date-fns";
+import { format, formatDistanceStrict, parseISO } from "date-fns";
+import { seoulDay, seoulDaysBetween } from "./schedule";
 import { ko } from "date-fns/locale";
 
 export function cn(...inputs: ClassValue[]) {
@@ -34,22 +35,28 @@ export function hashString(str: string) {
 
 export const toDate = (d: string | Date) => (typeof d === "string" ? parseISO(d) : d);
 
+export function seoulDisplayDate(value: string | Date = new Date()) {
+  if (typeof value === "string" && value.length === 10) return parseISO(value);
+  const parts = new Date(new Date(value).getTime() + 9 * 3_600_000).toISOString();
+  return parseISO(parts.slice(0, -1));
+}
+
 export function fmtDate(d: string | Date, pattern = "yyyy.MM.dd") {
-  return format(toDate(d), pattern, { locale: ko });
+  return format(seoulDisplayDate(d), pattern, { locale: ko });
 }
 export function fmtDateTime(d: string | Date) {
-  return format(toDate(d), "yyyy.MM.dd HH:mm", { locale: ko });
+  return format(seoulDisplayDate(d), "yyyy.MM.dd HH:mm", { locale: ko });
 }
-export function fromNow(d: string | Date) {
-  return formatDistanceToNowStrict(toDate(d), { locale: ko, addSuffix: true });
+export function fromNow(d: string | Date, now = new Date()) {
+  return formatDistanceStrict(toDate(d), now, { locale: ko, addSuffix: true });
 }
-export function dday(d: string | Date) {
-  const diff = differenceInCalendarDays(toDate(d), new Date());
+export function dday(d: string | Date, now = new Date()) {
+  const diff = daysLeft(d, now);
   if (diff === 0) return "D-Day";
   return diff > 0 ? `D-${diff}` : `마감`;
 }
-export function daysLeft(d: string | Date) {
-  return differenceInCalendarDays(toDate(d), new Date());
+export function daysLeft(d: string | Date, now = new Date()) {
+  return seoulDaysBetween(seoulDay(now), d);
 }
 
 /** 억원 단위 숫자 포맷 */

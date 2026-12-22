@@ -15,7 +15,7 @@ import { Sig } from "@/components/brand/sig";
 import { supabase } from "@/lib/supabase";
 import { enterAccount, setTraceConsent } from "@/features/backend/account";
 import { useData } from "@/stores/data";
-import { PENDING_ANALYZE_KEY } from "@/components/auth/auth-dialog";
+import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 
 export default function AuthCallbackPage() {
@@ -28,6 +28,11 @@ export default function AuthCallbackPage() {
   const started = React.useRef(false);
 
   const finish = React.useCallback(() => {
+    const draft = sessionStorage.getItem(AUTH_DESTINATION_KEY);
+    sessionStorage.removeItem(AUTH_DESTINATION_KEY);
+    let entry: { destination?: string; signup?: boolean } | null = null;
+    try { entry = draft ? JSON.parse(draft) : null; } catch { /* 만료되거나 손상된 복귀 정보는 사용하지 않아요. */ }
+    const destination = workspaceDestination(typeof entry?.destination === "string" ? entry.destination : null);
     // 첫 화면에서 공고를 넣고 로그인했다면 그 공고 분석으로 이어 간다
     const pendingJob = sessionStorage.getItem(PENDING_ANALYZE_KEY);
     if (pendingJob) {
@@ -38,7 +43,7 @@ export default function AuthCallbackPage() {
       return;
     }
     toast.success("로그인했어요.", { description: "MY > 프로필에서 내 경력을 넣으면 내 경력으로 판단해요." });
-    router.replace("/career/profile");
+    router.replace(entry?.signup === true ? entryLink("/onboarding", destination) : destination ?? "/career/profile");
   }, [router]);
 
   React.useEffect(() => {

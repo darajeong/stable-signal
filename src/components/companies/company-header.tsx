@@ -7,6 +7,8 @@ import type { Company } from "@/types";
 import { Badge, CompanyMark, MockBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useData, useUserData } from "@/stores/data";
+import { JOBS } from "@/mocks/jobs";
+import { withJob } from "@/features/job-journey";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { CompanyJobNote, JourneyBar, useJourney } from "@/components/journey/journey";
@@ -23,12 +25,12 @@ function JobNote({ c }: { c: Company }) {
 function Tabs({ c }: { c: Company }) {
   const path = usePathname();
   const sp = useSearchParams();
-  const job = sp.get("job");
+  const job = JOBS.find((item) => item.id === sp.get("job") && item.companyId === c.id);
   const tabs = [["개요", `/companies/${c.id}`], ["재무 분석", `/companies/${c.id}/finance`], ["공시 분석", `/companies/${c.id}/disclosures`], ["심층 리포트", `/companies/${c.id}/report`]];
   return (
-    <div className="mt-5 flex gap-1 overflow-x-auto border-b border-border">
-      {tabs.map(([l, h]) => <Link key={h} href={job ? `${h}?job=${encodeURIComponent(job)}` : h} className={cn("-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium", path === h ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>{l}</Link>)}
-    </div>
+    <nav aria-label="기업 분석 메뉴" className="mt-5 flex gap-1 overflow-x-auto border-b border-border">
+      {tabs.map(([l, h]) => <Link key={h} href={withJob(h, job?.id)} aria-current={path === h ? "page" : undefined} className={cn("-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[14px] font-medium", path === h ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>{l}</Link>)}
+    </nav>
   );
 }
 
@@ -40,7 +42,7 @@ export function CompanyHeader({ c }: { c: Company }) {
     <div className="mb-6">
       <React.Suspense fallback={null}><JourneyTop c={c} /></React.Suspense>
       <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 탐색</Link>
-      <div className="mb-4 rounded-[10px] border border-warning/30 bg-warning-surface px-4 py-2 text-[12px] text-warning">실제 기업명을 사용한 <b>가상 재무 데이터와 공시 예시</b>입니다. 실제 실적·공시·채용 상태가 아니며 투자 판단에 사용할 수 없습니다.</div>
+      <div className="mb-4 rounded-[10px] border border-warning/30 bg-warning-surface px-4 py-2 text-[12px] text-warning">실제 기업명을 사용한 시연 화면이에요. <b>재무 수치·공시·채용 자료는 Stable Signal 예시 데이터</b>이며 투자 판단에 사용할 수 없어요.</div>
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <CompanyMark name={c.name} color={c.color} size={56} className="rounded-[14px]" />
         <div className="min-w-0 flex-1">

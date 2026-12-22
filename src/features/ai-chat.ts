@@ -1,8 +1,12 @@
+import { seoulDay } from "@/lib/schedule";
 import type { ChatMessage, UserData } from "@/stores/data";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS, currentVersion } from "@/mocks/jobs";
 import { matchJob } from "@/features/analysis";
-import { findHype } from "@/features/resume";
+import { coverLetterJob } from "@/features/cover-letter";
+import { journeyFor, tailoredQuestions, withJob } from "@/features/job-journey";
+import { latestVersion } from "@/features/agent/engine";
+import { findHype, htmlToBlocks } from "@/features/resume";
 import { ROLES } from "@/mocks/roles";
 import { dday, fromNow, uid } from "@/lib/utils";
 import { docHref } from "@/features/rag/docs";
@@ -16,23 +20,33 @@ export interface ChatContext {
   companyId?: string;
   jobId?: string;
   appId?: string;
+  documentId?: string;
+  channel?: "resume" | "cover-letter" | "documents";
 }
 
-export function contextFromPath(path: string, data?: UserData): ChatContext {
-  const m = (re: RegExp) => path.match(re)?.[1];
-  const coId = m(/^\/companies\/([^/]+)/);
-  const jobId = JOBS.find((j) => j.id === m(/^\/jobs\/([^/]+)/))?.id;
-  const appId = m(/^\/applications\/(app-[^/]+)/);
-  if (appId) {
-    const app = data?.applications.find((a) => a.id === appId);
-    const co = COMPANIES.find((c) => c.id === app?.companyId);
-    const job = JOBS.find((j) => j.id === app?.jobId);
-    return { kind: "workspace", label: `${co?.name ?? ""} · ${job?.title ?? "지원 건"}`, tone: "커리어 매니저", companyId: co?.id, jobId: job?.id, appId };
+export function contextFromPath(path: string, data?: UserData, query = new URLSearchParams()): ChatContext {
+  const coId = path.match(/^\/companies\/([^/]+)/)?.[1];
+  const jobId = path.match(/^\/jobs\/([^/]+)(?:\/|$)/)?.[1];
+  const appId = path.match(/^\/applications\/(app-[^/]+)/)?.[1] ?? query.get("app");
+  const app = data?.applications?.find((a) => a.id === appId);
+  const letter = data?.coverLetters?.find((item) => item.id === query.get("id"));
+  const resume = data?.resumes?.find((item) => item.id === query.get("doc"));
+  const docJob = letter ? coverLetterJob(letter)?.id : resume?.jobId;
+  const requested = JOBS.find((item) => item.id === (app?.jobId ?? docJob ?? query.get("job") ?? jobId));
+  const job = coId && requested?.companyId !== coId ? undefined : requested;
+  const company = COMPANIES.find((item) => item.id === (coId ?? job?.companyId ?? query.get("company")));
+  const title = job && data?.jobVersions ? latestVersion(data, job.id)?.title ?? job.title : job?.title;
+  const identity = [company?.name, title].filter(Boolean).join(" · ");
+  const scoped = { companyId: company?.id, jobId: job?.id, appId: app?.id };
+  if (app) return { ...scoped, kind: "workspace", label: identity || "지원 건", tone: "커리어 매니저" };
+  if (coId && company) return { ...scoped, kind: "company", label: [identity, "기업 분석"].filter(Boolean).join(" · "), tone: "애널리스트" };
+  if (job && path.startsWith("/jobs/")) return { ...scoped, kind: "job", label: identity, tone: "커리어 선배" };
+  if (path.startsWith("/studio")) {
+    const channel = path.includes("/resume") ? "resume" : path.includes("/cover-letter") ? "cover-letter" : "documents";
+    const name = channel === "resume" ? "경력기술서" : channel === "cover-letter" ? "자기소개서" : "지원서 작성";
+    return { ...scoped, channel, documentId: letter?.id ?? resume?.id, kind: "document", label: [identity, name].filter(Boolean).join(" · "), tone: "헤드헌터" };
   }
-  if (coId) { const co = COMPANIES.find((c) => c.id === coId); return { kind: "company", label: `${co?.name ?? coId} 기업 분석`, tone: "애널리스트", companyId: coId }; }
-  if (jobId) { const j = JOBS.find((x) => x.id === jobId); const co = COMPANIES.find((c) => c.id === j?.companyId); return { kind: "job", label: `${co?.name} · ${j?.title}`, tone: "커리어 선배", jobId, companyId: co?.id }; }
-  if (path.startsWith("/studio")) return { kind: "document", label: "경력기술서 편집 중", tone: "헤드헌터", jobId: "lg-tvod", companyId: "lg" };
-  if (path.startsWith("/interview")) return { kind: "interview", label: "면접 준비", tone: "면접 코치" };
+  if (path.startsWith("/interview")) return { ...scoped, kind: "interview", label: [identity, "면접 준비"].filter(Boolean).join(" · "), tone: "면접 코치" };
   if (path.startsWith("/my/fortune")) return { kind: "fortune", label: "오늘의 면접 운세", tone: "유쾌한 친구" };
   if (path.startsWith("/dashboard")) return { kind: "home", label: "홈 브리핑", tone: "커리어 선배" };
   // 메뉴 개편 뒤 화면들: 화면 이름을 그대로 맥락으로 쓴다
@@ -42,6 +56,7 @@ export function contextFromPath(path: string, data?: UserData): ChatContext {
   if (path.startsWith("/jobs/analyze")) return { kind: "jobsearch", label: "공고 직접 분석", tone: "커리어 선배" };
   if (path.startsWith("/jobs")) return { kind: "jobsearch", label: "공고 검색", tone: "커리어 선배" };
   if (path.startsWith("/my/strengths")) return { kind: "self", label: "강점과 약점 분석", tone: "솔직한 전문가" };
+  if (path.startsWith("/my/company-fit")) return { ...scoped, kind: "self", label: [identity, "기업 궁합"].filter(Boolean).join(" · "), tone: "커리어 선배" };
   if (path.startsWith("/my/values")) return { kind: "self", label: "가치관 탐색", tone: "따뜻한 선배" };
   if (path.startsWith("/companies")) return { kind: "general", label: "기업 탐색", tone: "애널리스트" };
   if (path.startsWith("/applications")) return { kind: "home", label: "지원 현황", tone: "커리어 매니저" };
@@ -54,8 +69,10 @@ export function suggestions(ctx: ChatContext): string[] {
   switch (ctx.kind) {
     case "home": return ["오늘 해야 할 일 정리해줘", "LG전자 공고 뭐가 바뀌었어?", "보류된 항목은 왜 보류됐어?"];
     case "company": return ["이 회사는 왜 지금 채용할까?", "최근 실적을 3줄로 요약해줘", "면접에서 쓸 재무 인사이트 알려줘"];
-    case "job": return ["나와의 적합도 알려줘", "부족한 역량은 뭐야?", "이 직무 팀장의 고민은?"];
-    case "document": return ["제휴마케팅 직무에 맞게 요약문 수정해줘", "과장된 표현을 찾아줘", "이 지원서에서 근거 없는 문장 찾아줘", "성과 중심으로 정리해 줘"];
+    case "job": return ["나와의 적합도 알려줘", "이 공고 변경 요약해줘", "부족한 역량은 뭐야?", "이 공고의 예상 면접 질문 3개"];
+    case "document": return ctx.jobId
+      ? ["이 공고의 지원서에 쓸 근거를 보여줘", "과장된 표현을 찾아줘", "이 지원서에서 근거 없는 문장 찾아줘", "성과 중심으로 정리해 줘"]
+      : ["과장된 표현을 찾아줘", "이 지원서에서 근거 없는 문장 찾아줘", "최근 저장한 지원서 어디서 봐?", "내 경험에 맞는 공고 추천해줘"];
     case "workspace": return ["이 지원 건 다음 할 일은?", "공고 변경 요약해줘", "예상 면접 질문 3개"];
     case "interview": return ["예상 질문 3개 뽑아줘", "1분 자기소개 피드백해줘", "압박 질문 대비법"];
     case "fortune": return ["오늘 면접 잘 볼 수 있을까?", "긴장 풀리는 팁"];
@@ -80,19 +97,41 @@ export function respond(input: string, ctx: ChatContext, data: UserData, userNam
 
   const special = respondByScreen(t, ctx, data);
   if (special) return special;
+  const recorded = respondByJob(t, ctx, data);
+  if (recorded) return recorded;
+  if (/(지원서|문서).{0,8}어디/.test(t)) return msg("문서 보관함에서 공고별 저장본을 확인할 수 있어요.", { tone: "커리어 매니저", evidence: [{ label: "문서 보관함", href: "/studio/documents" }] });
   if (/오늘.{0,8}(할\s?일|일정|브리핑)|할\s?일.{0,4}정리/.test(t)) {
-    return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= new Date().toISOString().slice(0, 10)).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ")}\n\n가장 먼저 LG전자 경력기술서 수정안을 확인해 보시는 걸 추천해요. 마감이 가장 가깝고 필수요건이 바뀌었거든요.`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/inbox?tab=approvals" }, { label: "처리 기록", href: "/inbox?tab=activity" }] });
+    return msg(`${first}님, 오늘 정리해 드릴게요.\n\n• 검토할 작업 ${pending.length}건 — ${pending.map((p) => p.title.split(" · ")[0]).join(", ") || "없음"}\n• 확인이 필요한 항목 ${holds.length}건\n• 다가오는 일정: ${data.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).filter((c) => c.date >= seoulDay()).slice(0, 2).map((c) => `${c.title}(${c.date.slice(5)})`).join(", ") || "없음"}${pending[0] ? `\n\n가장 먼저 '${pending[0].title}'부터 확인해 보세요.` : ""}`, { tone: "커리어 선배", evidence: [{ label: "승인 요청 보기", href: "/inbox?tab=approvals" }, { label: "처리 기록", href: "/inbox?tab=activity" }] });
   }
   if (/보류(된|한|됐)|왜 멈/.test(t)) {
     return msg(holds.length ? holds.map((h) => `• ${h.title}: ${h.reason}`).join("\n") + "\n\n필요한 정보를 채워 주시면 다시 판단할게요. 근거 재검색은 공고당 최대 2회로 제한하고 있어요." : "현재 보류된 항목은 없어요.", { tone: "커리어 매니저", evidence: holds.map((h) => ({ label: "실행 기록", href: `/inbox?tab=activity&run=${h.id}` })) });
   }
   if (/과장/.test(t) && ctx.kind === "document") {
-    const res = data.resumes[1] ?? data.resumes[0];
-    const plain = res.html.replace(/<[^>]+>/g, " ");
-    const h = findHype(plain);
-    return msg(h.length ? `과장으로 읽힐 수 있는 표현을 찾았어요: ${h.map((x) => `'${x}'`).join(", ")}\n근거 수치로 바꾸거나 삭제하는 것을 추천해요.` : "현재 문서에서 과장으로 읽힐 만한 표현은 찾지 못했어요. 대신 '매출 성장에 기여' 같은 추상 표현은 수치로 바꾸면 더 좋아요.", { tone: "헤드헌터" });
+    const doc = ctx.channel === "cover-letter"
+      ? data.coverLetters.find((c) => c.id === ctx.documentId) ?? data.coverLetters.find((c) => c.text.trim() && c.jobId === ctx.jobId)
+      : data.resumes.find((r) => r.id === ctx.documentId) ?? data.resumes.find((r) => r.jobId && r.jobId === ctx.jobId) ?? data.resumes[0];
+    if (!doc) return msg("저장한 문서가 없어요. 먼저 문서를 저장해 주세요.", { tone: "헤드헌터" });
+    const h = findHype("html" in doc ? htmlToBlocks(doc.html).map((b) => b.text).join(" ") : doc.text);
+    return msg(h.length ? `과장으로 읽힐 수 있는 표현을 찾았어요: ${h.map((x) => `'${x}'`).join(", ")}\n근거 수치로 바꾸거나 삭제하는 것을 추천해요.` : "저장된 문서에서 과장으로 읽힐 만한 표현은 찾지 못했어요. '매출 성장에 기여' 같은 추상 표현은 수치로 바꾸면 더 좋아요.", { tone: "헤드헌터" });
   }
   if (ctx.kind === "fortune" && /운세|잘 볼|긴장/.test(t)) return msg("오늘의 별자리는 당신 편이에요 ✦ 재미로 보는 운세지만, 준비한 수치 3개를 외워 두면 운도 따라와요. 4초 들이쉬고 4초 내쉬는 호흡도 잊지 마세요!", { tone: "유쾌한 친구", evidence: [{ label: "오늘의 운세", href: "/my/fortune" }] });
+  return null;
+}
+
+/** 공고 기록·지원 현황처럼 이 브라우저에 이미 있는 값으로 답할 수 있는 것만. 경험을 읽고 판단하는 질문은 서버(RAG)에 맡긴다 */
+function respondByJob(t: string, ctx: ChatContext, data: UserData): ChatMessage | null {
+  const requested = /삼성/.test(t) ? "samsung-gbs" : /LG전자/i.test(t) ? "lg-tvod" : ctx.jobId;
+  const journey = requested && data.jobVersions ? journeyFor(data, requested) : undefined;
+  if (!journey) return null;
+  const { job, version, company, topProject } = journey;
+  const projectRef = topProject ? [{ label: topProject.name, href: `/career/experience?open=${encodeURIComponent(topProject.id)}#project-archive` }] : [];
+  if (/공고.{0,12}(변경|바뀌|바뀐|정정)|(변경|정정).{0,6}(요약|내용|사항)/.test(t)) return msg(`${company.name} · ${version.title} v${version.version}\n${version.changeNote ?? "기록된 변경사항이 없어요."}`, { tone: "커리어 매니저", evidence: [{ label: "공고 버전 비교", href: `/jobs/${job.id}?instant=1&tab=jd` }, ...projectRef] });
+  if (/지원서에 쓸 근거/.test(t)) return msg(`${company.name} · ${version.title}에 연결할 경험이에요.\n${topProject ? `${topProject.name} · ${topProject.role} · ${topProject.outcome}` : "연결할 경력 근거가 아직 없어요."}`, { tone: "헤드헌터", evidence: [...projectRef, { label: "지원서 작성", href: withJob("/studio", job.id) }] });
+  if (/예상.{0,6}질문/.test(t)) return msg(tailoredQuestions(journey).slice(0, 3).map((q, i) => `${i + 1}. ${q.question}`).join("\n"), { tone: "면접 코치", evidence: [{ label: "예상 질문과 근거", href: withJob("/interview/questions", job.id) }, { label: "모의 면접 시작", href: withJob("/interview/practice", job.id) }] });
+  if (ctx.kind === "workspace" && /다음 할 일/.test(t)) {
+    const app = data.applications.find((item) => item.id === ctx.appId);
+    return msg(`${company.name} · ${version.title} · ${app?.stage ?? "지원 이력 없음"}\n마감 ${seoulDay(app?.deadline ?? version.deadline)}`, { tone: "커리어 매니저", evidence: [{ label: "지원 현황 확인", href: `/applications/${app?.id}` }] });
+  }
   return null;
 }
 

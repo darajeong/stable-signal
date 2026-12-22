@@ -8,6 +8,7 @@ import { Segmented } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
+import { JOB_PDF_PAGES, JOB_URL_LIMIT, isUrlOnly, jobFileError, jobInputError } from "@/features/job-import/input";
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 import { useSpeechInput } from "@/hooks/use-speech-input";
 import { useData } from "@/stores/data";
@@ -22,9 +23,9 @@ export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
 export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요:";
 // 이 칸은 채용공고만 넣는 곳이라, 질문 대신 '넣을 공고' 예시를 돌려 보여 준다 (예시 공고 목록과 같은 공고들)
 export const LANDING_QUESTIONS = [
+  "LG전자 · webOS 플랫폼 TVOD 제휴마케팅",
   "삼성전자 · 글로벌 사업 전략",
   "토스 · Product Manager",
-  "LG전자 · webOS 플랫폼 제휴마케팅",
   "카카오 · 데이터 기반 마케팅",
   "네이버 · AI 서비스 기획",
 ];
@@ -78,30 +79,30 @@ function useTypedQuestion(active: boolean) {
   return [...LANDING_QUESTIONS[state.index]].slice(0, state.len).join("");
 }
 
-export function isUrlOnly(text: string) {
-  return text.trim().split(/\s+/).every((word) => /^(?:https?:\/\/|www\.)/i.test(word));
-}
+export { isUrlOnly } from "@/features/job-import/input";
 /**
  * landing: 첫 화면 (타자 효과, + 는 계정 안내, Enter·보내기는 로그인)
  * hero: 공고 직접 분석 화면 — 첫 화면과 같은 모양, 고정 안내문, + 는 PDF 첨부, 신입·경력은 내 프로필을 따른다
  * bar: 홈(대시보드) — 공고 직접 분석과 같은 둥근 입력창, + 는 PDF 첨부, 예시 공고 버튼 있음
  */
-export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero" | "bar" | "landing"; className?: string }) {
+export function AnalyzeInput({ variant = "hero", className, initialValue = "" }: { variant?: "hero" | "bar" | "landing"; className?: string; initialValue?: string }) {
   const router = useRouter();
-  const [value, setValue] = React.useState("");
+  const [value, setValue] = React.useState(initialValue);
   const [segment, setSegment] = React.useState<"경력" | "신입">("경력");
   const [busy, setBusy] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const hintId = React.useId();
   const [source, setSource] = React.useState<ImportSource | null>(null);
+  const [error, setError] = React.useState("");
+  const [filename, setFilename] = React.useState<string>();
   const urlOnly = isUrlOnly(value);
-  const importable = urlOnly && !/\s/.test(value.trim()) && !!parseJobUrl(value);
+  const importable = urlOnly && value.trim().length <= JOB_URL_LIMIT && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
   const landing = variant === "landing";
   // 첫 화면과 같은 둥근 입력창 모양 (첫 화면 + 공고 직접 분석 + 홈)
   const chat = true;
   const profileSegment = useData((s) => s.byUser[s.currentUserId]?.profile.segment);
-  const speech = useSpeechInput((t) => { setValue(t); setSource(null); });
+  const speech = useSpeechInput((t) => { setValue(t); setSource(null); setFilename(undefined); setError(""); });
   const [focused, setFocused] = React.useState(false);
   const [authOpen, setAuthOpen] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -122,52 +123,70 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
     if (busy || speech.listening) return;
     if (importable) { void onImport(); return; }
     if (urlOnly || !value.trim()) return;
+    const issue = jobInputError(value);
+    if (issue) { setError(issue); return; }
     if (signedIn || !landing) submit();
     else setAuthOpen(true);
   };
 
   const submit = (jobId?: string) => {
     if (busy || (!jobId && (urlOnly || !value.trim()))) return;
+    if (!jobId) {
+      const issue = jobInputError(value);
+      if (issue) { setError(issue); return; }
+    }
     // 앱 안(공고 직접 분석·홈)은 신입·경력 버튼 대신 내 프로필 값을 쓴다
     const seg = !landing && profileSegment ? profileSegment : segment;
-    const input = jobId ? { jobId, segment: seg } : { text: value, segment: seg, source: source ?? undefined };
-    sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input));
+    const input = jobId ? { jobId, segment: seg } : { text: value.trim(), segment: seg, source: source ?? undefined, filename };
+    try { sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input)); } catch {
+      setError("분석 입력을 임시 저장할 수 없어요. 브라우저 저장소 설정을 확인해 주세요."); return;
+    }
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
   };
 
   const onImport = async () => {
     if (busy || !importable) return;
+    setError("");
     setBusy(true);
     try {
       const res = await fetch(`/api/job-import?url=${encodeURIComponent(value.trim())}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data.detail ?? "공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." });
+        setError((data.detail ?? "공고를 불러오지 못했어요.") + " 공고 본문을 복사해 붙여넣어 주세요.");
         return;
       }
       const job = data as ImportedJob;
+      if (typeof job.text !== "string" || !job.text.trim()) throw new Error("missing posting body");
+      setFilename(undefined);
       setValue(job.text);
       setSource({ source: job.source, url: job.url, company: job.company });
       toast.success(`${job.company} · ${job.title}`, { description: `${job.source} 공개 API에서 실제 공고를 불러왔어요. 확인 후 분석을 눌러 주세요.` });
     } catch {
-      toast.error("공고를 불러오지 못했어요.", { description: "링크를 열어 공고 본문을 복사해 붙여넣어 주세요." });
+      setError("공고를 불러오지 못했어요. 공고 본문을 복사해 붙여넣어 주세요.");
     } finally { setBusy(false); }
   };
 
   const onFile = async (f?: File) => {
     if (!f) return;
+    setError("");
+    const problem = jobFileError(f);
+    if (problem) { setError(problem); return; }
     setBusy(true);
     try {
-      const text = (await extractTextFromFile(f)).trim();
+      const text = (await extractTextFromFile(f, { maxPdfPages: JOB_PDF_PAGES })).trim();
       if (!text) {
-        toast.error("파일에서 글자를 찾지 못했어요. 공고 본문을 직접 붙여넣어 주세요.");
+        setError("파일에서 글자를 찾지 못했어요. 스캔 PDF라면 공고 본문을 직접 붙여넣어 주세요.");
         return;
       }
       setValue(text);
+      setFilename(f.name);
+      setError(jobInputError(text) ?? "");
       setSource(null);
       toast.success(`${f.name}에서 텍스트를 추출했어요.`, { description: "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
-    } catch {
-      toast.error("텍스트를 추출하지 못했어요.", { description: "공고 본문을 직접 붙여넣어 주세요." });
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message === "PDF_PAGE_LIMIT"
+        ? "PDF는 30쪽까지 읽을 수 있어요. 공고에 해당하는 쪽만 첨부해 주세요."
+        : "파일을 읽지 못했어요. 파일을 다시 선택하거나 공고 본문을 붙여넣어 주세요.");
     } finally { setBusy(false); }
   };
 
@@ -187,7 +206,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
             : importable
               ? chat ? "Greenhouse·Lever 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
               : urlOnly
-                ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
+                ? value.trim().length > JOB_URL_LIMIT
+                  ? "공고 URL은 2,000자까지 입력할 수 있어요. 주소를 줄이거나 공고 본문을 붙여넣어 주세요."
+                  : "Greenhouse·Lever의 공고 URL을 하나만 입력해 주세요. 다른 사이트라면 공고 본문을 복사해 붙여넣어 주세요."
                 : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
         <div className="relative">
@@ -201,7 +222,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           value={value}
           onChange={(e) => {
             setValue(e.target.value);
-            if (!e.target.value.trim()) setSource(null);
+            setSource(null);
+            setFilename(undefined);
+            setError("");
           }}
           ref={taRef}
           rows={chat ? 1 : compact ? 2 : 3}
@@ -212,7 +235,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
           style={chat ? { outline: "none" } : undefined}
           aria-label="채용공고 본문"
           aria-describedby={hintId}
-          aria-invalid={urlOnly && !importable}
+          aria-invalid={!!error || (urlOnly && !importable)}
           disabled={busy}
           readOnly={speech.listening}
           onKeyDown={(e) => {
@@ -254,7 +277,7 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
               <Pop.Portal>
                 <Pop.Content side="bottom" align="start" sideOffset={10} className="z-[70] w-[300px] rounded-[18px] border border-border bg-surface p-5 shadow-pop outline-none data-[state=open]:animate-slide-up">
                   <p className="text-[15px] font-semibold tracking-[-0.01em] text-fg">더 많은 기능 사용하기</p>
-                  <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">계정을 만들면 이력서·경력기술서를 첨부해 내 경험과의 적합도를 분석하고, 관심 공고가 바뀌면 알림도 받을 수 있어요.</p>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">계정을 만들면 이력서·경력기술서를 첨부해 공고 요건이 내 경험과 어떻게 연결되는지 확인할 수 있어요.</p>
                   <button type="button" onClick={() => { setMoreOpen(false); setAuthOpen(true); }} className="mt-4 inline-flex h-9 items-center rounded-full bg-fg px-4 text-[13px] font-medium text-bg transition hover:opacity-90">계정 만들기</button>
                 </Pop.Content>
               </Pop.Portal>
@@ -324,6 +347,9 @@ export function AnalyzeInput({ variant = "hero", className }: { variant?: "hero"
         </div>
         )}
       </div>
+      {filename && <p className="mt-2 text-xs text-muted">첨부 자료 · {filename}</p>}
+      {!landing && <p className="mt-2 text-xs text-muted">본문 20~20,000자 · PDF/TXT/MD 최대 10MB · PDF 최대 30쪽</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       {landing && <AuthDialog open={authOpen} onOpenChange={setAuthOpen} pendingText={value} />}
     </div>
   );

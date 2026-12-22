@@ -1,5 +1,6 @@
+import { seoulDaysBetween } from "@/lib/schedule";
 import type { Services, JobDiff } from "../interfaces";
-import { JOBS, currentVersion } from "@/mocks/jobs";
+import { JOBS, currentVersion, scheduledJobs } from "@/mocks/jobs";
 import { COMPANIES, FINANCIALS, toSeparate } from "@/mocks/companies";
 import { DISCLOSURES } from "@/mocks/disclosures";
 import { QUESTIONS } from "@/mocks/interview";
@@ -10,9 +11,9 @@ const latency = (min = 120, max = 380) => new Promise((r) => setTimeout(r, min +
 
 export const mockServices: Services = {
   jobs: {
-    async searchJobs(f) {
+    async searchJobs(f, day) {
       await latency();
-      let list = [...JOBS];
+      let list = day ? scheduledJobs(day) : [...JOBS];
       if (f.q) {
         const q = f.q.toLowerCase();
         list = list.filter((j) => {
@@ -26,7 +27,10 @@ export const mockServices: Services = {
       if (f.location?.length) list = list.filter((j) => f.location!.some((l) => j.location.includes(l)));
       if (f.remote?.length) list = list.filter((j) => f.remote!.includes(j.remote));
       if (f.segment && f.segment !== "전체") list = list.filter((j) => j.segment === f.segment || j.segment === "무관");
-      if (f.deadlineWithin) { const lim = Date.now() + f.deadlineWithin * 86400_000; list = list.filter((j) => new Date(j.deadline).getTime() <= lim); }
+      if (f.deadlineWithin) list = list.filter(j => {
+        const days = seoulDaysBetween(new Date(), j.deadline);
+        return days >= 0 && days <= f.deadlineWithin!;
+      });
       if (f.sort === "최신순") list.sort((a, b) => b.postedAt.localeCompare(a.postedAt));
       else if (f.sort === "마감 임박순") list.sort((a, b) => a.deadline.localeCompare(b.deadline));
       else list.sort((a, b) => Number(!!b.featured) - Number(!!a.featured) || b.postedAt.localeCompare(a.postedAt));

@@ -19,16 +19,6 @@ import {
   type BackendRun, type BackendState,
 } from "@/features/backend/client";
 
-const USERS = [
-  { id: "U1", label: "U1 · 작성 중, 근거 있음" },
-  { id: "U2", label: "U2 · JOB-001 지원 완료" },
-  { id: "U3", label: "U3 · JOB-001 지원 포기" },
-  { id: "U4", label: "U4 · 근거 부족" },
-];
-
-/** 화면 사용자와 같은 상황의 백엔드 가상 사용자. 다라=작성 중(ACTION), 형준=지원 완료(SILENT), 서윤=근거 부족(HOLD) */
-const SCREEN_TO_BACKEND: Record<string, string> = { dara: "U1", hyungjun: "U2", seoyun: "U4" };
-
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
 
 function statusTone(status: string) {
@@ -46,10 +36,8 @@ export function BackendPanel() {
 
 function Panel({ loggedIn }: { loggedIn: boolean }) {
   const { user } = useUserData();
-  const screenUserId = useData((s) => s.currentUserId);
   const update = useData((s) => s.update);
-  const linkedId = SCREEN_TO_BACKEND[screenUserId] ?? "U1";
-  const [userId, setUserId] = React.useState(linkedId);
+  const userId = user.backendId;
   const [state, setState] = React.useState<BackendState | null>(null);
   const [eventId, setEventId] = React.useState("JOB-001-v1");
   const [run, setRun] = React.useState<BackendRun | null>(null);
@@ -57,9 +45,6 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const [error, setError] = React.useState<string | null>(null);
   const [waking, setWaking] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
-  // 화면 사용자를 바꾸면 백엔드 가상 사용자도 같이 바꾼다(아래에서 직접 골라도 된다).
-  const [linkedFor, setLinkedFor] = React.useState(linkedId);
-  if (linkedFor !== linkedId) { setLinkedFor(linkedId); setUserId(linkedId); setRun(null); }
 
   const refresh = React.useCallback(async (uid: string) => {
     try {
@@ -114,7 +99,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         }
         return;
       }
-      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
+      const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '전체 사용자 서버 기록 초기화'는 기록만 지우고 횟수는 그대로예요.` : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
@@ -141,6 +126,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   };
 
   const reset = async () => {
+    if (!window.confirm("이 세션의 네 사용자 모두의 서버 기록을 초기화할까요? 브라우저 시뮬레이션 기록과 체험 횟수는 유지돼요.")) return;
     setBusy(true);
     try {
       await resetSession("demo");
@@ -158,12 +144,12 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
   const application = state?.applications.find((a) => a.job_id === run?.job_id)?.status;
 
   return (
-    <section>
+    <section id="backend-execution" className="scroll-mt-24">
       <Card className="overflow-hidden">
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
           title="실제 백엔드 실행 (LangGraph)"
-          desc="아래 시뮬레이터와 달리 파이썬 백엔드가 실제로 판단해요. 공고는 예제 데이터를 같은 처리 경로로 재생하고, 승인해도 실제 메일은 보내지 않아요(모의 발송함)."
+          desc="무신사 JOB-001 등 평가용 사건을 파이썬 백엔드에서 재생해요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 모의 발송함에 남아요."
           action={state && (
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="outline" size="sm">예제 재생</Badge>
@@ -174,8 +160,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         />
         <div className="grid gap-5 p-5 lg:grid-cols-[320px_1fr]">
           <div className="space-y-3">
-            <div><Label>사용자 (가상)</Label><NativeSelect value={userId} onChange={(e) => { setUserId(e.target.value); setRun(null); }}>{USERS.map((u) => <option key={u.id} value={u.id}>{u.label}</option>)}</NativeSelect>
-              <p className="mt-1 text-[12px] text-muted">화면 사용자 {user?.name ?? screenUserId} → {linkedId}{userId !== linkedId ? ` (지금은 ${userId}를 직접 고름)` : ""}</p>
+            <div><Label>선택한 데모 사용자</Label><p className="mt-2 font-semibold">{user.name} · {userId}</p><p className="mt-1 text-[12px] text-muted">위에서 사용자를 전환하면 함께 바뀌어요.</p>
               {loggedIn && <p className="mt-1 text-[12px] text-muted">로그인 중이어도 여기서는 예제 사용자로 체험해요. 내 계정 자료와 기록은 쓰지 않아요.</p>}</div>
             <div><Label>보낼 공고 사건</Label>
               <NativeSelect value={eventId} onChange={(e) => setEventId(e.target.value)} disabled={!state}>
@@ -184,15 +169,15 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             </div>
             <Button className="w-full" onClick={() => send(eventId)} disabled={!state || busy} loading={busy}><Send />사건 보내기</Button>
             <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send("JOB-001-v1")} title="새 공고 JOB-001 v1을 보낸다">S01 새 공고</Button>
-              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send(run?.event_id ?? "JOB-001-v1")} title="방금 보낸 사건을 한 번 더 보낸다">S02 다시 보내기</Button>
+              <Button size="sm" variant="secondary" disabled={!state || busy} onClick={() => send("JOB-001-v1")} title="새 공고 JOB-001 v1을 보낸다">신규 예제 보내기</Button>
+              <Button size="sm" variant="secondary" disabled={!state || busy || !run} onClick={() => { if (run) void send(run.event_id); }} title="방금 보낸 사건을 한 번 더 보낸다">직전 사건 재전송</Button>
             </div>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-docpass")} title="U1의 JOB-001을 서류 합격으로 바꾸고 면접 패키지를 만든다. 한 번 더 누르면 SILENT, JOB-003은 면접 일정이 없어 HOLD">사건 5 서류 합격 (U1 · JOB-001)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("MARKET-001")} title="최근 공고 5건의 필수 요건을 세어 자주 나온 경험이 경력기술서 뒤쪽에 있는지 본다. U1 ACTION, U2 HOLD(성과 수치 없음), U3·U4 SILENT, U1 승인 뒤 다시 누르면 SILENT">사건 3 숨은 강점 확인 (최근 공고 5건)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-eve")} title="면접 하루 전(12/22 11시)으로 시간을 옮겨 1페이지 브리핑을 만든다. 사건 5 서류 합격 다음에 누른다. 한 번 더 누르면 SILENT, JOB-003은 면접 시간·장소가 없어 HOLD">사건 8 면접 전날로 시간 이동 (U1 · JOB-001)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-deadline")} title="접수 마감 3일 전(12/25 09시)으로 시간을 옮겨 남은 할 일 체크리스트를 만든다. 한 번 더 누르면 SILENT. U1 JOB-003은 상시 채용이라 HOLD">사건 7 마감 3일 전으로 시간 이동 (U1 · JOB-001)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("JOB-005-v1")} title="쿠팡이츠 광고 매니저 공고(JOB-005)를 보낸다. 같은 회사(쿠팡)에서 떨어지거나 철회한 기록이 있으면 재도전으로 판단한다. U1 ACTION(재도전 전략서), U2 HOLD(철회 사유 없음), U3 SILENT(같은 유형 직무)">사건 2 재도전 (쿠팡이츠 · JOB-005)</Button>
-            <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />이 세션 초기화</Button>
+            <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />전체 사용자 서버 기록 초기화</Button>
             {state && <p className="text-[12px] text-muted">모의 발송함 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건</p>}
           </div>
 

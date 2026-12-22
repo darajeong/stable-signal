@@ -1,7 +1,7 @@
 "use client";
 /**
  * 랜딩 · 알림·승인 깊게 보기: 감지 → 판단 → 준비 → 승인.
- * 오른쪽은 한 번의 실행이 LangSmith에 남는 모습(에이전트별 단계와 시간)을 예시로 보여 준다.
+ * 오른쪽은 가상 공고 변경을 처리하는 단계를 예시로 보여 준다.
  */
 import * as React from "react";
 import { BellOff, BellRing, Building2, CalendarClock, Check, FileDiff, FileSearch, Gavel, Hourglass, PauseCircle, Radar, RefreshCcw, ShieldCheck, Sparkles, UserCheck } from "lucide-react";
@@ -18,10 +18,10 @@ const WATCH = [
 ];
 
 const PIPE = [
-  { n: 1, icon: Radar, t: "감지", d: "관심 공고·기업·지원 현황을 계속 지켜보다가 변화가 생기면 사건으로 받아요." },
+  { n: 1, icon: Radar, t: "사건 재생", d: "공고 변경·공시·마감 등 준비된 예제 사건을 선택해 실행해요." },
   { n: 2, icon: Gavel, t: "판단", d: "내 경력과 지원 이력을 기준으로 할 일이 있는지 먼저 판단해요. 없으면 조용히 끝내요." },
   { n: 3, icon: FileDiff, t: "준비", d: "할 일이 있으면 지원서 수정안·지원 전략서·면접 자료를 근거와 함께 미리 만들어요." },
-  { n: 4, icon: UserCheck, t: "승인", d: "내가 승인하기 전에는 아무것도 밖으로 나가지 않아요. 승인 직전에 최신 공고인지 다시 확인해요." },
+  { n: 4, icon: UserCheck, t: "승인", d: "초안은 승인 대기 상태로 남아요. 승인하면 모의 발송함에서 결과를 확인할 수 있어요." },
 ];
 
 const DECISIONS = [
@@ -30,13 +30,13 @@ const DECISIONS = [
   { icon: PauseCircle, tone: "text-warning bg-warning-surface", k: "HOLD", t: "확인이 필요한 정보가 있어요.", d: "필수 정보 누락이나 근거 부족이면 실행을 보류해요. 근거 재검색은 최대 2회까지만." },
 ];
 
-/** 한 번의 실행 기록 (예시: 삼성전자 공고 변경) */
+/** 한 번의 실행 기록 (예시: LG전자 공고 변경) */
 const TRACE = [
   { agent: "Career Manager", step: "사건 받기 · 관련 있는 공고인지 판단", ms: 410, icon: Gavel },
   { agent: "Job Analyst", step: "변경 전후 공고 비교 (v1 → v2)", ms: 880, icon: FileSearch },
   { agent: "Company Researcher", step: "최근 공시·사업 전략 다시 읽기", ms: 1120, icon: Building2 },
   { agent: "Career Matcher", step: "내 프로젝트와 필수요건 다시 맞추기", ms: 690, icon: Check },
-  { agent: "Resume Editor", step: "지원 전략서 수정안 만들기", ms: 1340, icon: FileDiff },
+  { agent: "Resume Editor", step: "경력기술서 수정안 만들기", ms: 1340, icon: FileDiff },
   { agent: "Approval Gate", step: "승인 요청 만들기 · 최신 버전 확인", ms: 160, icon: ShieldCheck },
 ];
 
@@ -46,12 +46,12 @@ function TracePanel() {
     <div className="overflow-hidden rounded-[18px] border border-border bg-surface shadow-[var(--shadow-lg)]">
       <div className="flex items-center gap-2 border-b border-border bg-surface-2/60 px-4 py-2.5 text-[12px]">
         <span className="font-semibold text-fg">실행 기록</span>
-        <span className="text-muted">· LangSmith trace</span>
+        <span className="text-muted">· 시뮬레이션 예시</span>
         <Badge tone="primary" size="sm" className="ml-auto">ACTION</Badge>
       </div>
       <div className="border-b border-border px-4 py-3">
-        <div className="text-[13px] font-semibold">job_event · 삼성전자 글로벌 사업 전략 v2</div>
-        <div className="mt-0.5 text-[12px] text-muted">지원 마감일 7일 연장 · 에이전트 {TRACE.length}개 · <span className="num">{(total / 1000).toFixed(1)}초</span></div>
+        <div className="text-[13px] font-semibold">LG전자 TVOD 제휴마케팅 v2</div>
+        <div className="mt-0.5 text-[12px] text-muted">SQL 데이터 분석 경험이 우대에서 필수로 변경 · 에이전트 {TRACE.length}개 · <span className="num">{(total / 1000).toFixed(1)}초</span></div>
       </div>
       <ol className="px-2 py-2">
         {TRACE.map((x, i) => (
@@ -72,7 +72,7 @@ function TracePanel() {
         ))}
       </ol>
       <div className="border-t border-border bg-surface-2/40 px-4 py-3 text-[12px] leading-relaxed text-fg-2">
-        왜 이 결과물이 만들어졌는지, 어떤 근거를 읽었는지가 실행 과정 그대로 남아요. 결과가 이상하면 어느 단계에서 틀렸는지 되짚어 볼 수 있어요.
+        시뮬레이션의 판단과 근거는 앱의 실행 기록에서 확인할 수 있어요. 서버 실행 중 추적이 기록된 건은 LangSmith에서도 확인할 수 있어요.
       </div>
     </div>
   );
@@ -84,11 +84,11 @@ export function SignalSection() {
       <div className="mx-auto max-w-[1120px] px-5 py-24">
         <div className="max-w-2xl">
           <Badge tone="primary"><BellRing />알림·승인</Badge>
-          <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">접속하지 않는 동안에도,<br />다음 할 일을 먼저 준비해요.</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">공고가 바뀌거나 기업이 공시를 내거나 마감이 다가오면, Stable Signal이 먼저 알아채고 필요한 결과물을 만들어 둬요. 나는 들어와서 확인하고 승인만 하면 돼요.</p>
+          <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">공고 변경부터<br />검토와 승인까지.</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">현재 체험은 가상 공고와 준비된 사건을 재생해요. 상시 자동 감시는 연결 예정이에요. 결과물과 근거를 확인한 뒤 승인 여부를 결정할 수 있어요.</p>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2" aria-label="지켜보는 변화">
+        <div className="mt-8 flex flex-wrap gap-2" aria-label="체험할 수 있는 사건">
           {WATCH.map((w) => <span key={w.t} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-[13px] text-fg-2"><w.icon className="size-3.5 text-primary" />{w.t}</span>)}
         </div>
 

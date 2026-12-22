@@ -1,8 +1,12 @@
 "use client";
+import { approvalForDisplay } from "@/features/agent/inbox";
+import { useApprovalClock } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
+import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
+import { leaveAccount } from "@/features/backend/account";
 import { NAV } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -10,7 +14,6 @@ import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
 import { COMPANIES } from "@/mocks/companies";
 import { USERS } from "@/mocks/users";
-import { currentAccount, leaveAccount } from "@/features/backend/account";
 import { Avatar, CompanyMark } from "@/components/ui/primitives";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Tip } from "@/components/ui/overlay";
 import { toast } from "sonner";
@@ -24,7 +27,8 @@ export function isActive(path: string, href: string) {
 export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const path = usePathname();
   const { data } = useMe();
-  const pending = data?.approvals.filter((a) => a.status === "대기").length ?? 0;
+  const now = useApprovalClock(data?.approvals);
+  const pending = data?.approvals.filter(a => approvalForDisplay(a, data.knownVersions, now).status === "대기").length ?? 0;
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
   return (
     <nav className="flex flex-col gap-5" aria-label="주요 메뉴">
@@ -165,11 +169,17 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
         <DropdownItem icon={<Settings />} onSelect={() => router.push("/settings")}>환경설정</DropdownItem>
         <DropdownItem icon={<RefreshCw />} onSelect={() => { resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>
         <DropdownSeparator />
+        {isGuest && <DropdownItem onSelect={() => {
+          const { pathname, search, hash } = window.location;
+          router.push(entryLink("/login", workspaceDestination(pathname + search + hash)));
+        }}>로그인·회원가입</DropdownItem>}
         <DropdownItem icon={<LogOut />} onSelect={() => {
-          if (currentAccount()) void leaveAccount(); // 진짜 계정으로 로그인했으면 계정에서도 나간다(화면만 바꾸면 내 자료가 남는다)
+          sessionStorage.removeItem(AUTH_DESTINATION_KEY);
+          sessionStorage.removeItem(PENDING_ANALYZE_KEY);
+          void leaveAccount();
           logout();
-          router.push("/");
-        }}>로그아웃</DropdownItem>
+          router.replace("/");
+        }}>{isGuest ? "게스트 체험 종료" : "로그아웃"}</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );

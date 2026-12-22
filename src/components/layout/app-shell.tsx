@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
 import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
+import { WorkspaceTracker } from "./workspace-tracker";
 import { Header } from "./header";
 import { MarketingFooter } from "./marketing";
 import { AIPanel } from "./ai-panel";
@@ -61,21 +62,18 @@ function MobileDrawer() {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
-  const loggedIn = useData((s) => s.loggedIn);
+  const workspace = useData((s) => s.byUser[s.currentUserId]?.workspaceId ?? s.currentUserId);
   const hasData = useData((s) => !!s.byUser[s.currentUserId]);
-  const router = useRouter();
-  const path = usePathname();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
   React.useEffect(() => {
     if (!hydrated) return;
-    if (!loggedIn) useData.getState().login(useData.getState().currentUserId || "dara", true);
+    const session = useData.getState();
+    if (!session.loggedIn) session.login(session.currentUserId || "dara", true);
     ensureSeed();
-  }, [hydrated, loggedIn]);
+  }, [hydrated]);
 
-  React.useEffect(() => { window.scrollTo(0, 0); }, [path]);
-  void router;
 
   if (!mounted || !hydrated || !hasData) {
     return (
@@ -89,14 +87,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div key={workspace} className="min-h-screen bg-bg">
       <div>
+        <React.Suspense><WorkspaceTracker key={workspace} /></React.Suspense>
         <Header />
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-6 pb-16 md:px-8 md:pt-8">{children}</main>
         {/* 랜딩과 같은 아래 정보. 휴대폰은 하단 메뉴에 가리지 않게 여백을 둔다 */}
         <MarketingFooter inApp className="pb-[calc(64px+env(safe-area-inset-bottom))] lg:pb-0" />
       </div>
-      <AIPanel />
+      <React.Suspense><AIPanel /></React.Suspense>
       <CommandPalette />
       <MobileNav />
       <MobileDrawer />

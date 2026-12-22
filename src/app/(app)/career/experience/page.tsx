@@ -168,15 +168,18 @@ function ExperienceInner() {
       <div>
         <PageHeader
           title="내 경험"
-          desc="자료를 올리면 AI가 읽고 프로젝트를 만들어요. 적용한 프로젝트만 나와의 적합도·추천 직무·지원서·면접에 써요."
+          desc="텍스트가 있는 자료로 프로젝트 초안을 만들거나 경험을 직접 추가할 수 있어요."
         />
       </div>
 
+      {!d.documents.some(doc => doc.status !== "링크" && !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
+        경력기술서를 등록한 뒤 프로젝트 보관함에서 수행 역할과 성과를 확인하세요. 파일 없이도 직접 추가할 수 있어요.
+      </Callout>}
       <Materials />
       <ReadResults onShowNew={() => { setTab("projects"); setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
 
       {/* 내 경험 안의 두 번째 탭 줄: 프로젝트 보관함 / 추천 직무 (직무 탐색 › 공고의 '직무 체험·적합도 분석'처럼) */}
-      <div className="flex gap-1 border-b border-border" role="tablist" aria-label="내 경험 보기">
+      <div id="project-archive" className="flex flex-wrap gap-1 scroll-mt-24 border-b border-border" role="tablist" aria-label="내 경험 보기">
         {([["projects", "프로젝트 보관함"], ["recommend", "추천 직무"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
             className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[14px] font-medium transition", tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>
@@ -238,7 +241,7 @@ function ExperienceInner() {
       {list.length === 0 ? (
         <Card><Empty icon={<Sig mood="thinking" size={60} />}
           title={inSource.length && !q && !comp ? "모두 적용 안 함으로 두었어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
-          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 경력기술서나 이력서를 올리면 AI가 읽고 프로젝트를 만들어요. 직접 추가해도 돼요."}
+          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 텍스트가 있는 경력기술서를 등록하거나, 프로젝트를 직접 추가하세요."}
           action={!all.length ? <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button> : undefined} /></Card>
       ) : view === "card" ? (
         <div className="grid gap-3 md:grid-cols-2">
@@ -278,7 +281,7 @@ function ExperienceInner() {
                     </div>
                     <div className="space-y-4">
                       <div><div className="text-[12px] font-semibold text-muted">근거 자료</div>
-                        <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><span className="truncate">{doc.name}</span><span className="ml-auto shrink-0 text-muted">{doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
+                        <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><Link href={`/career/experience?open=${encodeURIComponent(p.id)}&doc=${encodeURIComponent(doc.id)}#career-materials`} className="min-w-0 truncate text-primary hover:underline">{doc.name}</Link><span className="ml-auto shrink-0 text-muted">{doc.status === "링크" ? "링크 주소" : doc.simulated ? "예시 자료" : doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
                       </div>
                       {p.purpose && p.process && <div><div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">같은 경험, 다른 직무 언어로 <InferBadge /></div><ul className="space-y-2">{perspectives(p).slice(0, 3).map((x) => <li key={x.role} className="rounded-[10px] border border-border p-3"><div className="text-[12px] font-semibold text-primary">{x.role}</div><p className="mt-1 text-[13px] leading-relaxed">{x.text}</p></li>)}</ul></div>}
                     </div>

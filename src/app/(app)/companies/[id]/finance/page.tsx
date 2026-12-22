@@ -22,9 +22,9 @@ export default function FinancePage() {
   const [period, setPeriod] = React.useState<Period>("annual");
   const [unit, setUnit] = React.useState<Unit>("억원");
   const [years, setYears] = React.useState(5);
-  const { data: fs, isLoading } = useQuery({ queryKey: ["fin", id, basis], queryFn: () => services.companies.getFinancials(id, basis), enabled: !!c });
+  const { data: fs, isLoading, isError, refetch } = useQuery({ queryKey: ["fin", id, basis], queryFn: () => services.companies.getFinancials(id, basis), enabled: !!c });
   if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
-  const src = fs ? `출처: 가상 ${fs.basis} 재무제표 · ${fs.currency} · 회계기간 1~${fs.fiscalMonth}월 · 기준일 ${fs.asOf}${fs.restated ? " · 정정 반영" : ""} · 모의 데이터` : "";
+  const src = fs ? `자료 출처 · Stable Signal 가상 ${fs.basis} 재무제표 · ${fs.currency} · 회계기간 1~${fs.fiscalMonth}월 · 기준일 ${fs.asOf}${fs.restated ? " · 정정 반영" : ""} · 모의 데이터` : "";
   return (
     <div>
       <CompanyHeader c={c} />
@@ -35,7 +35,10 @@ export default function FinancePage() {
         <NativeSelect value={years} onChange={(e) => setYears(Number(e.target.value))} className="h-9 w-[120px]" aria-label="기간"><option value={3}>최근 3년</option><option value={5}>최근 5년</option></NativeSelect>
         <div className="ml-auto flex items-center gap-2 text-[12px] text-muted">{fs && <><Badge size="sm">{fs.basis}</Badge><Badge size="sm">KRW</Badge><Badge size="sm">FY 12월 결산</Badge>{fs.restated && <Badge size="sm" tone="warning">정정공시 반영</Badge>}</>}</div>
       </div>
-      {isLoading || !fs ? (
+      {fs && <p className="mb-4 text-sm text-muted">{src}</p>}
+      {isError ? (
+        <Empty title="재무 데이터를 불러오지 못했어요." action={<Button size="sm" onClick={() => void refetch()}>다시 시도</Button>} />
+      ) : isLoading || !fs ? (
         <div className="grid gap-4 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <Card key={i} className="p-5"><Skeleton className="mb-4 w-40" /><Skeleton className="h-[240px]" /></Card>)}</div>
       ) : (
         <Tabs defaultValue="charts">
@@ -69,7 +72,7 @@ export default function FinancePage() {
 
 function Statement({ fs, unit, name, rows }: { fs: FinancialStatement; unit: Unit; name: string; rows: (readonly [string, keyof FinancialYear, boolean?])[] }) {
   const f = (v: number) => (unit === "조원" ? (v / 10000).toFixed(2) : Math.round(v).toLocaleString());
-  const csv = () => downloadText(toCsv([[`${name}(${fs.basis}, ${unit})`, ...fs.years.map((y) => String(y.year))], ...rows.map(([l, k]) => [l.trim(), ...fs.years.map((y) => Number(f(y[k] as number).replace(/,/g, "")))])]), `${fs.companyId}_${name}.csv`, "text/csv;charset=utf-8");
+  const csv = () => downloadText(toCsv([[`${name}(${fs.basis}, ${unit}, Stable Signal 가상 재무제표, 기준일 ${fs.asOf})`, ...fs.years.map((y) => String(y.year))], ...rows.map(([l, k]) => [l.trim(), ...fs.years.map((y) => Number(f(y[k] as number).replace(/,/g, "")))])]), `${fs.companyId}_${name}.csv`, "text/csv;charset=utf-8");
   return (
     <Card className="overflow-hidden">
       <div className="flex items-center justify-between border-b border-border px-5 py-3"><div className="text-[14px] font-semibold">{name} <span className="ml-2 text-[12px] font-normal text-muted">{fs.basis} · {unit} · 기준일 {fs.asOf}</span></div><Button variant="secondary" size="xs" onClick={csv}><Download />CSV</Button></div>

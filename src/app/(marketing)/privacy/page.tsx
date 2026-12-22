@@ -4,11 +4,11 @@
  * 코드가 바뀌면(받는 정보, 쓰는 외부 서비스) 이 페이지도 같이 고친다.
  */
 import type { Metadata } from "next";
-import Link from "next/link";
+import { PROJECT_CONTACT_EMAIL } from "@/lib/contact";
+import { WorkspaceReturn } from "@/components/layout/workspace-return";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
-const CONTACT = "dara0994@gmail.com";
 const EFFECTIVE = "2026년 12월 18일";
 const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
@@ -96,11 +96,11 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="8. 연락처">
-        <p>개인정보 담당: 정다라(STABLE 팀) · <a href={`mailto:${CONTACT}`} className="text-primary hover:underline">{CONTACT}</a></p>
+        <p>개인정보 담당: 정다라(STABLE 팀) · <a href={`mailto:${PROJECT_CONTACT_EMAIL}`} className="text-primary hover:underline">{PROJECT_CONTACT_EMAIL}</a></p>
         <p>방침이 바뀌면 이 페이지에 시행일과 함께 알려 드려요.</p>
       </Section>
 
-      <p className="mt-12 text-[13px] text-muted"><Link href="/" className="hover:text-fg">← 처음으로</Link></p>
+      <p className="mt-12 text-[13px] text-muted"><WorkspaceReturn /></p>
     </div>
   );
 }

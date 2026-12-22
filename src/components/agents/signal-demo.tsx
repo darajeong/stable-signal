@@ -91,11 +91,11 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
                 <li key={t.id} className="flex flex-col gap-2 rounded-[10px] border border-border px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-medium sm:truncate">{t.label}</div>
-                    <div className="mt-0.5 text-[12px] text-muted sm:truncate">{t.hint}</div>
+                    <div className="mt-0.5 text-[12px] text-muted sm:truncate">{user.id === "dara" ? t.hint : user.name + "의 자료와 지원 이력 기준"}</div>
                   </div>
                   <div className="flex items-center gap-2 sm:shrink-0">
                     <div className="flex flex-1 flex-wrap items-center gap-1 sm:flex-col sm:items-end">
-                      <Badge size="sm" tone="outline">기대 {t.expect}</Badge>
+                      {user.id === "dara" && <Badge size="sm" tone="outline">기대 {t.expect}</Badge>}
                       {l && <DecisionBadge d={l.decision} code={l.code} />}
                     </div>
                     <Button size="xs" onClick={() => fire(t)} aria-label={`${t.label} 실행`}><Play />실행</Button>
@@ -103,7 +103,7 @@ export function SignalDemo({ onRun }: { onRun: (r: AgentRun) => void }) {
                 </li>
               ); })}
             </ul>
-            {g.foot && <p className="mt-3 text-[12px] text-muted">{g.foot}</p>}
+            {user.id === "dara" && g.foot && <p className="mt-3 text-[12px] text-muted">{g.foot}</p>}
           </Card>
         ))}
       </div>

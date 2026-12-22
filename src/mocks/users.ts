@@ -2,31 +2,37 @@ import type { Application, AppStage, CalendarEvent, CareerDocument, CareerProfil
 import { JOBS } from "./jobs";
 
 /** 모든 사용자·프로필은 데모용 가상 설정이다. */
-export const USERS: User[] = [
-  { id: "dara", name: "정다라", email: "dara@demo.stablesignal.kr", avatarColor: "#4F46E5", persona: "경력 6년 · 제휴·데이터 마케팅 · 이직 준비", demoNote: "관심 직무의 공고가 변경되면 지원 전략서를 준비합니다.", expectedDecision: "ACTION" },
-  { id: "hyungjun", name: "안형준", email: "hyungjun@demo.stablesignal.kr", avatarColor: "#0EA5E9", persona: "경력 8년 · 플랫폼 제휴 · 동일 공고 지원 완료", demoNote: "이미 지원한 공고 버전이라 추가 작업이 없습니다.", expectedDecision: "SILENT" },
-  { id: "seoyun", name: "김서윤", email: "seoyun@demo.stablesignal.kr", avatarColor: "#10B981", persona: "경력 4년 · 브랜드 마케팅 → 제휴 직무 전환", demoNote: "관련 경력 증빙 자료가 부족해 판단을 보류합니다.", expectedDecision: "HOLD" },
+export const USERS: (User & { backendId: string })[] = [
+  { id: "dara", backendId: "U1", name: "정다라", email: "dara@demo.stablesignal.kr", avatarColor: "#4F46E5", persona: "제휴·데이터 마케팅 6년 → 데이터 분석가 이직 준비", demoNote: "지원서 작성 중이에요. SQL 분석 경험을 근거로 수정안을 준비해요.", expectedDecision: "ACTION" },
+  { id: "hyungjun", backendId: "U2", name: "안형준", email: "hyungjun@demo.stablesignal.kr", avatarColor: "#0EA5E9", persona: "경력 8년 · 플랫폼 제휴 · 동일 공고 지원 완료", demoNote: "이미 지원한 공고 버전이라 추가 작업이 없습니다.", expectedDecision: "SILENT" },
+  { id: "jihoon", backendId: "U3", name: "박지훈", email: "jihoon@demo.stablesignal.kr", avatarColor: "#B45309", persona: "물류 데이터 분석 3년 · 지원 포기", demoNote: "지원을 포기한 공고라 변경 사항을 알리지 않아요.", expectedDecision: "SILENT" },
+  { id: "seoyun", backendId: "U4", name: "김서윤", email: "seoyun@demo.stablesignal.kr", avatarColor: "#10B981", persona: "경력 4년 · 브랜드 마케팅 → 제휴 직무 전환", demoNote: "관련 경력 증빙 자료가 부족해 판단을 보류합니다.", expectedDecision: "HOLD" },
 ];
 
 export const PROFILES: Record<string, CareerProfile> = {
   dara: {
     userId: "dara", status: "이직 준비", segment: "경력", totalYears: 6.3, currentCompany: "(가상) 스트림온 미디어커머스", currentRole: "제휴마케팅 매니저",
-    desiredRoles: ["제휴마케팅", "플랫폼 사업개발", "AI 서비스 기획", "신사업 전략"], industries: ["전자·가전", "IT·플랫폼", "미디어·콘텐츠"],
+    desiredRoles: ["데이터 분석", "제휴마케팅", "플랫폼 사업개발", "AI 서비스 기획", "신사업 전략"], industries: ["전자·가전", "IT·플랫폼", "미디어·콘텐츠"],
     desiredSalary: 7200, currentSalary: 6100, locations: ["서울", "경기 성남시"], companySize: ["대기업", "유니콘"], workStyle: ["하이브리드"],
-    moveTiming: "3개월 이내", moveReason: "플랫폼 규모가 큰 환경에서 글로벌 제휴 사업을 리딩하고 싶어서",
+    moveTiming: "3개월 이내", moveReason: "제휴 캠페인 성과 분석 경험을 살려 데이터 분석가로 이직하고 싶어서",
     mustHaves: ["플랫폼·콘텐츠 사업", "데이터 기반 의사결정 문화"], interestCompanies: ["lg", "naver", "samsung", "kakao", "toss"],
     skills: ["SQL", "Excel 고급", "Tableau", "Python 기초", "GA4", "Notion", "Figma(뷰어)"], certificates: ["ADsP(데이터분석 준전문가)", "구글 애널리틱스 자격"],
     languages: ["영어 OPIc IH", "비즈니스 이메일·미팅 가능"], awards: ["사내 분기 MVP (2024 Q3)", "KAIST 기업 분석 과정 수료"],
-    culture: ["수평적 소통", "성과 중심"], values: ["성장", "신뢰", "자율성"], birthYear: 1993, headline: "콘텐츠 플랫폼의 제휴와 데이터를 연결하는 6년 차 마케터",
+    culture: ["수평적 소통", "성과 중심"], values: ["성장", "신뢰", "자율성"], birthYear: 1993, headline: "제휴·데이터 마케팅 6년 경력을 바탕으로 데이터 분석가 이직 준비 중",
   },
   hyungjun: {
     userId: "hyungjun", status: "경력", segment: "경력", totalYears: 8.1, currentCompany: "(가상) 넥스트플레이", currentRole: "플랫폼 제휴 리드",
-    desiredRoles: ["제휴마케팅"], industries: ["전자·가전", "미디어·콘텐츠"], desiredSalary: 8600, currentSalary: 7800, locations: ["서울"], companySize: ["대기업"], workStyle: ["출근"],
+    desiredRoles: ["제휴마케팅", "신사업 전략"], industries: ["전자·가전", "미디어·콘텐츠"], desiredSalary: 8600, currentSalary: 7800, locations: ["서울"], companySize: ["대기업"], workStyle: ["출근"],
     moveTiming: "6개월 이내", moveReason: "글로벌 플랫폼 경험", mustHaves: ["글로벌"], interestCompanies: ["lg"], skills: ["협상", "Excel"], certificates: [], languages: ["영어 비즈니스"], awards: [], culture: [], values: ["성취"], headline: "플랫폼 제휴 8년",
+  },
+  jihoon: {
+    userId: "jihoon", status: "경력", segment: "경력", totalYears: 3.1, currentCompany: "(가상) 예시물류", currentRole: "데이터 분석 담당",
+    desiredRoles: ["데이터 분석"], industries: ["IT·플랫폼"], desiredSalary: 5200, currentSalary: 4600, locations: ["서울"], companySize: ["대기업"], workStyle: ["출근"],
+    moveTiming: "6개월 이내", moveReason: "물류 데이터 분석 전문성 강화", mustHaves: [], interestCompanies: [], skills: ["SQL", "Excel"], certificates: [], languages: [], awards: [], culture: [], values: ["성장"], headline: "반품 사유와 재고 흐름을 분석하는 물류 데이터 분석가",
   },
   seoyun: {
     userId: "seoyun", status: "직무 전환", segment: "경력", totalYears: 4.2, currentCompany: "(가상) 뷰티브랜드 루미", currentRole: "브랜드 마케터",
-    desiredRoles: ["제휴마케팅"], industries: ["전자·가전", "미디어·콘텐츠"], desiredSalary: 5600, currentSalary: 4800, locations: ["서울"], companySize: ["대기업", "중견"], workStyle: ["하이브리드"],
+    desiredRoles: ["제휴마케팅", "신사업 전략"], industries: ["전자·가전", "미디어·콘텐츠"], desiredSalary: 5600, currentSalary: 4800, locations: ["서울"], companySize: ["대기업", "중견"], workStyle: ["하이브리드"],
     moveTiming: "1년 이내", moveReason: "제휴 직무로 전환", mustHaves: [], interestCompanies: ["lg"], skills: ["SNS 운영", "Photoshop"], certificates: [], languages: ["영어 기초"], awards: [], culture: [], values: ["배려"], headline: "브랜드 마케터, 제휴 직무 전환 준비",
   },
 };
@@ -126,6 +132,7 @@ export const PROJECTS: Project[] = [
   // 안형준
   P("hyungjun", "hj-1", { name: "글로벌 OTT CP 제휴 리딩", period: { start: "2019-01", end: "2025-12" }, org: "(가상) 넥스트플레이", purpose: "CP 확대", problem: "CP 부족", process: "CP 20곳 계약", role: "리드", outcome: "매출 2배", quantitative: ["CP 20곳"], qualitative: [], tools: ["Excel"], competencies: ["partnership", "content", "negotiation", "global", "data"], industries: ["미디어·콘텐츠"], evidence: ["hj-doc"], aiTags: [] }),
   P("hyungjun", "hj-2", { name: "TVOD 프로모션 성과 분석", period: { start: "2022-01", end: "2023-06" }, org: "(가상) 넥스트플레이", purpose: "효율", problem: "-", process: "SQL 분석", role: "분석", outcome: "ROI +20%", quantitative: ["ROI +20%"], qualitative: [], tools: ["SQL"], competencies: ["data", "sql", "campaign"], industries: ["미디어·콘텐츠"], evidence: ["hj-doc"], aiTags: [] }),
+  P("jihoon", "jh-1", { name: "반품 사유 분석과 재고 보고서 개선", period: { start: "2023-11", end: "2026-10" }, org: "(가상) 예시물류", purpose: "반품 원인 파악", problem: "반품 사유 분류 누락", process: "SQL로 반품 내역을 집계하고 품목별 재고와 비교", role: "데이터 분석 담당", outcome: "주간 재고 보고서에 반품 사유별 추이 반영", quantitative: [], qualitative: ["반품 분류 기준 정리"], tools: ["SQL", "Excel"], competencies: ["data", "sql"], industries: [], evidence: ["jh-doc"], aiTags: [] }),
   // 김서윤 (증빙 부족)
   P("seoyun", "sy-1", { name: "브랜드 SNS 콘텐츠 운영", period: { start: "2022-01", end: "2025-12" }, org: "(가상) 뷰티브랜드 루미", purpose: "인지도", problem: "-", process: "인스타그램 운영", role: "운영", outcome: "팔로워 증가", quantitative: [], qualitative: ["팔로워 증가(수치 미기재)"], tools: ["Instagram"], competencies: ["content", "campaign"], industries: ["패션·리테일"], evidence: [], aiTags: [] }),
   P("seoyun", "sy-2", { name: "인플루언서 협업(역할 미기재)", period: { start: "2023-05", end: "2023-07" }, org: "(가상) 뷰티브랜드 루미", purpose: "-", problem: "-", process: "-", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: ["partnership"], industries: [], evidence: [], aiTags: [] }),
@@ -140,6 +147,7 @@ export const DOCUMENTS: CareerDocument[] = [
   { id: "doc-github", userId: "dara", name: "github.com/demo/yt-dashboard", kind: "GitHub 링크", size: 0, mime: "text/uri-list", uploadedAt: "2026-11-23T13:00:00+09:00", status: "링크", inUse: true, simulated: true, url: "https://github.com/" },
   { id: "doc-notion", userId: "dara", name: "커리어 회고 노트 (Notion)", kind: "Notion 링크", size: 0, mime: "text/uri-list", uploadedAt: "2026-11-24T08:00:00+09:00", status: "링크", inUse: false, simulated: true, url: "https://www.notion.so/" },
   { id: "hj-doc", userId: "hyungjun", name: "안형준_경력기술서.pdf", kind: "경력기술서", size: 300000, mime: "application/pdf", uploadedAt: "2026-10-01T10:00:00+09:00", status: "분석 완료", inUse: true, simulated: true, pages: 3 },
+  { id: "jh-doc", userId: "jihoon", name: "박지훈_경력기술서.pdf", kind: "경력기술서", size: 300000, mime: "application/pdf", uploadedAt: "2026-10-01T10:00:00+09:00", status: "분석 완료", inUse: true, simulated: true, pages: 3 },
 ];
 
 const job = (id: string) => JOBS.find((j) => j.id === id)!;
@@ -171,7 +179,11 @@ export const APPLICATIONS: Application[] = [
   A("dara", "naver-pm", "서류 합격", {}),
   A("dara", "coupang-pm", "면접 진행", {}),
   A("hyungjun", "lg-tvod", "지원 완료", { jobVersion: 2 }),
-  A("seoyun", "lg-tvod", "관심 기업", { jobVersion: 1 }),
+  A("hyungjun", "samsung-gbs", "지원 완료", { jobVersion: 2 }),
+  A("jihoon", "lg-tvod", "지원 철회", { jobVersion: 1, notes: "지원 포기" }),
+  A("jihoon", "samsung-gbs", "지원 철회", { jobVersion: 1, notes: "지원 포기" }),
+  A("seoyun", "lg-tvod", "지원 준비", { jobVersion: 1 }),
+  A("seoyun", "samsung-gbs", "지원 준비", { jobVersion: 1 }),
 ];
 
 export const CALENDAR: CalendarEvent[] = [
@@ -183,6 +195,7 @@ export const CALENDAR: CalendarEvent[] = [
   { id: "c6", userId: "dara", title: "네이버 PM 1차 면접", date: "2026-12-22", time: "15:00", kind: "면접", applicationId: "app-dara-naver-pm" },
   { id: "c7", userId: "dara", title: "당근 입사 예정일(제안)", date: "2027-02-02", kind: "입사", applicationId: "app-dara-daangn-platform-bd" },
   { id: "c8", userId: "dara", title: "네이버 AI 서비스 기획 마감", date: JOBS.find((j) => j.id === "naver-ai-svc")!.deadline.slice(0, 10), kind: "마감", applicationId: "app-dara-naver-ai-svc" },
+  { id: "c9", userId: "dara", title: "삼성전자 글로벌 사업 전략 마감", date: job("samsung-gbs").deadline.slice(0, 10), kind: "마감", applicationId: "app-dara-samsung-gbs" },
 ];
 
 export const INTERVIEW_RECORDS: InterviewRecord[] = [

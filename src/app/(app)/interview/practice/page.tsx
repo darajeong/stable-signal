@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime, hashString, seeded, uid } from "@/lib/utils";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
-import { tailoredQuestions, type TailoredQuestion } from "@/features/job-journey";
+import { QuestionBasis } from "@/components/interview/question-basis";
+import { tailoredQuestions, withJob, type TailoredQuestion } from "@/features/job-journey";
 import { buildProjectQuestions, defaultProjectPicks, moveReasonQuestion, type MoveReasonQuestion, type ProjectQuestion } from "@/features/project-interview";
 import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource } from "@/features/projects-from-docs";
 import Link from "next/link";
@@ -24,13 +25,21 @@ type Phase = "setup" | "live" | "report";
 type SR = { start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; lang: string; continuous: boolean; interimResults: boolean };
 
 export default function PracticePage() {
-  return <React.Suspense><Inner /></React.Suspense>;
+  return <React.Suspense><PracticeRoute /></React.Suspense>;
 }
+function PracticeRoute() {
+  const sp = useSearchParams();
+  const { d } = useUserData();
+  return <Inner key={`${d.userId}:${sp.toString()}`} />;
+}
+
 function Inner() {
   const sp = useSearchParams();
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const [cfg, setCfg] = React.useState({ company: sp.get("company") ?? "", type: "직무" as InterviewType | "혼합", interviewer: "20년 차 팀장" as Interviewer, difficulty: "보통" as "쉬움" | "보통" | "어려움", count: 4 });
+  const [tailoredSession, setTailoredSession] = React.useState(false);
+  const [sessionId, setSessionId] = React.useState("");
   const [phase, setPhase] = React.useState<Phase>("setup");
   const [qs, setQs] = React.useState<InterviewQuestion[]>([]);
   const [i, setI] = React.useState(0);
@@ -57,8 +66,12 @@ function Inner() {
     { count: cfg.count, difficulty: cfg.difficulty, targetRole: d.profile.desiredRoles[0], docs: d.documents },
   ), [picks, applied, cfg.count, cfg.difficulty, d.profile.desiredRoles, d.documents]);
   const togglePick = (id: string) => setPicks((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= 5 ? (toast("프로젝트는 5개까지 고를 수 있어요."), cur) : [...cur, id]));
+  const stopMic = () => { srRef.current?.stop(); srRef.current = null; setRec(false); };
+  React.useEffect(() => () => { srRef.current?.stop(); }, []);
   const startTailored = () => {
     if (!j) return;
+    setTailoredSession(true);
+    setPaused(false);
     setCfg((c) => ({ ...c, company: j.company.id, type: "혼합" }));
     setQs(tailored); setI(0); setItems([]); setAnswer(""); setSecs(0); setFollow(null); setPhase("live");
   };
@@ -66,6 +79,8 @@ function Inner() {
   React.useEffect(() => { if (phase !== "live" || paused) return; const t = setInterval(() => setSecs((s) => s + 1), 1000); return () => clearInterval(t); }, [phase, paused, i]);
 
   const start = () => {
+    setTailoredSession(false);
+    setPaused(false);
     if (source === "projects") {
       if (!projectQs.length) { toast.error("면접에 쓸 프로젝트를 골라 주세요."); return; }
       setQs(projectQs); setI(0); setItems([]); setAnswer(""); setSecs(0); setFollow(null); setPhase("live");
@@ -91,22 +106,24 @@ function Inner() {
   const submit = () => {
     if (!answer.trim()) { toast("답변을 입력해 주세요."); return; }
     const q = qs[i];
+    stopMic();
     const s = scoreAnswer(answer, q, secs);
-    if (!follow && cfg.difficulty !== "쉬움") { setItems((x) => [...x, { q: q.question, a: answer, secs, score: s.score, feedback: s.feedback, followUp: q.followUps[0] }]); setFollow(q.followUps[secs % q.followUps.length]); setAnswer(""); setSecs(0); return; }
-    setItems((x) => (follow ? x.map((it, k) => (k === x.length - 1 ? { ...it, a: `${it.a}\n\n[꼬리 질문] ${follow}\n${answer}`, score: Math.round((it.score + s.score) / 2) } : it)) : [...x, { q: q.question, a: answer, secs, score: s.score, feedback: s.feedback }]));
+    if (!follow && q.followUps.length && cfg.difficulty !== "쉬움") { setItems((x) => [...x, { q: q.question, a: answer, secs, score: s.score, feedback: s.feedback, basis: q.basis, followUp: q.followUps[secs % q.followUps.length] }]); setFollow(q.followUps[secs % q.followUps.length]); setAnswer(""); setSecs(0); return; }
+    setItems((x) => (follow ? x.map((it, k) => (k === x.length - 1 ? { ...it, a: `${it.a}\n\n[꼬리 질문] ${follow}\n${answer}`, score: Math.round((it.score + s.score) / 2), secs: it.secs + secs, feedback: [...new Set([...it.feedback, ...s.feedback])] } : it)) : [...x, { q: q.question, a: answer, secs, score: s.score, feedback: s.feedback, basis: q.basis }]));
     setFollow(null); setAnswer(""); setSecs(0);
     if (i + 1 >= qs.length) finish(); else setI(i + 1);
   };
-  const finish = () => setPhase("report");
+  const finish = () => { stopMic(); setPhase("report"); };
   // 결과 화면으로 바뀐 뒤 한 번만 기록을 남긴다 (그리는 도중에 다른 화면의 상태를 바꾸지 않도록)
   const savedRef = React.useRef(false);
   React.useEffect(() => {
     if (phase === "live") { savedRef.current = false; return; }
-    if (phase !== "report" || savedRef.current) return;
+    if (phase !== "report" || savedRef.current || !items.length) return;
     savedRef.current = true;
-    const sess: PracticeSession = { id: uid("prac"), at: new Date().toISOString(), companyId: cfg.company || undefined, type: source === "projects" && !j ? "내 프로젝트" : cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty, items, total: items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0 };
+    const sess: PracticeSession = { id: uid("prac"), at: new Date().toISOString(), companyId: cfg.company || undefined, jobId: tailoredSession ? j?.job.id : undefined, jobVersion: tailoredSession ? j?.version.version : undefined, type: source === "projects" && !tailoredSession ? "내 프로젝트" : cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty, items, total: items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0 };
+    setSessionId(sess.id);
     update((dd) => ({ practice: [sess, ...dd.practice].slice(0, 30) }));
-  }, [phase, items, cfg, source, j, update]);
+  }, [phase, items, cfg, source, tailoredSession, j, update]);
   const total = items.length ? Math.round(items.reduce((a, b) => a + b.score, 0) / items.length) : 0;
   const mm = `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`;
 
@@ -118,15 +135,15 @@ function Inner() {
         <Card className="mb-6 overflow-hidden">
           <div className="flex flex-col gap-1 border-b border-border px-6 py-5">
             <div className="text-[19px] font-bold tracking-[-0.02em]">{j.company.name} {j.version.title} 모의 면접</div>
-            <p className="text-[13px] text-fg-2">채용공고, 기업 분석 결과, 작성한 지원서를 바탕으로 면접을 준비했어요.{!j.hasDocs && " 아직 작성한 지원서가 없어서 자기소개서 질문은 지원 동기 질문으로 대신했어요."}</p>
+            <p className="text-[13px] text-fg-2">채용공고, 기업 분석 결과, 작성한 지원서를 바탕으로 면접을 준비했어요.{!j.coverLetter && " 아직 작성한 자기소개서가 없어서 자기소개서 질문은 지원 동기 질문으로 대신했어요."}</p>
           </div>
           <ol className="divide-y divide-border">
             {tailored.map((q, k) => (
               <li key={q.id} className="flex items-start gap-3 px-6 py-3.5">
                 <span className="num mt-0.5 text-[12px] font-semibold text-muted">Q{k + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5"><Badge size="sm" tone={q.source === "경력기술서 꼬리 질문" ? "warning" : "primary"}>{q.source}</Badge><span className="text-[11.5px] text-muted">근거 · {q.basis.map((b) => b.text).join(" / ")}</span></div>
-                  <div className="mt-1 text-[14px] leading-snug font-medium">{q.question}</div>
+                  <div className="flex flex-wrap items-center gap-1.5"><Badge size="sm" tone={q.source === "경력기술서 꼬리 질문" ? "warning" : "primary"}>{q.source}</Badge></div>
+                  <div className="mt-1 text-[14px] leading-snug font-medium">{q.question}</div><div className="mt-1"><QuestionBasis basis={q.basis} /></div>
                 </div>
               </li>
             ))}
@@ -235,7 +252,7 @@ function Inner() {
         <div className="mx-auto max-w-[900px] space-y-4">
           <Card className="flex flex-col items-center gap-5 p-8 text-center md:flex-row md:text-left"><Sig size={72} mood={total >= 70 ? "cheer" : "happy"} /><div className="flex-1"><div className="text-[13px] text-muted">면접 결과 리포트 · {fmtDateTime(new Date())}</div><div className="mt-1 text-[22px] font-bold">{total >= 75 ? "실전에 가까운 답변이에요!" : total >= 55 ? "구조는 좋아요. 근거를 더 단단히." : "결론부터 말하는 연습이 필요해요."}</div><p className="mt-1 text-[13px] text-fg-2">점수는 수치 근거·구조·질문 의도 키워드·분량을 기준으로 계산한 연습용 지표예요. 실제 합격 여부와 무관해요.</p></div><div className="num text-[48px] font-bold tracking-tight text-primary">{total}<span className="text-[18px] text-muted">점</span></div></Card>
           {items.map((it, k) => (
-            <Card key={k} className="p-5"><div className="flex items-start justify-between gap-3"><div className="text-[15px] font-semibold">Q{k + 1}. {it.q}</div><Badge tone={it.score >= 70 ? "success" : it.score >= 50 ? "warning" : "error"}>{it.score}점</Badge></div><p className="mt-2 rounded-[10px] bg-surface-2 p-3 text-[13px] whitespace-pre-wrap text-fg-2">{it.a}</p><ul className="mt-3 space-y-1 text-[13px]">{it.feedback.map((f) => <li key={f}>• {f}</li>)}</ul><div className="mt-2 text-[11px] text-muted">답변 시간 {it.secs}초</div>{(() => {
+            <Card key={k} className="p-5"><div className="flex items-start justify-between gap-3"><div className="text-[15px] font-semibold">Q{k + 1}. {it.q}</div><Badge tone={it.score >= 70 ? "success" : it.score >= 50 ? "warning" : "error"}>{it.score}점</Badge></div><p className="mt-2 rounded-[10px] bg-surface-2 p-3 text-[13px] whitespace-pre-wrap text-fg-2">{it.a}</p><ul className="mt-3 space-y-1 text-[13px]">{it.feedback.map((f) => <li key={f}>• {f}</li>)}</ul><div className="mt-2 text-[11px] text-muted">답변 시간 {it.secs}초</div>{it.basis && <QuestionBasis basis={it.basis} />}{(() => {
                 const pq = qs[k] as Partial<ProjectQuestion> | undefined;
                 const proj = pq?.projectId ? d.projects.find((p) => p.id === pq.projectId) : undefined;
                 if (!proj) return null;
@@ -250,8 +267,8 @@ function Inner() {
                 );
               })()}</Card>
           ))}
-          {!items.length && <Callout tone="info">답변한 질문이 없어요.</Callout>}
-          <div className="flex justify-center gap-2"><Button variant="secondary" onClick={() => setPhase("setup")}><RotateCcw />새 면접</Button><Button onClick={start}>같은 조건으로 다시</Button></div>
+          {!items.length && <Callout tone="info">제출한 답변이 없어 연습 기록을 저장하지 않았어요.</Callout>}
+          <div className="flex justify-center gap-2"><Button variant="secondary" onClick={() => setPhase("setup")}><RotateCcw />새 면접</Button><Button onClick={tailoredSession ? startTailored : start}>같은 조건으로 다시</Button>{sessionId && items.length > 0 && <Link className="self-center text-sm font-medium text-primary hover:underline" href={withJob(`/interview/history?session=${sessionId}`, tailoredSession ? j?.job.id : undefined)}>연습 기록 보기</Link>}</div>
         </div>
       )}
     </div>

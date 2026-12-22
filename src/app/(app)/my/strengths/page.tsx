@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { PostingComparison } from "@/components/career/posting-comparison";
 import * as React from "react";
 import { Lightbulb, MessageCircleQuestion, ShieldAlert, Sparkles, Sprout, ThumbsUp } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
@@ -19,7 +21,9 @@ export default function PersonalityPage() {
   const run = () => { if (text.trim().length < 10) return; setBusy(true); update(() => ({ personalityInput: text })); setTimeout(() => { setRes(analyzePersonality(text, d.projects)); setBusy(false); }, 900); };
   return (
     <div>
-      <PageHeader title="강점과 약점 분석" desc="정리되지 않은 생각을 편하게 적어 주세요. 업무 역량, 리스크, 개선 방법, 자소서·면접 표현으로 정리해 드려요." eyebrow={<Badge tone="primary">솔직하지만 존중하는 전문가 모드</Badge>} />
+      <PageHeader title="강점과 약점 분석" desc="공고별 요구사항과 내 경험을 비교하고, 자기소개와 면접에서 보완할 점을 정리해요." actions={<Link className="text-sm font-medium text-primary hover:underline" href="/career/experience?tab=recommend">추천 직무 보기</Link>} />
+      <PostingComparison />
+      <h2 className="mb-3 text-lg font-semibold">자기소개·면접 표현 점검</h2>
       <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
         <Card className="h-fit p-5">
           <Textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} aria-label="자유 입력" className="text-[15px]" />

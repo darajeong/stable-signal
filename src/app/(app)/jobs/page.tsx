@@ -9,7 +9,8 @@ import { services } from "@/services";
 import type { JobFilters } from "@/services/interfaces";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Card, Chip, CompanyMark, Empty, Input, MockBadge, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/button";
+import { latestVersion } from "@/features/agent/engine";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
 import { co } from "@/lib/lookup";
@@ -30,7 +31,7 @@ function JobsInner() {
   const { d } = useUserData();
   const sp = useSearchParams();
   // '내 추천 직무만': MY 커리어 › 추천 직무 상위 3개 직무의 공고만 (추천 직무 화면에서 ?reco=1, 특정 직무면 &role=)
-  const top = React.useMemo(() => topRecommended(d.projects), [d.projects]);
+  const top = React.useMemo(() => topRecommended(d.projects, 3, d.profile.desiredRoles[0]), [d.projects, d.profile.desiredRoles]);
   const [reco, setReco] = React.useState(sp.get("reco") === "1");
   const [roleOnly, setRoleOnly] = React.useState<string | null>(sp.get("role"));
   const recoKeys: string[] = roleOnly ? [roleOnly] : top.map((r) => r.role);
@@ -41,7 +42,7 @@ function JobsInner() {
   const [showFilters, setShowFilters] = React.useState(true);
   const [cmpOpen, setCmpOpen] = React.useState(false);
   React.useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q })); setPage(1); }, 250); return () => clearTimeout(t); }, [q]);
-  const { data, isLoading } = useQuery({ queryKey: ["jobs", f], queryFn: () => services.jobs.searchJobs(f) });
+  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["jobs", f, d.scheduleDay], queryFn: () => services.jobs.searchJobs(f, d.scheduleDay) });
   const list = (data ?? []).filter((j) => !reco || recoKeys.includes(j.roleKey));
   const pages = Math.max(1, Math.ceil(list.length / PER));
   const shown = list.slice((page - 1) * PER, page * PER);
@@ -55,13 +56,14 @@ function JobsInner() {
 
   return (
     <div>
-      <PageHeader title="공고 검색" desc="사람인·잡코리아 채용 API로 모은 공고를 직무·지역·경력으로 찾아보고, 공고를 누르면 바로 입사 후 미리보기와 나와의 적합도를 볼 수 있어요."
-        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고 36건" /></>} />
+      <PageHeader title="공고 검색" desc="예시 공고를 직무·지역·경력으로 찾고, 공고 분석에서 입사 후 미리보기와 나와의 적합도를 확인해 보세요."
+        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고" /></>} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
         <Segmented value={f.segment ?? "전체"} onChange={(v) => setF({ ...f, segment: v })} options={[{ value: "전체", label: "전체" }, { value: "경력", label: "경력" }, { value: "신입", label: "신입" }]} />
         <NativeSelect value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value as JobFilters["sort"] })} className="md:w-[150px]" aria-label="정렬"><option>추천순</option><option>최신순</option><option>마감 임박순</option></NativeSelect>
+        <Link href="/jobs/analyze" className={buttonVariants({ variant: "secondary" })}>공고 직접 분석</Link>
         <Button variant="secondary" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal />필터{active ? ` ${active}` : ""}</Button>
       </div>
 
@@ -91,16 +93,18 @@ function JobsInner() {
 
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Card key={i} className="space-y-3 p-5"><Skeleton className="h-9 w-9" /><Skeleton className="w-2/3" /><Skeleton className="w-1/2" /><Skeleton className="h-12" /></Card>)}</div>
+      ) : isError ? (
+        <Card><Empty title="공고를 불러오지 못했어요." desc="잠시 후 검색을 다시 시도해 주세요." action={<Button size="sm" onClick={() => void refetch()}>다시 시도</Button>} /></Card>
       ) : list.length === 0 ? (
-        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄여 보거나, 다른 사이트에서 본 공고라면 URL·본문을 넣어 직접 분석해 보세요." action={<Link href="/jobs/analyze"><Button size="sm">공고 직접 분석</Button></Link>} /></Card>
+        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄여 보거나, 다른 사이트에서 본 공고라면 URL·본문을 넣어 직접 분석해 보세요." action={<Link href="/jobs/analyze" className={buttonVariants({ size: "sm" })}>공고 직접 분석</Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((j) => {
             const c = co(j.companyId);
-            const v = currentVersion(j);
+            const v = latestVersion(d, j.id) ?? currentVersion(j);
             const m = matchJob({ jobId: j.id, userId: d.userId, roleKey: j.roleKey, version: v, projects: d.projects, profile: d.profile });
             const fav = d.favoriteJobs.includes(j.id), mon = d.monitoredJobs.includes(j.id), cmp = d.compareJobs.includes(j.id);
-            const left = daysLeft(j.deadline);
+            const left = daysLeft(v.deadline ?? j.deadline);
             return (
               <Card key={j.id} className={cn("group flex flex-col p-5 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]", cmp && "border-primary ring-2 ring-[var(--ring)]")}>
                 <div className="flex items-start gap-3">
@@ -112,14 +116,14 @@ function JobsInner() {
                   <Badge size="sm" tone="outline">{j.segment} {j.careerMin ? `${j.careerMin}년+` : ""}</Badge>
                   <Badge size="sm" tone="outline"><MapPin />{j.location}</Badge>
                   <Badge size="sm" tone="outline">{j.remote}</Badge>
-                  <Badge size="sm" tone={left <= 7 ? "error" : "neutral"}><Clock />{dday(j.deadline)}</Badge>
-                  {j.versions.length > 1 && <Badge size="sm" tone="warning">변경 v{j.currentVersion}</Badge>}
+                  <Badge size="sm" tone={left <= 7 ? "error" : "neutral"}><Clock />{dday(v.deadline ?? j.deadline)}</Badge>
+                  {v.version > 1 && <Badge size="sm" tone="warning">변경 v{v.version}</Badge>}
                 </div>
                 <p className="mt-3 line-clamp-2 text-[13px] text-fg-2">{j.summary}</p>
                 <div className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">필수요건 {m.requiredTotal}개 중 <b className="num text-primary">{m.requiredMet}개</b> 근거 확인 · {ROLES[j.roleKey].name}</div>
-                <div className="mt-auto flex items-center gap-1.5 pt-4">
-                  {/* 제목을 누르면 공고 분석, 버튼은 이 회사의 기업 분석(개요·재무·공시·심층 리포트)으로 */}
-                  <Link href={`/companies/${j.companyId}?job=${j.id}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
+                <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
+                  <Link href={`/jobs/${j.id}?instant=1`} className={cn(buttonVariants({ size: "xs" }), "flex-1")}>공고 분석</Link>
+                  <Link href={`/companies/${j.companyId}?job=${j.id}`} className={cn(buttonVariants({ size: "xs", variant: "secondary" }), "flex-1")}><Building2 />기업 분석</Link>
                   <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => toggle("compareJobs", j.id, 3)} aria-pressed={cmp} aria-label={cmp ? "비교함에서 빼기" : "비교함에 담기"} title={cmp ? "비교함에 담김 · 누르면 빠져요" : "비교함에 담기 · 2개부터 비교할 수 있어요"}>{cmp ? <Check /> : <GitCompareArrows />}</Button>
                   <Button size="xs" variant={mon ? "soft" : "secondary"} onClick={() => { toggle("monitoredJobs", j.id); toast(mon ? "변경 알림을 껐어요." : "변경 알림을 켰어요.", { description: mon ? "이제 희망 조건에 맞을 때만 알려드려요." : "마감·요건이 바뀌면 희망 조건과 달라도 알림 센터로 알려드려요." }); }} aria-pressed={mon} aria-label={mon ? "변경 알림 끄기" : "변경 알림 켜기"} title={mon ? "변경 알림 켜짐 · 누르면 꺼요" : "변경 알림 켜기 · 마감·요건이 바뀌면 알려드려요"}>{mon ? <BellRing /> : <Bell />}</Button>
                 </div>

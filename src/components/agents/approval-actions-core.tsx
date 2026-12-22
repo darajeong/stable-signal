@@ -24,7 +24,13 @@ export function useApprovalActions() {
       (r.ok ? toast.success : toast.error)(t, { description: d || undefined });
       return r;
     },
-    reject: (a: ApprovalRequest) => { if (reject(a.id)) toast("거절했어요. 이 요청은 다시 진행되지 않아요."); },
-    snooze: (a: ApprovalRequest) => { snooze(a.id); toast("나중에 확인할 목록으로 옮겼어요."); },
+    reject: (a: ApprovalRequest) => {
+      if (reject(a.id)) toast("거절했어요. 이 요청은 다시 진행되지 않아요.");
+      else toast.error("처리할 수 없는 요청이에요. 최신 상태를 확인해 주세요.");
+    },
+    snooze: (a: ApprovalRequest) => {
+      if (snooze(a.id)) toast("나중에 확인할 목록으로 옮겼어요.");
+      else toast.error("처리할 수 없는 요청이에요. 최신 상태를 확인해 주세요.");
+    },
   };
 }

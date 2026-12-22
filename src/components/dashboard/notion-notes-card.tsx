@@ -17,6 +17,7 @@ export function NotionNotesCard() {
   const [docs, setDocs] = React.useState<NoteDoc[] | null>(null);
 
   React.useEffect(() => {
+    if (process.env.NODE_ENV !== "development" || !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) return;
     api<{ documents: NoteDoc[] }>("private/notes").then((body) => setDocs(body.documents.filter((doc) => !doc.hidden)), () => setDocs(null));
   }, []);
 
