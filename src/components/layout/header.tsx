@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bell, Menu, Search, CheckCheck, CheckCircle2, History, Star } from "lucide-react";
+import { Bell, Menu, Search, CheckCheck, CheckCircle2 } from "lucide-react";
 import { notificationHref } from "@/features/agent/inbox";
 import { unreadNotificationCount } from "@/features/agent/briefing";
 import { cn, fromNow } from "@/lib/utils";
@@ -11,7 +11,6 @@ import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
 import { Popover, PopoverContent, PopoverTrigger, Tip } from "@/components/ui/overlay";
 import { Logo, LogoMark } from "@/components/brand/logo";
-import { workspaceFavorites } from "@/features/workspace-navigation";
 import { TopNav } from "./top-nav";
 import { UserMenu } from "./sidebar";
 
@@ -63,26 +62,8 @@ export function NotificationCenter() {
   );
 }
 
-function WorkspaceShortcuts() {
-  const { data } = useMe();
-  const [open, setOpen] = React.useState(false);
-  if (!data) return null;
-  const groups = [{ label: "최근 항목", entries: (data.recentLocations ?? []).slice(0, 6) }, { label: "즐겨찾기", entries: workspaceFavorites(data).slice(0, 12) }];
-  return <Popover open={open} onOpenChange={setOpen}>
-    <PopoverTrigger asChild><button type="button" aria-label="최근 항목 및 즐겨찾기" className="inline-flex size-9 items-center justify-center rounded-lg text-fg-2 hover:bg-surface-2"><History className="size-[18px]" /></button></PopoverTrigger>
-    <PopoverContent className="max-h-[65vh] w-[340px] max-w-[calc(100vw-20px)] space-y-3 overflow-y-auto">
-      {groups.map((group) => <section key={group.label} aria-label={group.label}>
-        <h2 className="text-sm font-semibold">{group.label}</h2>
-        {group.entries.length ? <ul className="mt-1 space-y-1">{group.entries.map((entry) => <li key={entry.href}><Link href={entry.href} onClick={() => setOpen(false)} className="block rounded-md px-2 py-1 text-sm hover:bg-surface-2">{entry.label}</Link></li>)}</ul> : <p className="mt-1 text-xs text-muted">아직 항목이 없어요.</p>}
-      </section>)}
-      <Link href="/jobs/history" onClick={() => setOpen(false)} className="flex items-center gap-1 text-sm text-primary hover:underline"><Star className="size-3.5" />관심 공고 전체 보기</Link>
-    </PopoverContent>
-  </Popover>;
-}
-
 export function Header() {
-  const { setCmd, setMobileMenu, previousAvailable } = useUI();
-  const router = useRouter();
+  const { setCmd, setMobileMenu } = useUI();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
       {/* 한 줄: 로고 · 상단 메뉴(로고 바로 옆, PC만) · 검색·알림·프로필(오른쪽 끝).
@@ -95,8 +76,6 @@ export function Header() {
           <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
           <TopNav className="ml-6 hidden lg:block xl:ml-10" />
           <div className="ml-auto flex shrink-0 items-center gap-1">
-          {previousAvailable && <Tip content="이전 위치로"><button type="button" aria-label="이전 위치로" onClick={() => router.back()} className="inline-flex size-9 items-center justify-center rounded-lg text-fg-2 hover:bg-surface-2"><ArrowLeft className="size-[18px]" /></button></Tip>}
-          <WorkspaceShortcuts />
           <Tip content="통합 검색 (Ctrl/⌘+K)">
             <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="통합 검색"><Search className="size-[18px]" /></button>
           </Tip>
