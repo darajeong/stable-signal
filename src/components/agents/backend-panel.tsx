@@ -15,7 +15,7 @@ import { useData, useUserData } from "@/stores/data";
 import { recordSent, useAccountId } from "@/features/backend/use-backend";
 import { DraftText } from "@/components/agents/draft-text";
 import {
-  BackendError, changeStatus, decideRun, readState, resetSession, sendEvent, waitRun, wakeBackend,
+  BackendError, changeStatus, decideRun, demoKey, readState, resetSession, sendEvent, waitRun, wakeBackend,
   type BackendRun, type BackendState,
 } from "@/features/backend/client";
 
@@ -149,7 +149,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
         <CardHeader
           icon={<Server className="size-4 text-primary" />}
           title="실제 백엔드 실행 (LangGraph)"
-          desc="무신사 JOB-001 등 평가용 사건을 파이썬 백엔드에서 재생해요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 모의 발송함에 남아요."
+          desc="무신사 JOB-001 등 평가용 사건을 파이썬 백엔드에서 재생해요. LG전자·삼성전자 체험은 아래 빠른 시뮬레이션에서 열 수 있어요. 서버 승인 결과는 보낸 기록에 남아요."
           action={state && (
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="outline" size="sm">예제 재생</Badge>
@@ -178,7 +178,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy || userId !== "U1"} onClick={() => send("U1-JOB-001-deadline")} title="접수 마감 3일 전(12/25 09시)으로 시간을 옮겨 남은 할 일 체크리스트를 만든다. 한 번 더 누르면 SILENT. U1 JOB-003은 상시 채용이라 HOLD">사건 7 마감 3일 전으로 시간 이동 (U1 · JOB-001)</Button>
             <Button size="sm" variant="secondary" className="w-full" disabled={!state || busy} onClick={() => send("JOB-005-v1")} title="쿠팡이츠 광고 매니저 공고(JOB-005)를 보낸다. 같은 회사(쿠팡)에서 떨어지거나 철회한 기록이 있으면 재도전으로 판단한다. U1 ACTION(재도전 전략서), U2 HOLD(철회 사유 없음), U3 SILENT(같은 유형 직무)">사건 2 재도전 (쿠팡이츠 · JOB-005)</Button>
             <Button size="sm" variant="ghost" className="w-full" disabled={!state || busy} onClick={reset}><RotateCcw />전체 사용자 서버 기록 초기화</Button>
-            {state && <p className="text-[12px] text-muted">모의 발송함 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건</p>}
+            {state && <p className="text-[12px] text-muted">보낸 기록 {state.outbox.length}건 · 이 세션 실행 기록 {state.runs.length}건{demoKey() ? " · 슬랙 알림 켜짐" : ""}</p>}
           </div>
 
           <div>
@@ -232,9 +232,10 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                     <DraftText className="mt-2 max-h-[240px] overflow-auto rounded-[10px] border border-border bg-surface-2 p-3 font-sans text-[13px] leading-6 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />
                   </div>
                 )}
+                {run.result.slack && <p className="text-[12px] text-muted">{run.result.slack === "보냄" ? "슬랙으로 소식을 알렸어요." : `슬랙 알림을 ${run.result.slack}`}</p>}
                 {run.status === "승인 대기" && (
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => decide(true)} disabled={busy}><CheckCircle2 />승인하고 모의 발송</Button>
+                    <Button size="sm" onClick={() => decide(true)} disabled={busy}><CheckCircle2 />승인하기</Button>
                     <Button size="sm" variant="secondary" onClick={() => decide(false)} disabled={busy}><XCircle />거절</Button>
                   </div>
                 )}

@@ -324,15 +324,21 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return service.store.outbox(access.session_id, access.user(user_id))
 
     @app.post("/events", status_code=202)
-    def run_event(body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep):
-        """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다."""
+    def run_event(
+        body: RunEvent, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep,
+        x_demo_key: Annotated[str | None, Header()] = None,
+    ):
+        """처리를 시작하고 바로 답한다. 화면은 /state를 다시 읽어 결과를 확인한다.
+
+        팀 시연 키(X-Demo-Key)로 보낸 사건은 준비가 끝나면 슬랙 시연 채널에도 소식을 알린다(app/notify.py).
+        """
         try:
             run = service.start(access.session_id, access.user(body.user_id), body.event_id)
         except KeyError:
             raise HTTPException(404, "없는 공고이거나 관심 공고가 아닙니다.") from None
         except LimitReached:
             raise HTTPException(429, f"체험 횟수 {settings.run_limit}회를 모두 사용했습니다.") from None
-        tasks.add_task(service.execute, run["id"])
+        tasks.add_task(service.execute, run["id"], notify.is_demo_request(settings, x_demo_key))
         return run
 
     @app.post("/applications")
@@ -344,13 +350,10 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"ok": True}
 
     @app.post("/runs/{run_id}/decision")
-    def decide(
-        run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep,
-        x_demo_key: Annotated[str | None, Header()] = None,
-    ):
-        """승인·거절. 팀 시연 키(X-Demo-Key)로 승인하면 슬랙 시연 채널에도 알린다."""
+    def decide(run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep):
+        """승인·거절."""
         try:
-            return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key))
+            return service.decide(session_id, run_id, body.approved)
         except KeyError:
             raise HTTPException(404, "없는 승인 요청입니다.") from None
         except NewerVersionRunning:

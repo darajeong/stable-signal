@@ -4,7 +4,7 @@
  * - '지금 검사'를 누르면 고른 검증용 저장 사건(RESUME_SAVED)을 백엔드로 보낸다.
  *   같은 사건의 수정안이 이미 승인 대기면 다시 보내지 않는다(세션 체험 횟수 절약).
  * - 백엔드는 예제 지원서 파일(data/submissions)끼리 비교한다. 편집 중인 문서 본문은 보내지 않는다.
- * - 승인해도 지원서 파일은 고치지 않고, 모의 발송함과 화면 '보낸 기록'에 1건 남긴다(12/17 팀 결정).
+ * - 승인해도 지원서 파일은 고치지 않고, 화면 '보낸 기록'에 1건 남긴다(12/17 팀 결정).
  * - 저장 사건이 없는 사용자(U2, U4)와 서버가 꺼진 경우에는 짧은 안내만 보이고 목업 화면은 그대로다.
  */
 import * as React from "react";
@@ -137,7 +137,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
         {full && <DraftText className="mt-3 max-h-[320px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[12px] leading-5 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "수정안 전체 보기"}</Button>
-          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 보낸 기록에 1건 남겼어요(모의){run.result.slack === "보냄" ? " · 슬랙 시연 채널 알림 1건" : ""}</span>}
+          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 보낸 기록에 1건 남겼어요(모의)</span>}
           {(run.status === "거절" || run.status === "발송됨" || run.status === "무효") && <Button size="xs" variant="ghost" onClick={() => check()} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>}
           {run.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">

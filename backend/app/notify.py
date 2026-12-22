@@ -1,9 +1,10 @@
 """슬랙 시연 채널 알림(웹훅). 노션 '9. 알림 정책'을 따른다.
 
-- 승인 뒤 모의 발송함에 '새로' 기록됐을 때만 1건 보낸다. 두 번 눌러도 1건, 거절·무효는 0건.
-- 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트는 모의 발송함에만 남는다.
-- 실패해도 승인은 그대로 성공이다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
-  주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 승인이 '승인 처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
+- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 4가지만 1건씩 보낸다: 새 공고, 서류 합격, 마감 임박, 면접 전날.
+  SILENT·HOLD와 나머지 사건, 승인·거절은 알리지 않는다(12/22 팀 결정). 결과물을 밖으로 보내는 일은 지금처럼 승인 뒤에만 한다.
+- 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트에게는 보내지 않는다.
+- 실패해도 실행 결과는 그대로다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
+  주소가 깨진 경우(InvalidURL)처럼 어떤 예외가 나도 실행이 '처리 중'에 멈추지 않게 이유로 바꿔 돌려준다.
 - 웹훅 주소는 비밀번호처럼 다룬다: 로그·응답·실행 기록·LangSmith에 남기지 않는다.
 - 메시지에는 받는 사람, 메일 제목과 본문, 경력 내용을 넣지 않는다.
 """
@@ -26,24 +27,23 @@ def slack_ready(settings: Settings) -> bool:
     return settings.slack_enabled and settings.slack_webhook_url.startswith("https://hooks.slack.com/")
 
 
-# 결과물 종류 이름과 조사(contracts.Draft.kind). 제목·본문 대신 어떤 결과물을 승인했는지만 알린다.
-KINDS = {
-    "resume_revision": "경력기술서 수정안을",
-    "interview_questions": "면접 예상 질문을",
-    "interview_package": "면접 패키지를",
-    "interview_briefing": "면접 전날 브리핑을",
-    "retry_strategy": "재도전 전략서를",
-    "disclosure_points": "공시 면접 포인트를",
-    "deadline_checklist": "마감 D-3 체크리스트를",
-}
+def build_message(event_type: str, result: dict, company: str, first: bool) -> str | None:
+    """사용자에게 도움 되는 소식 4가지. 나머지 사건은 None(알리지 않음).
 
-
-def build_message(run: dict) -> str:
-    kind = KINDS.get(((run.get("result") or {}).get("draft") or {}).get("kind"), "승인 요청을")
-    return (
-        f"[Stable Signal] {run['job_id']} v{run['version']} {kind} 승인했어요. "
-        f"모의 발송함에 1건 기록(실제 메일은 보내지 않음) · 실행 {run['id']}"
-    )
+    first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라서 알리지 않는다.
+    """
+    kind = (result.get("draft") or {}).get("kind")
+    if event_type == "NEW_POSTING" and first and company and kind in ("resume_revision", "retry_strategy"):
+        return f"이런 곳을 찾고 계셨죠? {company}에서 새 공고가 나왔어요"
+    if event_type == "STAGE_CHANGED" and kind == "interview_package":
+        return "서류 합격 축하해요! 면접 준비 자료를 만들었어요"
+    if event_type == "INTERVIEW_EVE" and kind == "interview_briefing":
+        return "내일 면접이에요! 예상 질문도 정리해 뒀어요"
+    if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
+        left = (result.get("deadline_check") or {}).get("days_left")
+        when = "오늘이 마감이에요." if left == 0 else f"마감이 {left}일 남았어요."
+        return f"{when} 빠진 서류를 확인해 보세요"
+    return None
 
 
 def send_slack(settings: Settings, text: str) -> str | None:

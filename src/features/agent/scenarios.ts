@@ -113,7 +113,7 @@ export const SCENARIOS: ScenarioDef[] = [
   },
   {
     id: "S06", title: "승인 버튼 연속 두 번 클릭", user: "dara",
-    input: "LG전자 TVOD 수정안 승인 버튼을 연속 2회 실행", expected: "모의 발송함 정확히 1건",
+    input: "LG전자 TVOD 수정안 승인 버튼을 연속 2회 실행", expected: "보낸 기록 정확히 1건",
     run: () => {
       let s = emptyEngineState("dara");
       const r = processEvent(s, makeEvent("dara", "JOB_UPDATED", "lg-tvod", 2)); s = r.state;
@@ -121,7 +121,7 @@ export const SCENARIOS: ScenarioDef[] = [
       const a = approve(s, r.approval!.id); s = a.state;
       const b = approve(s, r.approval!.id); s = b.state;
       const pass = s.outbox.length === 1 && a.outboxCreated && !b.outboxCreated;
-      return { pass, actual: `1회차 ${a.code} · 2회차 ${b.code} · 모의 발송함 ${s.outbox.length}건`, runIds: [r.run.id], before, after: snap(s), decisions: [r.decision], state: s };
+      return { pass, actual: `1회차 ${a.code} · 2회차 ${b.code} · 보낸 기록 ${s.outbox.length}건`, runIds: [r.run.id], before, after: snap(s), decisions: [r.decision], state: s };
     },
   },
   {

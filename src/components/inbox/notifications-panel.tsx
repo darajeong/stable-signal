@@ -95,7 +95,7 @@ export function NotificationsPanel({ unreadOnly = false }: { unreadOnly?: boolea
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                       <Link href={approvalReviewHref(approval.id)} className="text-[13px] font-medium text-primary hover:underline">검토 패널 열기</Link>
                     </div>
-                    {approval.status === "승인" && sent && <Link href={outboxHref(approval.id)} className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-success">이 요청의 모의 발송 기록 보기<ArrowRight className="size-3.5" /></Link>}
+                    {approval.status === "승인" && sent && <Link href={outboxHref(approval.id)} className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-success">이 요청의 보낸 기록 보기<ArrowRight className="size-3.5" /></Link>}
                   </Card>
                 )}
                 {!approval && t?.kind === "link" && t.href && <Card className="p-5 text-[13px]"><div className="text-fg-2">확인이 필요한 화면으로 이동해 정보를 채워 주세요.</div><Link href={t.href}><Button size="sm" className="mt-3">확인하러 가기<ArrowRight /></Button></Link></Card>}

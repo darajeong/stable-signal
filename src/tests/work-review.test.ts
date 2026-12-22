@@ -4,7 +4,7 @@ import { buildSeedState } from "@/features/agent/seed";
 import { readReviewEvidence, reviseReviewDraft } from "@/features/agent/review";
 import { FIXTURE_CLOCK } from "@/lib/schedule";
 
-it.each(["lg-tvod", "samsung-gbs"])("검토에서 고친 %s 초안만 모의 발송 기록에 반영한다", jobId => {
+it.each(["lg-tvod", "samsung-gbs"])("검토에서 고친 %s 초안만 보낸 기록에 반영한다", jobId => {
   const state = buildSeedState("dara");
   const approval = state.approvals.find(item => item.jobId === jobId)!;
   const evidence = readReviewEvidence(state.runs.find(run => run.id === approval.runId));

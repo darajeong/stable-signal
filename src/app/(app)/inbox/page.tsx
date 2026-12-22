@@ -49,7 +49,7 @@ function Inner() {
         <TabsList>
           <TabsTrigger value="notifications"><Bell className="mr-1.5 size-4" />받은 알림{count(unread, "primary")}</TabsTrigger>
           <TabsTrigger value="approvals"><CheckCircle2 className="mr-1.5 size-4" />승인 대기{count(pending, "primary")}</TabsTrigger>
-          <TabsTrigger value="outbox"><Send className="mr-1.5 size-4" />모의 발송함{count(simulationOutbox(d.outbox).length)}</TabsTrigger>
+          <TabsTrigger value="outbox"><Send className="mr-1.5 size-4" />보낸 기록{count(simulationOutbox(d.outbox).length)}</TabsTrigger>
           <TabsTrigger value="activity"><ListChecks className="mr-1.5 size-4" />전체 처리 기록{count(d.runs.length)}</TabsTrigger>
           <TabsTrigger value="watch"><Radar className="mr-1.5 size-4" />지켜보는 대상</TabsTrigger>
         </TabsList>

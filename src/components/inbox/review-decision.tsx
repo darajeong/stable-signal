@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { useApprovalActions } from "@/components/agents/approval-actions-core";
 
 const copy = {
-  approve: { title: "승인할 내용을 확인하세요", confirm: "승인 확정", detail: "아래 내용이 모의 발송함에 기록돼요." },
+  approve: { title: "승인할 내용을 확인하세요", confirm: "승인 확정", detail: "아래 내용이 보낸 기록에 남아요." },
   reject: { title: "이 요청을 거절할까요?", confirm: "거절 확정", detail: "거절하면 이 요청은 다시 승인할 수 없어요." },
   later: { title: "나중에 확인할까요?", confirm: "나중에 확인으로 이동", detail: "검토 기한까지 나중에 확인 목록에서 다시 열 수 있어요." },
 } as const;
@@ -44,7 +44,7 @@ export function ReviewDecision({ approval, editing }: { approval: ApprovalReques
         <p className="text-sm text-fg-2" role="status">
           {approval.status === "만료" ? "검토 기한이 지나 이 요청을 승인할 수 없어요."
             : approval.status === "무효화" ? "공고가 정정되었거나 요청이 대체되어 이 버전을 승인할 수 없어요."
-            : approval.status === "거절" ? "거절된 요청이에요. 모의 발송 기록은 생성되지 않았어요."
+            : approval.status === "거절" ? "거절된 요청이에요. 보낸 기록은 생성되지 않았어요."
             : "승인한 요청이에요. 처리 결과는 보낸 기록에서 확인할 수 있어요."}
         </p>
       )}

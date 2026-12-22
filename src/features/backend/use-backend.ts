@@ -66,7 +66,7 @@ export function useBackendState() {
 
 type Update = ReturnType<typeof useData.getState>["update"];
 
-/** 백엔드 모의 발송함에 들어간 1건을 화면 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만). */
+/** 백엔드 보낸 기록에 들어간 1건을 화면 '알림·발송 > 보낸 기록'에도 남긴다(같은 실행은 한 번만). */
 export function recordSent(update: Update, run: BackendRun, draft = run.result.draft) {
   if (run.status !== "발송됨" || !draft) return;
   const key = `backend:${run.id}`;

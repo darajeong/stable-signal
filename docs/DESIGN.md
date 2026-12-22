@@ -32,7 +32,7 @@ flowchart LR
   files["예제 자료 data/<br/>공고 · 경력 · 지원서 · 면접 (가상)"]
   model["모델 API<br/>MODEL · MODEL_LIGHT"]
   langsmith["LangSmith<br/>실행 ID = Trace ID"]
-  slack["Slack 시연 채널<br/>시연 키가 있는 승인만"]
+  slack["Slack 시연 채널<br/>시연 키가 있는 사건만"]
 
   user --> ui --> proxy --> api
   api --> lg
@@ -41,7 +41,7 @@ flowchart LR
   lg --> retriever --> files
   lg -- "ACTION일 때만" --> agents --> model
   lg -. "모든 실행 기록" .-> langsmith
-  api -. "승인 후 알림" .-> slack
+  api -. "준비 완료 소식" .-> slack
 ```
 
 | 칸 | 하는 일 |
@@ -52,9 +52,9 @@ flowchart LR
 | LangGraph | 사건을 판단하는 그래프. 확실한 것(중복, 버전, 마감, 근거 유무)은 코드가 판단하고, 결과물 쓰기만 Deep Agents에 맡깁니다. |
 | 검색기 | 공고 문단과 내 경력 문단을 찾습니다. 기본은 BM25 키워드 검색이고, `SEARCH_METHOD=vector`면 임베딩 검색을 씁니다. |
 | Deep Agents | ACTION으로 판단된 뒤에만 불러서 수정안, 면접 패키지, 재도전 전략서를 씁니다. 모델이 없으면 규칙으로 만든 임시 초안을 씁니다. |
-| Supabase Postgres | 지원 상태, 처리한 사건, 실행 기록, 모의 발송함과 LangGraph 체크포인트. 모두 `stable_signal` 스키마에 둡니다(로컬은 SQLite). |
+| Supabase Postgres | 지원 상태, 처리한 사건, 실행 기록, 보낸 기록과 LangGraph 체크포인트. 모두 `stable_signal` 스키마에 둡니다(로컬은 SQLite). |
 | LangSmith | 실행마다 Trace를 남깁니다. 화면의 실행 ID로 바로 찾아갈 수 있습니다. |
-| Slack | 팀 시연 키(`X-Demo-Key`)가 맞는 요청이 승인됐을 때만 시연 채널에 알립니다. 받는 사람, 메일 제목·본문, 경력 내용은 넣지 않습니다. |
+| Slack | 팀 시연 키(`X-Demo-Key`)가 맞는 사건의 준비가 끝났을 때만 새 공고·서류 합격·마감 임박·면접 전날 소식을 시연 채널에 알립니다. 받는 사람, 메일 제목·본문, 경력 내용은 넣지 않습니다. |
 
 배포: `main`에 머지하면 Vercel은 바로 다시 배포되고, Render는 GitHub Actions(`render-deploy.yml`)가 배포 훅을 불러 다시 배포합니다.
 
@@ -96,7 +96,7 @@ flowchart TD
   eve["eve<br/>면접 시간·장소 확인"]
   approve["approve<br/>사람 승인 대기 (interrupt)"]
   recheck["recheck<br/>최신 버전 · 72시간 만료"]
-  send["send<br/>모의 발송함 1건"]
+  send["send<br/>보낸 기록 1건"]
 
   compare -->|"중복 · 지난 버전 · 지원 포기 · 희망 직무와 무관"| silent1["SILENT"]
   compare --> retry
