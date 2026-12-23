@@ -6,20 +6,23 @@ import { ALERT_DAYS, ALERT_KINDS, autoAlerts, siteDeadlineDays, switchDay, switc
 import { defaultWatchRules } from "@/features/agent/watch-rules";
 import { alertsOn, setAlerts } from "@/features/backend/alerts";
 import { hasDemoKey } from "@/features/backend/client";
+import { bookedRows, comingRows, whenText, type ServerReminder } from "@/features/backend/reminders";
 import { useData, useUserData, type Settings } from "@/stores/data";
-import { AddReminder } from "@/components/reminders/add-reminder";
+import { AddReminder } from "@/components/reminders/reminder-form";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
 import { BookedReminders, ChannelLines, Line, useConnections } from "./connections";
 
-function AutoAlertCard() {
+function AutoAlertCard({ rows }: { rows: ServerReminder[] }) {
   const { d, user } = useUserData();
   const update = useData((s) => s.update);
   const [slack] = React.useState(hasDemoKey);
   const [on, setOn] = React.useState(alertsOn);
   const [busy, setBusy] = React.useState(false);
   const choice = autoAlerts(d.settings);
+  const [now] = React.useState(() => Date.now());
+  const coming = comingRows(bookedRows(rows, d.reminders), now);
 
   /** 마감 알림은 사이트 알림도 같은 기준을 쓴다 */
   const save = (next: AutoAlertChoice) => update((x) => ({
@@ -44,7 +47,15 @@ function AutoAlertCard() {
         <div className="text-[16px] font-semibold">저절로 오는 알림</div>
         {slack && <label className={cn("flex items-center gap-2 text-[13px] text-muted", busy && "pointer-events-none opacity-60")}>슬랙으로 받기<Switch checked={on} onCheckedChange={(v) => void switchAll(v)} label="슬랙으로 받기" /></label>}
       </div>
-      {!on && <p className="mb-1 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-muted">{slack ? "슬랙 알림이 꺼져 있어서 지금은 마감 알림만 사이트에 떠요." : "이 브라우저는 슬랙과 연결되지 않아서 지금은 마감 알림만 사이트에 떠요. 나머지는 골라 두면 연결된 뒤부터 와요."}</p>}
+      {!on && <p className="mb-1 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-muted">{slack ? "슬랙 알림이 꺼져 있어서 지금은 예약한 알림과 사이트에 뜨는 마감 알림만 와요." : "이 브라우저는 슬랙과 연결되지 않아서 지금은 예약한 알림과 사이트에 뜨는 마감 알림만 와요. 나머지는 골라 두면 연결된 뒤부터 와요."}</p>}
+      <Line title="내가 예약한 알림" desc="정한 시각에 한 번 와요." extra={coming.length > 0 && (
+        <ul className="mt-2 space-y-1 text-[13px]">
+          {coming.slice(0, 3).map((r) => <li key={r.id}><span className="font-medium">{r.title}</span> <span className="text-[12px] text-muted">{whenText(r.at)} · {r.where}</span></li>)}
+          {coming.length > 3 && <li className="text-[12px] text-muted">외 {coming.length - 3}건</li>}
+        </ul>
+      )}>
+        <Link href="#reminders" className="text-[13px] font-medium text-primary hover:underline">관리</Link>
+      </Line>
       {ALERT_KINDS.map((k) => (
         <Line key={k.id} title={k.label} desc={k.desc} extra={k.id === "deadline" && !choice.off.includes("deadline") && (
           <div role="group" aria-label="마감 며칠 전에 알릴지" className="mt-2 flex flex-wrap gap-1.5">
@@ -83,7 +94,7 @@ export function AlertSettings() {
   const connections = useConnections();
   return (
     <>
-      <AutoAlertCard />
+      <AutoAlertCard rows={connections.rows} />
       <Card id="reminders" className="scroll-mt-32 px-6 py-2">
         <div className="py-4 text-[16px] font-semibold">내가 예약한 알림</div>
         <AddReminder links={connections.links} failed={connections.error && !connections.links} onAdded={() => void connections.load()} />
