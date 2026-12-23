@@ -12,12 +12,15 @@ export const ELEMENT_HANJA: Record<Element, string> = { 목: "木", 화: "火", 
 const STEM_ELEMENT: Element[] = ["목", "목", "화", "화", "토", "토", "금", "금", "수", "수"];
 const STEM_NAME = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"];
 
-/** 태어난 해의 천간 (사주의 해는 입춘, 대략 2월 4일에 바뀐다). 갑자년인 1984년이 갑(0) */
-export function yearStem(birthDate: string): number {
+/** 사주에서 보는 태어난 해. 1월 1일이 아니라 입춘(대략 2월 4일)에 바뀐다 */
+export function sajuYear(birthDate: string): number {
   const [y, m, d] = birthDate.split("-").map(Number);
-  const year = m < 2 || (m === 2 && d < 4) ? y - 1 : y;
-  return (((year - 1984) % 10) + 10) % 10;
+  return m < 2 || (m === 2 && d < 4) ? y - 1 : y;
 }
+/** 태어난 해의 천간. 갑자년인 1984년이 갑(0) */
+export const yearStem = (birthDate: string) => (((sajuYear(birthDate) - 1984) % 10) + 10) % 10;
+const ZODIAC = ["원숭이", "닭", "개", "돼지", "쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양"];
+export const zodiacOf = (birthDate: string) => `${ZODIAC[sajuYear(birthDate) % 12]}띠`;
 /** 오늘 일진의 천간. 2000-01-01은 무오일(무=4) */
 export function dayStem(date: string): number {
   const [y, m, d] = date.split("-").map(Number);

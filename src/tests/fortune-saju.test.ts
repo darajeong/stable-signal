@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayStem, elementOfYear, expectedQuestion, relationOf, sajuReading, stemLabel, yearStem } from "@/features/fortune-saju";
+import { dayStem, elementOfYear, expectedQuestion, relationOf, sajuReading, stemLabel, yearStem, zodiacOf } from "@/features/fortune-saju";
 import { PROJECTS } from "@/mocks/users";
 import { TAROT } from "@/mocks/personal";
 
@@ -9,6 +9,8 @@ describe("사주로 보는 오늘의 면접 기운", () => {
     expect(stemLabel(yearStem("1993-05-12"))).toBe("계(水)"); // 계유년
     expect(yearStem("1994-01-20")).toBe(yearStem("1993-05-12")); // 입춘 전이면 앞 해
     expect(elementOfYear("1990-03-01")).toBe("금"); // 경오년
+    expect(zodiacOf("1990-03-01")).toBe("말띠");
+    expect(zodiacOf("1990-01-01")).toBe("뱀띠"); // 입춘 전이라 1989년 기사년
   });
   it("오늘 일진의 천간: 2000-01-01은 무오일, 열흘마다 같은 천간", () => {
     expect(stemLabel(dayStem("2000-01-01"))).toBe("무(土)");

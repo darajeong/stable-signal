@@ -22,8 +22,7 @@ function ValueQuestions() {
   const update = useData((s) => s.update);
   const [mode, setMode] = React.useState<"one" | "daily" | "all">("one");
   const answered = new Map(d.valueAnswers.map((a) => [a.qid, a]));
-  const firstOpen = VALUE_QUESTIONS.findIndex((_, i) => !answered.has(i + 1));
-  const [idx, setIdx] = React.useState(firstOpen < 0 ? 0 : firstOpen);
+  const [idx, setIdx] = React.useState(0); // 답한 질문이 있어도 늘 1번부터
   const dailyIdx = differenceInDaysSafe() % 30;
   const cur = mode === "daily" ? dailyIdx : idx;
   const qid = cur + 1;
