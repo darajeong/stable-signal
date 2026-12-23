@@ -5,8 +5,8 @@ import { ListChecks, Server, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const SECTIONS = [
-  { id: "user-comparison", label: "4명 비교", icon: Users },
   { id: "backend-execution", label: "AI 실제 실행", icon: Server },
+  { id: "user-comparison", label: "4명 비교", icon: Users },
   { id: "verification-records", label: "검증 기록", icon: ListChecks },
 ];
 const LINE = 140; // 헤더(56) + 이 메뉴(40) 아래로 조금 여유. 구역 제목이 이 선을 넘으면 그 구역을 보는 중

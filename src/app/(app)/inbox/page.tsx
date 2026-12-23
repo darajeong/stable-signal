@@ -15,6 +15,7 @@ import { OutboxPanel } from "@/components/inbox/outbox-panel";
 import { HoldReview } from "@/components/inbox/work-review";
 import { ActivityPanel } from "@/components/inbox/activity-panel";
 import { AutoAlerts } from "@/components/inbox/auto-alerts";
+import { RadarSwitch } from "@/components/inbox/radar-switch";
 import { BackendInbox } from "@/components/inbox/backend-inbox";
 
 const TABS = ["notifications", "approvals", "outbox", "activity", "watch"] as const;
@@ -45,7 +46,7 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인한 것만 보낸 기록에 남아요." />
+      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인한 것만 보낸 기록에 남아요." actions={<RadarSwitch current="alerts" />} />
       <Tabs value={tab} onValueChange={(v) => go(v)}>
         <TabsList>
           <TabsTrigger value="notifications"><Bell className="mr-1.5 size-4" />받은 알림{count(unread, "primary")}</TabsTrigger>

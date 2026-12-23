@@ -119,6 +119,9 @@ export function BackendInbox({ tab }: { tab: Tab }) {
   );
 }
 
+/** 정보 누락은 무엇이 빠졌는지(마감·요건)를 서버가 적어 주므로 그 말을 쓴다. 화면 엔진의 문구는 제출 서류 누락용이다. */
+const lineReason = (code: string, reason: string) => code === "MISSING_REQUIRED_INFO" ? reason : REASONS[code]?.text ?? reason;
+
 function RunLine({ run }: { run: BackendRun }) {
   const d = run.result.decision;
   return (
@@ -126,7 +129,7 @@ function RunLine({ run }: { run: BackendRun }) {
       <span className="font-semibold">{exampleTitle(run.event_id)}</span>
       <Badge tone={statusTone(run.status)} size="sm">{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
       {d && <Badge tone={ACTION_TONE[d.action]} size="sm">{DECISION_SHORT[d.action]}</Badge>}
-      {d && <span className="text-[12px] text-muted">{REASONS[d.reason_code]?.text ?? d.reason}</span>}
+      {d && <span className="text-[12px] text-muted">{lineReason(d.reason_code, d.reason)}</span>}
       <span className="ml-auto text-[12px] text-muted">{fromNow(run.created_at)}</span>
     </div>
   );

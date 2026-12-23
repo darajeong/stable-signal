@@ -173,7 +173,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
           <div className="space-y-3">
             <div>
               <Label>어떤 상황을 보여 줄까요?</Label>
-              <p className="mt-1 text-[12px] text-muted">{user.name} 님에게 생긴 일로 실행해요. 사람은 위에서 바꿀 수 있어요.{loggedIn && " 로그인 중이어도 내 계정 자료와 기록은 쓰지 않아요."}</p>
+              <p className="mt-1 text-[12px] text-muted">{user.name} 님에게 생긴 일로 실행해요. 사람은 아래에서 바꿀 수 있어요.{loggedIn && " 로그인 중이어도 내 계정 자료와 기록은 쓰지 않아요."}</p>
             </div>
             <ul className="space-y-1.5">
               {examples.map((ex) => { const current = run?.event_id === ex.id; return (
