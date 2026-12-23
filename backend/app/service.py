@@ -22,7 +22,9 @@ from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
 from .steps.deadline import company, title
 from .steps.draft_check import posting_changes
+from .steps.extract import read_facts
 from .steps.search import search_career
+from .steps.write import previous_posting
 
 log = logging.getLogger(__name__)
 
@@ -176,7 +178,7 @@ class Service:
             elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         status = st.PENDING if decision["action"] == "ACTION" else st.DONE
-        if claimed and status == st.PENDING and (changes := posting_changes(state)):
+        if claimed and status == st.PENDING and (changes := self._changes(run, state, history)):
             result["changes"] = changes  # 이전 버전과 달라진 점. 슬랙의 '조건이 바뀌었어요'에 쓴다
         if demo and status == st.PENDING:
             posting_text = data.event_text(event)
@@ -186,6 +188,15 @@ class Service:
         self.store.finish(run_id, status, result)
         self.log.add(run_id, rl.WAITING if status == st.PENDING else rl.FINISHED, status=status)
         return self.store.run(run_id)
+
+    @staticmethod
+    def _changes(run: dict, state: dict, history: list[dict]) -> list[dict]:
+        """이전 버전과 달라진 점. 앞 버전을 처리한 기록이 없어도, 이미 챙기던 공고면 바로 앞 버전 원문과 비교한다.
+
+        관심 공고로 등록하지 않은 공고는 사용자가 처음 보는 것이라 비교하지 않는다(새 공고로 알린다)."""
+        if not history and run["application_status"] != UNREGISTERED and (before := previous_posting(run)):
+            state = {**state, "history": [{"version": run["version"] - 1, "facts": read_facts(before)}]}
+        return posting_changes(state)
 
     def _tell_slack(self, result: dict, key: str, text: str | None) -> None:
         """알릴 소식이면 슬랙에 1건 보내고 성공·실패를 result[key]에 남긴다. 어떻게 실패해도 실행은 끝까지 기록한다."""
