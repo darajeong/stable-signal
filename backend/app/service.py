@@ -21,6 +21,7 @@ from .config import Settings
 from .contracts import UNREGISTERED, Deps
 from .graph import build_graph
 from .steps.deadline import company, title
+from .steps.draft_check import posting_changes
 from .steps.search import search_career
 
 log = logging.getLogger(__name__)
@@ -175,6 +176,8 @@ class Service:
             elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         status = st.PENDING if decision["action"] == "ACTION" else st.DONE
+        if claimed and status == st.PENDING and (changes := posting_changes(state)):
+            result["changes"] = changes  # 이전 버전과 달라진 점. 슬랙의 '조건이 바뀌었어요'에 쓴다
         if demo and status == st.PENDING:
             posting_text = data.event_text(event)
             self._tell_slack(result, "slack", notify.ready_message(
@@ -196,7 +199,7 @@ class Service:
         result[key] = "보냄" if error is None else f"보내지 못함({error})"
 
     def decide(self, session_id: str, run_id: str, approved: bool, demo: bool = False, feedback: str = "", mute: bool = False) -> dict:
-        """demo: 팀 시연 키가 맞는 요청. 지원서 수정안을 승인했을 때만 슬랙에 '지원 준비가 끝났어요'를 알린다.
+        """demo: 팀 시연 키가 맞는 요청. 공고에 맞춘 지원서 수정안을 승인했을 때만 슬랙에 알린다.
 
         feedback·mute: 거절할 때 남긴 부탁과 '이 공고는 그만'. 거절이 끝난 뒤에만 기억한다(app/store.py memories)."""
         run = self.store.run(run_id)

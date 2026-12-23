@@ -1,7 +1,7 @@
 """슬랙 시연 채널 알림(웹훅). 노션 '9. 알림 정책'을 따른다.
 
-- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 5가지만 1건씩 보낸다: 새 공고, 재도전, 마감 임박, 서류 합격, 면접 전날.
-- 새 공고에 맞춘 지원서 수정안을 승인하면 '지원 준비가 끝났어요' 1건을 더 보낸다.
+- AI가 준비를 마쳤을 때(ACTION) 본인에게 도움 되는 소식 6가지만 1건씩 보낸다: 새 공고, 공고 조건 변경, 재도전, 마감 임박, 서류 합격, 면접 전날.
+- 공고에 맞춘 지원서 수정안을 승인하면 '지원서가 완성됐어요'(조건 변경이면 '새 조건에 맞게 고쳤어요') 1건을 더 보낸다.
   SILENT·HOLD와 나머지 사건, 다른 승인·거절은 알리지 않는다(12/22 팀 결정). 결과물을 밖으로 보내는 일은 지금처럼 승인 뒤에만 한다.
 - 팀 시연 키(X-Demo-Key)가 서버의 DEMO_KEY와 같은 요청만 보낸다. 공개 체험 게스트에게는 보내지 않는다.
 - 실패해도 실행 결과는 그대로다. 실패 이유만 실행 기록(result.slack)에 남기고 다시 보내지 않는다.
@@ -52,9 +52,38 @@ def hiring(title: str) -> str:
     return f"{job}{'을' if (ord(job[-1]) - ord('가')) % 28 else '를'} 모집해요."
 
 
+def _subject(word: str) -> str:
+    """이/가를 붙인다. 한글로 끝나지 않으면 조사를 고를 수 없어 '항목이'로 이어 쓴다."""
+    if not "가" <= word[-1] <= "힣":
+        return f"{word} 항목이"
+    return word + ("이" if (ord(word[-1]) - ord("가")) % 28 else "가")
+
+
+def changed(changes: list[dict]) -> str:
+    """공고에서 달라진 점(steps/draft_check.posting_changes, 규칙으로 계산)을 한 문장으로. 필수 요건과 마감을 먼저 말한다."""
+    now_required = [c["after"].strip() for c in changes if c["kind"] in ("우대 → 필수", "필수 추가")]
+    deadline = next((c["after"] for c in changes if c["kind"] == "마감 바뀜"), None)
+    parts = []  # (이어질 때, 끝날 때)
+    if len(now_required) == 1 and len(now_required[0]) <= 30:
+        parts.append((f"{_subject(now_required[0])} 필수가 되고", f"{_subject(now_required[0])} 필수가 됐어요"))
+    elif now_required or any("필수" in c["kind"] for c in changes):
+        parts.append(("필수 요건이 달라지고", "필수 요건이 달라졌어요"))
+    if deadline is not None:
+        day = re.search(r"\d{4}-(\d{2})-(\d{2})", deadline)
+        text = f"마감이 {int(day[1])}월 {int(day[2])}일로 바뀌었어요" if day else "마감 안내가 바뀌었어요"
+        parts.append((text, text))
+    if not parts:
+        return "우대 요건이 달라졌어요."
+    return ", ".join([p[0] for p in parts[:-1]] + [parts[-1][1]]) + "."
+
+
 # 두 줄 문구. 데모 사건(아래)과 매일 아침 자동 알림(daily.py)이 같이 쓴다.
 def new_text(name: str, company: str, title: str) -> str:
     return f"{name + ' 님, ' if name else ''}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"
+
+
+def change_text(company: str, changes: list[dict]) -> str:
+    return f"{company} 공고 조건이 바뀌었어요\n{changed(changes)} 수정안도 새로 준비했으니 확인해 보세요!"
 
 
 def retry_text(company: str) -> str:
@@ -75,19 +104,27 @@ def eve_text(company: str) -> str:
 
 
 def ready_text(company: str) -> str:
-    return f"{company} 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
+    return f"{company} 지원서가 완성됐어요\n승인한 내용으로 제출하면 돼요. 응원할게요!"
+
+
+def revised_text(company: str) -> str:
+    return f"{company} 지원서를 새 조건에 맞게 고쳤어요\n승인한 내용으로 제출하면 돼요. 응원할게요!"
 
 
 def ready_message(event_type: str, result: dict, user_id: str, company: str, title: str, first: bool) -> str | None:
-    """AI 준비가 끝났을 때(ACTION) 보내는 소식 5가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
+    """AI 준비가 끝났을 때(ACTION) 보내는 소식 6가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
 
-    first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라서 알리지 않는다.
+    first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라 '조건 변경'으로 알린다.
+    달라진 점은 result["changes"]에 있다. 요건과 마감이 그대로면 비어 있어서 알리지 않는다.
     """
     kind = (result.get("draft") or {}).get("kind")
     if event_type == "NEW_POSTING" and first and kind == "retry_strategy":
         return retry_text(company)
     if event_type == "NEW_POSTING" and first and kind == "resume_revision":
-        return new_text(NAMES.get(user_id, ""), company, title)
+        # 매일 아침 알림(daily.py)은 수정안을 미리 만들지 않으므로 이 말은 여기서만 붙인다
+        return f"{new_text(NAMES.get(user_id, ''), company, title)} 맞춤 수정안도 준비했으니 확인해 보세요!"
+    if event_type == "NEW_POSTING" and result.get("changes") and kind == "resume_revision":
+        return change_text(company, result["changes"])
     if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
         return deadline_text(company, (result.get("deadline_check") or {}).get("days_left"))
     if event_type == "STAGE_CHANGED" and kind == "interview_package":
@@ -98,9 +135,9 @@ def ready_message(event_type: str, result: dict, user_id: str, company: str, tit
 
 
 def approved_message(event_type: str, result: dict, company: str) -> str | None:
-    """승인했을 때 보내는 소식은 하나뿐이다: 새 공고에 맞춘 지원서 수정안을 승인하면 지원 준비가 끝난 것."""
+    """승인했을 때는 공고에 맞춘 지원서 수정안만 알린다: 새 공고면 완성, 조건 변경이면 새 조건에 맞게 고친 것."""
     if event_type == "NEW_POSTING" and (result.get("draft") or {}).get("kind") == "resume_revision":
-        return ready_text(company)
+        return revised_text(company) if result.get("changes") else ready_text(company)
     return None
 
 

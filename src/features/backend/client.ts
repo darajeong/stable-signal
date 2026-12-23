@@ -65,7 +65,7 @@ export interface BackendRun {
     error?: string;
     /** 팀 시연 키로 보낸 사건의 소식을 알렸을 때만: "보냄" 또는 "보내지 못함(이유)" */
     slack?: string;
-    /** 지원서 수정안을 승인해 '지원 준비가 끝났어요'를 알렸을 때 */
+    /** 지원서 수정안을 승인해 '지원서가 완성됐어요'를 알렸을 때 */
     slack_approved?: string;
   };
 }
