@@ -117,9 +117,9 @@ export const TabsContent = ({ value, children, className }: { value: string; chi
 );
 
 /* Switch */
-export function Switch({ checked, onCheckedChange, label, className, id }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; className?: string; id?: string }) {
+export function Switch({ checked, onCheckedChange, label, className, id, disabled }: { checked: boolean; onCheckedChange: (v: boolean) => void; label?: string; className?: string; id?: string; disabled?: boolean }) {
   return (
-    <Sw.Root id={id} checked={checked} onCheckedChange={onCheckedChange} aria-label={label} className={cn("relative h-6 w-10 shrink-0 rounded-full bg-surface-3 transition data-[state=checked]:bg-primary", className)}>
+    <Sw.Root id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} aria-label={label} className={cn("relative h-6 w-10 shrink-0 rounded-full bg-surface-3 transition data-[state=checked]:bg-primary disabled:cursor-not-allowed disabled:opacity-50", className)}>
       <Sw.Thumb className="block size-5 translate-x-0.5 rounded-full bg-white shadow transition data-[state=checked]:translate-x-[18px]" />
     </Sw.Root>
   );
