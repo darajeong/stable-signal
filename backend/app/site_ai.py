@@ -114,9 +114,26 @@ class PostingBody(BaseModel):
     posting: Posting
 
 
-class Meaning(BaseModel):
-    number: int = Field(description="주요 업무 번호")
-    meaning: str = Field(description="그 업무가 실제로 어떤 일인지 1~2문장. 해요체")
+class Work(BaseModel):
+    name: str = Field(description="하게 될 일을 한마디로. 20자 이내, 동사로 끝낸다. 예: '되풀이되는 불만의 원인 찾기'")
+    numbers: list[int] = Field(description="여기에 묶은 주요 업무 번호")
+    scene: str = Field(description="'예를 들어'로 시작하는 상황 하나를 2문장으로. 어떤 일이 생기면 무엇을 열어 보고, 누구와 무엇을 바꾸는지. 해요체")
+    result: str = Field(description="끝나면 손에 남는 것. 14자 이내의 명사. 예: '불만 원인 보고서'")
+
+
+class Need(BaseModel):
+    name: str = Field(description="준비할 것의 짧은 이름. 18자 이내. 예: 'SQL로 데이터 분석', '서비스 기획 3~5년'")
+    numbers: list[int] = Field(description="이것으로 채우는 자격 요건 번호. 비슷한 요건은 하나로 묶는다")
+    why: str = Field(description="입사하면 이 능력을 언제 쓰는지 한 문장. 35자 이내, 해요체")
+    prepare: str = Field(description="경험이 있는 사람이 지원서에 보여 줄 것 한 문장. 45자 이내, '~적어 두세요'로 끝낸다")
+    start: str = Field(description="경험이 없는 사람이 이번 주에 시작할 수 있는 작은 일 한 문장. 45자 이내, '~해 보세요'로 끝낸다")
+
+
+class About(BaseModel):
+    business: str = Field(description="무엇을 하는 회사인지 한 문장. 45자 이내, 해요체. 적혀 있지 않으면 빈 문자열")
+    team: str = Field(description="들어갈 팀이 맡은 일 한 문장. 45자 이내, 해요체. 적혀 있지 않으면 빈 문자열")
+    terms: str = Field(description="고용 형태, 근무지, 수습 기간. 짧은 명사로 가운뎃점으로 잇는다. 적혀 있지 않으면 빈 문자열")
+    steps: str = Field(description="전형 순서. 예: '서류 → 실무 면접 → 최종 면접'. 적혀 있지 않으면 빈 문자열")
 
 
 class Weight(BaseModel):
@@ -126,19 +143,57 @@ class Weight(BaseModel):
 
 class PostingAnalysis(BaseModel):
     overview: str = Field(description="이 자리가 무슨 일을 하는 자리인지 2문장. 해요체")
-    why: str = Field(description="왜 이런 사람을 뽑으려 하는지 2~3문장. 공고와 회사 자료에서 추론한다. 해요체")
-    tasks: list[Meaning] = Field(description="주요 업무 번호마다 하나씩, 빠짐없이")
+    why: str = Field(description="왜 이런 사람을 뽑으려 하는지 2문장. 공고와 회사 자료에서 추론한다. 해요체")
+    works: list[Work] = Field(description="주요 업무를 비슷한 것끼리 묶은 2~4개. 시간을 많이 쓸 일부터. 모든 업무 번호가 한 번씩 들어간다")
+    must: list[Need] = Field(description="지원 전에 꼭 준비할 것 2~4개. 필수 요건에서만 고른다. 중요한 순서로")
+    plus: list[Need] = Field(description="있으면 유리한 것 0~3개. 우대 요건에서 고른다. must와 겹치는 것은 뺀다")
+    others: list[int] = Field(description="must와 plus에 넣지 않은 요건 번호. 소통·협업·꼼꼼함·책임감처럼 누구에게나 묻는 것, 이미 묶은 것과 같은 말. 외국어와 자격증은 여기에 넣지 않는다")
+    about: About
     competencies: list[Weight] = Field(description="요구 역량 4~6개, 중요한 순서로")
     skills: list[str] = Field(description="알아야 할 기술·지식 5~8개. 짧은 이름")
     tools: list[str] = Field(description="쓰게 될 도구 3~7개. 공고에 적힌 것 먼저, 나머지는 이 일에서 흔히 쓰는 것")
 
 
 def posting(body: PostingBody, model: BaseChatModel) -> dict:
-    result = _write(model, PostingAnalysis, """너는 채용공고를 지원자에게 풀어 주는 분석가다.
+    job, source = body.posting, body.posting.show()
+    must_have, total, duties = len(job.required), len(job.requirements), len(job.responsibilities)
+
+    def problems(made: PostingAnalysis) -> list[str]:
+        """묶다가 빠뜨린 업무와 필수 요건, 공고에 없는 숫자"""
+        found = _numbers_note(" ".join([*[f"{n.name} {n.why}" for n in [*made.must, *made.plus]], *[f"{w.name} {w.scene}" for w in made.works],
+                                        *made.about.model_dump().values()]), source)
+        lost = set(range(1, duties + 1)) - {n for w in made.works for n in w.numbers}
+        if lost:
+            found.append(f"주요 업무 {sorted(lost)}번이 works에 빠졌다.")
+        unseen = set(range(1, must_have + 1)) - {n for need in [*made.must, *made.plus] for n in need.numbers} - set(made.others)
+        if unseen:
+            found.append(f"필수 요건 {sorted(unseen)}번이 must에도 others에도 없다.")
+        return found
+
+    result = _write(model, PostingAnalysis, """너는 채용공고를 지원자에게 풀어 주는 분석가다. 읽는 사람은 이 공고를 보고 '이걸 준비해야겠다'를 바로 알고 싶다.
 - 공고와 회사 자료에 있는 내용에서 출발한다. 회사 내부 사정을 확인한 것처럼 단정하지 말고 '~로 보여요'처럼 쓴다.
-- 공고 문장을 그대로 되풀이하지 말고, 실제로 무엇을 하게 되는지 구체적으로 풀어 쓴다.""", body.posting.show())
-    tasks = {item.number: item.meaning for item in result.tasks}
-    return {**result.model_dump(), "tasks": [tasks.get(n, "") for n in range(1, len(body.posting.responsibilities) + 1)],
+- must와 plus의 name은 공고 문장을 옮기지 말고 핵심만 남긴 이름이다. 필요한 경력 연수는 name에 남긴다.
+- why를 '요구해요', '우대해요', '필수예요'로 끝내지 않는다. 그건 읽는 사람도 안다. 어떤 일을 할 때 쓰는지를 쓴다.
+- prepare와 start는 '경험을 쌓아 두세요'처럼 두루뭉술하게 쓰지 않는다. 무엇을 골라 무엇을 만들지까지 쓴다. 경력 연수처럼 당장 만들 수 없는 것의 start에는 대신 보여 줄 수 있는 것을 쓴다. 없는 경험을 있는 것처럼 적으라고 하지 않는다.
+- works의 scene은 공고 문장을 되풀이하지 않는다. 이 업종에서 흔히 생기는 구체적인 상황(예: 환불이 늦다는 문의가 늘었다)에서 시작한다. 회사 이름, 숫자, 요일은 지어내지 않는다.
+- about은 적힌 것만 옮긴다.""", source, problems)
+
+    def keep(needs: list[Need]) -> list[dict]:
+        """실제로 있는 요건 번호만 남긴다. 화면에서 원문과 이어 주는 번호라 0부터 센다"""
+        rows = [{**need.model_dump(), "numbers": sorted({n - 1 for n in need.numbers if 0 < n <= total})} for need in needs]
+        return [row for row in rows if row["numbers"]]
+
+    needs = [*keep(result.must), *keep(result.plus)]
+    first = len(keep(result.must))
+    # '꼭 준비할 것'은 필수 요건이 하나라도 들어 있어야 한다. 우대만 묶었으면 '있으면 유리한 것'으로 내린다
+    must = [row for row in needs[:first] if row["numbers"][0] < must_have][:4]
+    plus = [row for row in needs if row not in must][:3]
+    seen = {n for row in [*must, *plus] for n in row["numbers"]}
+    works = [{**w.model_dump(), "numbers": sorted({n - 1 for n in w.numbers if 0 < n <= duties})} for w in result.works[:4]]
+    scenes = {n: w["scene"] for w in works for n in w["numbers"]}
+    return {**result.model_dump(), "must": must, "plus": plus, "others": [n for n in range(total) if n not in seen],
+            "works": [w for w in works if w["numbers"]], "tasks": [scenes.get(n, "") for n in range(duties)],
+            "about": {key: "" if unknown_numbers(text, source) else text for key, text in result.about.model_dump().items()},
             "competencies": [{"label": c.label, "weight": min(100, max(1, c.weight))} for c in result.competencies[:6]]}
 
 
