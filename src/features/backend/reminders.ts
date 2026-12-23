@@ -99,8 +99,8 @@ export function bookedRows(server: ServerReminder[], local: Reminder[] = []): Bo
     ...local.filter((r) => !r.serverId && !r.shown).map((r) => ({ id: r.id, title: r.title, at: r.at, status: "예약됨", server: false, channels: [], where: "사이트", failed: "" })),
   ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
-/** 앞으로 올 알림만, 가까운 것부터 */
-export const comingRows = (rows: BookedRow[], now = Date.now()) => rows.filter((r) => r.status === "예약됨" && Date.parse(r.at) > now).reverse();
+/** 고치거나 취소할 수 있는 것(가까운 것부터)과 이미 지난 것(최근 것부터) */
+export const splitRows = (rows: BookedRow[]) => ({ waiting: rows.filter((r) => r.status === "예약됨").reverse(), past: rows.filter((r) => r.status !== "예약됨") });
 
 /** 구글을 연결하지 않아도 쓸 수 있는 '캘린더에 추가' 주소. 누르면 구글 캘린더의 새 일정 화면이 채워진 채 열린다 */
 export function calendarLink(title: string, at: string): string {

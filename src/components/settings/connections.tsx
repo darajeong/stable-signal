@@ -1,10 +1,10 @@
 "use client";
 import * as React from "react";
-import { CalendarDays, Mail, MessageSquare } from "lucide-react";
+import { CalendarDays, Mail, MessageSquare, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { bookedRows, cancelReminder, disconnectGoogle, listReminders, readConnections, startGoogle, whenText, type Connections, type ServerReminder } from "@/features/backend/reminders";
+import { bookedRows, cancelReminder, disconnectGoogle, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
 import { useData, useMe } from "@/stores/data";
-import { EditReminder } from "@/components/reminders/reminder-form";
+import { AddReminder, EditReminder } from "@/components/reminders/reminder-form";
 import { Badge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 
@@ -76,12 +76,15 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
   );
 }
 
-/** 예약한 알림 목록. 시그에게 말로 한 것과 직접 추가한 것을 함께 보여 준다 */
+/** 내가 예약한 알림: 추가, 수정, 취소. 시그에게 말로 한 것과 직접 추가한 것을 함께 보여 준다 */
 export function BookedReminders({ links, error, rows, busy, load, run }: Shared) {
   const { data } = useMe();
   const update = useData((s) => s.update);
+  const [adding, setAdding] = React.useState(false);
   const [editing, setEditing] = React.useState<string | null>(null);
-  const all = bookedRows(rows, data?.reminders).slice(0, 15);
+  const { waiting, past } = splitRows(bookedRows(rows, data?.reminders));
+  const failed = past.filter((r) => r.failed).length;
+  const form = { links, failed: error && !links };
 
   const cancel = (id: string, server: boolean) => run(async () => {
     const note = server ? (await cancelReminder(id)).note : null;
@@ -89,24 +92,43 @@ export function BookedReminders({ links, error, rows, busy, load, run }: Shared)
     if (server) await load();
     toast(note ?? "알림을 취소했어요.");
   }, "취소하지 못했어요.");
+  const row = (r: BookedRow, children: React.ReactNode) => (
+    <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
+      <div className="min-w-0">
+        <div className="truncate font-medium">{r.title}</div>
+        <div className="text-[12px] text-muted">{whenText(r.at)} · {r.where}</div>
+        {r.failed && <div className="text-[12px] text-error">{r.failed}</div>}
+      </div>
+      <div className="flex shrink-0 gap-1.5">{children}</div>
+    </li>
+  );
 
-  if (!all.length) return <p className="py-4 text-[12px] text-muted">아직 예약한 알림이 없어요. AI 매니저 시그에게 &lsquo;내일 오후 1시에 자소서 제출 알려줘&rsquo;라고 말해도 여기에 모여요.</p>;
   return (
-    <ul className="divide-y divide-border py-2">
-      {all.map((r) => (editing === r.id && r.status === "예약됨" ? (
-        <li key={r.id} className="py-2.5"><EditReminder row={r} links={links} failed={error && !links} onClose={() => setEditing(null)} onSaved={() => void load()} /></li>
-      ) : (
-        <li key={r.id} className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
-          <div className="min-w-0">
-            <div className="truncate font-medium">{r.title}</div>
-            <div className="text-[12px] text-muted">{whenText(r.at)} · {r.where}</div>
-            {r.failed && <div className="text-[12px] text-error">{r.failed}</div>}
-          </div>
-          {r.status === "예약됨"
-            ? <div className="flex shrink-0 gap-1.5"><Button size="xs" variant="secondary" disabled={busy} aria-label={`${r.title} 수정`} onClick={() => setEditing(r.id)}>수정</Button><Button size="xs" variant="secondary" disabled={busy} aria-label={`${r.title} 취소`} onClick={() => void cancel(r.id, r.server)}>취소</Button></div>
-            : <Badge size="sm" tone={r.status === "보냄" ? "success" : "warning"}>{r.status}</Badge>}
-        </li>
-      )))}
-    </ul>
+    <div id="reminders" className="scroll-mt-32 border-b border-border py-4">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="text-[14px] font-medium">내가 예약한 알림</div>
+          <div className="mt-0.5 text-[12px] text-muted">정한 시각에 한 번 와요. AI 매니저 시그에게 &lsquo;내일 오후 1시에 자소서 제출 알려줘&rsquo;라고 말해도 여기에 모여요.</div>
+        </div>
+        <Button size="xs" variant="secondary" className="shrink-0" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "닫기" : <><Plus />알림 추가</>}</Button>
+      </div>
+      {adding && <div className="mt-3"><AddReminder {...form} onAdded={() => { setAdding(false); void load(); }} /></div>}
+      {waiting.length > 0 && (
+        <ul className="mt-2 divide-y divide-border">
+          {waiting.map((r) => (editing === r.id
+            ? <li key={r.id} className="py-2.5"><EditReminder row={r} {...form} onClose={() => setEditing(null)} onSaved={() => void load()} /></li>
+            : row(r, <>
+              <Button size="xs" variant="secondary" disabled={busy} aria-label={`${r.title} 수정`} onClick={() => setEditing(r.id)}>수정</Button>
+              <Button size="xs" variant="secondary" disabled={busy} aria-label={`${r.title} 취소`} onClick={() => void cancel(r.id, r.server)}>취소</Button>
+            </>)))}
+        </ul>
+      )}
+      {past.length > 0 && (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-[12px] text-muted">지난 알림 {past.length}건{failed > 0 && <span className="text-error"> · 못 보낸 알림 {failed}건</span>}</summary>
+          <ul className="divide-y divide-border">{past.map((r) => row(r, <Badge size="sm" tone={r.status === "보냄" ? "success" : "warning"}>{r.status}</Badge>))}</ul>
+        </details>
+      )}
+    </div>
   );
 }

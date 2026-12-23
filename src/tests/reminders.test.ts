@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bookReminder, dropReplaced } from "@/features/sig-actions";
 import { useData } from "@/stores/data";
-import { asksList, bookedRows, calendarLink, comingRows, fromInput, listReply, mayBeReminder, parsedReply, toInput } from "@/features/backend/reminders";
+import { asksList, bookedRows, calendarLink, splitRows, fromInput, listReply, mayBeReminder, parsedReply, toInput } from "@/features/backend/reminders";
 
 describe("말로 예약하는 알림", () => {
   it.each([
@@ -37,7 +37,7 @@ describe("말로 예약하는 알림", () => {
 
 describe("환경설정의 예약한 알림", () => {
   const server = (id: string, at: string, status = "예약됨", results = {}) => ({ id, title: id, at, channels: ["gmail" as const, "slack" as const], results, status });
-  it("서버에 맡긴 것과 이 브라우저의 것을 겹치지 않게 모으고, 앞으로 올 것만 가까운 순서로 고른다", () => {
+  it("서버에 맡긴 것과 이 브라우저의 것을 겹치지 않게 모으고, 올 것은 가까운 순서로 지난 것과 나눈다", () => {
     const rows = bookedRows(
       [server("내일", "2026-12-24T04:00:00+00:00"), server("보낸 것", "2026-12-22T04:00:00+00:00", "일부만 보냄", { slack: "보냄", gmail: "보내지 못함" }), server("취소", "2026-12-24T05:00:00+00:00", "취소함")],
       [{ id: "a", title: "사이트만", at: "2026-12-23T10:00:00.000Z" }, { id: "b", title: "내일", at: "2026-12-24T04:00:00.000Z", serverId: "내일" }, { id: "c", title: "뜬 것", at: "2026-12-22T10:00:00.000Z", shown: true }],
@@ -45,7 +45,8 @@ describe("환경설정의 예약한 알림", () => {
     expect(rows.map((r) => r.title)).toEqual(["내일", "사이트만", "보낸 것"]);
     expect(rows[0]).toMatchObject({ where: "Gmail, 슬랙", server: true });
     expect(rows[2].failed).toBe("보내지 못함");
-    expect(comingRows(rows, Date.parse("2026-12-23T00:00:00Z")).map((r) => r.title)).toEqual(["사이트만", "내일"]);
+    const { waiting, past } = splitRows(rows);
+    expect([waiting.map((r) => r.title), past.map((r) => r.title)]).toEqual([["사이트만", "내일"], ["보낸 것"]]);
   });
   it("바꾸면 새 알림만 남고, 대화에 있던 예전 카드도 닫힌다", async () => {
     const mine = () => { const s = useData.getState(); return s.byUser[s.currentUserId]; };

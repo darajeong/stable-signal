@@ -37,9 +37,15 @@ export default function SettingsPage() {
   const go = (k: string) => { setActive(INSIDE[k] ?? k); (refs.current[k] ?? document.getElementById(k))?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   React.useEffect(() => {
     const readHash = () => { const key = window.location.hash.slice(1); if (refs.current[key] || INSIDE[key]) go(key); };
+    // 이미 그 #에 있으면 링크를 눌러도 주소가 그대로라 hashchange가 오지 않는다. 그때도 그 자리로 옮긴다
+    const sameHash = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest("a") : null;
+      if (a?.hash && a.hash === window.location.hash && a.pathname === window.location.pathname) readHash();
+    };
     readHash();
     window.addEventListener("hashchange", readHash);
-    return () => window.removeEventListener("hashchange", readHash);
+    document.addEventListener("click", sameHash);
+    return () => { window.removeEventListener("hashchange", readHash); document.removeEventListener("click", sameHash); };
   }, []);
   const exportData = () => { const { chat, ...rest } = d; downloadText(JSON.stringify({ exportedAt: new Date().toISOString(), user: { id: user.id, name: user.name, email: user.email }, data: { ...rest, chatCount: chat.length } }, null, 2), `stable-signal_${user.id}_export.json`, "application/json"); toast.success("내 데이터를 JSON으로 내보냈어요."); };
   return (

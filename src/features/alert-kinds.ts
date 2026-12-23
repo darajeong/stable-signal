@@ -11,7 +11,7 @@ export interface AutoAlertChoice { off: AlertKind[]; days: AlertDay[] }
 export const ALERT_KINDS: { id: AlertKind; label: string; desc: string }[] = [
   { id: "new", label: "새 공고", desc: "희망 직무와 경력 연수에 맞는 실제 공고를 하루 한 건 골라 알려요." },
   { id: "retry", label: "재도전", desc: "떨어졌던 회사에 새 공고가 나오면 재도전 전략과 함께 알려요." },
-  { id: "deadline", label: "마감 임박", desc: "지원 준비 중인 공고의 마감을 알려요. 사이트 알림에도 같이 적용돼요." },
+  { id: "deadline", label: "마감 임박", desc: "지원 준비 중인 공고의 마감을 알려요." },
   { id: "eve", label: "면접 전날", desc: "캘린더에 넣은 면접 하루 전 아침에 알려요." },
   { id: "passed", label: "서류 합격", desc: "지원 상태를 서류 합격으로 바꾸면 바로 알려요." },
   { id: "ready", label: "지원 준비 완료", desc: "새 공고에 맞춘 지원서 수정안을 승인하면 바로 알려요." },
