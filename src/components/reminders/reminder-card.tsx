@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AlarmClock, CalendarPlus, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { calendarLink, CHANNELS, fromInput, isPast, readConnections, toInput, whenText, type Connections } from "@/features/backend/reminders";
-import { bookReminder, cancelOnServer, closeReminder } from "@/features/sig-actions";
+import { bookReminder, dropReplaced } from "@/features/sig-actions";
 import { useData, useMe, type ChatReminder, type ReminderChannel } from "@/stores/data";
 import { Button } from "@/components/ui/button";
 import { seoulDay } from "@/lib/schedule";
@@ -70,14 +70,9 @@ export function ReminderCard({ messageId, reminder }: { messageId: string; remin
       const made = await bookReminder(name, time, channels);
       if (!made) return;
       mark("예약", { title: name, at: time, channels, reminderId: made.id });
-      if (reminder.replaces) { // 새 예약이 된 뒤에 예전 것을 지운다. 그래야 중간에 실패해도 알림이 사라지지 않는다
-        const old = data?.reminders?.find((r) => r.id === reminder.replaces);
-        try {
-          const note = await cancelOnServer(old?.serverId);
-          if (old) update((d) => closeReminder(d, old.id, "새 내용으로 바꿨어요"));
-          if (note) toast(note);
-        } catch { toast.error("새로 예약했지만 예전 알림은 지우지 못했어요.", { description: "환경설정 › 알림에서 취소해 주세요." }); }
-      }
+      const old = reminder.replaces ? data?.reminders?.find((r) => r.id === reminder.replaces) : undefined;
+      const note = old && await dropReplaced(old);
+      if (note) toast(note);
     } catch (e) {
       toast.error("예약하지 못했어요.", { description: e instanceof Error ? e.message : undefined });
     } finally {

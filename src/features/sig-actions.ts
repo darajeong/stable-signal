@@ -57,6 +57,17 @@ export async function cancelOnServer(serverId?: string): Promise<string | null> 
   }
 }
 
+/** 새 예약이 된 뒤에 예전 알림을 지운다. 그래야 중간에 실패해도 알림이 사라지지 않는다. 사용자에게 보여 줄 말이 있으면 돌려준다 */
+export async function dropReplaced(old: { id?: string; serverId?: string }): Promise<string | null> {
+  try {
+    const note = await cancelOnServer(old.serverId);
+    if (old.id) useData.getState().update((d) => closeReminder({ ...d, ...closeChangeCards(d, old.id!) }, old.id!, "새 내용으로 바꿨어요"));
+    return note;
+  } catch {
+    return "새로 예약했지만 예전 알림은 지우지 못했어요. 환경설정 › 알림에서 취소해 주세요.";
+  }
+}
+
 export async function cancelTargets(targets: Target[], update: Update): Promise<ChatMessage> {
   const notes: string[] = [];
   for (const t of targets) {

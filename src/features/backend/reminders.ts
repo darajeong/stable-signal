@@ -86,6 +86,22 @@ export const fromInput = (value: string) => { const at = Date.parse(`${value}:00
 
 export const isPast = (at: string) => Date.parse(at) <= Date.now();
 
+/** 예약한 알림 한 줄. server면 id는 서버의 id, 아니면 이 브라우저의 id */
+export interface BookedRow { id: string; title: string; at: string; status: string; server: boolean; channels: ReminderChannel[]; where: string; /** 보내지 못한 이유 */ failed: string }
+/** 서버에 맡긴 것과 이 브라우저에만 있는 것을 한 목록으로. 늦은 시각부터 */
+export function bookedRows(server: ServerReminder[], local: Reminder[] = []): BookedRow[] {
+  return [
+    ...server.filter((r) => r.status !== "취소함").map((r) => ({
+      id: r.id, title: r.title, at: r.at, status: r.status, server: true, channels: r.channels,
+      where: CHANNELS.filter((c) => r.channels.includes(c.id)).map((c) => c.label).join(", "),
+      failed: Object.values(r.results).filter((x) => x.startsWith("보내지")).join(", "),
+    })),
+    ...local.filter((r) => !r.serverId && !r.shown).map((r) => ({ id: r.id, title: r.title, at: r.at, status: "예약됨", server: false, channels: [], where: "사이트", failed: "" })),
+  ].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+/** 앞으로 올 알림만, 가까운 것부터 */
+export const comingRows = (rows: BookedRow[], now = Date.now()) => rows.filter((r) => r.status === "예약됨" && Date.parse(r.at) > now).reverse();
+
 /** 구글을 연결하지 않아도 쓸 수 있는 '캘린더에 추가' 주소. 누르면 구글 캘린더의 새 일정 화면이 채워진 채 열린다 */
 export function calendarLink(title: string, at: string): string {
   const stamp = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, "");
