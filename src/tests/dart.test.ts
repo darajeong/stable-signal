@@ -1,0 +1,100 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { DART_INDEX, loadDart, pctText, quoteText, ratios, shortWon, type DartYear } from "@/features/dart/data";
+import { buildReport, projectFor, reportToText } from "@/features/report";
+import { COMPANIES } from "@/mocks/companies";
+import { PROJECTS } from "@/mocks/users";
+
+const DIR = "src/data/dart";
+const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.001);
+
+describe("DART에서 받아 저장한 기업 자료", () => {
+  it("화면의 12개 회사가 모두 있고 목록 숫자는 상세 숫자와 같다", async () => {
+    expect(DART_INDEX.map((x) => x.id).sort()).toEqual(COMPANIES.map((c) => c.id).sort());
+    for (const row of DART_INDEX) {
+      const full = await loadDart(row.id);
+      expect(full.id).toBe(row.id);
+      const years = full.finance["연결"].years;
+      expect(row.years.map((y) => [y.year, y.revenue, y.operatingIncome])).toEqual(years.map((y) => [y.year, y.revenue, y.operatingIncome]));
+    }
+  });
+
+  it.each(COMPANIES.map((c) => c.id))("%s: 재무는 이어진 연도이고 자산 = 부채 + 자본, 공시마다 접수번호가 있다", async (id) => {
+    const d = await loadDart(id);
+    for (const basis of ["연결", "별도"] as const) {
+      const years = d.finance[basis].years;
+      expect(years.map((y) => y.year)).toEqual([2021, 2022, 2023, 2024, 2025]);
+      for (const y of years) {
+        expect(y.revenue).toBeGreaterThan(0);
+        expect(near(y.totalLiabilities + y.equity, y.totalAssets), `${id} ${basis} ${y.year}`).toBe(true);
+        if (y.grossProfit !== null && y.cogs !== null) expect(near(y.revenue - y.cogs, y.grossProfit), `${id} ${basis} ${y.year} 매출총이익`).toBe(true);
+      }
+      expect(d.finance[basis].sources.every((s) => /^\d{14}$/.test(s.no))).toBe(true);
+    }
+    expect(d.disclosures.length).toBeGreaterThan(0);
+    expect(d.disclosures.every((x) => /^\d{14}$/.test(x.no) && /^\d{4}-\d{2}-\d{2}$/.test(x.date))).toBe(true);
+    expect(d.report.no).toMatch(/^\d{14}$/);
+  });
+
+  it.each(COMPANIES.map((c) => c.id))("%s: 사업부 매출을 더하면 재무제표 매출과 맞는다", async (id) => {
+    const d = await loadDart(id);
+    if (!d.segments) return;
+    d.segments.years.forEach((year, k) => {
+      const sum = d.segments!.rows.reduce((total, r) => total + r.values[k], 0);
+      const revenue = d.finance["연결"].years.find((y) => y.year === year)!.revenue;
+      expect(Math.abs(sum - revenue) / revenue, `${id} ${year}`).toBeLessThan(0.03);
+    });
+  });
+
+  it.each(COMPANIES.map((c) => c.id))("%s: AI가 쓴 줄마다 근거 원문이 있고 빈 글이 없다", async (id) => {
+    const { note, filings, disclosures } = await loadDart(id);
+    expect(note.summary.length).toBeGreaterThan(10);
+    const points = [note.strengths, note.weaknesses, note.opportunities, note.threats, note.strategy, note.risks, ...Object.values(filings).map((f) => f.points)].flat();
+    expect(points.length).toBeGreaterThan(8);
+    expect([...points, ...note.hiring].every((x) => x.quote.trim().length >= 8)).toBe(true);
+    expect(note.hiring.length).toBeGreaterThan(0);
+    expect(Object.keys(filings).every((no) => disclosures.some((x) => x.no === no))).toBe(true);
+  });
+
+  it("저장한 파일에 DART 인증키나 요청 주소가 없다", () => {
+    for (const name of readdirSync(DIR)) expect(readFileSync(`${DIR}/${name}`, "utf8"), name).not.toMatch(/crtfc_key|(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/i);
+  });
+});
+
+describe("비율과 표시", () => {
+  const year = { year: 2025, revenue: 200, operatingIncome: 20, netIncome: null, totalAssets: 100, totalLiabilities: 40, equity: 60, cfo: 30, capex: 10 } as DartYear;
+  it("DART에 없는 값은 계산하지 않고 '-'로 보여 준다", () => {
+    const r = ratios(year, { ...year, year: 2024, revenue: 160 });
+    expect([r.growth, r.opMargin, r.netMargin, r.fcf, r.currentRatio]).toEqual([25, 10, null, 20, null]);
+    expect([pctText(r.netMargin), pctText(r.growth, 1, true), ratios(year).growth]).toEqual(["-", "+25.0%", null]);
+  });
+  it("1조가 넘으면 조, 아니면 억으로 줄여 쓰고 근거의 칸 구분선은 가운뎃점으로 바꾼다", () => {
+    expect([shortWon(892_009), shortWon(2_707), shortWon(-12_000)]).toEqual(["89.2조", "2,707억", "-1.2조"]);
+    expect(quoteText("매출액 | 713,778 | 100.0")).toBe("매출액 · 713,778 · 100.0");
+  });
+});
+
+describe("기업 리포트", () => {
+  it("DART 숫자와 출처 주소를 쓰고 '가상'이라는 말이 없다", async () => {
+    const c = COMPANIES.find((x) => x.id === "lg")!;
+    const dart = await loadDart("lg");
+    const pages = buildReport(c, dart, PROJECTS);
+    const text = reportToText(c, pages);
+    expect(pages.map((p) => p.no)).toEqual(pages.map((_, i) => i + 1));
+    expect(text).toContain(Math.round(dart.finance["연결"].years.at(-1)!.revenue).toLocaleString());
+    expect(text).toContain(`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${dart.report.no}`);
+    expect(text).not.toMatch(/가상|undefined|null|NaN/);
+  });
+  it.each(COMPANIES.map((c) => c.id))("%s: DART에 없는 자료의 쪽은 만들지 않는다", async (id) => {
+    const c = COMPANIES.find((x) => x.id === id)!;
+    const dart = await loadDart(id);
+    const pages = buildReport(c, dart, []);
+    expect(pages.some((p) => p.id === "s5c")).toBe(!!dart.segments);
+    expect(pages.some((p) => p.id === "s5d")).toBe(dart.rnd.length > 0);
+    expect(pages.every((p) => p.blocks.length > 0)).toBe(true);
+    expect(reportToText(c, pages)).not.toMatch(/undefined|null|NaN/);
+  });
+  it("필요한 역량과 겹치는 낱말이 없으면 내 경험을 억지로 잇지 않는다", () => {
+    expect(projectFor("반도체 공정 설계", PROJECTS.filter((p) => !p.name.includes("반도체")).slice(0, 1))).toBeUndefined();
+  });
+});

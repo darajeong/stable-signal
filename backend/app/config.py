@@ -44,12 +44,14 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     # 설정 화면에서 더 고를 수 있게 할 모델("제공사:모델", 쉼표로 여러 개). MODEL과 MODEL_LIGHT는 늘 들어간다(app/models.py).
     model_choices: str = ""
+    # 금융감독원 OpenDART(app/dart.py): 기업 분석 화면의 재무 숫자와 공시. 비우면 화면이 저장해 둔 자료를 보여 준다.
+    opendart_api_key: str = ""
     # 로그인(Supabase Auth). 둘 다 있어야 로그인이 켜진다. 비어 있으면 게스트·예제 체험만 된다.
     # publishable 키는 브라우저용 공개 키라 비밀값은 아니지만 .env와 서버 환경변수에만 둔다. secret 키는 쓰지 않는다.
     supabase_url: str = ""
     supabase_publishable_key: str = ""
 
-    @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key", "google_client_id", "google_client_secret")
+    @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key", "google_client_id", "google_client_secret", "opendart_api_key")
     @classmethod
     def _strip(cls, value: str) -> str:
         # 대시보드에 붙여넣을 때 끝에 줄바꿈·공백이 딸려 오면 주소가 깨지고 키가 안 맞는다(12/17 실제로 겪음).

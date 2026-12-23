@@ -16,9 +16,9 @@
 | 직무 탐색 | 직무 체험 | `/jobs/[id]/preview` | 정상 (AI 추론 표시) |
 | 직무 탐색 | 적합도 분석 | `/jobs/[id]/match` | 정상 |
 | 기업 분석 | 기업 검색 | `/companies` | 정상 |
-| 기업 분석 | 기업 상세 | `/companies/[id]` | 정상 (11개 탭) |
+| 기업 분석 | 기업 상세 | `/companies/[id]` | 정상 (최대 11개 탭, DART에 자료가 없는 탭은 뺌) |
 | 기업 분석 | 재무 분석 | `/companies/[id]/finance` | 정상 |
-| 기업 분석 | 공시 분석 | `/companies/[id]/disclosures` | Mock DartService |
+| 기업 분석 | 공시 분석 | `/companies/[id]/disclosures` | 정상 (금융감독원 DART) |
 | 기업 분석 | 심층 리포트 | `/companies/[id]/report` | 정상 (PDF 실제 다운로드, Notion 모의) |
 | 지원서 스튜디오 | 문서 홈 | `/studio` | 정상 |
 | 지원서 스튜디오 | 경력기술서 | `/studio/resume` | 정상 (3개 모드) |

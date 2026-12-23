@@ -226,6 +226,16 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 - 기록에는 이름·개수·출처 이름만 넣는다. 결과물 본문이나 경력 문장은 넣지 않는다.
 - 화면 중계(`/api/backend/runs/{id}/stream`)는 받는 대로 흘려보낸다.
 
+## 6-2. 기업 분석 (금융감독원 DART)
+
+`OPENDART_API_KEY`가 있어야 켜진다. 없으면 503이고 화면은 저장해 둔 자료(`src/data/dart`)를 보여 준다. 화면의 12개 회사만 받고, 결과는 6시간 다시 쓴다. 세션이 필요 없다(요약만 필요).
+
+| 주소 | 하는 일 |
+| --- | --- |
+| `GET /dart/{company}` | 기업개황, 직원 현황, 최근 공시 목록 `{"fetchedAt", "profile", "employees", "disclosures"}` |
+| `GET /dart/{company}/finance` | `{"연결": {"years", "quarters", "sources"}, "별도": {...}}`. 단위 억원. DART에 없는 값은 null |
+| `POST /ai/filing` `{"company", "name", "no"}` | 공시 하나의 원문을 AI가 읽고 정리 `{"ai", "summary", "points", "job", "interview"}`. 원문에 없는 근거와 숫자는 서버가 버린다 |
+
 ## 7. 로그인 계정 (Supabase Auth)
 
 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`가 둘 다 있어야 켜진다(`GET /health`의 `login`). 꺼져 있어도 게스트·예제 체험은 그대로다.

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowLeft, Star } from "lucide-react";
 import type { Company } from "@/types";
-import { Badge, CompanyMark, MockBadge } from "@/components/ui/primitives";
+import { Badge, CompanyMark, SourceBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useData, useUserData } from "@/stores/data";
 import { JOBS } from "@/mocks/jobs";
 import { withJob } from "@/features/job-journey";
-import { cn } from "@/lib/utils";
+import { dartSummary } from "@/features/dart/data";
+import { cn, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
 import { CompanyJobNote, JourneyBar, useJourney } from "@/components/journey/journey";
 
@@ -34,7 +35,10 @@ function Tabs({ c }: { c: Company }) {
   );
 }
 
-export function CompanyHeader({ c }: { c: Company }) {
+/** at: 화면에 보이는 자료를 DART에서 받은 날. live면 지금 받은 것 */
+export function CompanyHeader({ c, at, live = false }: { c: Company; at?: string; live?: boolean }) {
+  const dart = dartSummary(c.id);
+  const day = at ?? dart?.fetchedAt;
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const fav = d.favoriteCompanies.includes(c.id);
@@ -42,11 +46,11 @@ export function CompanyHeader({ c }: { c: Company }) {
     <div className="mb-6">
       <React.Suspense fallback={null}><JourneyTop c={c} /></React.Suspense>
       <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 검색</Link>
-      <div className="mb-4 rounded-[10px] border border-warning/30 bg-warning-surface px-4 py-2 text-[12px] text-warning">실제 기업명을 사용한 시연 화면이에요. <b>재무 수치·공시·채용 자료는 Stable Signal 예시 데이터</b>이며 투자 판단에 사용할 수 없어요.</div>
+      <div className="mb-4 rounded-[10px] border border-border bg-surface-2/60 px-4 py-2 text-[12px] text-fg-2"><b>재무 숫자와 공시는 금융감독원 DART 자료</b>이고, 분석 글은 ChatGPT가 공시 원문을 읽고 썼어요. 채용공고는 예제예요. 투자 판단에는 쓰지 마세요.</div>
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <CompanyMark name={c.name} color={c.color} size={56} className="rounded-[14px]" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><span>{c.nameEn}</span>{c.ticker && <span className="num">· {c.market} {c.ticker}</span>}<Badge size="sm">{c.industry}</Badge><MockBadge /></div>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><span>{c.nameEn}</span>{dart && <span className="num">· {dart.market}{dart.stockCode && ` ${dart.stockCode}`}</span>}<Badge size="sm">{c.industry}</Badge>{day && <SourceBadge label={live ? `DART 실시간 · ${fmtDate(day)}` : `DART · ${fmtDate(day)} 기준`} />}</div>
           <h1 className="mt-1 text-[28px] font-bold tracking-[-0.03em]">{c.name}</h1>
           <React.Suspense fallback={null}><JobNote c={c} /></React.Suspense>
         </div>

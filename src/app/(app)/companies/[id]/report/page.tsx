@@ -2,47 +2,51 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
+import type { Company } from "@/types";
 import { Bookmark, BookmarkCheck, ChevronLeft, ChevronRight, Download, NotebookPen, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts";
-import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
+import { COMPANIES } from "@/mocks/companies";
+import { eokText, filingUrl, pctText, ratios, shortWon, type DartCompany } from "@/features/dart/data";
+import { useDart } from "@/features/dart/use-dart";
 import { useUserData } from "@/stores/data";
 import { buildReport, reportToText, type RBlock, type RPage } from "@/features/report";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor, useJourney } from "@/components/journey/journey";
-import { Badge, Card, Empty, Input, MockBadge, Segmented, InferBadge } from "@/components/ui/primitives";
+import { Badge, Card, Empty, Input, Segmented, InferBadge, Skeleton, SourceBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { NotionExport } from "@/components/editor/notion-export";
 import { Sig } from "@/components/brand/sig";
 import { SERIES, axisProps, gridProps } from "@/components/charts/chart-kit";
 import { exportPdf } from "@/lib/export";
 import { scheduledInterviews } from "@/features/agent/preparation";
-import { withJob } from "@/features/job-journey";
 import { seoulDay, shiftDemoDate } from "@/lib/schedule";
 import { cn, fmtDate } from "@/lib/utils";
 import { toast } from "sonner";
 
 type Mode = "3min" | "brief" | "detail" | "deep";
 
-function Block({ b, companyId, highlight }: { b: RBlock; companyId: string; highlight?: string }) {
+function Block({ b, dart, highlight }: { b: RBlock; dart: DartCompany; highlight?: string }) {
   const hl = (s: string) => {
     if (!highlight) return s;
     const i = s.toLowerCase().indexOf(highlight.toLowerCase());
     if (i < 0) return s;
     return <>{s.slice(0, i)}<mark className="rounded bg-warning-surface px-0.5 text-fg">{s.slice(i, i + highlight.length)}</mark>{s.slice(i + highlight.length)}</>;
   };
-  const fs = FINANCIALS[companyId];
   if (b.t === "p") return <p className="text-[14px] leading-relaxed text-fg-2">{hl(b.v)}</p>;
   if (b.t === "ul") return <ul className="space-y-1.5 text-[14px]">{b.v.map((x) => <li key={x} className="flex gap-2"><span className="mt-2 size-1 shrink-0 rounded-full bg-fg-2" /><span>{hl(x)}</span></li>)}</ul>;
   if (b.t === "kpi") return <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{b.v.map(([k, v]) => <div key={k} className="rounded-[10px] border border-border p-3"><div className="text-[11px] text-muted">{k}</div><div className="num mt-1 text-[18px] font-bold">{v}</div></div>)}</div>;
   if (b.t === "table") return <div className="overflow-x-auto"><table className="w-full text-[13px]"><thead><tr>{b.head.map((h) => <th key={h} className="border-b border-border py-2 pr-3 text-left font-medium text-muted">{h}</th>)}</tr></thead><tbody>{b.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={cn("border-b border-border py-2 pr-3", typeof c === "number" && "num")}>{typeof c === "number" ? c.toLocaleString() : hl(String(c))}</td>)}</tr>)}</tbody></table></div>;
-  const data = fs.years.map((y) => ({ label: String(y.year), 매출액: y.revenue, 영업이익률: Number(ratios(y).opMargin.toFixed(1)), ...Object.fromEntries(y.segments.map((s) => [s.name, s.revenue])) }));
+  const parts = (dart.segments?.rows ?? []).filter((s) => s.values.some((v) => v > 0));
+  const data = b.kind === "segments"
+    ? (dart.segments?.years ?? []).map((year, k) => ({ label: String(year), ...Object.fromEntries(parts.map((s) => [s.name, Math.max(0, Math.round(s.values[k]))])) })).reverse()
+    : dart.finance["연결"].years.map((y) => ({ label: String(y.year), 매출액: Math.round(y.revenue), 영업이익률: Number((ratios(y).opMargin ?? 0).toFixed(1)) }));
   return (
     <div className="h-[200px]">
       <ResponsiveContainer>
         {b.kind === "margin" ? (
           <LineChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} unit="%" width={40} /><Line dataKey="영업이익률" stroke={SERIES[0]} strokeWidth={2} dot={{ r: 4 }} isAnimationActive={false} /></LineChart>
         ) : b.kind === "segments" ? (
-          <BarChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={64} />{fs.years[0].segments.map((s, i) => <Bar key={s.name} dataKey={s.name} stackId="a" fill={SERIES[i] ?? "var(--chart-5)"} stroke="var(--surface)" strokeWidth={2} isAnimationActive={false} />)}</BarChart>
+          <BarChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={64} />{parts.map((s, i) => <Bar key={s.name} dataKey={s.name} stackId="a" fill={SERIES[i] ?? "var(--chart-5)"} stroke="var(--surface)" strokeWidth={2} isAnimationActive={false} />)}</BarChart>
         ) : (
           <BarChart data={data}><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={64} /><Bar dataKey="매출액" fill={SERIES[0]} radius={[4, 4, 0, 0]} isAnimationActive={false} /></BarChart>
         )}
@@ -51,12 +55,12 @@ function Block({ b, companyId, highlight }: { b: RBlock; companyId: string; high
   );
 }
 
-function PageView({ pg, companyId, highlight }: { pg: RPage; companyId: string; highlight?: string }) {
+function PageView({ pg, dart, highlight }: { pg: RPage; dart: DartCompany; highlight?: string }) {
   return (
     <article className="space-y-4">
       <div className="flex items-center justify-between text-[12px] text-muted"><span>{pg.section}</span><span className="num">p.{pg.no}</span></div>
       <h2 className="text-[22px] font-bold tracking-tight">{pg.title}</h2>
-      {pg.blocks.map((b, i) => <Block key={i} b={b} companyId={companyId} highlight={highlight} />)}
+      {pg.blocks.map((b, i) => <Block key={i} b={b} dart={dart} highlight={highlight} />)}
     </article>
   );
 }
@@ -71,31 +75,44 @@ function ReportRoute() {
 }
 
 function ReportInner() {
-  const sp = useSearchParams();
   const { id } = useParams<{ id: string }>();
+  const c = COMPANIES.find((x) => x.id === id);
+  const { data: dart, failed, live, retry } = useDart(id, !!c);
+  if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
+  if (!dart) return <div><CompanyHeader c={c} />{failed ? <Empty title="기업 자료를 불러오지 못했어요." action={<Button size="sm" onClick={retry}>다시 시도</Button>} /> : <Card className="p-8"><Skeleton className="mb-4 w-40" /><Skeleton className="h-[320px]" /></Card>}</div>;
+  return <Report c={c} dart={dart} live={live} />;
+}
+
+/** 이 화면은 자료를 받은 뒤 브라우저에서만 그려져서 바로 읽어도 된다 */
+function readMarks(key: string): string[] {
+  try { return JSON.parse(localStorage.getItem(key) ?? "[]") as string[]; } catch { return []; }
+}
+
+function Report({ c, dart, live }: { c: Company; dart: DartCompany; live: boolean }) {
+  const sp = useSearchParams();
+  const id = c.id;
   const { d } = useUserData();
   const journey = useJourney();
-  const c = COMPANIES.find((x) => x.id === id);
   const [mode, setMode] = React.useState<Mode>(sp.get("mode") === "brief" ? "brief" : "deep");
   const [page, setPage] = React.useState(0);
   const [q, setQ] = React.useState("");
-  const [marks, setMarks] = React.useState<string[]>([]);
+  const [marked, setMarked] = React.useState<{ key: string; ids: string[] }>();
   const [notion, setNotion] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const printRef = React.useRef<HTMLDivElement>(null);
   const bookmarkKey = `ss-bm-${d.workspaceId ?? d.userId}-${id}`;
-  React.useEffect(() => { try { setMarks(JSON.parse(localStorage.getItem(bookmarkKey) ?? "[]")); } catch { /* ignore */ } }, [bookmarkKey]);
-  if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
+  const marks = marked?.key === bookmarkKey ? marked.ids : readMarks(bookmarkKey);
   const context = journey?.company.id === c.id ? journey : undefined;
   const posting = context?.version;
   const today = seoulDay();
   const schedules = context ? scheduledInterviews(d.calendar, d.applications, d.userId, context.job.id, today) : [];
   const interview = schedules.find((item) => item.id === sp.get("event")) ?? schedules[0];
   const project = context?.topProject;
-  const pages = buildReport(c, d.projects.filter((project) => !project.archived), posting);
-  const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
+  const pages = buildReport(c, dart, d.projects.filter((project) => !project.archived), posting);
+  const { note } = dart;
+  const fs = dart.finance["연결"]; const y = fs.years.at(-1)!; const r = ratios(y, fs.years.at(-2));
   const hits = q ? pages.filter((pg) => JSON.stringify(pg).toLowerCase().includes(q.toLowerCase())) : [];
-  const toggleMark = (pid: string) => { const n = marks.includes(pid) ? marks.filter((x) => x !== pid) : [...marks, pid]; setMarks(n); try { localStorage.setItem(bookmarkKey, JSON.stringify(n)); } catch { /* ignore */ } };
+  const toggleMark = (pid: string) => { const n = marks.includes(pid) ? marks.filter((x) => x !== pid) : [...marks, pid]; setMarked({ key: bookmarkKey, ids: n }); try { localStorage.setItem(bookmarkKey, JSON.stringify(n)); } catch { /* ignore */ } };
   const pdf = async () => { if (!printRef.current) return; setBusy(true); try { await exportPdf(printRef.current, `${c.name}_${mode}_리포트`); toast.success("PDF를 다운로드했어요."); } finally { setBusy(false); } };
   const cur = pages[page];
   const briefBody = (
@@ -103,18 +120,18 @@ function ReportInner() {
       <div><p className="text-sm text-muted">면접 전날 1페이지 · 시뮬레이션</p><h2 className="text-[22px] font-bold">{c.name}{posting ? ` · ${posting.title}` : ""} · 면접 브리핑</h2></div>
       {interview ? <div className="rounded-lg bg-primary-surface p-4 text-sm"><b>{interview.date === shiftDemoDate(today, 1) ? "내일 면접" : "예정된 면접"}</b> · {fmtDate(interview.date)} · {interview.time ?? "시간 확인 필요"}<p className="mt-1">{interview.title}</p>{interview.memo && <p className="mt-1 whitespace-pre-wrap">{interview.memo}</p>}</div> : <p className="text-sm text-muted">이 공고에 연결된 예정 면접이 없어요. 준비용 브리핑을 보여드려요.</p>}
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 수치 · 가상 재무제표</h3><p className="mt-2 text-sm">매출 {(y.revenue / 10000).toFixed(1)}조원 · 영업이익률 {r.opMargin.toFixed(1)}% · 성장률 {r.growth.toFixed(1)}%</p><p className="mt-1 text-xs text-muted">재무 기준일 {fs.asOf}</p></div>
-        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 전략 · 예시 자료</h3><ul className="mt-2 space-y-1 text-sm">{c.strategy.slice(0, 3).map((item) => <li key={item}>{item}</li>)}</ul>{context?.disclosure && <Link className="mt-2 inline-block text-xs text-primary hover:underline" href={withJob(`/companies/${c.id}/disclosures?id=${context.disclosure.id}`, context.job.id)}>가상 공시 · {context.disclosure.title}</Link>}</div>
+        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 수치 · DART 재무제표</h3><p className="mt-2 text-sm">매출 {shortWon(y.revenue)}원 · 영업이익률 {pctText(r.opMargin)} · 성장률 {pctText(r.growth, 1, true)}</p><p className="mt-1 text-xs text-muted">{y.year}년 연결 기준</p></div>
+        <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 전략 · 공시에서 정리</h3><ul className="mt-2 space-y-1 text-sm">{note.strategy.slice(0, 3).map((x) => <li key={x.text}>{x.text}</li>)}</ul><a className="mt-2 inline-block text-xs text-primary hover:underline" href={filingUrl(dart.report.no)} target="_blank" rel="noreferrer">DART · {dart.report.title}</a></div>
         <div className="rounded-lg bg-surface-2 p-4 md:col-span-2"><h3 className="text-sm font-semibold">이 직무에 연결할 내 경험</h3>{project ? <><Link className="mt-2 block font-medium text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(project.id)}#project-archive`}>{project.name}</Link><p className="mt-1 text-sm">{project.role} · {project.outcome}</p>{context?.businessProject && context.businessProject.id !== project.id && <Link className="mt-2 block text-sm text-primary hover:underline" href={`/career/experience?open=${encodeURIComponent(context.businessProject.id)}#project-archive`}>{context.businessProject.name}</Link>}</> : <p className="mt-1 text-sm text-muted">선택한 공고에 연결할 경력 근거를 등록해 주세요.</p>}</div>
-        <div className="rounded-lg border border-border p-4 md:col-span-2"><h3 className="text-sm font-semibold">역질문</h3><ul className="mt-2 space-y-1 text-sm"><li>• {c.strategy[0]}에서 이 팀이 맡는 KPI는 무엇인가요?</li><li>• 입사 후 3개월 안에 기대하는 성과는 무엇인가요?</li></ul></div>
+        <div className="rounded-lg border border-border p-4 md:col-span-2"><h3 className="text-sm font-semibold">역질문</h3><ul className="mt-2 space-y-1 text-sm">{note.questions.map((x) => <li key={x}>• {x}</li>)}<li>• 입사 후 3개월 안에 기대하는 성과는 무엇인가요?</li></ul></div>
       </div>
     </section>
   );
 
   return (
     <div>
-      <CompanyHeader c={c} />
-      <p className="mb-4 text-sm text-muted">자료 출처 · Stable Signal 기업 프로필, 가상 재무제표 및 공시 예시 · 재무 기준일 {fs.asOf}</p>
+      <CompanyHeader c={c} at={dart.fetchedAt} live={live} />
+      <p className="mb-4 text-sm text-muted">자료 출처 · 금융감독원 DART {dart.report.title} · 재무 {y.year}년 연결 기준 · 글은 ChatGPT가 공시 원문을 읽고 정리했어요.</p>
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Segmented value={mode} onChange={setMode} options={[{ value: "3min", label: "3분 핵심 요약" }, { value: "brief", label: "면접 전날 1페이지" }, { value: "detail", label: "상세 기업 분석" }, { value: "deep", label: `심층 리포트 (${pages.length}p)` }]} />
         <div className="ml-auto flex gap-2"><Button variant="secondary" size="sm" onClick={() => setNotion(true)}><NotebookPen />Notion 내보내기</Button><Button size="sm" onClick={pdf} loading={busy}><Download />PDF 다운로드</Button></div>
@@ -136,8 +153,8 @@ function ReportInner() {
           </aside>
           <div>
             <Card className="min-h-[640px] p-8 md:p-10">
-              <div className="mb-6 flex items-center justify-between"><MockBadge label="가상 데이터 리포트" /><button onClick={() => toggleMark(cur.id)} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg">{marks.includes(cur.id) ? <><BookmarkCheck className="size-4 text-primary" />북마크됨</> : <><Bookmark className="size-4" />북마크</>}</button></div>
-              <PageView pg={cur} companyId={c.id} highlight={q} />
+              <div className="mb-6 flex items-center justify-between"><div className="flex flex-wrap gap-1.5"><SourceBadge label="DART 자료" /><InferBadge /></div><button onClick={() => toggleMark(cur.id)} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg">{marks.includes(cur.id) ? <><BookmarkCheck className="size-4 text-primary" />북마크됨</> : <><Bookmark className="size-4" />북마크</>}</button></div>
+              <PageView pg={cur} dart={dart} highlight={q} />
             </Card>
             <div className="mt-3 flex items-center justify-between">
               <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft />이전</Button>
@@ -151,19 +168,19 @@ function ReportInner() {
           {mode === "3min" && (
             <div className="space-y-6">
               <div className="flex items-center gap-2"><h2 className="text-[22px] font-bold">{c.name} 3분 핵심 요약</h2><InferBadge /></div>
-              {[["무엇으로 돈을 버나", c.businessModel], ["지금 숫자는", `매출 ${y.revenue.toLocaleString()}억원(${r.growth.toFixed(1)}%), 영업이익률 ${r.opMargin.toFixed(1)}% (가상)`], ["어디로 가나", c.strategy.join(" · ")], ["왜 지금 뽑나", c.hiringThemes.map((h) => `${h.change} → ${h.need}`).join(" / ")], ["조심할 것", c.risks.join(" · ")]].map(([k, v]) => <div key={k} className="grid gap-1 border-b border-border pb-4 md:grid-cols-[160px_1fr]"><div className="text-[13px] font-semibold text-muted">{k}</div><div className="text-[15px] leading-relaxed">{v}</div></div>)}
+              {[["무엇으로 돈을 버나", note.business], ["지금 숫자는", `${y.year}년 매출 ${eokText(y.revenue)}원(${pctText(r.growth, 1, true)}), 영업이익률 ${pctText(r.opMargin)}`], ["어디로 가나", note.strategy.map((x) => x.text).join(" ")], ["왜 지금 뽑나", note.hiring.map((h) => `${h.change} → ${h.need}`).join(" / ")], ["조심할 것", note.risks.map((x) => x.text).join(" ")]].filter(([, v]) => v).map(([k, v]) => <div key={k} className="grid gap-1 border-b border-border pb-4 md:grid-cols-[160px_1fr]"><div className="text-[13px] font-semibold text-muted">{k}</div><div className="text-[15px] leading-relaxed">{v}</div></div>)}
             </div>
           )}
           {mode === "brief" && briefBody}
-          {mode === "detail" && <div className="space-y-10">{pages.filter((pg) => /^s/.test(pg.id)).map((pg) => <PageView key={pg.id} pg={pg} companyId={c.id} />)}</div>}
+          {mode === "detail" && <div className="space-y-10">{pages.filter((pg) => /^s/.test(pg.id)).map((pg) => <PageView key={pg.id} pg={pg} dart={dart} />)}</div>}
         </Card>
       )}
 
       {/* PDF 출력용 (화면 밖) */}
       <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden>
         <div ref={printRef} className="force-light w-[794px] bg-white p-10 text-[#111113]">
-          <div className="mb-6 text-[11px] text-[#71717a]">Stable Signal · {c.name} · 가상 데이터 리포트 · 재무 기준일 {fs.asOf}</div>
-          {mode === "brief" ? briefBody : (mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} companyId={c.id} /></div>)}
+          <div className="mb-6 text-[11px] text-[#71717a]">Stable Signal · {c.name} · 자료 출처 금융감독원 DART · {dart.fetchedAt} 확인 · 글 ChatGPT</div>
+          {mode === "brief" ? briefBody : (mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} dart={dart} /></div>)}
         </div>
       </div>
       <NotionExport open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} preview={reportToText(c, pages)} />

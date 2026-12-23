@@ -13,8 +13,8 @@
 | 채용공고 수집·검색 | Mock Adapter 36건 | 사람인 API, 잡코리아 API, 기업 채용 페이지 크롤러 | `JobService.searchJobs/getJob` |
 | URL로 공고 원문 가져오기 | 미연결 안내 | 서버 측 fetch + 파서 | `JobService.analyzeJob({url})` |
 | 공고 버전 비교 | 엔진 내 비교 | 공고 스냅샷 DB(버전 테이블) | `JobService.compareVersions` |
-| 재무제표 | 가상 원장 | OpenDART `fnlttSinglAcntAll` | `CompanyService.getFinancials` |
-| 공시 목록·원문 | 가상 공시 41건 | OpenDART `list`, `document` | `DartService` |
+| 재무제표 | 기업 분석 화면은 OpenDART 연결(12/23), 그 밖의 화면은 가상 원장 | `backend/app/dart.py` `GET /dart/{company}/finance` | `src/features/dart` |
+| 공시 목록·원문 | 기업 분석 화면은 OpenDART 연결(12/23), 알림 시연은 가상 공시 41건 | `GET /dart/{company}`, 원문 정리는 `POST /ai/filing` | `src/features/dart`, 시연은 `DartService` |
 | 직무 분석·적합도 | 규칙 기반 | LLM + RAG(경력 자료 임베딩) | `JobService.analyzeJob`, `CareerService.match` |
 | 경력기술서·자소서 생성 | 규칙 기반 | LLM (근거 인용 강제, 금지 규칙) | `features/resume.ts`, `features/cover-letter.ts` → `ResumeService` |
 | AI 매니저 채팅 | 규칙 기반 응답 | LangGraph 에이전트 (스트리밍) | `features/ai-chat.ts` → `/api/agent/chat` |
@@ -54,15 +54,6 @@ Job Analyst → Company Researcher → Career Matcher → Resume Editor → appr
 - 거절된 요청은 재개되지 않습니다(`REJECTED_FINAL`).
 - 비공개 사고 과정은 저장·노출하지 않고 단계 상태·사용 자료·도구 호출·중간 결과물만 `AgentRun.steps`에 기록합니다.
 
-## 4. Route Handler 예시
+## 4. DART 연결 (12/23 연결함)
 
-```ts
-// src/app/api/dart/list/route.ts
-export async function GET(req: Request) {
-  const corp = new URL(req.url).searchParams.get("corp");
-  const r = await fetch(`https://opendart.fss.or.kr/api/list.json?crtfc_key=${process.env.OPENDART_API_KEY}&corp_code=${corp}`);
-  return Response.json(await r.json());
-}
-```
-
-그다음 `src/services/api/index.ts`의 `dart.listDisclosures`를 이 엔드포인트 호출로 바꾸면 화면 코드는 그대로 동작합니다.
+화면 → `/api/backend/dart/{company}` → `backend/app/dart.py` → OpenDART 순서로 부릅니다. 인증키는 `backend/.env`(배포는 Render 환경변수)의 `OPENDART_API_KEY`에만 두고, 오류와 기록에 주소가 남지 않게 합니다. 화면은 `src/data/dart`에 저장한 자료를 먼저 보여 주고, 서버에 키가 있으면 지금 받은 자료로 바꿉니다. 저장한 자료를 새로 만들 때는 `backend/scripts/build_dart.py`를 씁니다.
