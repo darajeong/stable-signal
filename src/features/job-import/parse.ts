@@ -4,6 +4,7 @@
  * - Greenhouse: boards.greenhouse.io/{보드}/jobs/{번호}, job-boards.greenhouse.io/…, 또는 회사 채용 페이지에 붙는 ?gh_jid={번호}
  *   (회사 페이지는 보드 이름을 모르니 도메인 이름으로 추측한다. 예: www.coupang.jobs → coupang)
  * - Lever: jobs.lever.co/{회사}/{공고ID}
+ * - Ashby: jobs.ashbyhq.com/{회사}/{공고ID} (공고 하나만 주는 주소가 없어 회사 목록에서 찾는다)
  * - 그 밖의 사이트(사람인·잡코리아·회사 자체 페이지)는 null → 화면이 "본문을 붙여넣어 주세요"를 안내한다.
  *
  * API 주소는 여기서 직접 만들고 보드·회사 이름은 영문·숫자·-만 허용한다.
@@ -11,12 +12,13 @@
  */
 export type JobSource =
   | { kind: "greenhouse"; board: string; id: string }
-  | { kind: "lever"; company: string; id: string };
+  | { kind: "lever"; company: string; id: string }
+  | { kind: "ashby"; company: string; id: string };
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/i;
 const NUM = /^\d{1,15}$/;
 const LEVER_ID = /^[0-9a-f-]{20,40}$/i;
-const SKIP_LABELS = new Set(["www", "careers", "career", "jobs", "job", "recruit", "apply", "boards", "job-boards", "co", "com", "net", "kr", "io"]);
+const SKIP_LABELS = new Set(["www", "about", "careers", "career", "jobs", "job", "recruit", "apply", "boards", "job-boards", "co", "com", "net", "kr", "io"]);
 
 export function parseJobUrl(input: string): JobSource | null {
   let url: URL;
@@ -34,6 +36,11 @@ export function parseJobUrl(input: string): JobSource | null {
     return company && id && SLUG.test(company) && LEVER_ID.test(id) ? { kind: "lever", company: company.toLowerCase(), id } : null;
   }
 
+  if (host === "jobs.ashbyhq.com") {
+    const [company, id] = parts;
+    return company && id && SLUG.test(company) && LEVER_ID.test(id) ? { kind: "ashby", company, id: id.toLowerCase() } : null;
+  }
+
   if (host.endsWith("greenhouse.io")) {
     const jobsAt = parts.indexOf("jobs");
     const board = parts[0] === "embed" ? url.searchParams.get("for") ?? "" : parts[0];
@@ -49,15 +56,19 @@ export function parseJobUrl(input: string): JobSource | null {
   return null;
 }
 
+/** 도메인과 보드 이름이 다른 회사 */
+const BOARD_NAMES: Record<string, string> = { furiosa: "furiosaai" };
+
 /** www.coupang.jobs → coupang, careers.example.com → example */
 function guessBoard(host: string) {
-  return host.split(".").find((label) => !SKIP_LABELS.has(label)) ?? null;
+  const label = host.split(".").find((part) => !SKIP_LABELS.has(part));
+  return label ? BOARD_NAMES[label] ?? label : null;
 }
 
 export function apiUrlFor(src: JobSource) {
-  return src.kind === "greenhouse"
-    ? `https://boards-api.greenhouse.io/v1/boards/${src.board}/jobs/${src.id}`
-    : `https://api.lever.co/v0/postings/${src.company}/${src.id}?mode=json`;
+  if (src.kind === "greenhouse") return `https://boards-api.greenhouse.io/v1/boards/${src.board}/jobs/${src.id}`;
+  if (src.kind === "ashby") return `https://api.ashbyhq.com/posting-api/job-board/${src.company}`;
+  return `https://api.lever.co/v0/postings/${src.company}/${src.id}?mode=json`;
 }
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
@@ -95,11 +106,12 @@ export type ImportedJob = {
   company: string;
   location: string;
   text: string;
-  source: "Greenhouse" | "Lever";
+  source: "Greenhouse" | "Lever" | "Ashby";
   url: string;
 };
 
 type GreenhouseJob = { title?: string; content?: string; absolute_url?: string; location?: { name?: string }; company_name?: string };
+type AshbyJob = { id?: string; title?: string; location?: string; descriptionPlain?: string; descriptionHtml?: string; jobUrl?: string };
 type LeverJob = { text?: string; descriptionPlain?: string; description?: string; additionalPlain?: string; hostedUrl?: string; categories?: { location?: string }; lists?: { text?: string; content?: string }[] };
 
 /** API 응답 → 분석 입력창에 넣을 본문. 회사·제목을 맨 위에 붙여 분석이 회사 이름을 알 수 있게 한다. */
@@ -109,6 +121,11 @@ export function toImportedJob(src: JobSource, data: unknown, pageUrl: string): I
     const company = d.company_name || src.board;
     const body = htmlToText(d.content ?? "");
     return finish(d.title ?? "", company, d.location?.name ?? "", body, "Greenhouse", d.absolute_url || pageUrl);
+  }
+  if (src.kind === "ashby") {
+    const d = (data as { jobs?: AshbyJob[] }).jobs?.find((job) => job.id === src.id) ?? {};
+    // descriptionPlain은 목록 표시가 빠져 있어 HTML을 먼저 쓴다
+    return finish(d.title ?? "", src.company, d.location ?? "", htmlToText(d.descriptionHtml ?? "") || (d.descriptionPlain ?? ""), "Ashby", d.jobUrl || pageUrl);
   }
   const d = data as LeverJob;
   const lists = (d.lists ?? []).map((l) => `${l.text ?? ""}\n${htmlToText(l.content ?? "")}`).join("\n\n");

@@ -9,6 +9,8 @@ it("Greenhouse 주소와 회사 채용 페이지의 gh_jid를 알아본다", () 
   expect(parseJobUrl("https://boards.greenhouse.io/acme/jobs/123")).toEqual({ kind: "greenhouse", board: "acme", id: "123" });
   expect(parseJobUrl("job-boards.greenhouse.io/acme/jobs/456")).toEqual({ kind: "greenhouse", board: "acme", id: "456" });
   expect(parseJobUrl("https://careers.example.com/open?gh_jid=77&for=exampleco")).toEqual({ kind: "greenhouse", board: "exampleco", id: "77" });
+  expect(parseJobUrl("https://about.daangn.com?gh_jid=5458903003")).toEqual({ kind: "greenhouse", board: "daangn", id: "5458903003" });
+  expect(parseJobUrl("https://furiosa.ai/careers?gh_jid=4005770201")).toEqual({ kind: "greenhouse", board: "furiosaai", id: "4005770201" });
   expect(apiUrlFor({ kind: "greenhouse", board: "coupang", id: "8354786" })).toBe("https://boards-api.greenhouse.io/v1/boards/coupang/jobs/8354786");
 });
 
@@ -16,6 +18,17 @@ it("Lever 주소를 알아본다", () => {
   const id = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
   expect(parseJobUrl(`https://jobs.lever.co/acme/${id}`)).toEqual({ kind: "lever", company: "acme", id });
   expect(apiUrlFor({ kind: "lever", company: "acme", id })).toBe(`https://api.lever.co/v0/postings/acme/${id}?mode=json`);
+});
+
+it("Ashby 주소를 알아보고 회사 목록에서 그 공고만 꺼낸다", async () => {
+  const id = "0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";
+  const url = `https://jobs.ashbyhq.com/42dot/${id}`;
+  expect(parseJobUrl(`${url}/application?utm=1`)).toEqual({ kind: "ashby", company: "42dot", id });
+  expect(parseJobUrl("https://jobs.ashbyhq.com/42dot")).toBeNull();
+  const upstream = vi.fn().mockImplementation(async () => Response.json({ jobs: [{ id: "other", title: "다른 공고", descriptionHtml: "<p>아님</p>" }, { id, title: "백엔드 개발자", descriptionHtml: "<h2>업무</h2><ul><li>API 개발</li></ul>", jobUrl: url }] }));
+  vi.stubGlobal("fetch", upstream);
+  expect(await (await requestPosting(url)).json()).toMatchObject({ source: "Ashby", url, text: "[42dot] 백엔드 개발자\n\n업무\n\n- API 개발" });
+  expect((await requestPosting(url.replace("0f1e", "ffff"))).status).toBe(404);
 });
 
 it("지원하지 않는 주소나 이상한 값은 null", () => {

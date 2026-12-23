@@ -29,7 +29,7 @@ function JdBody({ initial, onClose, onApply }: { initial: string; onClose: () =>
   const [text, setText] = React.useState(initial);
   const [busy, setBusy] = React.useState(false);
   const [source, setSource] = React.useState<string | null>(null);
-  // 공고 직접 분석과 같은 규칙: Greenhouse·Lever 채용 페이지 URL은 본문을 불러오고, 그 밖의 URL은 본문을 붙여넣어 달라고 한다
+  // 공고 직접 분석과 같은 규칙: Greenhouse·Lever·Ashby 채용 페이지 URL은 본문을 불러오고, 그 밖의 URL은 본문을 붙여넣어 달라고 한다
   const urlOnly = !!text.trim() && isUrlOnly(text);
   const importable = urlOnly && !/\s/.test(text.trim()) && !!parseJobUrl(text);
   const pj = !urlOnly && text.trim().length > 20 ? parseJD(text) : null;
@@ -57,9 +57,9 @@ function JdBody({ initial, onClose, onApply }: { initial: string; onClose: () =>
         <p className={cn("flex items-start gap-1.5 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")} aria-live="polite">
           {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" /> : <Link2Off className="mt-0.5 size-4 shrink-0" />}
           {source ? `${source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 '이 공고로 쓰기'를 눌러 주세요.`
-            : importable ? "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+            : importable ? "Greenhouse·Lever·Ashby 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
               : urlOnly ? "이 사이트는 아직 URL로 불러올 수 없어요. 링크를 열어 공고 본문을 복사해 붙여넣어 주세요."
-                : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
+                : "URL은 Greenhouse·Lever·Ashby 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
         <Textarea rows={12} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value.trim()) setSource(null); }} autoFocus aria-label="공고 URL 또는 본문" className="resize-none" disabled={busy}
           placeholder={"채용 페이지 URL이나 공고 본문을 붙여넣어 주세요.\n\n예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />
