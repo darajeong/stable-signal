@@ -9,7 +9,7 @@ import { WorkspaceReturn } from "@/components/layout/workspace-return";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
-const EFFECTIVE = "2026년 12월 18일";
+const EFFECTIVE = "2026년 12월 23일";
 const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
 const PROCESSORS: [string, string, string][] = [
@@ -18,7 +18,7 @@ const PROCESSORS: [string, string, string][] = [
   ["Vercel Inc. (미국)", "웹 화면 운영", "화면 요청과 백엔드로 넘기는 요청"],
   ["OpenAI, L.L.C. (미국)", "결과물을 만드는 AI 모델 API", "실행할 때 필요한 경력 문단, 공고 원문, 지원 상태, 운세 풀이용 사주 간지, AI 기능을 쓸 때의 경력기술서·자기소개서·면접 답변·올린 자료 본문, 홈의 오늘 할 일 제목"],
   ["Anthropic, PBC (미국)", "발표 시연 때 쓸 수 있는 AI 모델 API", "시연 실행에 필요한 경력 문단, 공고 원문, 지원 상태"],
-  ["Google LLC (미국) · Gmail, Google Calendar", "환경설정에서 연결한 사람만: 예약한 알림을 본인 메일과 본인 캘린더로 보내기", "구글 이메일 주소, 예약한 알림의 할 일과 시각. 메일을 읽는 권한은 받지 않으며, 연결용 토큰은 암호화해 보관하고 연결을 끊으면 지웁니다"],
+  ["Google LLC (미국) · Gmail, Google Calendar", "직접 연결한 사람만: 예약한 알림을 본인 메일과 본인 캘린더로 보내기, 홈 캘린더에 본인 일정을 함께 보여 주기, 홈에서 고른 일정을 본인 캘린더에 넣기", "구글 이메일 주소, 예약한 알림의 할 일과 시각, 구글에 넣은 일정의 제목·시각·메모. 구글 캘린더에서 읽은 일정은 제목과 시각만 화면에 보여 주고, 서버에 저장하거나 AI로 보내지 않습니다. 메일을 읽는 권한은 받지 않으며, 연결용 토큰은 암호화해 보관하고 연결을 끊으면 지웁니다"],
   ["LangChain, Inc. (미국) · LangSmith", "에이전트 실행 기록(개발·개선용)", "동의하면 실행 입력·출력 전부, 동의하지 않으면 계정 id·단계 이름·걸린 시간·토큰 수·오류 종류만"],
 ];
 

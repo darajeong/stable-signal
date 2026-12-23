@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { finishGoogle } from "@/features/backend/reminders";
+import { finishGoogle, googleBack } from "@/features/backend/reminders";
 import { Card } from "@/components/ui/primitives";
 
 /** 구글 연결을 마치고 돌아오는 화면. 주소의 code는 읽자마자 지운다 */
@@ -17,7 +17,7 @@ export default function GoogleConnectedPage() {
     const search = window.location.search;
     window.history.replaceState(null, "", window.location.pathname);
     finishGoogle(search)
-      .then((g) => { toast.success("구글을 연결했어요.", { description: g.email ?? undefined }); router.replace("/settings#integrations"); })
+      .then((g) => { toast.success("구글을 연결했어요.", { description: g.email ?? undefined }); router.replace(googleBack()); })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : "연결하지 못했어요."));
   }, [router]);
   return (

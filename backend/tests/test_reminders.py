@@ -19,6 +19,7 @@ BACK = "http://localhost:3000/settings/google"
 
 class FakeGoogle:
     def __init__(self):
+        self.items = []
         self.calls, self.fail, self.scope = [], None, f"openid {google_link.GMAIL} {google_link.CALENDAR}"
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -28,6 +29,9 @@ class FakeGoogle:
         if request.url.path == "/token":
             part = base64.urlsafe_b64encode(json.dumps({"email": "me@example.com"}).encode()).decode().rstrip("=")
             return httpx.Response(200, json={"access_token": "access", "refresh_token": "refresh-secret", "id_token": f"a.{part}.c", "scope": self.scope})
+        if request.method == "GET":
+            self.query = dict(request.url.params)
+            return httpx.Response(200, json={"items": self.items})
         return httpx.Response(204) if request.method == "DELETE" else httpx.Response(200, json={"id": "event1"})
 
     def paths(self, word):
@@ -267,3 +271,50 @@ def test_models_only_from_the_list(monkeypatch):
     assert book.pick(None, None) is service.model_light and book.pick("openai:unknown", "huge") is service.model_light
     assert book.pick("openai:big", "low").reasoning_effort == "low" and service.model.reasoning_effort is None
     assert book.pick("openai:extra", None).model_name == "extra"
+
+
+# 홈 캘린더 (12/23 다라)
+def test_home_calendar_needs_google(case):
+    for call in (lambda: case.client.get("/calendar?start=2026-12-01&end=2026-12-31", headers=case.head),
+                 lambda: case.client.post("/calendar", json={"title": "면접", "day": "2026-12-26"}, headers=case.head)):
+        assert call().status_code == 409
+    assert not case.google.calls
+
+
+def test_home_calendar_shows_only_title_and_time(case):
+    case.connect()
+    case.google.items = [
+        {"id": "timed", "summary": "치과", "description": "비밀 메모", "location": "강남", "attendees": [{"email": "a@example.com"}],
+         "htmlLink": "https://www.google.com/calendar/event?eid=1", "start": {"dateTime": "2026-12-26T01:30:00Z"}, "end": {"dateTime": "2026-12-26T02:15:00Z"}},
+        {"id": "trip", "summary": "여행", "start": {"date": "2026-12-28"}, "end": {"date": "2026-12-31"}},
+        {"id": "none", "start": {"date": "2026-12-30"}, "end": {"date": "2026-12-31"}},
+        {"id": "gone", "status": "cancelled"},
+        {"id": "office", "eventType": "workingLocation", "summary": "재택", "start": {"date": "2026-12-26"}, "end": {"date": "2026-12-27"}},
+    ]
+    res = case.client.get("/calendar?start=2026-11-29&end=2027-01-02", headers=case.head)
+    assert res.json() == [
+        {"id": "timed", "title": "치과", "link": "https://www.google.com/calendar/event?eid=1", "day": "2026-12-26", "until": "2026-12-26", "at": "10:30", "minutes": 45},
+        {"id": "trip", "title": "여행", "link": "", "day": "2026-12-28", "until": "2026-12-30", "at": None, "minutes": None},
+        {"id": "none", "title": "(제목 없음)", "link": "", "day": "2026-12-30", "until": "2026-12-30", "at": None, "minutes": None},
+    ]
+    assert case.google.query["timeMin"] == "2026-11-29T00:00:00+09:00" and case.google.query["timeMax"] == "2027-01-03T00:00:00+09:00"
+    assert case.client.get("/calendar?start=2026-01-01&end=2026-12-31", headers=case.head).status_code == 422
+    assert case.client.get("/calendar?start=2026-12-01&end=2026-12-31", headers=case.login()).status_code == 409  # 다른 사람
+
+
+def test_home_calendar_add_change_remove(case):
+    case.connect()
+    sent = lambda: json.loads(case.google.paths("/events")[-1][2])  # noqa: E731
+    body = {"title": " CJ ENM  2차 면접 ", "day": "2026-12-26", "at": "10:30", "minutes": 45, "memo": "명함"}
+    assert case.client.post("/calendar", json=body, headers=case.head).json() == {"id": "event1"}
+    assert sent() == {"summary": "CJ ENM 2차 면접", "description": "명함",
+                      "start": {"dateTime": "2026-12-26T10:30:00+09:00", "timeZone": "Asia/Seoul"}, "end": {"dateTime": "2026-12-26T11:15:00+09:00", "timeZone": "Asia/Seoul"}}
+    assert case.client.put("/calendar/event1", json={"title": "제출", "day": "2026-12-31"}, headers=case.head).status_code == 200
+    assert case.google.paths("/events")[-1][0] == "PATCH"
+    assert sent()["start"] == {"date": "2026-12-31", "dateTime": None} and sent()["end"] == {"date": "2027-01-01", "dateTime": None}
+    assert case.client.delete("/calendar/event1", headers=case.head).json() == {"ok": True}
+    assert case.google.paths("/events")[-1][:2] == ("DELETE", "/calendar/v3/calendars/primary/events/event1")
+    assert case.client.delete("/calendar/a.b", headers=case.head).status_code == 422
+    case.google.fail = "/events"
+    failed = case.client.post("/calendar", json=body, headers=case.head)
+    assert failed.status_code == 502 and "secret" not in failed.text
