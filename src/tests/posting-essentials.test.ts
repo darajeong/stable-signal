@@ -82,6 +82,12 @@ describe("공고 분석 화면", () => {
     expect(html).toContain("SQL 필수"); // 줄인 이름이 비면 원문을 쓴다
     expect(html).not.toContain("있으신 분");
   });
+  it("준비할 것은 꼭 필요한 것 셋, 있으면 유리한 것 셋까지만 나란히 놓는다", () => {
+    const four = (names: string) => [...names].map((x) => ({ ...need, name: `준비 ${x}` }));
+    const html = glance({ ai, needs: { must: four("가나다라"), plus: four("마바사아") } });
+    for (const x of "가나다마바사") expect(html).toContain(`준비 ${x}`);
+    for (const x of "라아") expect(html).not.toContain(`준비 ${x}`);
+  });
   it("나눠 부른 것 중 먼저 끝난 것부터 보여 준다", () => {
     const html = glance({ ai, needs: "wait" });
     expect(html).toContain("이유");

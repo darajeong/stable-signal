@@ -106,6 +106,14 @@ def test_posting_must_holds_only_required_ones():
     assert ([n["name"] for n in made["must"]], [n["name"] for n in made["plus"]]) == (["협상 경험", "SQL"], ["영어"])
 
 
+def test_posting_needs_are_three_and_three():
+    """화면이 세 칸씩 나란히 놓는다. AI가 더 써도 중요한 것부터 세 개씩만 남긴다"""
+    body = {"posting": {**POSTING, "required": list("가나다라"), "preferred": list("마바사아")}}
+    many = analysis(must=[need(x, i) for i, x in enumerate("가나다라", 1)], plus=[need(x, i) for i, x in enumerate("마바사아", 5)], short=[])
+    made = run("posting", body, many, many)
+    assert ("".join(n["name"] for n in made["must"]), "".join(n["name"] for n in made["plus"])) == ("가나다", "마바사")
+
+
 def test_posting_is_rewritten_when_something_is_lost_or_invented():
     lost = analysis(works=[{"name": "행사", "numbers": [1], "scene": "예를 들어 행사를 짜요.", "result": "계획안"}])
     assert [w["numbers"] for w in run("posting", {"posting": POSTING}, lost, analysis())["works"]] == [[0, 1]]
