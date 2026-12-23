@@ -28,7 +28,7 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/my/fortune", "더보기", "오늘의 면접 운세"],
   ["/dashboard", undefined, undefined],
   ["/settings", undefined, undefined],
-  ["/demo", undefined, undefined],
+  ["/demo", "시그 레이더", undefined],
 ];
 
 describe("상단 메뉴와 하위 탭", () => {

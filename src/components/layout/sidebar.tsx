@@ -3,7 +3,7 @@ import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { signOut } from "@/features/backend/sign-in";
 import { NAV } from "@/lib/nav";
@@ -148,10 +148,6 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
           <div className="truncate text-[13px] font-semibold text-fg">{user.name}{isGuest && <span className="ml-1.5 text-[11px] font-normal text-muted">게스트</span>}</div>
           <div className="truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</div>
         </div>
-        <DropdownSeparator />
-        <DropdownItem icon={<FlaskConical className="text-warning" />} onSelect={() => router.push("/demo")}>
-          <span className="flex-1">시그 데모</span><span className="text-[11px] text-muted">이벤트 시뮬레이터</span>
-        </DropdownItem>
         <DropdownSeparator />
         <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>
         {USERS.map((u) => (

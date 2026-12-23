@@ -20,7 +20,7 @@ export interface NavItem {
 
 /**
  * 상단 메뉴 8개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
- * 홈은 로고, 시그 데모·환경설정은 프로필 메뉴로 들어간다.
+ * 홈은 로고, 시그 데모는 시그 레이더 안의 버튼으로, 환경설정은 프로필 메뉴로 들어간다.
  * 시그 레이더(지원 관리와 더보기 사이): 묻지 않아도 알아차리고 준비한 일을 승인받는 곳이라 이 서비스의 핵심이다. 승인 대기 수를 같이 보여 준다.
  */
 export const NAV: { group?: string; items: NavItem[] }[] = [
@@ -57,7 +57,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
-      { label: "시그 레이더", href: "/inbox", match: /^\/inbox(\/|$)/, icon: Radar, badgeKey: "approvals" },
+      { label: "시그 레이더", href: "/inbox", match: /^\/(inbox|demo)(\/|$)/, icon: Radar, badgeKey: "approvals" },
       { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, hoverMenu: true, children: [
         { label: "강점과 약점 분석", href: "/my/strengths" },
         { label: "가치관 탐색", href: "/my/values" },
@@ -110,7 +110,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/my\/fortune/, ["더보기", "오늘의 면접 운세"]],
   [/^\/settings/, ["환경설정"]],
   [/^\/inbox/, ["시그 레이더"]],
-  [/^\/demo/, ["시그 데모"]],
+  [/^\/demo/, ["시그 레이더", "시그 데모"]],
 ];
 
 export const crumbs = (path: string) => ROUTE_LABELS.find(([re]) => re.test(path))?.[1] ?? [];
