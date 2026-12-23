@@ -8,6 +8,8 @@ import { Segmented } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
+import { OCR_PDF_PAGES, isImageFile, pageImages } from "@/lib/page-images";
+import { siteAi, siteAiError, type OcrAi } from "@/features/site-ai/client";
 import { JOB_PDF_PAGES, JOB_URL_LIMIT, isUrlOnly, jobFileError, jobInputError } from "@/features/job-import/input";
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 import { useSpeechInput } from "@/hooks/use-speech-input";
@@ -30,6 +32,8 @@ export const LANDING_QUESTIONS = [
   "카카오 · 데이터 기반 마케팅",
   "네이버 · AI 서비스 기획",
 ];
+/** PDF에서 뽑은 글자가 이보다 적으면 스캔한 PDF로 본다 */
+const SCANNED_UNDER = 100;
 const TYPE_MS = 75; // 한 글자 쓰기
 const ERASE_MS = 35; // 한 글자 지우기
 const HOLD_MS = 3000; // 다 쓴 뒤 머무는 시간
@@ -95,6 +99,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
   const hintId = React.useId();
   const [source, setSource] = React.useState<ImportSource | null>(null);
   const [error, setError] = React.useState("");
+  const [reading, setReading] = React.useState(false); // 그림에서 글자를 읽는 중
   const [filename, setFilename] = React.useState<string>();
   const urlOnly = isUrlOnly(value);
   const importable = urlOnly && value.trim().length <= JOB_URL_LIMIT && !/\s/.test(value.trim()) && !!parseJobUrl(value);
@@ -174,21 +179,32 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
     if (problem) { setError(problem); return; }
     setBusy(true);
     try {
-      const text = (await extractTextFromFile(f, { maxPdfPages: JOB_PDF_PAGES })).trim();
+      let text = isImageFile(f) ? "" : (await extractTextFromFile(f, { maxPdfPages: JOB_PDF_PAGES })).trim();
+      // 그림이거나, 글자가 거의 없는 PDF(스캔)면 AI가 그림에서 글자를 읽는다(OCR)
+      const ocr = isImageFile(f) || (/\.pdf$/i.test(f.name) && text.replace(/\s/g, "").length < SCANNED_UNDER);
+      if (ocr) {
+        setReading(true);
+        const images = await pageImages(f);
+        let read: OcrAi | null;
+        try { read = await siteAi<OcrAi>("ocr", { images }); } catch (cause) { setError(`${siteAiError(cause)} 공고 본문을 직접 붙여넣어 주세요.`); return; }
+        text = (read?.text ?? "").trim();
+      }
       if (!text) {
-        setError("파일에서 글자를 찾지 못했어요. 스캔 PDF라면 공고 본문을 직접 붙여넣어 주세요.");
+        setError("파일에서 글자를 찾지 못했어요. 공고 본문을 직접 붙여넣어 주세요.");
         return;
       }
       setValue(text);
       setFilename(f.name);
       setError(jobInputError(text) ?? "");
       setSource(null);
-      toast.success(`${f.name}에서 텍스트를 추출했어요.`, { description: "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
+      toast.success(`${f.name}에서 글자를 읽었어요.`, { description: ocr ? "AI가 그림에서 읽은 글자예요. 틀린 곳이 없는지 보고 분석해 주세요." : "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
     } catch (cause) {
       setError(cause instanceof Error && cause.message === "PDF_PAGE_LIMIT"
         ? "PDF는 30쪽까지 읽을 수 있어요. 공고에 해당하는 쪽만 첨부해 주세요."
-        : "파일을 읽지 못했어요. 파일을 다시 선택하거나 공고 본문을 붙여넣어 주세요.");
-    } finally { setBusy(false); }
+        : cause instanceof Error && cause.message === "OCR_LIMIT"
+          ? `그림이나 스캔 PDF는 ${OCR_PDF_PAGES}쪽 정도까지 읽을 수 있어요. 공고에 해당하는 부분만 넣어 주세요.`
+          : "파일을 읽지 못했어요. 파일을 다시 선택하거나 공고 본문을 붙여넣어 주세요.");
+    } finally { setBusy(false); setReading(false); }
   };
 
   return (
@@ -199,7 +215,12 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
         chat ? "" : "focus-within:ring-4 focus-within:ring-[var(--ring)]",
         urlOnly && !importable ? "border-warning" : chat ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
-      )}>
+      )}
+        // 파일을 끌어 놓거나 캡처한 그림을 붙여넣어도 된다. 첫 화면은 로그인 뒤에 쓰는 기능이라 뺀다
+        onDragOver={landing ? undefined : (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+        onDrop={landing ? undefined : (e) => { const file = e.dataTransfer.files[0]; if (!file) return; e.preventDefault(); if (!busy) void onFile(file); }}
+        onPaste={landing ? undefined : (e) => { const file = e.clipboardData.files[0]; if (!file || e.clipboardData.getData("text/plain")) return; e.preventDefault(); if (!busy) void onFile(file); }}
+      >
         <p id={hintId} aria-live="polite" className={cn(chat && !(urlOnly || importable || source) && "sr-only", "flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
           {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />}
           {source
@@ -229,7 +250,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
           }}
           ref={taRef}
           rows={chat ? 1 : compact ? 2 : 3}
-          placeholder={landing ? undefined : "채용공고 URL이나 본문을 붙여넣어 주세요."}
+          placeholder={landing ? undefined : "채용공고 URL이나 본문을 붙여넣거나, PDF·그림을 넣어 주세요."}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           className={cn("relative w-full bg-transparent px-2 py-2 text-[16px] leading-relaxed outline-none placeholder:text-muted", chat ? "block min-h-[4.25rem] resize-none font-[360] focus-visible:outline-none sm:min-h-[2.75rem]" : "resize-y", variant === "hero" && "placeholder:font-[360]")}
@@ -257,12 +278,12 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
           <div className="flex items-center gap-2 pt-1">
             {!landing ? (
               <>
-                {/* 앱 안: + 는 PDF·TXT 첨부 (본문을 브라우저에서 뽑아 입력창에 넣는다) */}
-                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="PDF 첨부" title="PDF·TXT 첨부 · 본문을 브라우저 안에서 읽어요"
+                {/* 앱 안: + 는 PDF·그림·TXT 첨부 (글자가 있는 PDF는 브라우저에서 읽고, 그림과 스캔 PDF만 AI가 읽는다) */}
+                <button type="button" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="PDF·그림 첨부" title="PDF·그림·TXT 첨부 · 그림과 스캔 PDF는 AI가 글자를 읽어요"
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg disabled:opacity-50">
                   {busy ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Plus className="size-[18px]" />}
                 </button>
-                <input ref={fileRef} type="file" accept=".pdf,.txt,.md" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void onFile(file); }} />
+                <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void onFile(file); }} />
               </>
             ) : (
             <Pop.Root open={moreOpen} onOpenChange={setMoreOpen}>
@@ -322,7 +343,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.txt,.md"
+            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -349,7 +370,8 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
         )}
       </div>
       {filename && <p className="mt-2 text-xs text-muted">첨부 자료 · {filename}</p>}
-      {!landing && <p className="mt-2 text-xs text-muted">본문 20~20,000자 · PDF/TXT/MD 최대 10MB · PDF 최대 30쪽</p>}
+      {!landing && <p className="mt-2 text-xs text-muted">본문 20~20,000자 · PDF·그림·TXT 최대 10MB · PDF 최대 30쪽(스캔은 {OCR_PDF_PAGES}쪽)</p>}
+      {reading && <p role="status" className="mt-2 text-sm text-primary">AI가 그림에서 글자를 읽고 있어요. 10초쯤 걸려요.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       {landing && <AuthDialog open={authOpen} onOpenChange={setAuthOpen} pendingText={value} />}
     </div>

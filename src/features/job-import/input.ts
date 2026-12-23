@@ -17,7 +17,7 @@ export function jobInputError(text: string) {
 }
 
 export function jobFileError(file: Pick<File, "size" | "name">) {
-  if (!/\.(pdf|txt|md)$/i.test(file.name)) return "PDF·TXT·MD 파일만 첨부할 수 있어요.";
+  if (!/\.(pdf|txt|md|png|jpe?g|webp)$/i.test(file.name)) return "PDF·그림(PNG·JPG·WEBP)·TXT·MD 파일만 첨부할 수 있어요.";
   if (!file.size) return "비어 있는 파일이에요. 공고 본문이 있는 파일을 선택해 주세요.";
   if (file.size > JOB_FILE_LIMIT) return "파일은 10MB까지 첨부할 수 있어요.";
 }

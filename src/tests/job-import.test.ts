@@ -63,7 +63,8 @@ it("본문과 링크를 구분하고 입력·첨부 경계값을 검사한다", 
   expect(jobFileError({ name: "공고.PDF", size: JOB_FILE_LIMIT })).toBeUndefined();
   expect(jobFileError({ name: "공고.pdf", size: JOB_FILE_LIMIT + 1 })).toContain("10MB");
   expect(jobFileError({ name: "공고.txt", size: 0 })).toContain("비어");
-  expect(jobFileError({ name: "공고.png", size: 30 })).toContain("PDF·TXT·MD");
+  expect(jobFileError({ name: "공고.png", size: 30 })).toBeUndefined();
+  expect(jobFileError({ name: "공고.hwp", size: 30 })).toContain("PDF·그림");
 });
 
 it("지원 주소에서 본문과 출처를 가져오고 미지원 주소는 요청하지 않는다", async () => {

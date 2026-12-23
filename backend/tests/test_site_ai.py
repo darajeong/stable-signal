@@ -178,3 +178,21 @@ def test_endpoint_limits_and_failures(client):
     with client(model, rag_limit=1) as c:
         headers = {"Authorization": f"Bearer {c.post('/sessions').json()['session_id']}"}
         assert [c.post("/ai/posting", json={"posting": POSTING}, headers=headers).status_code for _ in range(2)] == [502, 429]
+
+
+IMAGE = "data:image/jpeg;base64,/9j/4AAQ"
+
+
+def test_ocr_joins_pages_in_order_and_drops_empty_ones():
+    model = Mock()
+    model.with_structured_output.return_value.batch.return_value = [{"text": "데이터 분석가 \n"}, {"text": " "}, {"text": "필수: SQL"}]
+    made = site_ai.run("ocr", site_ai.OcrBody(images=[IMAGE] * 3), model, 0)
+    asks = model.with_structured_output.return_value.batch.call_args.args[0]
+    assert made == {"ai": True, "text": "데이터 분석가\n필수: SQL"}
+    assert len(asks) == 3 and asks[0][1][1][1]["image_url"]["url"] == IMAGE
+
+
+@pytest.mark.parametrize("images", [[], [IMAGE] * 9, ["https://example.com/a.png"], ["data:text/html;base64,AAAA"], ["data:image/svg+xml;base64,AAAA"]])
+def test_ocr_takes_only_image_contents(images):
+    with pytest.raises(ValueError):
+        site_ai.OcrBody(images=images)
