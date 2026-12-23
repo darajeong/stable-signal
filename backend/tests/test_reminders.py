@@ -242,6 +242,15 @@ def test_only_future_and_limited(case):
     assert case.book_it("slack").status_code == 422
 
 
+def test_stays_awake_for_what_this_server_sends(case):
+    now = datetime.now(UTC)
+    case.connect()
+    case.book_it("calendar", at=now + timedelta(hours=2))
+    case.book_it("slack", at=now + timedelta(hours=30))
+    assert not case.book.must_wake(now)  # 캘린더는 구글이 알리고, 슬랙은 아직 멀다
+    assert case.book.must_wake(now + timedelta(hours=5))
+
+
 def test_google_start(case):
     url = case.client.post("/google/start", json={"redirect_uri": BACK, "state": "s" * 20}, headers=case.head).json()["url"]
     assert url.startswith("https://accounts.google.com/") and "gmail.send" in url and "gmail.readonly" not in url and "secret" not in url

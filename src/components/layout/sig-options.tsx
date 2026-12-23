@@ -41,7 +41,7 @@ export function SigOptions({ onLeave }: { onLeave: () => void }) {
         <ul className="mt-1 space-y-1 text-[12px]">
           {CHANNELS.map((c) => <li key={c.id} className="flex items-center justify-between"><span>{c.label}</span><span className={state(c.id) === "연결됨" ? "font-medium text-success" : "text-muted"}>{state(c.id)}</span></li>)}
         </ul>
-        <Link href="/settings#integrations" onClick={() => { setOpen(false); onLeave(); }} className="mt-2.5 block text-[12px] font-medium text-primary hover:underline">연결 설정 열기</Link>
+        <Link href="/settings#channels" onClick={() => { setOpen(false); onLeave(); }} className="mt-2.5 block text-[12px] font-medium text-primary hover:underline">연결 설정 열기</Link>
       </PopoverContent>
     </Popover>
   );

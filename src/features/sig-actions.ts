@@ -2,11 +2,12 @@
  * 시그 대화에서 바로 되는 일: 예약한 알림 바꾸기·취소하기, 일정과 새 소식 보기, 말투·연결.
  * 할 일과 시각을 읽는 일은 서버(backend/app/reminders.py)가 하고, 여기서는 이 브라우저의 기록만 다룬다.
  */
-import { assistant, cancelReminder, whenText } from "@/features/backend/reminders";
+import { assistant, cancelReminder, createReminder, whenText } from "@/features/backend/reminders";
 import { BackendError } from "@/features/backend/client";
 import { COMPANIES } from "@/mocks/companies";
 import { seoulDay } from "@/lib/schedule";
-import type { ChatMessage, Reminder, ReminderChannel, Settings, UserData } from "@/stores/data";
+import { uid } from "@/lib/utils";
+import { useData, type ChatMessage, type Reminder, type ReminderChannel, type Settings, type UserData } from "@/stores/data";
 
 type Update = (change: (d: UserData) => Partial<UserData>) => void;
 /** 바꾸거나 취소할 수 있는 알림. messageId는 아직 누르지 않은 확인 카드, reminder는 예약한 알림 */
@@ -18,6 +19,17 @@ export function targetsOf(data: Pick<UserData, "chat" | "reminders">, now = Date
   const draft = card?.reminder?.state === "확인" && !card.reminder.replaces ? [{ ...card.reminder, messageId: card.id }] : [];
   const booked = (data.reminders ?? []).filter((r) => !r.shown && Date.parse(r.at) > now).reverse().map((r) => ({ title: r.title, at: r.at, channels: r.channels ?? [], reminder: r }));
   return [...draft, ...booked].slice(0, 10);
+}
+
+/** 알림 하나를 예약하고 이 브라우저의 목록에도 남긴다. 기다리는 동안 데모 사용자를 바꿨으면 null (서버 예약은 관리 목록에 보인다) */
+export async function bookReminder(title: string, at: string, channels: ReminderChannel[]): Promise<Reminder | null> {
+  if (typeof Notification !== "undefined" && Notification.permission === "default") void Notification.requestPermission().catch(() => undefined);
+  const owner = useData.getState().currentUserId;
+  const made = channels.length ? await createReminder(title, at, channels) : null;
+  if (useData.getState().currentUserId !== owner) return null;
+  const reminder: Reminder = { id: uid("rem"), title, at, channels, serverId: made?.id };
+  useData.getState().update((d) => ({ reminders: [...(d.reminders ?? []), reminder].slice(-50) }));
+  return reminder;
 }
 
 /** 예약을 지우고 대화의 카드에도 이유를 남긴다 */
@@ -116,6 +128,6 @@ export function actHere(text: string, data: UserData, update: Update, now = new 
     update((d) => ({ settings: { ...d.settings, aiTone: tone.id } }));
     return assistant(`말투를 '${tone.id}'로 바꿨어요. 다음 답부터 적용돼요.`);
   }
-  if (/(슬랙|구글|메일|gmail|캘린더).{0,6}(연결|연동)/i.test(text)) return assistant("환경설정의 '연동'에서 연결할 수 있어요. 연결하면 알림을 예약할 때 바로 고를 수 있어요.", { evidence: [{ label: "연결하러 가기", href: "/settings#integrations" }] });
+  if (/(슬랙|구글|메일|gmail|캘린더).{0,6}(연결|연동)/i.test(text)) return assistant("환경설정의 '알림'에서 연결할 수 있어요. 연결하면 알림을 예약할 때 바로 고를 수 있어요.", { evidence: [{ label: "연결하러 가기", href: "/settings#channels" }] });
   return scheduleReply(text, data, now) ?? newsReply(text, data);
 }

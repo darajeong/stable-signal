@@ -20,6 +20,7 @@ import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
 import type { WorkspaceLocation } from "@/features/workspace-navigation";
 import type { JobRecord } from "@/features/job-history";
+import type { AutoAlertChoice } from "@/features/alert-kinds";
 
 export type ReminderChannel = "calendar" | "gmail" | "slack";
 /** 말로 예약한 알림. shown이면 사이트에 이미 띄웠다. serverId가 있으면 서버도 다른 곳으로 알린다 */
@@ -30,6 +31,8 @@ export interface PracticeSession { id: string; at: string; companyId?: string; j
 
 export interface Settings {
   notifications: { action: boolean; hold: boolean; schedule: boolean; email: boolean; push: boolean };
+  /** 저절로 오는 슬랙 알림의 종류와 마감 며칠 전. 고르기 전에는 없다 (features/alert-kinds.ts) */
+  autoAlerts?: AutoAlertChoice;
   aiTone: "기본(상황별)" | "따뜻한 선배" | "담백한 전문가" | "직설적인 코치";
   writingStyle: "간결형" | "성과 중심" | "스토리텔링";
   autoScope: { roles: boolean; companies: boolean; keywords: string[] };

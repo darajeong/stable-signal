@@ -1,20 +1,21 @@
 "use client";
 import * as React from "react";
+import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useMe } from "@/stores/data";
 import { hasDemoKey } from "@/features/backend/client";
-import { alertsOn, checkAlerts, readAlerts, setAlerts, type AlertRow } from "@/features/backend/alerts";
-import { Button } from "@/components/ui/button";
+import { alertsOn, checkAlerts, readAlerts, type AlertRow } from "@/features/backend/alerts";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/primitives";
 
 const when = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 매일 아침 자동 슬랙 알림: 켜고 끄기, 보낸 소식, 재도전 전략. 팀 시연 키가 있는 브라우저에서만 보인다. */
+/** 매일 아침 자동 슬랙 알림: 보낸 소식과 재도전 전략. 켜고 끄기는 환경설정 › 알림. 팀 시연 키가 있는 브라우저에서만 보인다. */
 export function AutoAlerts() {
   const { user } = useMe();
-  const [on, setOn] = React.useState(alertsOn);
+  const [on] = React.useState(alertsOn);
   const [rows, setRows] = React.useState<AlertRow[] | null>(null);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -51,18 +52,6 @@ export function AutoAlerts() {
       setBusy(false);
     }
   };
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await setAlerts(!on, user.name);
-      setOn(!on);
-      if (!on) await load();
-    } catch {
-      toast.error("바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <Card className="mb-5 p-5">
@@ -73,7 +62,7 @@ export function AutoAlerts() {
         </div>
         <div className="flex gap-2">
           {on && <Button size="sm" variant="secondary" disabled={busy} onClick={check}>{busy ? "확인 중…" : "지금 확인하기"}</Button>}
-          <Button size="sm" variant="ghost" disabled={busy} onClick={toggle}>{on ? "끄기" : "켜기"}</Button>
+          <Link href="/settings#notify" className={buttonVariants({ size: "sm", variant: "ghost" })}>알림 설정</Link>
         </div>
       </div>
       {note && <p className="mt-3 text-[13px] text-warning">{note}</p>}

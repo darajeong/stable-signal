@@ -70,12 +70,7 @@ export function WatchPanel() {
           <div className="space-y-3">
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rules.disclosures} onChange={event => setRules({ disclosures: event.target.checked })} />지원 기업의 관련 공시 확인</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={rules.applicationUpdates} onChange={event => setRules({ applicationUpdates: event.target.checked })} />지원 상태 변경에 따른 알림과 준비 자료</label>
-            <label className="block text-sm font-semibold">마감 알림
-              <NativeSelect className="mt-1 w-full" value={rules.deadlineDays}
-                onChange={event => setRules({ deadlineDays: Number(event.target.value) as WatchRules["deadlineDays"] })}>
-                <option value={0}>끄기</option><option value={1}>1일 이내</option><option value={3}>3일 이내</option><option value={7}>7일 이내</option>
-              </NativeSelect>
-            </label>
+            <p className="text-sm"><span className="font-semibold">마감 알림</span> · {rules.deadlineDays && d.settings.notifications.schedule ? `${rules.deadlineDays}일 이내` : "꺼짐"} <Link href="/settings#notify" className="ml-1 text-primary hover:underline">알림 설정에서 바꾸기</Link></p>
             <p className="text-xs text-muted">관심 공고·기업과 지원 준비 건에 적용해요. 이미 지원했거나 종료된 건은 마감 알림을 보내지 않아요.</p>
           </div>
           <div>

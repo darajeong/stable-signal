@@ -2,8 +2,9 @@
 
 - 시그가 할 일과 시각을 읽어(parse) 확인 카드를 보여 주고, 사용자가 누른 뒤에만 예약한다(create).
 - 캘린더는 예약할 때 바로 일정을 넣는다. 그 시각에 구글이 휴대폰으로 알리므로 우리 서버가 자고 있어도 된다.
-- 슬랙과 Gmail은 그 시각에 이 서버가 보낸다. 무료 서버는 쉬면 잠들어서, GitHub Actions(.github/workflows/reminders.yml)가
-  한 시간마다 깨우고, 2시간 안에 보낼 알림이 있으면 그때까지 스스로 깨어 있는다.
+- 슬랙과 Gmail은 그 시각에 이 서버가 보낸다. 무료 서버는 쉬면 잠들어서, 하루 안에 보낼 알림이 있으면 그때까지 스스로 깨어 있는다.
+  더 뒤의 알림은 Vercel이 매일 아침 서버를 깨울 때(vercel.json → /api/wake) 이어받는다.
+  GitHub Actions(.github/workflows/reminders.yml)는 한 시간마다 돌게 해 뒀지만 자주 빠져서 보조로만 쓴다(12/23).
 - 같은 알림은 한 번만 보낸다. 상태를 '보내는 중'으로 먼저 바꾼 쪽만 보낸다.
 - 슬랙은 팀 채널이라 팀 시연 키가 있는 브라우저만 고를 수 있다.
 """
@@ -28,7 +29,7 @@ from .usage import track
 
 log = logging.getLogger(__name__)
 KST = timezone(timedelta(hours=9))
-AWAKE = timedelta(hours=2)  # 이 시간 안에 보낼 알림이 있으면 서버가 잠들지 않게 한다
+AWAKE = timedelta(hours=26)  # 이 시간 안에 보낼 알림이 있으면 서버가 잠들지 않게 한다. 매일 한 번 깨우는 간격(최대 25시간)보다 길어야 한다
 TOO_LATE = timedelta(hours=12)  # 이보다 늦었으면 보내지 않고 놓쳤다고 남긴다
 MAX_WAITING = 20
 WAITING, SENDING, SENT, PART, FAILED, CANCELED = "예약됨", "보내는 중", "보냄", "일부만 보냄", "보내지 못함", "취소함"
@@ -304,6 +305,12 @@ class Reminders:
             at = db.execute(select(func.min(reminders.c.at)).where(reminders.c.status == WAITING)).scalar()
         return datetime.fromisoformat(at) if at else None
 
+    def must_wake(self, now: datetime) -> bool:
+        """깨어 있어야 하는지. 캘린더 알림은 구글이 보내므로 세지 않는다"""
+        soon = (reminders.c.status == WAITING) & (reminders.c.at <= (now + AWAKE).isoformat())
+        with self.engine.connect() as db:
+            return any(set(channels) - {"calendar"} for channels in db.execute(select(reminders.c.channels).where(soon)).scalars())
+
     # 시계
     def start(self) -> None:
         self.thread = threading.Thread(target=self._loop, name="reminders", daemon=True)
@@ -326,7 +333,7 @@ class Reminders:
                 if coming := self.next_at():
                     left = (coming - datetime.now(UTC)).total_seconds()
                     pause = min(60.0, max(0.5, left))
-                    if address and left < AWAKE.total_seconds() and time.monotonic() - pinged > 480:
+                    if address and time.monotonic() - pinged > 480 and self.must_wake(datetime.now(UTC)):
                         pinged = time.monotonic()
                         httpx.get(f"{address}/health", timeout=20)
             except Exception as error:  # noqa: BLE001 - 시계는 멈추지 않는다
