@@ -7,6 +7,7 @@ import { useData, useUserData, type Settings } from "@/stores/data";
 import { useUI, type Theme } from "@/stores/ui";
 import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { AccountPrivacy } from "@/components/account/account-privacy";
 import { ConnectionSettings } from "@/components/settings/connections";
 import { ModelSettings } from "@/components/settings/model-settings";
 import { Switch } from "@/components/ui/overlay";
@@ -98,6 +99,7 @@ export default function SettingsPage() {
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.privacy = el; }}>
             <div className="py-4 text-[16px] font-semibold">개인정보</div>
             <Callout tone="info" className="mb-2">이 설정과 데모 작업 기록은 브라우저에 사용자별로 저장돼요. 별도 서버 기능은 해당 화면에서 전송 내용을 안내해요.</Callout>
+            <AccountPrivacy />
             <Row title="개인정보 내보내기" desc="현재 사용자의 데이터를 파일로 받아요."><Button size="xs" variant="secondary" onClick={exportData}><Download />내보내기</Button></Row>
             <Row title="개인정보 삭제" desc="현재 사용자의 데이터를 모두 지우고 데모 초기 상태로 되돌려요."><Button size="xs" variant="danger-soft" onClick={() => { if (window.confirm(`${user.name}의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.`)) { resetUser(); toast("데이터를 삭제하고 초기 상태로 되돌렸어요."); } }}><Trash2 />삭제</Button></Row>
             <Row title="게스트 초기화" desc="네 데모 사용자의 체험 데이터를 모두 지우고 처음부터 시작해요."><Button size="xs" variant="secondary" onClick={() => { if (!window.confirm("네 데모 사용자의 체험 데이터를 모두 지울까요? 되돌릴 수 없어요.")) return; useData.getState().resetAll(); useData.setState({ loggedIn: false }); toast("게스트 데이터를 초기화했어요."); router.push("/"); }}><RefreshCw />초기화</Button></Row>

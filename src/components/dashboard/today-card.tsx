@@ -62,7 +62,7 @@ export function TodayCard({ className }: { className?: string }) {
           {rows.slice(0, all ? undefined : FEW).map((x) => {
             const checked = done.includes(x.id);
             return (
-              <li key={x.id} className="flex items-center gap-3 py-2.5 xl:py-2">
+              <li key={x.id} className="flex items-center gap-3 py-2.5">
                 <button type="button" role="checkbox" aria-checked={checked} aria-label={`${x.title} 챙겼어요`} onClick={() => toggle(x.id)} className="shrink-0 rounded-full text-muted hover:text-primary">{checked ? <CircleCheck className="size-5 text-primary" /> : <Circle className="size-5" />}</button>
                 <Link href={x.href} className="group flex min-w-0 flex-1 items-center gap-3">
                   <span className={cn("min-w-0 flex-1", checked && "opacity-50")}>
@@ -80,7 +80,7 @@ export function TodayCard({ className }: { className?: string }) {
           })}
         </ul>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-2 text-[12px] xl:pb-3 xl:pt-1 text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-2 text-[12px] text-muted">
         <span>매일 처음 열 때 새로 정리해요. AI에는 위 목록의 제목과 할 일만 보내고 서버에 저장하지 않아요.</span>
         {rows.length > FEW && <button type="button" onClick={() => setAll(!all)} className="text-[13px] text-primary hover:underline">{all ? "접기" : `${rows.length - FEW}건 더 보기`}</button>}
       </div>

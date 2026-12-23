@@ -45,7 +45,7 @@ export default function PrivacyPage() {
       <Section title="1. 받는 정보">
         <ul className="list-disc space-y-1 pl-5">
           <li><b className="font-medium text-fg">로그인할 때</b>(Supabase Auth가 자동으로 저장): 계정 id, 로그인 제공자 이름(구글·카카오·깃허브), 이메일(카카오는 선택 동의), 이름·닉네임, 프로필 사진 주소(카카오는 선택 동의), 가입·마지막 로그인 시각</li>
-          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 직접 넣은 경력 문서, 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 보낸 기록), 시그에게 남긴 부탁, 실행 기록 저장 동의 여부</li>
+          <li><b className="font-medium text-fg">서비스를 쓸 때</b>: 예전에 직접 넣은 경력 문서(지금은 새로 받지 않아요), 관심 공고와 지원 상태, 에이전트 실행 결과(판단, 결과물, 보낸 기록), 시그에게 남긴 부탁, 실행 기록 저장 동의 여부</li>
           <li><b className="font-medium text-fg">접속 기록</b>: Supabase 로그인 기록과 서버(Render) 로그에 IP 주소와 접속 시각이 남아요.</li>
           <li>운세 기능에 넣는 생년월일·태어난 시간은 저장하지 않고, AI 모델과 실행 기록 도구에도 보내지 않아요. 생년월일로 계산한 사주 간지(년·월·일·시주)는 풀이를 위해 AI 모델에 보내요.</li>
         </ul>
@@ -79,13 +79,13 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-5">
           <li>동의하면 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)이 보고, 발표·시연 화면에 나올 수 있어요.</li>
           <li>동의하지 않으면 입력·결과·오류 문장은 가리고 계정 id와 실행 단계·걸린 시간·토큰 수만 남아요.</li>
-          <li>MY &gt; 프로필 &gt; 실행 기록 저장에서 언제든 철회할 수 있어요. 바꾼 뒤 실행부터 적용돼요.</li>
+          <li>환경설정 &gt; 개인정보에서 언제든 철회할 수 있어요. 바꾼 뒤 실행부터 적용돼요.</li>
         </ul>
       </Section>
 
       <Section title="5. 보관 기간과 파기">
         <p>모든 정보(로그인 계정, 경력 문서, 지원 기록, 실행 결과, 실행 기록)는 <b className="font-medium text-fg">{DELETE_BY}</b> 삭제해요. 데이터베이스의 줄을 지우고, Supabase 로그인 계정과 LangSmith 기록도 지워요.</p>
-        <p>그 전에라도 MY &gt; 프로필에서 경력 문서를 직접 지울 수 있고, 계정 전체 삭제는 아래 연락처로 요청하면 7일 안에 지우고 알려 드려요.</p>
+        <p>예전에 넣은 경력 문서가 있으면 그 전에라도 환경설정 &gt; 개인정보에서 직접 지울 수 있고, 계정 전체 삭제는 아래 연락처로 요청하면 7일 안에 지우고 알려 드려요.</p>
       </Section>
 
       <Section title="6. 브라우저에 저장하는 것">
@@ -93,7 +93,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="7. 내 권리">
-        <p>내 정보를 보거나, 고치거나, 지우거나, 처리를 멈추게 요청할 수 있어요. 경력 문서는 MY &gt; 프로필에서 바로 보고 고치고 지울 수 있고, 그 밖의 요청은 아래 연락처로 보내 주세요.</p>
+        <p>내 정보를 보거나, 고치거나, 지우거나, 처리를 멈추게 요청할 수 있어요. 예전에 넣은 경력 문서는 환경설정 &gt; 개인정보에서 바로 지울 수 있고, 그 밖의 요청은 아래 연락처로 보내 주세요.</p>
       </Section>
 
       <Section title="8. 연락처">
