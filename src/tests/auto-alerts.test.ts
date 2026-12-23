@@ -1,6 +1,8 @@
 import { beforeEach, expect, it } from "vitest";
 import { useData, type UserData } from "@/stores/data";
 import { alertWatch } from "@/features/backend/alerts";
+import { alertOn, autoAlerts, siteDeadlineDays, switchDay, switchKind } from "@/features/alert-kinds";
+import { bookReminder } from "@/features/sig-actions";
 
 let d: UserData;
 beforeEach(() => { useData.getState().resetUser("dara"); d = useData.getState().byUser.dara; });
@@ -24,5 +26,36 @@ it("끝난 지원 건의 면접은 빼고, 지원 건이 없는 면접은 제목
 it("설정에서 끈 알림은 맡기지 않고, 경력 내용과 메모는 넣지 않는다", () => {
   const settings = { ...d.settings, notifications: { ...d.settings.notifications, schedule: false, action: false } };
   expect(alertWatch({ ...d, settings }, "다라", "2026-01-01")).toMatchObject({ jobs: false, deadlines: [], interviews: [] });
-  expect(Object.keys(alertWatch(d, "다라")).sort()).toEqual(["deadlines", "interviews", "jobs", "name", "past", "roles", "years"]);
+  expect(Object.keys(alertWatch(d, "다라")).sort()).toEqual(["days", "deadlines", "interviews", "jobs", "name", "new", "past", "retry", "roles", "years"]);
+});
+
+it("종류마다 따로 끄고, 마감 며칠 전에 알릴지 고른 대로 맡긴다", () => {
+  const pick = (choice: ReturnType<typeof autoAlerts>) => alertWatch({ ...d, settings: { ...d.settings, autoAlerts: choice } }, "다라", "2026-01-01");
+  const all = autoAlerts(d.settings);
+  expect(all).toEqual({ off: [], days: [3, 1, 0] });
+  expect(pick(switchKind(all, "new", false))).toMatchObject({ jobs: true, new: false, retry: true });
+  expect(pick(switchKind(switchKind(all, "new", false), "retry", false)).jobs).toBe(false);
+  const noDeadline = pick(switchKind(all, "deadline", false));
+  expect(noDeadline.deadlines).toEqual([]);
+  expect(noDeadline.interviews.length).toBeGreaterThan(0);
+  expect(pick(switchDay(all, 7)).days).toEqual([7, 3, 1, 0]);
+  expect(switchKind(switchKind(all, "eve", false), "eve", true)).toEqual(all);
+});
+
+it("마감 날짜는 하나는 남기고, 사이트 알림에는 가장 이른 날을 쓴다", () => {
+  const only = { off: [], days: [0 as const] };
+  expect(switchDay(only, 0)).toBe(only);
+  expect([siteDeadlineDays([7, 1]), siteDeadlineDays([3, 1, 0]), siteDeadlineDays([0])]).toEqual([7, 3, 1]);
+});
+
+it("예전에 끈 설정은 이어받고, 새로 고른 뒤에는 사이트 알림 스위치와 따로 움직인다", () => {
+  const old = { ...d.settings, notifications: { ...d.settings.notifications, action: false } };
+  expect(alertOn(old, "new")).toBe(false);
+  expect(alertOn({ ...old, autoAlerts: { off: [], days: [3] } }, "new")).toBe(true);
+});
+
+it("직접 추가한 알림은 받을 곳을 고르지 않아도 이 브라우저 목록에 남는다", async () => {
+  const at = new Date(Date.now() + 3_600_000).toISOString();
+  const made = await bookReminder("자소서 제출", at, []);
+  expect(useData.getState().byUser.dara.reminders).toContainEqual({ id: made!.id, title: "자소서 제출", at, channels: [], serverId: undefined });
 });

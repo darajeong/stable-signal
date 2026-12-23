@@ -90,6 +90,24 @@ def test_new_posting_once_a_day(case):
     assert {row["detail"]["url"] for row in case.daily.listed(ID)} == {"https://example.com/1", "https://example.com/2"}
 
 
+def test_only_chosen_kinds_and_days(case):
+    case.save(days=[7], new=False, deadlines=[{"company": "무신사", "title": "공고", "date": "2026-12-30"}, {"company": "토스", "title": "공고", "date": "2026-12-26"}])
+    case.jobs = [job()]
+    assert case.daily.run(NOW)["sent"] == 1 and case.sent[0].startswith("무신사 지원 마감이 7일 남았어요")
+    case.save(id="browser-0003", name="지훈", retry=False, past=[{"company": "당근마켓", "title": "공고", "reason": "실험 설계 경험 부족"}])
+    assert case.daily.run(NOW)["sent"] == 0  # 재도전을 끄면 떨어진 회사의 공고를 '새 공고'로도 알리지 않는다
+
+
+def test_server_checks_by_itself_once_a_morning(case):
+    case.save()
+    assert case.daily.morning(datetime(2026, 12, 22, 22, 30, tzinfo=UTC)) and case.reads == 0  # 한국 07:30
+    case.missed = len(daily.BOARDS)
+    assert case.daily.morning(NOW) is False
+    case.missed, case.jobs = 0, [job()]
+    assert case.daily.morning(NOW + timedelta(minutes=30)) and len(case.sent) == 1
+    assert case.daily.morning(NOW + timedelta(hours=2)) and case.reads == 2  # 마친 날은 다시 읽지 않는다
+
+
 def test_retry_is_told_only_with_a_checked_strategy(case):
     past = [{"company": "쿠팡", "title": "CRM", "reason": "SQL 근거 설명이 부족했음"}]
     case.save(past=past)

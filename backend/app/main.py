@@ -152,10 +152,12 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
         app.state.daily = daily.Daily(app.state.service)
+        app.state.daily.start()
         app.state.models = models.Models(app.state.service)
         app.state.reminders = reminders.Reminders(app.state.service, google_link.Google(settings, app.state.service.store.engine))
         app.state.reminders.start()
         yield
+        app.state.daily.close()
         app.state.reminders.close()
         app.state.service.close()
 
@@ -560,7 +562,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         owner, book = access.account_id or access.session_id, request.app.state.reminders
         linked = book.google.status(owner)
         if any(not linked[name] for name in ("gmail", "calendar") if name in body.channels):
-            raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
+            raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
         try:
             return book.create(owner, body)
         except reminders.TooMany:

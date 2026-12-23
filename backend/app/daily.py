@@ -1,8 +1,10 @@
 """매일 아침 스스로 확인해서 슬랙으로 알리는 기능 (12/22 다라). 문구는 notify.py 한 곳에 있다.
 
 - 팀 시연 키가 있는 브라우저가 필요한 것만 보내 둔다(POST /alerts/watch): 이름, 희망 직무, 마감일, 면접일, 지난 지원 결과와 사유.
-- 매일 아침 GitHub Actions(.github/workflows/daily-alerts.yml)가 POST /alerts/run으로 깨우면 날짜를 보고 알린다.
-  마감 3일 전·1일 전·당일, 면접 전날, 새 공고, 지난번에 떨어진 회사의 새 공고(재도전).
+- 서버가 깨어 있으면 아침 8시 뒤에 스스로 확인한다(Daily.start). 잠든 서버는 Vercel이 매일 아침 깨운다(vercel.json → /api/wake).
+  GitHub Actions(.github/workflows/daily-alerts.yml)도 POST /alerts/run으로 깨우지만, 예약이 자주 빠져서 보조로만 쓴다(12/23).
+- 알리는 소식: 마감(기본은 3일 전·1일 전·당일), 면접 전날, 새 공고, 지난번에 떨어진 회사의 새 공고(재도전).
+  종류마다 켜고 끄기와 마감 며칠 전에 알릴지는 환경설정 › 알림에서 고른다.
 - 새 공고와 재도전은 하루에 1건씩만 알린다. 본문의 경력 조건이 안 맞는 공고는 뺀다.
 - 새 공고는 회사가 누구나 읽게 공개한 채용 목록(BOARDS)에서 가져온 실제 공고다. 목록에 없는 회사는 확인하지 못한다.
 - 서류 합격과 지원서 승인은 화면에서 누른 순간 알린다(POST /alerts/now).
@@ -17,6 +19,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta, timezone
+from typing import Literal
 
 import httpx
 from langchain_core.language_models import BaseChatModel
@@ -73,7 +76,10 @@ class Watch(BaseModel):
     name: str = Field(default="", max_length=20)
     roles: list[str] = Field(default=[], max_length=20)
     years: int | None = Field(default=None, ge=0, le=60)
-    jobs: bool = True  # 새 공고 알림을 켰는지
+    jobs: bool = True  # 공고 목록을 볼지. 새 공고와 재도전을 둘 다 끄면 False
+    new: bool = True
+    retry: bool = True
+    days: list[Literal[0, 1, 3, 7]] = Field(default=list(DEADLINE_DAYS), max_length=4)  # 마감 며칠 전에 알릴지
     deadlines: list[Item] = Field(default=[], max_length=100)
     interviews: list[Item] = Field(default=[], max_length=100)
     past: list[Past] = Field(default=[], max_length=30)
@@ -234,6 +240,39 @@ class Daily:
         self.engine = service.store.engine
         self.lock = threading.Lock()
         self.ran_at = 0.0
+        self.checked_on: date | None = None  # 스스로 하는 확인을 마친 날
+        self.stop = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    # 스스로 확인하기
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self._loop, name="daily", daemon=True)
+        self.thread.start()
+
+    def close(self) -> None:
+        self.stop.set()
+        if self.thread:
+            self.thread.join(timeout=5)
+
+    def _loop(self) -> None:
+        pause = 60.0  # 막 켜진 서버가 화면 요청부터 받게 1분 뒤에 시작한다
+        while not self.stop.wait(pause):
+            try:
+                pause = 300.0 if self.morning() else 1800.0  # 못 한 것이 있으면 30분 뒤에 다시
+            except Exception as error:  # noqa: BLE001 - 확인은 멈추지 않는다
+                log.warning("아침 확인 실패: %s", type(error).__name__)
+                pause = 1800.0
+
+    def morning(self, now: datetime | None = None) -> bool:
+        """아침 8시가 지났고 오늘 아직 안 했으면 한 번 확인한다. 다시 할 것이 남았으면 False."""
+        now = now or datetime.now(UTC)
+        today = now.astimezone(KST).date()
+        if self.checked_on == today or now.astimezone(KST).hour < MORNING:
+            return True
+        result = self.run(now)
+        if result["ok"] and "reason" not in result:
+            self.checked_on = today
+        return result["ok"]
 
     # 브라우저가 보낸 정보
     def save(self, watch_id: str, watch: Watch) -> None:
@@ -342,7 +381,7 @@ class Daily:
 
         for item in watch.deadlines:
             left = (item.date - today).days
-            if left in DEADLINE_DAYS:
+            if left in watch.days:
                 tell("deadline", (item.company, item.title, str(item.date), str(left)), notify.deadline_text(item.company, left), {"title": item.title})
         for item in watch.interviews:
             if (item.date - today).days == 1:
@@ -361,12 +400,12 @@ class Daily:
         ok = True
         with tracing_context(enabled=False), track(self.service.settings.run_token_limit):
             # 새 공고와 재도전은 하루에 1건씩만
-            job = None if self.told_today(person, "new", today) else pick(others, watch, model)
+            job = pick(others, watch, model) if watch.new and not self.told_today(person, "new", today) else None
             if job:
                 text = notify.new_text(watch.name, job["company"], job_name(job["title"]))
                 ok = tell("new", (job["board"], job["id"]), text, {"title": job["title"], "url": job["url"]})
             # 모델이 없으면 전략을 만들 수 없으니 재도전은 알리지 않는다
-            job = pick(again, watch, model) if model and not self.told_today(person, "retry", today) else None
+            job = pick(again, watch, model) if watch.retry and model and not self.told_today(person, "retry", today) else None
             if job:
                 strategy = retry_strategy(job, past[job["company"]], model)
                 detail = {"title": job["title"], "url": job["url"], "strategy": strategy}

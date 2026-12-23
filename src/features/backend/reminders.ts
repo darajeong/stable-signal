@@ -54,7 +54,7 @@ export async function startGoogle(back?: string) {
 export function googleBack(): string {
   const back = workspaceDestination(window.sessionStorage.getItem(BACK_KEY));
   window.sessionStorage.removeItem(BACK_KEY);
-  return back ?? "/settings#integrations";
+  return back ?? "/settings#channels";
 }
 /** 구글에서 돌아온 주소의 code를 한 번만 쓴다. 우리가 시작한 연결이 아니면 받지 않는다 */
 export async function finishGoogle(search: string) {
@@ -102,5 +102,5 @@ export function parsedReply(p: Parsed, replaces?: string): ChatMessage {
 export function listReply(reminders: Reminder[] = [], now = Date.now()): ChatMessage {
   const coming = reminders.filter((r) => !r.shown && Date.parse(r.at) > now).sort((a, b) => a.at.localeCompare(b.at));
   return assistant(coming.length ? `예약한 알림 ${coming.length}건이에요.\n${coming.map((r) => `• ${whenText(r.at)} · ${r.title}`).join("\n")}` : "예약한 알림이 없어요. '내일 오후 1시에 자소서 제출 알려줘'처럼 말해 보세요.",
-    { evidence: [{ label: "예약한 알림 관리", href: "/settings#integrations" }] });
+    { evidence: [{ label: "예약한 알림 관리", href: "/settings#reminders" }] });
 }
