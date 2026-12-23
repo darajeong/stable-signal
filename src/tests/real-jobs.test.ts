@@ -3,6 +3,7 @@ import { BOARDS, type Board, type RealJob } from "@/features/real-jobs/boards";
 import { readBoard, readBoards, roleOf, summaryOf, yearsOf } from "@/features/real-jobs/read";
 import { pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
 import { parseJobUrl } from "@/features/job-import/parse";
+import { parseJD } from "@/features/analysis";
 
 afterEach(() => vi.unstubAllGlobals());
 const soon = () => Date.now() + 10_000;
@@ -93,4 +94,22 @@ it("쪽 번호는 처음·끝과 지금 둘레만", () => {
 
 it("회사 목록에 같은 곳이 두 번 없다", () => {
   expect(new Set(BOARDS.map((b) => `${b.kind}/${b.slug}`)).size).toBe(BOARDS.length);
+});
+
+it("회사마다 다른 말투의 제목을 알아보고, 인사말과 전형 안내를 요건으로 읽지 않는다", () => {
+  const daangn = parseJD("[당근마켓] 마케터\n\n당근 팀 합류 여정에 오르신 것을 진심으로 환영해요.\n\n이런 일을 해요\n\n- 캠페인을 기획해요\n\n이런 분과 함께하고 싶어요\n\n- 7년 이상 마케팅을 해 보신 분\n- SQL 필수\n\n이런 분이면 더 좋아요!\n\n- 앱 마케팅 경험이 있는 분\n\n참고해 주세요\n\n- 3개월의 수습기간이 있어요");
+  expect(daangn).toMatchObject({ companyName: "당근마켓", title: "마케터", responsibilities: ["캠페인을 기획해요"] });
+  expect(daangn.required.map((x) => x.text)).toEqual(["7년 이상 마케팅을 해 보신 분", "SQL 필수"]);
+  expect(daangn.preferred.map((x) => x.text)).toEqual(["앱 마케팅 경험이 있는 분"]);
+  const krafton = parseJD("[KRAFTON] 디자이너\n\n우리 팀과 함께할 미션을 소개합니다.\n- 게임 화면을 만들어요\n이런 경험을 가진 분과 함께 성장하고 싶습니다! (필수요건)\n- 게임 UI 경험\n이런 경험들이 있다면 저희가 찾는 그 분입니다! (우대요건)\n- 엔진 사용 경험\n크래프톤의 도전에 함께 하기 위해 아래의 전형 과정이 필요합니다.\n- 서류전형 > 면접");
+  expect([krafton.responsibilities, krafton.required.map((x) => x.text), krafton.preferred.map((x) => x.text)]).toEqual([["게임 화면을 만들어요"], ["게임 UI 경험"], ["엔진 사용 경험"]]);
+});
+
+it("우대 사항 뒤의 복지 안내는 섞지 않고, 글머리표 없이 적은 공고는 그대로 읽는다", () => {
+  const perks = parseJD("[가나] PM\nQualifications\n- 5+ years\nNice to have\n- SQL 사용 경험\n마음껏 몰입할 수 있는 환경\n- 점심을 드려요");
+  expect(perks.preferred.map((x) => x.text)).toEqual(["SQL 사용 경험"]);
+  const split = parseJD("[가나] PM\n자격 요건\n-\n경력 3년 이상인 분\n-\n협업을 잘하는 분");
+  expect(split.required.map((x) => x.text)).toEqual(["경력 3년 이상인 분", "협업을 잘하는 분"]);
+  const plain = parseJD("[가나] PM\n자격 요건\n경력 3년 이상인 분\n협업을 잘하는 분");
+  expect(plain.required.map((x) => x.text)).toEqual(["경력 3년 이상인 분", "협업을 잘하는 분"]);
 });
