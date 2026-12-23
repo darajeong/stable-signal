@@ -17,7 +17,9 @@ export interface NeedAi { name: string; numbers: number[]; why: string; /** 경�
 export interface WorkAi { name: string; numbers: number[]; scene: string; result: string }
 export interface AboutAi { industry: string; form: string; services: string; customers: string; team: string; terms: string; steps: string }
 /** short는 필수부터 우대까지 요건마다 줄인 이름(빈 글이면 원문을 줄여 쓴다). must·plus·short·works·about은 12/23에 생겼다. 서버가 아직 옛 버전이면 없다 */
-export interface PostingAi { overview: string; why: string; tasks: string[]; must?: NeedAi[]; plus?: NeedAi[]; short?: string[]; works?: WorkAi[]; about?: AboutAi; competencies: { label: string; weight: number }[]; skills: string[]; tools: string[] }
+export interface GlanceAi { overview: string; why: string; short?: string[]; about?: AboutAi; competencies: { label: string; weight: number }[] }
+export interface NeedsAi { must?: NeedAi[]; plus?: NeedAi[] }
+export interface WorksAi { tasks: string[]; works?: WorkAi[]; skills: string[]; tools: string[] }
 export interface StrategyAi { resume: string; portfolio: string; interview: string; refs: RagEvidence[] }
 export interface ResumeAi {
   focus: { label: string; quote: string; must: boolean; status: "있음" | "약함" | "없음"; note: string; projects: string[] }[];

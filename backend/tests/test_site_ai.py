@@ -121,6 +121,19 @@ def test_posting_short_names_match_each_requirement():
     assert short("제휴 협상") == []
 
 
+def test_posting_parts_make_the_same_shape_as_the_whole():
+    """화면이 셋을 동시에 부른다. 합치면 한 번에 쓴 것과 같고, 다시 쓰는 것도 그 부분만 한다"""
+    whole, parts = run("posting", {"posting": POSTING}, analysis()), {}
+    for part, keys in {"glance": {"overview", "why", "short", "about", "competencies"}, "needs": {"must", "plus"}, "works": {"works", "tasks", "skills", "tools"}}.items():
+        made = run("posting", {"posting": POSTING, "part": part}, analysis())
+        assert set(made) == keys | {"ai"}
+        parts |= made
+    assert parts == whole
+    lost = analysis(short=["제휴 협상"])
+    assert run("posting", {"posting": POSTING, "part": "needs"}, lost)["must"]  # 요건 이름 개수는 이 부분의 일이 아니라 다시 쓰지 않는다
+    assert run("posting", {"posting": POSTING, "part": "glance"}, lost, analysis())["short"] == ["제휴 협상", "영어"]
+
+
 @pytest.fixture
 def client(tmp_path):
     def make(model=None, **more):
@@ -137,6 +150,18 @@ def test_endpoint(client):
         assert c.post("/ai/nothing", json=body, headers=headers).status_code == 404
         bad = c.post("/ai/read", json={"name": "비밀 이름", "text": "가" * 30_000}, headers=headers)
         assert bad.status_code == 422 and "비밀" not in bad.text
+
+
+def test_posting_thinks_lightly_unless_chosen(client, monkeypatch):
+    seen = []
+    monkeypatch.setattr("app.models.with_effort", lambda model, effort: seen.append(effort) or model)
+    monkeypatch.setattr(site_ai, "run", lambda task, *_: {"ai": True})
+    with client(Mock()) as c:
+        headers = {"Authorization": f"Bearer {c.post('/sessions').json()['session_id']}"}
+        for task, more in (("posting", {}), ("posting", {"x-effort": "medium"}), ("preview", {})):
+            body = {"posting": POSTING, **({"part": "day"} if task == "preview" else {})}
+            assert c.post(f"/ai/{task}", json=body, headers=headers | more).status_code == 200
+    assert seen == [None, "low", "medium", None]
 
 
 def test_endpoint_limits_and_failures(client):
