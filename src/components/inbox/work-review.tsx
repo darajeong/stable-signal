@@ -21,7 +21,7 @@ import { SignalDetail } from "@/components/agents/signal-detail";
 import { WorkTrace } from "./work-trace";
 import { fmtDateTime } from "@/lib/utils";
 
-export function WorkReview({ approval, fromHome, fromMarket, showTrace }: { approval: ApprovalRequest; fromHome: boolean; fromMarket?: boolean; showTrace?: boolean }) {
+export function WorkReview({ approval, fromHome, showTrace }: { approval: ApprovalRequest; fromHome: boolean; showTrace?: boolean }) {
   const { d } = useUserData();
   const update = useData(s => s.update);
   const clock = useApprovalClock(d.approvals);
@@ -39,7 +39,7 @@ export function WorkReview({ approval, fromHome, fromMarket, showTrace }: { appr
   const pending = reviewApproval.status === "대기" || reviewApproval.status === "나중에";
   const hasSentRecord = simulationOutbox(d.outbox).some(row => row.approvalId === approval.id);
   const canEdit = pending && !approval.signal && !!approval.diff?.length && (d.knownVersions[approval.jobId] ?? 0) <= approval.jobVersion;
-  const returnHref = fromMarket ? "/dashboard#market-experience" : fromHome ? "/dashboard#prepared-work" : `/inbox?tab=approvals&focus=${encodeURIComponent(approval.id)}`;
+  const returnHref = fromHome ? "/dashboard#today" : `/inbox?tab=approvals&focus=${encodeURIComponent(approval.id)}`;
   const questions = interview && job ? QUESTIONS.filter(q => q.companyId === approval.companyId || q.roleKey === job.roleKey || !q.companyId).slice(0, 18) : [];
 
   const saveDraft = () => {
@@ -62,7 +62,7 @@ export function WorkReview({ approval, fromHome, fromMarket, showTrace }: { appr
 
   return (
     <section aria-labelledby="work-review-title" className="space-y-4">
-      <Link href={returnHref} className={buttonVariants({ size: "sm", variant: "ghost" })}><ArrowLeft />{fromMarket ? "요즘 뜨는 경험으로 돌아가기" : fromHome ? "시그가 준비한 작업으로 돌아가기" : "승인 목록으로 돌아가기"}</Link>
+      <Link href={returnHref} className={buttonVariants({ size: "sm", variant: "ghost" })}><ArrowLeft />{fromHome ? "홈으로 돌아가기" : "승인 목록으로 돌아가기"}</Link>
       <Card className="space-y-5 p-5 sm:p-6">
         <header>
           <div className="flex flex-wrap items-center gap-2"><SimBadge /><ApprovalStatusBadge a={reviewApproval} /></div>
@@ -158,7 +158,7 @@ export function HoldReview({ run }: { run: AgentRun }) {
   const artifact = run.steps.find(step => step.artifact?.name === "hold_reason.md")?.artifact;
   return (
     <section className="space-y-4" aria-labelledby="hold-review-title">
-      <Link href="/dashboard#prepared-work" className={buttonVariants({ size: "sm", variant: "ghost" })}><ArrowLeft />시그가 준비한 작업으로 돌아가기</Link>
+      <Link href="/dashboard#today" className={buttonVariants({ size: "sm", variant: "ghost" })}><ArrowLeft />홈으로 돌아가기</Link>
       <Card className="space-y-4 p-5 sm:p-6">
         <div className="flex items-center gap-2"><SimBadge /><Badge tone="warning">추가 확인</Badge></div>
         <h2 id="hold-review-title" className="text-xl font-semibold">{run.title}</h2>

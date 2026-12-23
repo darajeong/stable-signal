@@ -25,7 +25,7 @@ export function ApprovalsPanel() {
   const focused = approvals.find((a) => a.id === focus);
   const [f, setF] = React.useState<"전체" | ApprovalStatus>(focused && focused.status !== "대기" ? "전체" : "대기");
   React.useEffect(() => { if (focus) document.getElementById(`apr-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [focus]);
-  if (focused && sp.get("review") === "1") return <WorkReview key={focused.id} approval={focused} fromHome={sp.get("from") === "home"} fromMarket={sp.get("from") === "market"} showTrace={sp.get("process") === "1"} />;
+  if (focused && sp.get("review") === "1") return <WorkReview key={focused.id} approval={focused} fromHome={sp.get("from") === "home"} showTrace={sp.get("process") === "1"} />;
   const list = approvals.filter((a) => f === "전체" || a.status === f);
   const counts = (s: ApprovalStatus) => approvals.filter((a) => a.status === s).length;
   return (

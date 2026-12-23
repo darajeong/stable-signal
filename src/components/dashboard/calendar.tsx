@@ -93,7 +93,7 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
           const items = events.filter(item => item.date === date);
           const limit = view === "week" ? 4 : 2;
           return (
-            <div key={date} className={cn("min-w-0 border-b border-r border-border p-0.5 sm:p-1", compact ? "sm:min-h-16" : "sm:min-h-20",
+            <div key={date} className={cn("min-w-0 border-b border-r border-border p-0.5 sm:p-1", compact ? "sm:min-h-16 xl:min-h-[5.5rem]" : "sm:min-h-20",
               !isSameMonth(day, cursor) && view === "month" && "bg-surface-2/40 text-muted")}>
               <button type="button" aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
                 aria-label={`${format(day, "M월 d일")} 일정 ${items.length}건`}
@@ -110,17 +110,18 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
                     {item.time && <span className="mr-1">{item.time}</span>}{item.title}
                   </button>
                 ))}
-                {items.length > limit && <button onClick={() => { setCursor(day); document.getElementById(agendaId)?.scrollIntoView({ block: "nearest" }); }} className="px-1 text-xs text-primary">+{items.length - limit}개</button>}
+                {items.length > limit && <button onClick={() => { setCursor(day); window.setTimeout(() => document.getElementById(agendaId)?.scrollIntoView({ block: "nearest" })); }} className="px-1 text-xs text-primary">+{items.length - limit}개</button>}
               </div>
             </div>
           );
         })}
       </div>
-      <section id={agendaId} aria-label="선택한 날짜 일정" className="mt-4 rounded-lg bg-surface-2/50 p-3">
+      {/* 홈에서는 오늘 일정이 없으면 빈 칸을 보여 주지 않는다. 다른 날짜를 누르면 나온다 */}
+      {(!compact || agenda.length > 0 || selected !== today) && <section id={agendaId} aria-label="선택한 날짜 일정" className="mt-4 rounded-lg bg-surface-2/50 p-3">
         <h3 className="text-sm font-semibold">{format(cursor, "M월 d일 EEEE", { locale: ko })} 일정</h3>
         {agenda.length ? <ul className="mt-1">{agenda.map(item => renderRow(item, false))}</ul>
           : <p className="mt-1 text-xs text-muted">선택한 날짜에 등록된 일정이 없어요.</p>}
-      </section>
+      </section>}
       <section aria-label="다가오는 일정" className="mt-4 border-t border-border pt-3">
         <h3 className="text-sm font-semibold">다가오는 일정 <span className="font-normal text-muted">· 오늘부터 7일 뒤까지</span></h3>
         {upcoming.length ? <ul className="mt-1">{upcoming.map(item => renderRow(item, true))}</ul>

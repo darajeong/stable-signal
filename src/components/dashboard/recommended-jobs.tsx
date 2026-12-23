@@ -33,7 +33,7 @@ export function RecommendedJobs({ now }: { now: number }) {
           <Link href="/jobs/history" className="text-primary hover:underline">관심 공고</Link>
         </div>
         {recommendations.length === 0 ? <Empty title="지금 추천할 공고가 없어요." desc="희망 조건과 추천에서 제외한 공고를 확인해 보세요." /> : (
-          <ul className="divide-y divide-border border-t border-border">
+          <ul className="grid items-start gap-3 px-5 pb-5 lg:grid-cols-2">
             {recommendations.map(({ job, version, match, preference }) => {
               const company = co(job.companyId);
               const favorite = d.favoriteJobs.includes(job.id);
@@ -41,7 +41,7 @@ export function RecommendedJobs({ now }: { now: number }) {
               const confirmed = match.required.filter(row => !requirementGap(row, d.projects)).length;
               const deadlineLabel = dday(version.deadline, new Date(now));
               return (
-                <li key={job.id} className="min-w-0 space-y-3 px-5 py-4">
+                <li key={job.id} className="min-w-0 space-y-3 rounded-[14px] border border-border p-4">
                   <div className="flex items-start gap-3">
                     <CompanyMark name={company.name} color={company.color} size={36} />
                     <div className="min-w-0 flex-1">
@@ -56,7 +56,10 @@ export function RecommendedJobs({ now }: { now: number }) {
                       {favorite ? <BookmarkCheck className="size-[18px] text-primary" /> : <Bookmark className="size-[18px]" />}
                     </button>
                   </div>
-                  <p className="text-sm text-fg-2">필수요건 {match.requiredTotal}개 중 근거 확인 <b>{confirmed}개</b> · 보완·확인 필요 <b>{match.requiredTotal - confirmed}개</b></p>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <p className="text-sm text-fg-2">필수요건 {match.requiredTotal}개 중 근거 확인 <b>{confirmed}개</b> · 보완·확인 필요 <b>{match.requiredTotal - confirmed}개</b></p>
+                    <Button size="xs" variant="ghost" className="-mr-2 text-muted" aria-label={`${title} 추천 제외`} onClick={() => setExcluded(job.id, true)}>추천 제외</Button>
+                  </div>
                   {preference.decision === "확인 필요" && <p className="text-xs text-warning">{preference.detail}</p>}
                   <details className="rounded-lg border border-border bg-surface-2/40 p-3">
                     <summary className="cursor-pointer text-sm font-medium">요건별 내 경험과 부족한 근거</summary>
@@ -65,7 +68,6 @@ export function RecommendedJobs({ now }: { now: number }) {
                       <Requirements title="우대요건" rows={match.preferred} projects={d.projects} />
                     </div>
                   </details>
-                  <Button size="xs" variant="ghost" aria-label={`${title} 추천 제외`} onClick={() => setExcluded(job.id, true)}>추천 제외</Button>
                 </li>
               );
             })}

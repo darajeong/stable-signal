@@ -4,7 +4,7 @@
  * - 칸반에서 카드를 '서류 합격'으로 옮기면(KANBAN_DOC_PASSED_EVENT) 고른 예제 지원 건의 지원 상태를 서류 합격으로 바꾸고
  *   서류 합격 사건(STAGE_CHANGED)을 백엔드로 보낸다. 화면 칸반의 목업 공고와 예제 공고(JOB-001 등)는 다른 데이터라 카드에 적는다.
  * - 이미 승인 대기거나 보낸 면접 패키지가 있으면 다시 보내지 않는다(세션 체험 횟수 절약). 백엔드도 두 번째는 SILENT다.
- * - 승인하면 화면 '보낸 기록'에 1건. 홈의 '내일 면접 브리핑'(사건 8)은 이 다음 단계다.
+ * - 승인하면 화면 '보낸 기록'에 1건. 시그 데모의 '면접 전날 브리핑'(사건 8)은 이 다음 단계다.
  * - 서류 합격 사건이 없는 사용자(U2, U4)와 서버가 꺼진 경우에는 짧은 안내만 보이고 칸반은 그대로다.
  */
 import * as React from "react";
@@ -150,7 +150,7 @@ export function StageBackendCard({ className }: { className?: string }) {
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "패키지 전체 보기"}</Button>
           {run.status === "발송됨" && (
             <span className="text-[12px] text-muted">
-              {draft.recipient}에게 보낸 것으로 기록했어요(모의) · 다음 단계: <Link href="/dashboard" className="text-primary">홈의 내일 면접 브리핑 →</Link>
+              {draft.recipient}에게 보낸 것으로 기록했어요(모의) · 다음 단계: <Link href="/demo#preparation-demo" className="text-primary">시그 데모의 면접 전날 브리핑 →</Link>
             </span>
           )}
           {run.status === "거절" && <Button size="xs" variant="ghost" onClick={() => send(false)} disabled={busy} loading={busy}><RotateCcw />다시 만들기</Button>}
