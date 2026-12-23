@@ -6,7 +6,6 @@ import { cn } from "@/lib/utils";
 const pad = (n: number) => String(n).padStart(2, "0");
 const plus = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const dayLabel = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", timeZone: "UTC" });
-const MINUTES = [0, 10, 20, 30, 40, 50];
 
 /** 그 달의 칸. 일요일부터 시작하고, 다른 달 자리는 비운다 */
 export function monthCells(month: string): (string | null)[] {
@@ -18,8 +17,16 @@ export function shiftMonth(month: string, by: number): string {
   const first = new Date(`${month}-01T00:00:00Z`);
   return new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + by, 1)).toISOString().slice(0, 7);
 }
-/** 오전·오후와 1~12시 → 0~23시 */
-export const to24 = (hour: number, pm: boolean) => (hour % 12) + (pm ? 12 : 0);
+/** 30분 간격 시각 목록 'HH:mm'. 말로 정한 13:10 같은 시각은 제자리에 끼워 넣어 그대로 고를 수 있게 한다 */
+export function timeOptions(clock: string): string[] {
+  const half = Array.from({ length: 48 }, (_, i) => `${pad(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
+  return half.includes(clock) ? half : [...half, clock].sort();
+}
+/** '13:10' → '오후 1:10' */
+export function clockLabel(clock: string): string {
+  const [hour, minute] = clock.split(":").map(Number);
+  return `${hour >= 12 ? "오후" : "오전"} ${hour % 12 || 12}:${pad(minute)}`;
+}
 
 const cell = "num inline-flex h-7 items-center justify-center rounded-[7px] text-[12px] transition disabled:opacity-30 disabled:pointer-events-none";
 const on = "bg-primary font-semibold text-primary-fg";
@@ -29,19 +36,48 @@ const off = "text-fg-2 hover:bg-primary-surface hover:text-primary";
 export function WhenPicker({ value, today, onChange, disabled }: { value: string; today: string; onChange: (value: string) => void; disabled?: boolean }) {
   const [open, setOpen] = React.useState<"날짜" | "시각" | null>(null);
   const [day, clock] = value.split("T");
-  const [hour, minute] = clock.split(":").map(Number);
   const [month, setMonth] = React.useState(day.slice(0, 7));
-  const pm = hour >= 12;
-  const setTime = (h: number, m: number) => onChange(`${day}T${pad(h)}:${pad(m)}`);
+  const timeRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const setDay = (d: string) => { onChange(`${d}T${clock}`); setMonth(d.slice(0, 7)); setOpen(null); };
   const toggle = (which: "날짜" | "시각") => { setOpen(open === which ? null : which); setMonth(day.slice(0, 7)); };
   const field = (which: "날짜" | "시각") => cn("inline-flex h-9 items-center gap-1.5 rounded-[8px] border px-2.5 text-[13px] text-fg transition [&>svg]:size-3.5 [&>svg]:text-muted", open === which ? "border-primary bg-primary-surface/50" : "border-border bg-surface hover:border-primary/50");
+
+  // 목록을 열면 지금 고른 시각이 가운데 보이게 하고, 바깥을 누르면 닫는다
+  React.useEffect(() => {
+    if (open !== "시각") return;
+    const list = listRef.current;
+    const now = list?.querySelector<HTMLElement>("[aria-selected=true]");
+    if (list && now) {
+      list.scrollTop = now.offsetTop - (list.clientHeight - now.offsetHeight) / 2;
+      now.focus({ preventScroll: true });
+      list.scrollIntoView({ block: "nearest" });
+    }
+    const away = (e: PointerEvent) => { if (!timeRef.current?.contains(e.target as Node)) setOpen(null); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const closeTime = () => { setOpen(null); timeRef.current?.querySelector("button")?.focus(); };
+  const onTimeKey = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape") { e.preventDefault(); closeTime(); return; }
+    const step = e.key === "ArrowDown" ? "nextElementSibling" : e.key === "ArrowUp" ? "previousElementSibling" : null;
+    if (!step) return;
+    e.preventDefault();
+    (document.activeElement?.[step] as HTMLElement | null)?.focus();
+  };
 
   return (
     <div className="mt-1">
       <div className="grid grid-cols-[1.25fr_1fr] gap-1.5">
         <button type="button" disabled={disabled} aria-expanded={open === "날짜"} aria-label={`날짜 ${dayLabel.format(new Date(`${day}T00:00:00Z`))}`} onClick={() => toggle("날짜")} className={field("날짜")}><CalendarDays />{dayLabel.format(new Date(`${day}T00:00:00Z`))}</button>
-        <button type="button" disabled={disabled} aria-expanded={open === "시각"} aria-label={`시각 ${pm ? "오후" : "오전"} ${hour % 12 || 12}시 ${minute}분`} onClick={() => toggle("시각")} className={field("시각")}><Clock />{pm ? "오후" : "오전"} {hour % 12 || 12}:{pad(minute)}</button>
+        <div ref={timeRef} className="relative">
+          <button type="button" disabled={disabled} aria-haspopup="listbox" aria-expanded={open === "시각"} aria-label={`시각 ${clockLabel(clock)}`} onClick={() => toggle("시각")} className={cn(field("시각"), "w-full")}><Clock />{clockLabel(clock)}</button>
+          {open === "시각" && (
+            <div ref={listRef} role="listbox" aria-label="시각 고르기" onKeyDown={onTimeKey} className="absolute inset-x-0 top-full z-10 mt-1 max-h-[178px] overflow-y-auto overscroll-contain rounded-[10px] border border-border bg-surface p-1 shadow-pop scroll-thin">
+              {timeOptions(clock).map((t) => <button key={t} type="button" role="option" aria-selected={t === clock} onClick={() => { onChange(`${day}T${t}`); closeTime(); }} className={cn("num block h-[34px] w-full rounded-[7px] px-2.5 text-left text-[13px] outline-none transition", t === clock ? "bg-primary-surface font-semibold text-primary" : "text-fg-2 hover:bg-surface-2 focus:bg-surface-2")}>{clockLabel(t)}</button>)}
+            </div>
+          )}
+        </div>
       </div>
 
       {open === "날짜" && (
@@ -59,26 +95,6 @@ export function WhenPicker({ value, today, onChange, disabled }: { value: string
             {monthCells(month).map((d, i) => d
               ? <button key={d} type="button" aria-label={dayLabel.format(new Date(`${d}T00:00:00Z`))} aria-pressed={d === day} disabled={d < today} onClick={() => setDay(d)} className={cn(cell, d === day ? on : off, d === today && d !== day && "font-semibold text-primary")}>{Number(d.slice(8))}</button>
               : <span key={`빈칸${i}`} />)}
-          </div>
-        </div>
-      )}
-
-      {open === "시각" && (
-        <div className="mt-1.5 rounded-[10px] border border-border p-2.5">
-          <div className="grid grid-cols-2 gap-0.5 rounded-[8px] bg-surface-2 p-0.5">
-            {[false, true].map((x) => <button key={String(x)} type="button" aria-pressed={pm === x} onClick={() => setTime(to24(hour, x), minute)} className={cn("h-7 rounded-[6px] text-[12px]", pm === x ? "bg-surface font-semibold text-primary shadow-sm" : "text-muted hover:text-fg")}>{x ? "오후" : "오전"}</button>)}
-          </div>
-          <div className="mt-2 text-[11px] text-muted">시</div>
-          <div className="mt-0.5 grid grid-cols-6 gap-0.5">
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((h) => <button key={h} type="button" aria-label={`${h}시`} aria-pressed={(hour % 12 || 12) === h} onClick={() => setTime(to24(h, pm), minute)} className={cn(cell, (hour % 12 || 12) === h ? on : off)}>{h}</button>)}
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-muted">분
-            <label className="inline-flex items-center gap-1">직접 입력
-              <input inputMode="numeric" aria-label="분 직접 입력" value={pad(minute)} onFocus={(e) => e.target.select()} onChange={(e) => { const m = Number(e.target.value.replace(/\D/g, "").slice(-2)); if (m < 60) setTime(hour, m); }} className="num h-6 w-9 rounded-[6px] border border-border bg-surface text-center text-[12px] text-fg outline-none focus:border-primary" />
-            </label>
-          </div>
-          <div className="mt-0.5 grid grid-cols-6 gap-0.5">
-            {MINUTES.map((m) => <button key={m} type="button" aria-label={`${m}분`} aria-pressed={minute === m} onClick={() => { setTime(hour, m); setOpen(null); }} className={cn(cell, minute === m ? on : off)}>{pad(m)}</button>)}
           </div>
         </div>
       )}
