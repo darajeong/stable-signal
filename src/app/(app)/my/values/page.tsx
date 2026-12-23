@@ -3,7 +3,7 @@ import Link from "next/link";
 import * as React from "react";
 import { ArrowLeft, ArrowRight, Check, Lock, SkipForward, Sparkles, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
-import { VALUE_QUESTIONS, VALUE_LEXICON, SENSITIVE_QIDS } from "@/mocks/personal";
+import { VALUE_EXAMPLES, VALUE_QUESTIONS, VALUE_LEXICON, SENSITIVE_QIDS } from "@/mocks/personal";
 import { Badge, Callout, Card, Chip, PageHeader, Progress, Segmented, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
@@ -45,9 +45,9 @@ function ValueQuestions() {
   };
   return (
     <div>
-      <PageHeader title="가치관 탐색" desc="바쁜 일상과 알고리즘에 끌려다니다 보면 나만의 생각을 정리할 틈이 없어요. 시간이 있을 때 30가지 질문에 하나씩 답하며 내 생각과 가치관을 차곡차곡 쌓아 두세요. 정답은 없어요." actions={<Segmented value={mode} onChange={setMode} options={[{ value: "one", label: "한 질문씩" }, { value: "daily", label: "하루 한 질문" }, { value: "all", label: "전체 질문 보기" }]} />} />
+      <PageHeader title="가치관 탐색" desc={<>30가지 질문에 답하며 내 생각을 정리해 보세요.<br />정답은 없으니 편하게 적으면 돼요.</>} actions={<Segmented value={mode} onChange={setMode} options={[{ value: "one", label: "한 질문씩" }, { value: "daily", label: "하루 한 질문" }, { value: "all", label: "전체 질문 보기" }]} />} />
       <Callout tone="primary" title="왜 미리 정리해 둬야 할까요?" className="mb-5">
-        면접은 생각보다 길어요. 가치관을 얄팍하게 정리해 두면 준비한 답을 금방 다 쓰고, 그 뒤로는 질문에 끌려다니며 답하게 돼요. 그러면 나를 제대로 보여 주지 못한 채 면접이 끝나요. 평소 고민한 내용을 여기에 하나씩 쌓아 두면, 어떤 질문이 와도 내 기준으로 답할 수 있어요.
+        면접에서는 준비한 답 뒤에 더 깊은 질문이 이어져요.<br />평소에 내 생각을 적어 두면, 어떤 질문이 와도 내 기준으로 답할 수 있어요.
       </Callout>
       <div className="mb-3 flex flex-wrap gap-3 text-sm text-primary"><Link href="/my/company-fit" className="hover:underline">기업 궁합 비교</Link><Link href="/my/fortune" className="hover:underline">오늘의 면접 운세</Link></div>
       <div className="mb-5 flex items-center gap-3"><span className="num text-[13px] text-muted">{progress} / 30 답변</span><Progress value={(progress / 30) * 100} className="flex-1" /></div>
@@ -56,7 +56,7 @@ function ValueQuestions() {
           <Card className="p-7 md:p-10">
             <div className="flex items-center gap-2 text-[13px] text-muted"><span className="num font-semibold text-primary">Q{qid}</span>{mode === "daily" && <Badge tone="primary" size="sm">오늘의 질문</Badge>}{SENSITIVE_QIDS.includes(qid) && <Badge size="sm" tone="outline"><Lock />민감 답변 · 기본 비공개</Badge>}{answered.get(qid)?.skipped && <Badge size="sm">건너뜀</Badge>}</div>
             <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-tight md:text-[26px]">{VALUE_QUESTIONS[cur]}</h2>
-            <Textarea rows={7} value={draft} onChange={(e) => setDraft(e.target.value)} className="mt-6 text-[15px]" placeholder="떠오르는 대로 적어 보세요." aria-label="답변" />
+            <Textarea rows={7} value={draft} onChange={(e) => setDraft(e.target.value)} className="mt-6 text-[15px]" placeholder={`예시: ${VALUE_EXAMPLES[cur]}`} aria-label="답변" />
             <div className="mt-4 flex flex-wrap items-center gap-2">
               {mode === "one" && <Button variant="ghost" size="sm" disabled={cur === 0} onClick={() => setIdx(cur - 1)}><ArrowLeft />이전</Button>}
               <Button variant="secondary" size="sm" onClick={() => save(true)}><SkipForward />건너뛰기</Button>

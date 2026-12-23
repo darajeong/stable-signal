@@ -1,6 +1,7 @@
 "use client";
 /**
  * 오늘의 면접 운세 (재미로 보는 콘텐츠): 카드 세 장 중 한 장을 고르면 오늘의 카드·점수·행운·미션을 보여 준다.
+ * 화면에 들어올 때마다 세 장이 모두 뒤집힌 채로 시작한다. 카드 세 장은 매일 바뀐다(features/fortune-deck.ts).
  * 카드를 고르면 AI가 카드·생일·희망 직무로 오늘의 풀이를 쓰고(backend/app/fortune.py, 형준), 내 프로젝트로 예상 질문을 만든다.
  * 생일은 1990년 1월 1일로 정해 두고, 바꾸면 이 브라우저에 저장한다. 카드를 골랐을 때 풀이를 만들려고 서버로 보낸다(서버에는 저장하지 않음).
  * 점수·행운의 숫자·오행의 기운은 AI가 아니라 계산한 재미용 값이다.
@@ -8,13 +9,14 @@
 import * as React from "react";
 import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
-import { Check, Clover, MessageCircleQuestion, Mic, Pencil, Sparkles, Sun } from "lucide-react";
+import { Check, Clover, MessageCircleQuestion, Mic, Sparkles, Sun } from "lucide-react";
 import { AiStatus } from "@/components/ai/ai-status";
 import { AiBadge } from "@/components/jobs/sections";
 import { projectDoc } from "@/features/rag/docs";
 import { questionsBody } from "@/features/site-ai/interview";
 import type { FortuneAi, QuestionsAi } from "@/features/site-ai/client";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { dailyDeck } from "@/features/fortune-deck";
 import { ELEMENT_HANJA, expectedQuestion, sajuReading, zodiacOf } from "@/features/fortune-saju";
 import { useData, useUserData } from "@/stores/data";
 import { TAROT } from "@/mocks/personal";
@@ -25,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { cn, hashString, seeded } from "@/lib/utils";
 import { format } from "date-fns";
 import { ko } from "date-fns/locale";
+import { toast } from "sonner";
 
 /**
  * 12시진: 사주는 태어난 시각을 2시간 단위로 본다. 서버에는 각 시진의 가운데 시각을 보낸다.
@@ -37,12 +40,6 @@ const SIJIN = [
 ] as const;
 
 const pad = (n: number) => String(n).padStart(2, "0");
-const sijinName = (time?: string) => SIJIN.find(([, , mid]) => mid === time)?.[0];
-function birthLabel(date: string, time?: string) {
-  const [y, m, d] = date.split("-").map(Number);
-  const sj = sijinName(time);
-  return `${y}년 ${m}월 ${d}일 · ${sj ? `${sj}생` : "태어난 시간 모름"}`;
-}
 
 /** 따로 넣지 않으면 쓰는 생일 */
 const DEFAULT_BIRTH = "1990-01-01";
@@ -52,28 +49,37 @@ export default function FortunePage() {
   const update = useData((s) => s.update);
   const setProfile = useData((s) => s.setProfile);
   const today = format(new Date(), "yyyy-MM-dd");
-  const saved = d.fortunes.find((f) => f.date === today && f.userId === userId);
-  const [flipping, setFlipping] = React.useState<number | null>(null);
-  const rnd = React.useMemo(() => seeded(hashString(`${userId}:${today}`)), [userId, today]);
-  const deck = React.useMemo(() => { const r = seeded(hashString(`${userId}:${today}:deck`)); return [...TAROT].sort(() => r() - 0.5).slice(0, 3); }, [userId, today]);
+  const deck = React.useMemo(() => dailyDeck(userId, today), [userId, today]);
+  // 이번에 들어와서 뒤집은 카드. 저장하지 않아서, 다시 들어오면 세 장이 모두 뒤집혀 있다
+  const [turned, setTurned] = React.useState<{ day: string; index: number; ready: boolean } | null>(null);
+  const now = turned?.day === today ? turned : null;
+  const picked = now?.index ?? null;
+  const saved = now?.ready ? d.fortunes.find((f) => f.date === today && f.userId === userId && f.cardId === deck[now.index].id) : undefined;
   const birth = d.profile.birthDate || DEFAULT_BIRTH;
   const birthTime = d.profile.birthTime ?? "";
-  const [editing, setEditing] = React.useState(false);
   const pick = (i: number) => {
-    if (saved || flipping !== null) return;
-    setFlipping(i);
+    if (now) return;
+    setTurned({ day: today, index: i, ready: false });
     const card = deck[i];
+    // 같은 날 같은 카드면 점수도 같다
+    const rnd = seeded(hashString(`${userId}:${today}:${card.id}`));
     const sc = () => 60 + Math.floor(rnd() * 40);
-    setTimeout(() => update((dd) => dd.fortunes.some((f) => f.date === today && f.userId === userId) ? {} : ({ fortunes: [{ date: today, userId, cardId: card.id, pickedIndex: i, scores: { 자신감: sc(), 순발력: sc(), 커뮤니케이션: sc(), 집중력: sc() }, luckyNumber: 1 + Math.floor(rnd() * 9), missionDone: false }, ...dd.fortunes].slice(0, 60) })), 750);
+    const fresh = { date: today, userId, cardId: card.id, pickedIndex: i, scores: { 자신감: sc(), 순발력: sc(), 커뮤니케이션: sc(), 집중력: sc() }, luckyNumber: 1 + Math.floor(rnd() * 9), missionDone: false };
+    setTimeout(() => {
+      update((dd) => {
+        const mine = dd.fortunes.find((f) => f.date === today && f.userId === userId);
+        return mine?.cardId === card.id ? {} : { fortunes: [fresh, ...dd.fortunes.filter((f) => f !== mine)].slice(0, 60) };
+      });
+      setTurned({ day: today, index: i, ready: true });
+    }, 750);
   };
   const result = saved ? TAROT.find((t) => t.id === saved.cardId) ?? null : null;
-  const picked = saved?.pickedIndex ?? flipping;
   const dateLabel = format(new Date(), "M월 d일 EEEE", { locale: ko });
   const saju = sajuReading(birth, today);
   const eq = result ? expectedQuestion(result.id, d.projects, hashString(`${userId}:${today}:q`)) : null;
   // 같은 날 같은 카드면 다시 부르지 않는다 (day는 하루에 한 번 새로 쓰게 하는 값이라 서버로 보내는 글에는 넣지 않는다)
   const short = (text: string | undefined, fallback: string) => (text?.trim() || fallback).slice(0, 80);
-  const reading = useSiteAi<FortuneAi>("fortune", result && !editing ? {
+  const reading = useSiteAi<FortuneAi>("fortune", result ? {
     birth_date: birth, birth_time: birthTime || null, card: short(result.name, "카드"), keyword: short(result.keyword, "준비"),
     role: short(d.profile.currentRole, "구직자"), goal: short(d.profile.desiredRoles[0], "새로운 직무"), skills: d.profile.skills.filter((s) => s.trim()).slice(0, 3).map((s) => s.trim().slice(0, 80)),
   } : null, 0, today);
@@ -88,36 +94,23 @@ export default function FortunePage() {
       <PageHeader
         eyebrow={<><Badge tone="primary"><Sparkles />재미로 보는 콘텐츠</Badge><span>합격 여부나 지원 추천에는 반영되지 않아요</span></>}
         title="오늘의 면접 운세"
-        desc={`${dateLabel} · ${saved ? "오늘 고른 카드는 하루 동안 유지돼요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
+        desc={`${dateLabel} · ${saved ? "오늘의 카드를 골랐어요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
       />
 
       {/* 내 사주 정보: 이 브라우저에 저장 */}
       <Card className="mb-4 p-5">
-        {editing ? (
-          <BirthForm key={`${birth}:${birthTime}`} initialDate={birth} initialTime={birthTime} today={today}
-            onCancel={() => setEditing(false)} onSave={(date, time) => { setProfile({ birthDate: date, birthTime: time || undefined }); setEditing(false); }} />
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-[12px] font-medium text-muted">내 사주 정보</div>
-              <div className="mt-0.5 text-[15px] font-semibold text-fg">{birthLabel(birth, birthTime)} · {zodiacOf(birth)}</div>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="hidden text-[12px] text-muted sm:inline">{d.profile.birthDate ? "이 브라우저에 저장돼요" : "정해 둔 예시 날짜예요. 내 생일로 바꿀 수 있어요"}</span>
-              <Button variant="secondary" size="sm" onClick={() => setEditing(true)}><Pencil />수정</Button>
-            </div>
-          </div>
-        )}
+        <BirthForm key={`${birth}:${birthTime}`} initialDate={birth} initialTime={birthTime} today={today}
+          onSave={(date, time) => { setProfile({ birthDate: date, birthTime: time || undefined }); toast.success("사주 정보를 저장했어요."); }} />
       </Card>
 
       {/* 카드 세 장 */}
       <Card className="p-6 md:p-10">
         <div className="flex justify-center gap-4 md:gap-8">
           {deck.map((card, i) => {
-            const flipped = picked === i && (!!saved || flipping === i);
+            const flipped = picked === i;
             const dim = picked !== null && picked !== i;
             return (
-              <button key={card.id} onClick={() => pick(i)} disabled={!!saved || flipping !== null} className={cn("flip-scene w-[104px] transition duration-500 sm:w-[150px] md:w-[180px]", dim && "opacity-70", !saved && flipping === null && "hover:-translate-y-2")} aria-label={`카드 ${i + 1} 선택`}>
+              <button key={card.id} onClick={() => pick(i)} disabled={picked !== null} className={cn("flip-scene w-[104px] transition duration-500 sm:w-[150px] md:w-[180px]", dim && "opacity-70", picked === null && "hover:-translate-y-2")} aria-label={`카드 ${i + 1} 선택`}>
                 <div className={cn("flip-card relative aspect-[2/3]", flipped && "is-flipped")}>
                   <div className="flip-face absolute inset-0 rounded-[7%/4.7%] shadow-[0_16px_32px_-12px_rgba(23,26,74,.55)]"><TarotBack /></div>
                   <div className="flip-face flip-back absolute inset-0 rounded-[7%/4.7%] shadow-[0_16px_32px_-12px_rgba(23,26,74,.55)]">
@@ -132,7 +125,7 @@ export default function FortunePage() {
             );
           })}
         </div>
-        {!saved && <p className="mt-6 text-center text-[13px] text-muted">카드를 누르면 뒤집혀요. 오늘은 한 장만 고를 수 있어요.</p>}
+        {picked === null && <p className="mt-6 text-center text-[13px] text-muted">카드를 누르면 뒤집혀요. 카드는 매일 바뀌어요.</p>}
       </Card>
 
       {result && saved && (
@@ -155,7 +148,7 @@ export default function FortunePage() {
         </div>
       )}
 
-      {result && saved && !editing && (
+      {result && saved && (
         <Card className="mt-4 p-6 animate-slide-up">
           <h2 className="flex items-center gap-2 text-[16px] font-semibold">AI가 풀어 본 오늘의 면접{reading.data && <AiBadge label="AI 풀이" />}</h2>
           <AiStatus ai={reading} doing="AI가 카드와 사주를 함께 풀고 있어요." fallback="카드의 기본 풀이는 위에서 볼 수 있어요." className="mt-3" />
@@ -212,9 +205,9 @@ export default function FortunePage() {
   );
 }
 
-function BirthForm({ initialDate, initialTime, today, onCancel, onSave }: {
+function BirthForm({ initialDate, initialTime, today, onSave }: {
   initialDate: string; initialTime: string; today: string;
-  onCancel: () => void; onSave: (date: string, time: string) => void;
+  onSave: (date: string, time: string) => void;
 }) {
   const [y0, m0, d0] = initialDate.split("-").map(Number);
   const [year, setYear] = React.useState(y0);
@@ -229,8 +222,8 @@ function BirthForm({ initialDate, initialTime, today, onCancel, onSave }: {
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (date && !future) onSave(date, time); }}>
-      <div className="text-[15px] font-semibold text-fg">내 사주 정보</div>
-      <p className="mt-0.5 text-[13px] text-muted">생일을 한 번 저장해 두면 띠와 태어난 시진을 함께 보여 드려요. 데모에서는 가상의 생일을 넣어 주세요.</p>
+      <div className="text-[15px] font-semibold text-fg">내 사주 정보{date && <span className="ml-1.5 text-[13px] font-medium text-primary">{zodiacOf(date)}</span>}</div>
+      <p className="mt-0.5 text-[13px] text-muted">생일을 저장하면 오늘의 풀이에 반영돼요. 데모에서는 가상의 생일을 넣어 주세요.</p>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-[1.2fr_1fr_1fr_1.6fr] sm:gap-3">
         <div><Label htmlFor="by">년</Label>
           <NativeSelect id="by" value={year || ""} onChange={(e) => setYear(Number(e.target.value))}>
@@ -252,8 +245,7 @@ function BirthForm({ initialDate, initialTime, today, onCancel, onSave }: {
       </div>
       {future && <p className="mt-2 text-[12px] text-error">오늘 이후 날짜는 고를 수 없어요.</p>}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button type="submit" size="sm" disabled={!date || future}><Check />저장하기</Button>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>취소</Button>
+        <Button type="submit" size="sm" disabled={!date || future || (date === initialDate && time === initialTime)}><Check />저장하기</Button>
         <span className="text-[12px] text-muted">입력한 정보는 브라우저에 저장되며, 해석 요청 시 서버에 전송돼요.</span>
       </div>
     </form>
