@@ -13,6 +13,7 @@ import { latestVersion } from "@/features/agent/engine";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
+import { RealJobsScreen } from "@/components/jobs/real-jobs";
 import { co } from "@/lib/lookup";
 import { ROLES } from "@/mocks/roles";
 import { currentVersion, JOBS } from "@/mocks/jobs";
@@ -24,10 +25,19 @@ const INDUSTRIES = ["전자·가전", "반도체", "IT·플랫폼", "모빌리�
 const PER = 9;
 
 export default function JobsPage() {
-  return <React.Suspense><JobsInner /></React.Suspense>;
+  return <React.Suspense><JobsTabs /></React.Suspense>;
 }
 
-function JobsInner() {
+/** 예시 공고(가상)와 실제 공고(회사들이 공개한 공고)는 섞지 않고 탭으로 나눈다. 주소에 ?tab=real을 남겨 뒤로 오면 그 탭이 열린다 */
+function JobsTabs() {
+  const sp = useSearchParams();
+  const [tab, setTab] = React.useState<"mock" | "real">(sp.get("tab") === "real" ? "real" : "mock");
+  const pick = (v: "mock" | "real") => { setTab(v); window.history.replaceState(null, "", v === "real" ? "/jobs?tab=real" : "/jobs"); };
+  const tabs = <Segmented value={tab} onChange={pick} options={[{ value: "mock", label: "예시 공고" }, { value: "real", label: "실제 공고" }]} />;
+  return tab === "real" ? <RealJobsScreen tabs={tabs} /> : <JobsInner tabs={tabs} />;
+}
+
+function JobsInner({ tabs }: { tabs: React.ReactNode }) {
   const { d } = useUserData();
   const sp = useSearchParams();
   // '내 추천 직무만': MY 커리어 › 추천 직무 상위 3개 직무의 공고만 (추천 직무 화면에서 ?reco=1, 특정 직무면 &role=)
@@ -57,7 +67,7 @@ function JobsInner() {
   return (
     <div>
       <PageHeader title="공고 검색" desc="예시 공고를 직무·지역·경력으로 찾고, 공고 분석에서 입사 후 미리보기와 나와의 적합도를 확인해 보세요."
-        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고" /></>} />
+        eyebrow={<><Badge tone="success">무료 기능</Badge><MockBadge label="가상 공고" /></>} actions={tabs} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 직무명, 키워드 (예: 제휴, TVOD, PM)" className="pl-10" aria-label="공고 검색" />{q && <button onClick={() => setQ("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
