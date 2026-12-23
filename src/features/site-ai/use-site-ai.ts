@@ -18,9 +18,7 @@ function save(key: string, data: unknown) {
   const kept = Object.entries({ ...read(), [key]: { at: Date.now(), data } }).sort((a, b) => b[1].at - a[1].at).slice(0, 40);
   try { localStorage.setItem(CACHE, JSON.stringify(Object.fromEntries(kept))); } catch { /* 저장 공간이 없으면 다음에 다시 묻는다 */ }
 }
-/** 결과 모양이 바뀐 일은 번호를 올려 예전에 저장한 결과를 쓰지 않는다 */
-const SHAPE: Partial<Record<SiteAiTask, number>> = { posting: 2 };
-export const siteAiKey = (task: SiteAiTask, json: string) => `${task}${SHAPE[task] ?? ""}-${hashString(json).toString(36)}-${json.length}`;
+export const siteAiKey = (task: SiteAiTask, json: string) => `${task}-${hashString(json).toString(36)}-${json.length}`;
 
 // 같은 요청이 동시에 두 번 나가지 않게 한다
 const running = new Map<string, Promise<unknown>>();
@@ -42,7 +40,7 @@ export function useSiteAi<T>(task: SiteAiTask, body: unknown, delay = 0, day = "
       const work = saved ? Promise.resolve(saved) : (running.get(key) as Promise<T | null> | undefined) ?? siteAi<T>(task, JSON.parse(json), () => tell({ status: "loading", waking: true }));
       if (!saved) running.set(key, work);
       work.then((data) => {
-        if (data && !saved && !(task === "posting" && !("must" in (data as object)))) save(key, data); // 옛 서버가 준 결과는 남기지 않는다
+        if (data && !saved) save(key, data);
         tell(data ? { status: "done", data } : { status: "off", message: "지금은 AI가 꺼져 있어요." });
       }).catch((error: unknown) => tell({ status: "off", message: siteAiError(error) })).finally(() => running.delete(key));
     }, saved ? 0 : delay);
