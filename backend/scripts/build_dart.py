@@ -63,6 +63,7 @@ def index_row(row: dict) -> dict:
     note = row.get("note") or {}
     return {
         "id": row["id"], "fetchedAt": row["fetchedAt"], "market": row["profile"]["market"], "stockCode": row["profile"]["stockCode"],
+        "employees": (row.get("employees") or {}).get("count"),
         "summary": note.get("summary", ""), "products": note.get("products", []), "years": [{key: year[key] for key in keys} for year in row["finance"]["연결"]["years"]],
     }
 

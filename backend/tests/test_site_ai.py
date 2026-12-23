@@ -74,9 +74,51 @@ def test_today_keeps_every_item_and_puts_due_first():
     assert run("today", body, invented, invented)["line"] == ""
 
 
-def test_labels_do_not_leak_and_tasks_line_up():
-    made = run("posting", {"posting": POSTING}, {"overview": "제휴 자리예요 [101].", "why": "이유", "tasks": [{"number": 2, "meaning": "분석"}], "competencies": [], "skills": [], "tools": []})
-    assert "[101]" not in made["overview"] and made["tasks"] == ["", "분석"]
+def need(name, *numbers, **more):
+    return {"name": name, "numbers": list(numbers), "why": "제휴 조건을 맞출 때 써요.", "prepare": "협상한 사례를 적어 두세요.", "start": "제휴 사례를 하나 정리해 보세요.", **more}
+
+
+ABOUT = dict.fromkeys(("industry", "form", "services", "customers", "team", "terms", "steps"), "")
+
+
+def analysis(**more):
+    work = {"name": "제휴 행사 열기", "numbers": [1, 2], "scene": "예를 들어 새 영화가 나오면 할인 행사를 짜요.", "result": "행사 계획안"}
+    return {"overview": "제휴 자리예요.", "why": "이유", "works": [work], "must": [need("협상 경험", 1)], "plus": [need("영어", 2)], "short": ["제휴 협상", "영어"],
+            "about": {**ABOUT}, "competencies": [], "skills": [], "tools": [], **more}
+
+
+def test_posting_essentials_point_back_to_the_posting():
+    made = run("posting", {"posting": POSTING}, analysis(overview="제휴 자리예요 [101]."))
+    assert "[101]" not in made["overview"] and [w["numbers"] for w in made["works"]] == [[0, 1]]
+    assert made["tasks"] == ["예를 들어 새 영화가 나오면 할인 행사를 짜요."] * 2  # 예전 화면이 쓰는 모양
+    assert ([n["numbers"] for n in made["must"]], [n["numbers"] for n in made["plus"]]) == ([[0]], [[1]])
+    assert made["must"][0]["prepare"] == "협상한 사례를 적어 두세요."
+
+
+def test_posting_must_holds_only_required_ones():
+    """우대 요건만 묶은 것은 '꼭 준비할 것'에서 내리고, 없는 번호는 버린다"""
+    body = {"posting": {**POSTING, "required": ["협상 경험", "SQL"]}}
+    odd = analysis(must=[need("영어", 3), need("없는 요건", 9), need("협상 경험", 1)], plus=[])
+    made = run("posting", body, odd, odd)
+    assert ([n["name"] for n in made["must"]], [n["name"] for n in made["plus"]]) == (["협상 경험"], ["영어"])
+    low = analysis(must=[need("협상 경험", 1)], plus=[need("SQL", 2), need("영어", 3)])
+    made = run("posting", body, low, low)
+    assert ([n["name"] for n in made["must"]], [n["name"] for n in made["plus"]]) == (["협상 경험", "SQL"], ["영어"])
+
+
+def test_posting_is_rewritten_when_something_is_lost_or_invented():
+    lost = analysis(works=[{"name": "행사", "numbers": [1], "scene": "예를 들어 행사를 짜요.", "result": "계획안"}])
+    assert [w["numbers"] for w in run("posting", {"posting": POSTING}, lost, analysis())["works"]] == [[0, 1]]
+    invented = analysis(about={**ABOUT, "form": "직원 5000명", "team": "제휴를 맡아요."})
+    assert run("posting", {"posting": POSTING}, invented, invented)["about"] == {**ABOUT, "team": "제휴를 맡아요."}
+
+
+def test_posting_short_names_match_each_requirement():
+    """요건마다 줄인 이름 하나. 개수가 다르면 모두, 없는 숫자를 쓴 것은 그것만 버린다"""
+    short = lambda *names: run("posting", {"posting": POSTING}, *[analysis(short=list(names))] * 2)["short"]  # noqa: E731
+    assert short("제휴 협상", "영어") == ["제휴 협상", "영어"]
+    assert short("제휴 협상 7년", "영어") == ["", "영어"]
+    assert short("제휴 협상") == []
 
 
 @pytest.fixture

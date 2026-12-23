@@ -7,6 +7,7 @@ import { JD_DETAIL } from "@/mocks/jd-detail";
 
 const JD_TASK_MEANING = Object.values(JD_DETAIL).flatMap((d) => d.tasks.map((t) => [t.text, t.meaning] as const));
 import { COMPANIES } from "@/mocks/companies";
+import { findCompany } from "@/features/company-match";
 
 /* ─────────────────────────────────────────────
    JD 파싱 (사용자 입력 텍스트)
@@ -18,14 +19,27 @@ export interface ParsedJD {
   required: JobRequirement[];
   preferred: JobRequirement[];
   documents?: string[];
+  /** 공고에 적힌 회사·팀 소개 글 */
+  intro: string[];
   roleKey: RoleKey;
   detected: { key: CompetencyKey; hits: number }[];
 }
 
-const H_RESP = /(주요\s?업무|담당\s?업무|업무\s?내용|What you.?ll do|Responsibilities)/i;
-const H_REQ = /(자격\s?요건|필수|지원\s?자격|Requirements|Qualifications)/i;
-const H_PREF = /(우대|Preferred|Plus)/i;
+const H_RESP = /(주요\s?업무|담당\s?업무|업무\s?내용|담당하(?:실|게\s?될)\s?업무|합류하(?:면|시면)|What you.?(?:ll| will) do|Responsibilities)/i;
+const H_REQ = /(자격\s?요건|필수|지원\s?자격|이런\s?분|Requirements|Qualifications)/i;
+const H_PREF = /(우대|더\s?좋아요|Preferred|Nice to have|Plus)/i;
 const H_DOC = /(제출\s?서류|전형\s?서류)/;
+/** 회사·팀을 소개하는 칸 */
+const H_INTRO = /^(?:\S{1,12}\s?소개|(?:company|team) introduction|role overview|who we are|about .{2,20})$/i;
+/** 업무도 요건도 아닌 안내 칸. 여기부터 다음 제목까지는 읽지 않는다 (전형 절차·개인정보 안내가 우대 사항에 섞이지 않게) */
+const H_NOTICE = /^(?:전형\s?(?:절차|방법|과정|단계|일정)|채용\s?(?:절차|과정|프로세스|일정)|(?:참고|유의|안내|기타|공지|주의)\s?사항|(?:입사\s?지원자\s?)?개인정보\s?(?:처리\s?방침|수집.*|보호.*)|(?:채용\s?)?서류\s?반환(?:\s?(?:정책|안내))?|복리\s?후생|복지|혜택|근무\s?(?:조건|지|지역|환경|형태|시간|장소)|고용\s?형태|급여|연봉|처우|접수\s?(?:기간|방법)|지원\s?(?:방법|기간)|recruitment process|details to consider|privacy notice|benefits|perks|how to apply|equal opportunit.*)$/i;
+/** 글머리표가 붙은 줄은 제목 이름과 똑같을 때만 제목이다 ('- SQL 필수'는 요건이다) */
+const H_EXACT = /^(?:주요\s?업무|담당\s?업무|업무\s?내용|자격\s?요건|지원\s?자격|(?:필수|우대)\s?(?:요건|사항|조건))$/;
+const MARK = /^\s*(?:(?:[-•·*▪︎●○■□◆▶#]|\d{1,2}[.)](?!\d))\s*)+/;
+const bare = (raw: string) => raw.replace(MARK, "").replace(/^[[【<]\s*|\s*[\]】>]\s*[:：]?$|\s*[:：]\s*$/g, "").replace(/\s*\([^)]*\)$/, "").trim();
+const isItem = (raw: string) => /^\s*[-•·*]/.test(raw);
+const isHead = (raw: string, re: RegExp) => raw.length < 30 && re.test(raw) && (!isItem(raw) || H_EXACT.test(bare(raw)));
+const isNotice = (raw: string) => raw.length < 40 && !isItem(raw) && bare(raw).split(/\s*(?:및|·|\/|,|&|\band\b)\s*/i).every((part) => H_NOTICE.test(part));
 
 export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKey {
   let best: RoleKey = "partner-mkt";
@@ -39,13 +53,15 @@ export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKe
 
 export function parseJD(text: string): ParsedJD {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  let section: "none" | "resp" | "req" | "pref" | "doc" = "none";
-  const resp: string[] = [], reqs: string[] = [], prefs: string[] = [];
+  let section: "none" | "intro" | "notice" | "resp" | "req" | "pref" | "doc" = "none";
+  const resp: string[] = [], reqs: string[] = [], prefs: string[] = [], intro: string[] = [], loose: string[] = [];
   let docs: string[] | undefined;
   let title = "";
   let companyName: string | undefined;
   for (const raw of lines) {
-    const l = raw.replace(/^[-•·*▪︎●○■□\d.)\s]+/, "").trim();
+    const l = raw.replace(MARK, "").trim();
+    if (isNotice(raw)) { section = "notice"; continue; }
+    if (raw.length < 30 && !isItem(raw) && H_INTRO.test(bare(raw))) { section = "intro"; continue; }
     // '[회사] 가나다컴퍼니', '회사명: 가나다컴퍼니', '[포지션] 파트너십 매니저', '모집 직무: …' 같은 이름표 줄
     const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/);
     if (co && !companyName) { companyName = co[1].trim(); continue; }
@@ -53,17 +69,25 @@ export function parseJD(text: string): ParsedJD {
     if (pos && !title) { title = pos[1].trim(); continue; }
     const m = raw.match(/^\[(.+?)\]\s*(.+)$/);
     if (!title && m && !H_RESP.test(raw) && !H_REQ.test(raw) && !H_PREF.test(raw) && !H_DOC.test(raw)) { companyName = companyName ?? m[1]; title = m[2]; continue; }
-    if (H_DOC.test(raw)) { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
-    if (H_RESP.test(raw) && raw.length < 30) { section = "resp"; continue; }
-    if (H_PREF.test(raw) && raw.length < 30) { section = "pref"; continue; }
-    if (H_REQ.test(raw) && raw.length < 30) { section = "req"; continue; }
-    if (!title && l.length < 60) { title = l; continue; }
+    if (H_DOC.test(raw) && (section !== "notice" || raw.length < 40)) { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
+    if (isHead(raw, H_RESP)) { section = "resp"; continue; }
+    if (isHead(raw, H_PREF)) { section = "pref"; continue; }
+    if (isHead(raw, H_REQ)) { section = "req"; continue; }
+    if (!title && section === "none" && l.length < 60) { title = l; continue; }
     if (l.length < 4) continue;
     if (section === "resp") resp.push(l);
     else if (section === "req") reqs.push(l);
     else if (section === "pref") prefs.push(l);
     else if (section === "doc") docs = [...(docs ?? []), l];
-    else resp.push(l);
+    else if (section === "intro") intro.push(l);
+    else if (section === "none") loose.push(l);
+  }
+  // 제목이 없는 공고는 적힌 글을 그대로 업무로 읽는다
+  if (!resp.length) resp.push(...(loose.length ? loose : intro));
+  const known = findCompany(companyName);
+  if (known) {
+    companyName = known.name;
+    title = title.replace(/^\[([^\]]+)\]\s*(?=\S)/, (tag, name: string) => (findCompany(name)?.id === known.id ? "" : tag)); // '[쿠팡] CS 기획' → 'CS 기획'
   }
   const toReq = (arr: string[], k: string) => arr.map((t, i) => {
     // 역량 사전에 없는 요건은 비워 둔다. 아무 역량이나 붙이면 상관없는 프로젝트가 근거가 된다(예: 수의사 면허).
@@ -77,6 +101,7 @@ export function parseJD(text: string): ParsedJD {
     required: toReq(reqs.length ? reqs : resp.slice(0, 4), "r"),
     preferred: toReq(prefs, "p"),
     documents: docs,
+    intro: intro.length ? intro : loose.filter((x) => !resp.includes(x)),
     roleKey: guessRole(detected),
     detected,
   };
