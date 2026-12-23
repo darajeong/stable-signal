@@ -15,7 +15,7 @@ const dayName = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric"
 const tone = (x: TodayItem) => (x.due ? "error" : x.when === "내일" || x.when.startsWith("내일") || x.when === "D-1" ? "warning" : x.when ? "neutral" : "primary") as "error" | "warning" | "neutral" | "primary";
 
 /** 홈 맨 위 '오늘 할 일'. 그날 처음 열 때 새로 정리하고, 창을 켜 둔 채 날이 바뀌어도 다시 정리한다 */
-export function TodayCard() {
+export function TodayCard({ className }: { className?: string }) {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const [now, setNow] = React.useState(() => new Date());
@@ -49,7 +49,7 @@ export function TodayCard() {
   const again = () => update((x) => (x.today ? { today: { ...x.today, at: new Date().toISOString(), ask: items.filter((y) => !done.includes(y.id)).slice(0, 10), plan: undefined } } : {}));
 
   return (
-    <Card id="today" className="scroll-mt-24">
+    <Card id="today" className={cn("scroll-mt-24", className)}>
       <CardHeader icon={<ListTodo className="size-[18px] text-primary" />} title={<>오늘 할 일 {left > 0 && <span className="num text-primary">{left}</span>}</>}
         desc={`${dayName.format(now)}${saved ? ` · ${clock.format(new Date(saved.at))}에 정리했어요` : ""}`}
         action={rows.length > 0 && <button type="button" onClick={again} disabled={ai.loading} className="inline-flex items-center gap-1 whitespace-nowrap text-[13px] text-muted hover:text-primary disabled:opacity-60"><RefreshCw className={cn("size-3.5", ai.loading && "animate-spin")} />다시 정리</button>} />
@@ -62,7 +62,7 @@ export function TodayCard() {
           {rows.slice(0, all ? undefined : FEW).map((x) => {
             const checked = done.includes(x.id);
             return (
-              <li key={x.id} className="flex items-center gap-3 py-2.5">
+              <li key={x.id} className="flex items-center gap-3 py-2.5 xl:py-2">
                 <button type="button" role="checkbox" aria-checked={checked} aria-label={`${x.title} 챙겼어요`} onClick={() => toggle(x.id)} className="shrink-0 rounded-full text-muted hover:text-primary">{checked ? <CircleCheck className="size-5 text-primary" /> : <Circle className="size-5" />}</button>
                 <Link href={x.href} className="group flex min-w-0 flex-1 items-center gap-3">
                   <span className={cn("min-w-0 flex-1", checked && "opacity-50")}>
@@ -80,7 +80,7 @@ export function TodayCard() {
           })}
         </ul>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-2 text-[12px] text-muted">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-4 pt-2 text-[12px] xl:pb-3 xl:pt-1 text-muted">
         <span>매일 처음 열 때 새로 정리해요. AI에는 위 목록의 제목과 할 일만 보내고 서버에 저장하지 않아요.</span>
         {rows.length > FEW && <button type="button" onClick={() => setAll(!all)} className="text-[13px] text-primary hover:underline">{all ? "접기" : `${rows.length - FEW}건 더 보기`}</button>}
       </div>
