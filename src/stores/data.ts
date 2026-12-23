@@ -326,7 +326,8 @@ export const useData = create<DataState>()(
         if (!s?.byUser) return { ...current, ...s };
         return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, dropDemoAnswers(moveLgDeadline(d))])) };
       },
-      onRehydrateStorage: () => (state) => { state?.setHydrated(); },
+      // 이미 읽은 탭이 다른 탭을 따라갈 때는 다시 쓰지 않는다. 되쓰면 그사이 다른 탭이 저장한 내용이 사라진다
+      onRehydrateStorage: () => (state) => { if (!state?.hydrated) state?.setHydrated(); },
     },
   ),
 );
