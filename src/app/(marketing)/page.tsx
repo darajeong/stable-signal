@@ -10,6 +10,7 @@ import { FINANCIALS, COMPANIES } from "@/mocks/companies";
 import { ChartTooltip, axisProps, gridProps } from "@/components/charts/chart-kit";
 import { AlertFeed } from "@/components/landing/alert-feed";
 import { SignalSection } from "@/components/landing/signal-section";
+import { WinterSnow, WinterWindow } from "@/components/landing/winter";
 import { COMPANY_USES, FlowShowcase } from "@/components/landing/flow-showcase";
 
 const FEATURES = [
@@ -51,6 +52,7 @@ export default function LandingPage() {
       {/* HERO: 메시지 + 공고 입력 + 접속하지 않는 동안 챙긴 일(알림) */}
       <section className="relative flex min-h-[calc(100svh-4rem)] flex-col justify-center overflow-hidden">
         <div className="dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,#000_30%,transparent_75%)]" />
+        <WinterSnow />
         <div className="relative mx-auto w-full max-w-[920px] px-5 pt-14 pb-20 text-center md:pt-20 md:pb-24">
           <Link href="/demo" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11.5px] tracking-[-0.02em] whitespace-nowrap text-fg-2 sm:text-[13px] sm:tracking-normal shadow-[var(--shadow-sm)] transition hover:border-border-strong">
             <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative size-2 rounded-full bg-primary" /></span>
@@ -61,7 +63,7 @@ export default function LandingPage() {
             채용공고 하나로, <span className="font-bold whitespace-nowrap">지원부터 면접까지.</span>
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">내 경험을 기억하고, 기업의 변화를 살피고, <br className="hidden sm:block" />다음 할 일을 먼저 준비하는 AI 커리어 매니저.</p>
-          <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput variant="landing" /></div>
+          <div className="mx-auto mt-10 max-w-[760px] text-left"><WinterWindow><AnalyzeInput variant="landing" /></WinterWindow></div>
           <div className="mt-8"><AlertFeed /></div>
           <Link href="/dashboard" className={buttonVariants({ variant: "dark", size: "lg", className: "mt-8 rounded-full px-6" })}>게스트로 서비스 체험하기<ArrowRight /></Link>
         </div>
