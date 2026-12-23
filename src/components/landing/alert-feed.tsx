@@ -86,7 +86,7 @@ export function AlertFeed() {
           );
         })}
       </ol>
-      <p className="mt-2 px-1 text-[11px] text-muted">예시 · 데모 사용자 정다라의 하루 (가상 공고·가상 공시)</p>
+      <p className="mt-2 px-1 text-[11px] text-muted">예시 (가상 공고·가상 공시)</p>
     </div>
   );
 }

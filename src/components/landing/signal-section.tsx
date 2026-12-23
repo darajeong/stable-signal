@@ -89,13 +89,13 @@ export function SignalSection() {
         </div>
 
         <div className="mt-8 flex flex-wrap gap-2" aria-label="지켜보는 변화">
-          {WATCH.map((w) => <span key={w.t} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg px-3 py-1.5 text-[13px] text-fg-2"><w.icon className="size-3.5 text-primary" />{w.t}</span>)}
+          {WATCH.map((w) => <span key={w.t} className="inline-flex items-center gap-1.5 rounded-full border border-border-strong bg-surface px-3 py-1.5 text-[13px] font-medium text-fg shadow-[var(--shadow-sm)]"><w.icon className="size-3.5 text-primary" />{w.t}</span>)}
         </div>
 
         <div className="mt-12 grid items-start gap-8 lg:grid-cols-[1fr_440px]">
           <ol className="relative space-y-3">
             {PIPE.map((p, i) => (
-              <li key={p.n} className="relative flex gap-4 rounded-[16px] border border-border bg-bg p-5">
+              <li key={p.n} className="relative flex gap-4 rounded-[16px] border border-border bg-surface p-5 shadow-[var(--shadow-sm)]">
                 {i < PIPE.length - 1 && <span className="absolute top-[64px] bottom-[-14px] left-[38px] w-px bg-border" aria-hidden />}
                 <span className="relative flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-fg"><p.icon className="size-[18px]" /></span>
                 <div>
@@ -113,7 +113,7 @@ export function SignalSection() {
           <p className="mt-1.5 text-[14px] text-fg-2">모든 사건을 세 가지로 판단해요. 이미 처리했거나 관계없는 공고는 알림 없이 조용히 끝내고, 정보가 부족하면 멈춥니다.</p>
           <div className="mt-6 grid gap-4 md:grid-cols-3">
             {DECISIONS.map((x) => (
-              <div key={x.k} className="rounded-[16px] border border-border bg-bg p-6">
+              <div key={x.k} className="rounded-[16px] border border-border bg-surface p-6 shadow-[var(--shadow-sm)]">
                 <span className={cn("inline-flex size-10 items-center justify-center rounded-[10px]", x.tone)}><x.icon className="size-5" /></span>
                 <div className="mt-4 font-mono text-[11px] text-muted">{x.k}</div>
                 <div className="mt-1 text-[17px] font-semibold">{x.t}</div>
