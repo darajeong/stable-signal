@@ -7,6 +7,7 @@ import { JD_DETAIL } from "@/mocks/jd-detail";
 
 const JD_TASK_MEANING = Object.values(JD_DETAIL).flatMap((d) => d.tasks.map((t) => [t.text, t.meaning] as const));
 import { COMPANIES } from "@/mocks/companies";
+import { findCompany } from "@/features/company-match";
 
 /* ─────────────────────────────────────────────
    JD 파싱 (사용자 입력 텍스트)
@@ -18,40 +19,33 @@ export interface ParsedJD {
   required: JobRequirement[];
   preferred: JobRequirement[];
   documents?: string[];
+  /** 공고에 적힌 회사·팀 소개 글 */
+  intro: string[];
   roleKey: RoleKey;
   detected: { key: CompetencyKey; hits: number }[];
 }
 
-const H_RESP = /(주요\s?업무|담당\s?업무|업무\s?내용|What you.?ll do|Responsibilities)/i;
-const H_REQ = /(자격\s?요건|필수|지원\s?자격|Requirements|Qualifications)/i;
-const H_PREF = /(우대|Preferred|Plus)/i;
+const H_RESP = /(주요\s?업무|담당\s?업무|업무\s?내용|담당하(?:실|게\s?될)\s?업무|합류하(?:면|시면)|What you.?(?:ll| will) do|Responsibilities)/i;
+const H_REQ = /(자격\s?요건|필수|지원\s?자격|이런\s?분|Requirements|Qualifications)/i;
+const H_PREF = /(우대|더\s?좋아요|Preferred|Nice to have|Plus)/i;
 const H_DOC = /(제출\s?서류|전형\s?서류)/;
-/** 회사마다 다르게 쓰는 제목. 문장처럼 길어서 따로 본다 (당근 '이런 분과 함께하고 싶어요', 크래프톤 '이런 경험을 가진 분과 …! (필수요건)') */
+/** 회사·팀을 소개하는 칸 */
+const H_INTRO = /^(?:\S{1,12}\s?소개|(?:company|team) introduction|role overview|who we are|about .{2,20})$/i;
+/** 업무도 요건도 아닌 안내 칸. 여기부터 다음 제목까지는 읽지 않는다 (전형 절차·개인정보 안내가 우대 사항에 섞이지 않게) */
+const H_NOTICE = /^(?:전형\s?(?:절차|방법|과정|단계|일정)|채용\s?(?:절차|과정|프로세스|일정)|(?:참고|유의|안내|기타|공지|주의)\s?사항|(?:입사\s?지원자\s?)?개인정보\s?(?:처리\s?방침|수집.*|보호.*)|(?:채용\s?)?서류\s?반환(?:\s?(?:정책|안내))?|복리\s?후생|복지|혜택|근무\s?(?:조건|지|지역|환경|형태|시간|장소)|고용\s?형태|급여|연봉|처우|접수\s?(?:기간|방법)|지원\s?(?:방법|기간)|recruitment process|details to consider|privacy notice|benefits|perks|how to apply|equal opportunit.*)$/i;
+/** 글머리표가 붙은 줄은 제목 이름과 똑같을 때만 제목이다 ('- SQL 필수'는 요건이다) */
+const H_EXACT = /^(?:주요\s?업무|담당\s?업무|업무\s?내용|자격\s?요건|지원\s?자격|(?:필수|우대)\s?(?:요건|사항|조건))$/;
+const MARK = /^\s*(?:(?:[-•·*▪︎●○■□◆▶#]|\d{1,2}[.)](?!\d))\s*)+/;
+const bare = (raw: string) => raw.replace(MARK, "").replace(/^[[【<]\s*|\s*[\]】>]\s*[:：]?$|\s*[:：]\s*$/g, "").replace(/\s*\([^)]*\)$/, "").trim();
+const isItem = (raw: string) => /^\s*[-•·*]/.test(raw);
+const isHead = (raw: string, re: RegExp) => raw.length < 30 && re.test(raw) && (!isItem(raw) || H_EXACT.test(bare(raw)));
+const isNotice = (raw: string) => raw.length < 40 && !isItem(raw) && bare(raw).split(/\s*(?:및|·|\/|,|&|\band\b)\s*/i).every((part) => H_NOTICE.test(part));
+/** 문장처럼 길게 쓴 제목 (당근 '이런 일을 해요', 크래프톤 '이런 경험을 가진 분과 함께 성장하고 싶습니다! (필수요건)', 'What we require') */
 const L_RESP = /이런\s?일을|하는\s?일|하게\s?될\s?(일|업무)|함께\s?할\s?(미션|업무)|what you.?(ll| will)( actually)? (do|be doing|achieve)|in this role,? you/i;
 const L_PREF = /우대\s?(요건|사항|조건)|더(욱)?\s?좋(아요|습니다)|이런\s?(경험들?|점)이\s?있|nice.to.have|bonus if|what we value|added value|helpful experience/i;
 const L_REQ = /필수\s?(요건|사항|조건)|이런\s?분(과|을|이|께)|이런\s?경험을\s?가진|지원\s?요건|good fit if|this person if|you need to have|skills you.?(ll| will) need|what we require|what we.?(re| are) looking for/i;
-/** 업무도 요건도 아닌 안내. 다음 제목이 나올 때까지 읽지 않는다 */
-const L_NOTICE = /^\W*(전형|채용|지원)\s?(절차|방법|과정|단계|일정|프로세스)|전형\s?과정이|^\W*(참고|안내|유의|기타)\s?사항|^\W*(참고해|아래 안내)|^\W*기타\W*$|개인정보|서류\s?반환|서류를 확인|^\W*(지원 서류|근무\s?(지|조건|형태|장소)|고용\s?형태|복리\s?후생)|이렇게\s?합류|이력서나 포트폴리오|why (work|join)|아래 내용을|(interview|recruitment|hiring) process|additional (information|notes|resources)|details to consider|privacy notice|document return|benefits|perks|^\W*contact\W*$/i;
-/** 글머리표가 붙은 줄은 제목 이름과 똑같을 때만 제목이다 ('- SQL 필수'는 요건이다) */
-const H_EXACT = /^(주요\s?업무|담당\s?업무|업무\s?내용|자격\s?요건|지원\s?자격|(필수|우대)\s?(요건|사항|조건)|제출\s?서류|전형\s?서류)\W*$/;
-/** 글머리표와 '1.' 같은 번호만 뗀다. '7년 이상'의 7은 남긴다 */
-const MARK = /^\s*(?:(?:[-•·*▪︎●○■□]|\d{1,2}[.)](?!\d))\s*)+/;
-
-type Section = "resp" | "req" | "pref" | "doc" | "skip";
-/** 이 줄이 어떤 칸의 제목인지. 제목이 아니면 null */
-function headingOf(raw: string): Section | null {
-  if (/^\s*[-•·*]/.test(raw) && !H_EXACT.test(raw.replace(MARK, "").trim())) return null;
-  if (H_DOC.test(raw)) return "doc";
-  if (raw.length < 30) {
-    if (H_RESP.test(raw)) return "resp";
-    if (H_PREF.test(raw)) return "pref";
-  }
-  if (raw.length > 50) return null;
-  if (L_NOTICE.test(raw)) return "skip";
-  if (L_RESP.test(raw)) return "resp";
-  if (L_PREF.test(raw)) return "pref";
-  return L_REQ.test(raw) || (raw.length < 30 && H_REQ.test(raw)) ? "req" : null;
-}
+const L_NOTICE = /^\W*(전형|채용|지원)\s?(절차|방법|과정|단계|일정|프로세스)|전형\s?과정이|^\W*(참고|안내|유의|기타)\s?사항|^\W*(참고해|아래 안내)|^\W*기타\W*$|개인정보|서류\s?반환|서류를 확인|^\W*(지원 서류|근무\s?(지|조건|형태|장소)|고용\s?형태|복리\s?후생)|이렇게\s?합류|이력서나 포트폴리오|아래 내용을|why (work|join)|(interview|recruitment|hiring) process|additional (information|notes|resources)|details to consider|privacy notice|document return|benefits|perks|^\W*contact\W*$/i;
+const isLong = (raw: string, re: RegExp) => raw.length <= 50 && !isItem(raw) && re.test(raw);
 
 export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKey {
   let best: RoleKey = "partner-mkt";
@@ -67,17 +61,19 @@ export function parseJD(text: string): ParsedJD {
   const lines: string[] = [];
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     // 글머리표만 있는 줄은 다음 줄과 한 줄이다
-    if (/^[-•·*]$/.test(lines.at(-1) ?? "")) lines[lines.length - 1] = /^[-•·*]/.test(line) ? line : `- ${line}`;
+    if (/^[-•·*]$/.test(lines.at(-1) ?? "")) lines[lines.length - 1] = isItem(line) ? line : `- ${line}`;
     else lines.push(line);
   }
-  let section: "none" | Section = "none";
-  const resp: string[] = [], reqs: string[] = [], prefs: string[] = [], loose: string[] = [];
   let bulleted: boolean | null = null; // 이 칸의 첫 줄에 글머리표가 있었는지
+  let section: "none" | "intro" | "notice" | "resp" | "req" | "pref" | "doc" = "none";
+  const resp: string[] = [], reqs: string[] = [], prefs: string[] = [], intro: string[] = [], loose: string[] = [];
   let docs: string[] | undefined;
   let title = "";
   let companyName: string | undefined;
   for (const raw of lines) {
     const l = raw.replace(MARK, "").trim();
+    if (isNotice(raw)) { section = "notice"; continue; }
+    if (raw.length < 30 && !isItem(raw) && H_INTRO.test(bare(raw))) { section = "intro"; continue; }
     // '[회사] 가나다컴퍼니', '회사명: 가나다컴퍼니', '[포지션] 파트너십 매니저', '모집 직무: …' 같은 이름표 줄
     const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/);
     if (co && !companyName) { companyName = co[1].trim(); continue; }
@@ -85,24 +81,28 @@ export function parseJD(text: string): ParsedJD {
     if (pos && !title) { title = pos[1].trim(); continue; }
     const m = raw.match(/^\[(.+?)\]\s*(.+)$/);
     if (!title && m && !H_RESP.test(raw) && !H_REQ.test(raw) && !H_PREF.test(raw) && !H_DOC.test(raw)) { companyName = companyName ?? m[1]; title = m[2]; continue; }
-    const head = headingOf(raw);
-    if (head) bulleted = null;
-    if (head === "doc") { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
-    if (head) { section = head; continue; }
-    if (!title && l.length < 60) { title = l; continue; }
+    if (H_DOC.test(raw) && (section !== "notice" || raw.length < 40)) { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
+    const head = isHead(raw, H_RESP) ? "resp" : isHead(raw, H_PREF) ? "pref" : isLong(raw, L_NOTICE) ? "notice" : isLong(raw, L_RESP) ? "resp" : isLong(raw, L_PREF) ? "pref" : isLong(raw, L_REQ) || isHead(raw, H_REQ) ? "req" : null;
+    if (head) { section = head; bulleted = null; continue; }
+    if (!title && section === "none" && l.length < 60) { title = l; continue; }
     // 글머리표로 적은 요건 칸에서 글머리표 없는 줄은 요건이 아니다. 우대 뒤에 나오면 복지·회사 안내가 시작된 것이다
-    const bullet = /^\s*[-•·*▪︎●○■□]/.test(raw);
-    bulleted ??= bullet;
+    bulleted ??= isItem(raw);
+    if (bulleted && !isItem(raw) && (section === "req" || section === "pref")) { if (section === "pref") section = "notice"; continue; }
     if (l.length < 4) continue;
-    if (bulleted && !bullet && (section === "req" || section === "pref")) { if (section === "pref") section = "skip"; continue; }
     if (section === "resp") resp.push(l);
     else if (section === "req") reqs.push(l);
     else if (section === "pref") prefs.push(l);
     else if (section === "doc") docs = [...(docs ?? []), l];
+    else if (section === "intro") intro.push(l);
     else if (section === "none") loose.push(l);
   }
-  // 첫 제목 앞의 글은 회사 소개라 업무로 치지 않는다. 업무 제목이 없는 공고만 적힌 글을 그대로 업무로 읽는다
-  if (!resp.length) resp.push(...loose);
+  // 제목이 없는 공고는 적힌 글을 그대로 업무로 읽는다
+  if (!resp.length) resp.push(...(loose.length ? loose : intro));
+  const known = findCompany(companyName);
+  if (known) {
+    companyName = known.name;
+    title = title.replace(/^\[([^\]]+)\]\s*(?=\S)/, (tag, name: string) => (findCompany(name)?.id === known.id ? "" : tag)); // '[쿠팡] CS 기획' → 'CS 기획'
+  }
   const toReq = (arr: string[], k: string) => arr.map((t, i) => {
     // 역량 사전에 없는 요건은 비워 둔다. 아무 역량이나 붙이면 상관없는 프로젝트가 근거가 된다(예: 수의사 면허).
     return { id: `jd-${k}${i}`, text: t, competencies: extractCompetencies(t).map((c) => c.key) };
@@ -115,6 +115,7 @@ export function parseJD(text: string): ParsedJD {
     required: toReq(reqs.length ? reqs : resp.slice(0, 4), "r"),
     preferred: toReq(prefs, "p"),
     documents: docs,
+    intro: intro.length ? intro : loose.filter((x) => !resp.includes(x)),
     roleKey: guessRole(detected),
     detected,
   };

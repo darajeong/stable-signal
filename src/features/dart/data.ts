@@ -40,7 +40,7 @@ export interface DartCompany extends DartOverview {
   rnd: { year: number; value: number }[]; segments: Segments | null; note: CompanyNote; filings: Record<string, FilingNote>;
 }
 export interface DartSummary {
-  id: string; fetchedAt: string; market: string; stockCode: string; summary: string; products: string[];
+  id: string; fetchedAt: string; market: string; stockCode: string; /** 직원 현황 공시가 없는 회사는 null */ employees: number | null; summary: string; products: string[];
   years: Pick<DartYear, "year" | "revenue" | "operatingIncome" | "netIncome" | "totalAssets" | "totalLiabilities" | "equity">[];
 }
 
