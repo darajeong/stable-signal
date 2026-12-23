@@ -94,7 +94,7 @@ export default function DemoPage() {
         {showServerExamples && <div className="mt-4 space-y-4"><StageBackendCard /><BackendResultCard view="revision" className="p-5" /><ConsistencyBackendCard /><DisclosureBackendCard /></div>}
       </details>
 
-      <DemoFold id="verification-records" title="검증 기록" desc="정해 둔 7가지 상황에서 시그가 맞게 판단하는지 확인하는 점검표예요.">
+      <DemoFold id="verification-records" title="판단 검증" desc="정해 둔 7가지 상황에서 시그가 맞게 판단하는지 확인하는 점검표예요.">
         <div className="flex justify-end"><Button size="sm" onClick={runAll}><PlayCircle />S01–S07 전체 검증 실행</Button></div>
         <Card className="overflow-hidden">
           <CardHeader title="필수 검증 시나리오" desc="검증 기준 시각은 2026년 12월 14일 오전 8시(KST)예요. 각 시나리오는 고정 공고와 별도 상태에서 실행되며 결과는 이 사용자의 검증 기록에 저장돼요." />
