@@ -114,17 +114,17 @@ def revised_text(company: str) -> str:
 def ready_message(event_type: str, result: dict, user_id: str, company: str, title: str, first: bool) -> str | None:
     """AI 준비가 끝났을 때(ACTION) 보내는 소식 6가지, 두 줄씩. 나머지 사건은 None(알리지 않음).
 
-    first: 이 공고를 처음 받았는지. 이미 본 공고의 새 버전은 '새 공고'가 아니라 '조건 변경'으로 알린다.
-    달라진 점은 result["changes"]에 있다. 요건과 마감이 그대로면 비어 있어서 알리지 않는다.
+    result["changes"]: 이전 버전과 달라진 요건과 마감. 있으면 처음 받은 공고라도 '조건 변경'으로 알린다.
+    first: 이 공고를 처음 받았는지. 달라진 점도 없고 처음도 아니면 알리지 않는다.
     """
     kind = (result.get("draft") or {}).get("kind")
     if event_type == "NEW_POSTING" and first and kind == "retry_strategy":
         return retry_text(company)
+    if event_type == "NEW_POSTING" and result.get("changes") and kind == "resume_revision":
+        return change_text(company, result["changes"])
     if event_type == "NEW_POSTING" and first and kind == "resume_revision":
         # 매일 아침 알림(daily.py)은 수정안을 미리 만들지 않으므로 이 말은 여기서만 붙인다
         return f"{new_text(NAMES.get(user_id, ''), company, title)} 맞춤 수정안도 준비했으니 확인해 보세요!"
-    if event_type == "NEW_POSTING" and result.get("changes") and kind == "resume_revision":
-        return change_text(company, result["changes"])
     if event_type == "DEADLINE_CHECK" and kind == "deadline_checklist":
         return deadline_text(company, (result.get("deadline_check") or {}).get("days_left"))
     if event_type == "STAGE_CHANGED" and kind == "interview_package":

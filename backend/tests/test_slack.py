@@ -114,10 +114,19 @@ def test_changed_posting_tells_what_changed(demo):
     ]
 
 
-def test_first_seen_new_version_is_a_new_posting(demo):
-    """앞 버전을 본 적이 없으면 달라진 점을 알 수 없으므로 새 공고로 알린다."""
-    run = demo.event("JOB-010-v2")
-    assert "changes" not in run["result"] and demo.sent[0].startswith("다라 님, 이런 곳을 찾고 계셨죠?")
+def test_changed_posting_alone_still_tells_the_change(demo):
+    """새 공고를 건너뛰고 조건 변경만 보내도, 이미 지원서를 쓰던 공고라 앞 버전 원문과 비교해 조건 변경으로 알린다."""
+    demo.decide(demo.event("JOB-010-v2")["id"])
+    assert demo.sent == [
+        "LG전자 공고 조건이 바뀌었어요\nSQL 실무 경험이 필수가 되고, 마감이 12월 28일로 바뀌었어요. 수정안도 새로 준비했으니 확인해 보세요!",
+        "LG전자 지원서를 새 조건에 맞게 고쳤어요\n승인한 내용으로 제출하면 돼요. 응원할게요!",
+    ]
+
+
+def test_new_version_of_an_unregistered_posting_is_new(demo):
+    """관심 공고로 등록하지 않았으면 처음 보는 공고라 비교하지 않는다."""
+    run = {"version": 2, "application_status": "미등록", "job_id": "JOB-010"}
+    assert demo.client.app.state.service._changes(run, {"facts": {}, "history": [], "version": 2}, []) == []
 
 
 @pytest.mark.parametrize("changes, expected", [
