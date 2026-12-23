@@ -89,6 +89,36 @@ export function RecommendedJobs({ now }: { now: number }) {
   );
 }
 
+/** 넓은 홈 화면의 짧은 추천 목록. 자세한 근거와 추천 제외는 '자세히 보기'로 펼치는 RecommendedJobs에 있다 */
+export function RecommendedShort({ now, open, onOpen }: { now: number; open: boolean; onOpen: () => void }) {
+  const { d } = useUserData();
+  const rows = recommendJobs(d, now).slice(0, 3);
+  return (
+    <Card className="hidden min-w-0 xl:block">
+      <CardHeader className="pb-1 pt-4" title="맞춤 추천 공고" action={<button type="button" aria-expanded={open} onClick={onOpen} className="text-[13px] text-primary hover:underline">{open ? "접기" : "자세히 보기"}</button>} />
+      {rows.length === 0 ? <p className="px-5 pb-4 text-[13px] text-muted">지금 추천할 공고가 없어요.</p> : (
+        <ul className="divide-y divide-border px-5 pb-2">
+          {rows.map(({ job, version, match }) => {
+            const company = co(job.companyId);
+            const confirmed = match.required.filter(row => !requirementGap(row, d.projects)).length;
+            return (
+              <li key={job.id}>
+                <Link href={`/jobs/${job.id}?tab=match&instant=1&from=recommendations`} className="group flex items-center gap-3 py-2">
+                  <CompanyMark name={company.name} color={company.color} size={30} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-medium group-hover:text-primary">{company.name} · {version.title}</span>
+                    <span className="block truncate text-[12px] text-muted"><b className="font-semibold text-fg-2">{dday(version.deadline, new Date(now))}</b> · 필수요건 {match.requiredTotal}개 중 {confirmed}개 확인</span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 function Requirements({ title, rows, projects }: { title: string; rows: MatchResult["required"]; projects: Project[] }) {
   if (!rows.length) return null;
   return (
