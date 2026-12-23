@@ -97,6 +97,8 @@ class TellNow(BaseModel):
 BOARDS = [
     ("쿠팡", "greenhouse", "coupang"), ("당근", "greenhouse", "daangn"), ("크래프톤", "greenhouse", "krafton"),
     ("센드버드", "greenhouse", "sendbird"), ("몰로코", "greenhouse", "moloco"), ("포티투닷", "ashby", "42dot"),
+    ("퓨리오사AI", "greenhouse", "furiosaai"), ("서울로보틱스", "greenhouse", "seoulrobotics"), ("네오위즈", "greenhouse", "neowiz"),
+    ("트웰브랩스", "ashby", "twelve-labs"), ("프렌들리AI", "ashby", "friendliai"),
 ]
 KOREA = re.compile(r"korea|seoul|pangyo|서울|판교|성남|한국", re.I)
 

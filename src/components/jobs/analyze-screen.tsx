@@ -269,7 +269,7 @@ function InputPhase({ error, initialValue }: { error?: string; initialValue?: st
   const show = [...saved, ...recent.filter((r) => !isSaved(r))].slice(0, 4);
   return (
     <div className="mx-auto max-w-[920px] pt-2">
-      <PageHeader title="공고 직접 분석" desc="공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요. 채용 페이지 URL을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever), 그 밖의 공고는 본문을 복사해 붙여넣거나 + 버튼으로 PDF·TXT·MD를 올려 주세요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
+      <PageHeader title="공고 직접 분석" desc="공고 검색에 없는 공고, 다른 사이트에서 본 공고도 분석할 수 있어요. 채용 페이지 URL을 붙여넣으면 본문을 불러오고(지금은 Greenhouse·Lever·Ashby), 그 밖의 공고는 본문을 복사해 붙여넣거나 + 버튼으로 PDF·TXT·MD를 올려 주세요." eyebrow={<Badge tone="success">무료 기능</Badge>} />
       {error && <p role="alert" className="mb-3 text-sm text-error">{error}</p>}
       <AnalyzeInput initialValue={initialValue} />
       {show.length > 0 && (

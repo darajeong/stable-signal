@@ -205,12 +205,12 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
           {source
             ? `${source.source} 공개 API에서 불러온 실제 공고예요. 내용을 확인하고 분석해 주세요.`
             : importable
-              ? chat ? "Greenhouse·Lever 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
+              ? chat ? "Greenhouse·Lever·Ashby 채용 페이지예요. 오른쪽 불러오기 버튼을 누르면 본문을 가져와요." : "Greenhouse·Lever·Ashby 채용 페이지예요. '공고 불러오기'를 누르면 본문을 가져와요."
               : urlOnly
                 ? value.trim().length > JOB_URL_LIMIT
                   ? "공고 URL은 2,000자까지 입력할 수 있어요. 주소를 줄이거나 공고 본문을 붙여넣어 주세요."
-                  : "Greenhouse·Lever의 공고 URL을 하나만 입력해 주세요. 다른 사이트라면 공고 본문을 복사해 붙여넣어 주세요."
-                : "URL은 Greenhouse·Lever 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
+                  : "Greenhouse·Lever·Ashby의 공고 URL을 하나만 입력해 주세요. 다른 사이트라면 공고 본문을 복사해 붙여넣어 주세요."
+                : "URL은 Greenhouse·Lever·Ashby 채용 페이지만 불러올 수 있어요. 그 밖의 공고는 본문을 붙여넣어 주세요."}
         </p>
         <div className="relative">
         {landing && empty && !focused && (

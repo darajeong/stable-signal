@@ -1,7 +1,7 @@
 /**
  * GET /api/job-import?url=<채용 페이지 주소> → 공개 채용 API에서 공고 본문을 불러온다.
  *
- * - Greenhouse·Lever 공개 API만 쓴다(키 필요 없음, 화면 긁기 아님). 지원 주소 판단은 src/features/job-import/parse.ts.
+ * - Greenhouse·Lever·Ashby 공개 API만 쓴다(키 필요 없음, 화면 긁기 아님). 지원 주소 판단은 src/features/job-import/parse.ts.
  * - 요청 주소는 parse.ts가 직접 만든다. 사용자가 넣은 주소로 그대로 요청하지 않는다.
  * - 응답: { title, company, location, text, source, url }. 지원하지 않는 주소는 400, 공고가 없으면 404, API 오류는 502.
  */
@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
   if (pageUrl.length > JOB_URL_LIMIT) return Response.json({ detail: "주소는 2,000자까지 입력할 수 있어요." }, { status: 400 });
   const src = parseJobUrl(pageUrl);
   if (!src) {
-    return Response.json({ detail: "Greenhouse·Lever 채용 페이지 주소만 불러올 수 있어요." }, { status: 400 });
+    return Response.json({ detail: "Greenhouse·Lever·Ashby 채용 페이지 주소만 불러올 수 있어요." }, { status: 400 });
   }
   try {
     const response = await fetch(apiUrlFor(src), {
