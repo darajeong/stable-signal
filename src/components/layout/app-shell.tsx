@@ -13,6 +13,8 @@ import { useUI } from "@/stores/ui";
 import { ensureSeed, useData } from "@/stores/data";
 import { ReminderClock } from "@/components/reminders/reminder-clock";
 import { useAlertSync } from "@/features/backend/alerts";
+import { settleGuest } from "@/features/backend/sign-in";
+import { useAccountId } from "@/features/backend/use-backend";
 import { Sheet } from "@/components/ui/overlay";
 import { Logo } from "@/components/brand/logo";
 import { Sig } from "@/components/brand/sig";
@@ -69,15 +71,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
   const workspace = useData((s) => s.byUser[s.currentUserId]?.workspaceId ?? s.currentUserId);
   const hasData = useData((s) => !!s.byUser[s.currentUserId]);
+  const accountId = useAccountId(); // 로그아웃하거나 계정이 만료되면 바로 게스트로 맞춘다
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
   React.useEffect(() => {
     if (!hydrated) return;
-    const session = useData.getState();
-    if (!session.loggedIn) session.login(session.currentUserId || "dara", true);
+    settleGuest();
     ensureSeed();
-  }, [hydrated]);
+  }, [hydrated, accountId]);
 
 
   if (!mounted || !hydrated || !hasData) {

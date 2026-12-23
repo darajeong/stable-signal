@@ -5,20 +5,9 @@ import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { useData } from "@/stores/data";
+import { signOut, useSignedIn } from "@/features/backend/sign-in";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { cn } from "@/lib/utils";
-
-const noop = () => () => {};
-/**
- * 실제로 로그인한 사람인지. 게스트 체험(대시보드를 열면 자동으로 들어가는 상태)은 로그인으로 보지 않는다.
- * 서버 그림과 첫 화면을 맞추려고, 브라우저에서 그린 뒤에만 본다.
- */
-function useSignedIn() {
-  const mounted = React.useSyncExternalStore(noop, () => true, () => false);
-  const signedIn = useData((s) => s.loggedIn && !s.isGuest);
-  return mounted && signedIn;
-}
 
 export function MarketingNav() {
   const signedIn = useSignedIn();
@@ -36,8 +25,10 @@ export function MarketingNav() {
         </nav>
         <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
           {signedIn ? (
-            // 로그인한 사람은 러버블처럼 '열기' 하나만
-            <Link href="/dashboard" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">Stable Signal 열기</Button></Link>
+            <>
+              <Button variant="secondary" size="sm" className="hidden rounded-full px-4 sm:inline-flex" onClick={signOut}>로그아웃</Button>
+              <Link href="/dashboard" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">Stable Signal 열기</Button></Link>
+            </>
           ) : (
             <>
               <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
@@ -51,7 +42,7 @@ export function MarketingNav() {
         <div className="border-t border-border bg-surface px-5 py-3 md:hidden">
           {links.map(([l, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="block py-2.5 text-[15px]">{l}</Link>)}
           {signedIn ? (
-            <div className="mt-2"><Link href="/dashboard" onClick={() => setOpen(false)}><Button variant="dark" className="w-full rounded-full">Stable Signal 열기</Button></Link></div>
+            <div className="mt-2 flex gap-2"><Button variant="secondary" className="flex-1 rounded-full" onClick={signOut}>로그아웃</Button><Link href="/dashboard" onClick={() => setOpen(false)} className="flex-1"><Button variant="dark" className="w-full rounded-full">Stable Signal 열기</Button></Link></div>
           ) : (
             <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full rounded-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full rounded-full">시작하기</Button></Link></div>
           )}
@@ -84,7 +75,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/#why" className="hover:text-fg">서비스 소개</Link></li><li>{policyLink("/pricing", "요금제")}</li><li><Link href="/demo" className="hover:text-fg">데모 체험</Link></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/" onClick={() => { if (pathname === "/") window.scrollTo({ top: 0 }); }} className="hover:text-fg">서비스 소개</Link></li><li>{policyLink("/pricing", "요금제")}</li><li><Link href="/demo" className="hover:text-fg">데모 체험</Link></li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>

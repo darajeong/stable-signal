@@ -339,13 +339,13 @@ export function FlowShowcase() {
                 type="button"
                 onClick={() => go(s.key)}
                 aria-current={on ? "step" : undefined}
-                className={cn("relative flex items-center gap-2.5 overflow-hidden rounded-[12px] border px-3.5 py-2.5 text-left transition", on ? "border-fg bg-fg text-bg" : done ? "border-border bg-surface text-fg" : "border-border bg-surface text-fg-2 hover:border-border-strong")}
+                className={cn("group relative flex cursor-pointer items-center gap-2.5 overflow-hidden rounded-[12px] border px-3.5 py-2.5 text-left transition active:scale-[0.97]", on ? "border-fg bg-fg text-bg" : "border-border bg-surface hover:border-fg-2/40 hover:bg-surface-3 hover:text-fg active:bg-border", !on && (done ? "text-fg" : "text-fg-2"))}
               >
-                <span className={cn("num flex size-6 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-bg text-fg" : done ? "bg-success text-white" : "bg-surface-2 text-fg-2")}>{done ? <Check className="size-3.5" /> : i + 1}</span>
+                <span className={cn("num flex size-6 items-center justify-center rounded-full text-[12px] font-bold", on ? "bg-bg text-fg" : done ? "bg-success text-white" : "bg-surface-2 text-fg-2 group-hover:bg-surface group-hover:text-fg")}>{done ? <Check className="size-3.5" /> : i + 1}</span>
                 <span className="text-[14px] font-semibold whitespace-nowrap">{s.t}</span>
                 {/* 다음 단계까지 남은 시간 */}
                 {on && auto && !reduce && (
-                  <span key={`${step}-${inView}`} aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-primary" style={{ animation: `flow-progress ${AUTO_MS}ms linear forwards`, animationPlayState: running ? "running" : "paused" }} />
+                  <span key={`${step}-${inView}`} aria-hidden className="absolute inset-x-0 bottom-0 h-1 origin-left bg-[#a5b4fc] dark:bg-primary" style={{ animation: `flow-progress ${AUTO_MS}ms linear forwards`, animationPlayState: running ? "running" : "paused" }} />
                 )}
               </button>
               {i < STEPS.length - 1 && <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />}

@@ -4,8 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronsLeft, ChevronsRight, FlaskConical, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
-import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
-import { leaveAccount } from "@/features/backend/account";
+import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
+import { signOut } from "@/features/backend/sign-in";
 import { NAV } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand/logo";
@@ -123,7 +123,7 @@ export function RecentAndFavorites({ onNavigate }: { onNavigate?: () => void }) 
 export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?: boolean }) {
   const { user } = useMe();
   const router = useRouter();
-  const { switchUser, resetUser, logout, isGuest } = useData();
+  const { switchUser, resetUser, isGuest } = useData();
   const { theme, setTheme } = useUI();
   const { data } = useMe();
   return (
@@ -171,10 +171,7 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
           router.push(entryLink("/login", workspaceDestination(pathname + search + hash)));
         }}>로그인·회원가입</DropdownItem>}
         <DropdownItem icon={<LogOut />} onSelect={() => {
-          sessionStorage.removeItem(AUTH_DESTINATION_KEY);
-          sessionStorage.removeItem(PENDING_ANALYZE_KEY);
-          void leaveAccount();
-          logout();
+          signOut();
           router.replace("/");
         }}>{isGuest ? "게스트 체험 종료" : "로그아웃"}</DropdownItem>
       </DropdownContent>

@@ -63,7 +63,7 @@ export default function LandingPage() {
           <p className="mx-auto mt-5 max-w-2xl text-[17px] leading-relaxed text-fg-2 md:text-[19px]">내 경험을 기억하고, 기업의 변화를 살피고, <br className="hidden sm:block" />다음 할 일을 먼저 준비하는 AI 커리어 매니저.</p>
           <div className="mx-auto mt-10 max-w-[760px] text-left"><AnalyzeInput variant="landing" /></div>
           <div className="mt-8"><AlertFeed /></div>
-          <Link href="/dashboard" className="mt-8 inline-flex items-center gap-1.5 text-[15px] font-semibold text-fg underline-offset-4 hover:underline">게스트로 서비스 체험하기 <ArrowRight className="size-4" /></Link>
+          <Link href="/dashboard" className={buttonVariants({ variant: "dark", size: "lg", className: "mt-8 rounded-full px-6" })}>게스트로 서비스 체험하기<ArrowRight /></Link>
         </div>
       </section>
 
