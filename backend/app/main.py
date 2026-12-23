@@ -6,10 +6,12 @@ import json
 import logging
 import os
 import time
+from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -496,6 +498,41 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.delete("/google")
     def google_disconnect(request: Request, access: AccessDep):
         request.app.state.reminders.google.disconnect(access.account_id or access.session_id)
+        return {"ok": True}
+
+    # 홈 캘린더와 구글 캘린더 잇기 (app/google_link.py). 읽은 일정은 저장하지 않고 화면으로만 넘긴다
+    def google_calendar(request: Request, access: AccessDep):
+        google, owner = request.app.state.reminders.google, access.account_id or access.session_id
+        if not google.status(owner)["calendar"]:
+            raise HTTPException(409, "구글 캘린더가 연결되어 있지 않아요.")
+
+        def use(work):
+            try:
+                return work(google, owner)
+            except google_link.GoogleError as error:
+                raise HTTPException(502, str(error)) from None
+        return use
+
+    CalendarDep = Annotated[Callable, Depends(google_calendar)]
+    EventId = Annotated[str, Path(pattern=r"^[\w-]{5,200}$")]
+
+    @app.get("/calendar")
+    def read_calendar(start: date, end: date, calendar: CalendarDep):
+        if not timedelta(0) <= end - start <= timedelta(days=62):
+            raise HTTPException(422, "두 달 안의 기간만 볼 수 있어요.")
+        return calendar(lambda google, owner: google.events(owner, start, end))
+
+    @app.post("/calendar")
+    def add_calendar_event(body: google_link.HomeEvent, calendar: CalendarDep):
+        return {"id": calendar(lambda google, owner: google.save_event(owner, body))}
+
+    @app.put("/calendar/{event_id}")
+    def change_calendar_event(event_id: EventId, body: google_link.HomeEvent, calendar: CalendarDep):
+        return {"id": calendar(lambda google, owner: google.save_event(owner, body, event_id))}
+
+    @app.delete("/calendar/{event_id}")
+    def remove_calendar_event(event_id: EventId, calendar: CalendarDep):
+        calendar(lambda google, owner: google.remove_event(owner, event_id))
         return {"ok": True}
 
     @app.post("/reminders/parse")

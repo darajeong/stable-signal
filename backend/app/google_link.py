@@ -2,18 +2,20 @@
 
 - 권한은 두 가지만 받는다: 메일 보내기(gmail.send), 캘린더 일정(calendar.events). 메일을 읽는 권한은 받지 않는다.
 - 메일은 연결한 본인 주소로만 보낸다. 다른 사람에게 보내는 길은 없다.
+- 홈 캘린더에 보여 줄 일정은 제목과 시각만 읽어 화면으로 넘긴다. 저장하거나 AI에 보내지 않고, 장소·참석자·설명은 넘기지 않는다.
 - 계속 쓰는 토큰(refresh token)은 암호화해서 저장한다. 연결을 끊으면 구글 쪽 권한도 취소하고 지운다.
 - GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET이 없으면 꺼져 있다(나머지 기능은 그대로).
 """
 import base64
 import hashlib
 import json
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from email.message import EmailMessage
 from urllib.parse import urlencode
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import Column, String, Table, Text, delete, insert, select
 
 from . import store as st
@@ -23,6 +25,7 @@ GMAIL = "https://www.googleapis.com/auth/gmail.send"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+KST = timezone(timedelta(hours=9))
 
 links = Table(
     "google_links", st.meta,
@@ -32,6 +35,32 @@ links = Table(
     Column("scopes", Text, nullable=False),
     Column("created_at", String(40), nullable=False),
 )
+
+
+class HomeEvent(BaseModel):
+    """홈 캘린더에서 등록하거나 고친 일정. 시각이 없으면 하루 종일 일정이다."""
+    title: str = Field(min_length=1, max_length=200)
+    day: date
+    at: time | None = None
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+    memo: str = Field(default="", max_length=2000)
+
+    @field_validator("title")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        if not (value := " ".join(value.split())):
+            raise ValueError("제목이 비어 있음")
+        return value
+
+    def body(self) -> dict:
+        if self.at is None:
+            edge = lambda day: {"date": day.isoformat(), "dateTime": None}  # noqa: E731
+            start, end = edge(self.day), edge(self.day + timedelta(days=1))  # 구글의 끝 날짜는 그날을 넣지 않는다
+        else:
+            begin = datetime.combine(self.day, self.at.replace(tzinfo=None, second=0, microsecond=0), KST)
+            edge = lambda moment: {"dateTime": moment.isoformat(), "timeZone": "Asia/Seoul", "date": None}  # noqa: E731
+            start, end = edge(begin), edge(begin + timedelta(minutes=self.minutes or 60))
+        return {"summary": self.title, "description": self.memo, "start": start, "end": end}
 
 
 class GoogleError(Exception):
@@ -142,6 +171,42 @@ class Google:
             "reminders": {"useDefault": False, "overrides": [{"method": "popup", "minutes": 0}]},
         })
         return made["id"]
+
+    # 홈 캘린더 (12/23 다라)
+    def events(self, owner: str, start: date, end: date) -> list[dict]:
+        """start부터 end까지(end 포함) 내 기본 캘린더 일정의 제목과 시각만."""
+        edge = lambda day: datetime.combine(day, time.min, KST).isoformat()  # noqa: E731
+        got = self._call(owner, CALENDAR, "GET", f"{EVENTS_URL}?" + urlencode({
+            "timeMin": edge(start), "timeMax": edge(end + timedelta(days=1)), "timeZone": "Asia/Seoul",
+            "singleEvents": "true", "orderBy": "startTime", "maxResults": 250,
+            "fields": "items(id,status,summary,eventType,htmlLink,start,end)",
+        }))
+        return [shown for item in got.get("items", []) if (shown := self._shown(item))]
+
+    @staticmethod
+    def _shown(item: dict) -> dict | None:
+        begin, finish = item.get("start", {}), item.get("end", {})
+        if item.get("status") == "cancelled" or item.get("eventType") == "workingLocation":
+            return None
+        row = {"id": item["id"], "title": item.get("summary") or "(제목 없음)", "link": item.get("htmlLink", "")}
+        if day := begin.get("date"):
+            last = date.fromisoformat(finish.get("date", day)) - timedelta(days=1)
+            return row | {"day": day, "until": max(day, last.isoformat()), "at": None, "minutes": None}
+        if not begin.get("dateTime"):
+            return None
+        first = datetime.fromisoformat(begin["dateTime"]).astimezone(KST)
+        last = datetime.fromisoformat(finish.get("dateTime", begin["dateTime"])).astimezone(KST)
+        day = first.date().isoformat()
+        return row | {"day": day, "until": day, "at": f"{first:%H:%M}", "minutes": int((last - first).total_seconds() // 60) or None}
+
+    def save_event(self, owner: str, event: HomeEvent, event_id: str | None = None) -> str:
+        """새로 넣거나(event_id 없음) 고친다. 일정 id를 돌려준다."""
+        body = event.body()
+        if event_id:  # 빈 값(None)은 구글에서 그 칸을 지우라는 뜻이라, 하루 종일 ↔ 시각 있는 일정으로 바꿀 때 필요하다
+            return self._call(owner, CALENDAR, "PATCH", f"{EVENTS_URL}/{event_id}", body)["id"]
+        for edge in (body["start"], body["end"]):
+            edge.pop("date" if edge.get("date") is None else "dateTime")
+        return self._call(owner, CALENDAR, "POST", EVENTS_URL, body)["id"]
 
     def remove_event(self, owner: str, event_id: str) -> None:
         self._call(owner, CALENDAR, "DELETE", f"{EVENTS_URL}/{event_id}")

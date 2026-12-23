@@ -314,6 +314,8 @@ export interface CalendarEvent {
   kind: CalendarKind;
   applicationId?: ID;
   memo?: string;
+  /** 구글 캘린더에도 넣은 일정이면 그 id */
+  googleId?: string;
 }
 
 export interface ResumeBlock {

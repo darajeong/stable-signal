@@ -7,10 +7,11 @@ import { seoulDisplayDate } from "@/lib/utils";
 import * as React from "react";
 import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameMonth, startOfMonth, startOfWeek, parseISO } from "date-fns";
 import { ko } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { CalendarPlus, ChevronLeft, ChevronRight, ExternalLink, Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import type { CalendarEvent, CalendarKind } from "@/types";
+import { removeFromGoogle, saveToGoogle, useGoogleCalendar, type GoogleItem } from "@/features/backend/google-calendar";
 import { useData, useUserData } from "@/stores/data";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Callout, Input, NativeSelect, Segmented, Textarea } from "@/components/ui/primitives";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { cn, uid } from "@/lib/utils";
@@ -24,6 +25,10 @@ export const KIND_STYLE: Record<CalendarKind, string> = {
   입사: "bg-info-surface text-info",
 };
 
+type Shown = CalendarEvent | GoogleItem;
+const styleOf = (item: Shown) => (item.kind === "구글" ? "bg-surface-3 text-fg-2" : KIND_STYLE[item.kind]);
+const why = (error: unknown) => ({ description: error instanceof Error ? error.message : undefined });
+
 export function CalendarWidget({ initialView = "month", compact }: { initialView?: "month" | "week"; compact?: boolean }) {
   const { d } = useUserData();
   const update = useData(s => s.update);
@@ -34,18 +39,33 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
   const [detail, setDetail] = React.useState<string>();
   const today = seoulDay();
   const selected = format(cursor, "yyyy-MM-dd");
-  const events = sortCalendar(d.calendar.filter(event => event.userId === d.userId));
-  const event = events.find(item => item.id === detail);
-  const upcoming = upcomingCalendar(events, today);
-  const agenda = events.filter(item => item.date === selected);
-  const collisions = new Map(events.map(item => [item.id, calendarConflicts(item, events)]));
   const start = startOfWeek(view === "month" ? startOfMonth(cursor) : cursor, { weekStartsOn: 0 });
   const end = endOfWeek(view === "month" ? endOfMonth(cursor) : cursor, { weekStartsOn: 0 });
   const days: Date[] = [];
   for (let day = start; day <= end; day = addDays(day, 1)) days.push(day);
+  // '다가오는 일정'이 다음 달로 넘어가도 보이게, 오늘을 보고 있으면 7일 뒤까지 함께 읽는다
+  const week = format(addDays(parseISO(today), 7), "yyyy-MM-dd");
+  const [from, last] = [format(start, "yyyy-MM-dd"), format(end, "yyyy-MM-dd")];
+  const google = useGoogleCalendar(from, from <= today && today <= last && week > last ? week : last);
+  const mine = d.calendar.filter(event => event.userId === d.userId);
+  const events = sortCalendar<Shown>([...mine, ...google.items]);
+  const event = events.find(item => item.id === detail);
+  // 여러 날 이어지는 구글 일정은 목록에 한 번만
+  const once = (item: Shown) => item.id.replace(/:\d{4}-\d\d-\d\d$/, "");
+  const upcoming = upcomingCalendar(events, today).filter((item, i, all) => all.findIndex(other => once(other) === once(item)) === i);
+  const agenda = events.filter(item => item.date === selected);
+  const collisions = new Map(events.map(item => [item.id, calendarConflicts(item, events)]));
 
   const blank = (): CalendarEvent => ({ id: uid("cal"), userId: d.userId, title: "", date: selected, kind: "면접", time: "10:00", durationMinutes: 60 });
-  const save = (item: CalendarEvent) => {
+  const toGoogle = async (item: CalendarEvent) => {
+    try {
+      const googleId = await saveToGoogle(item);
+      update(current => ({ calendar: current.calendar.map(existing => existing.id === item.id ? { ...existing, googleId } : existing) }));
+      await google.load();
+      toast.success(item.googleId ? "구글 캘린더에서도 바꿨어요." : "구글 캘린더에도 넣었어요.");
+    } catch (error) { toast.error("구글 캘린더에는 반영하지 못했어요.", why(error)); }
+  };
+  const save = (item: CalendarEvent, share: boolean) => {
     update(current => ({
       calendar: current.calendar.some(existing => existing.id === item.id)
         ? current.calendar.map(existing => existing.id === item.id ? item : existing)
@@ -55,15 +75,16 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
     setEdit(undefined);
     setDetail(item.id);
     toast.success("일정을 저장했어요.");
+    if (share) void toGoogle(item);
   };
 
   const move = (direction: number) => setCursor(current => view === "month" ? addMonths(current, direction) : addDays(current, direction * 7));
-  const show = (item: CalendarEvent) => { setCursor(parseISO(item.date)); setDetail(item.id); };
-  const renderRow = (item: CalendarEvent, showDate: boolean) => (
+  const show = (item: Shown) => { setCursor(parseISO(item.date)); setDetail(item.id); };
+  const renderRow = (item: Shown, showDate: boolean) => (
     <li key={item.id}>
       <button type="button" onClick={() => show(item)} className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 py-2 text-left hover:bg-surface-2">
-        <span className="shrink-0 text-xs text-muted">{showDate && format(parseISO(item.date), "M/d", { locale: ko }) + " · "}{item.time || "시간 미정"}</span>
-        <span className={cn("rounded px-1.5 py-0.5 text-xs", KIND_STYLE[item.kind])}>{item.kind}</span>
+        <span className="shrink-0 text-xs text-muted">{showDate && format(parseISO(item.date), "M/d", { locale: ko }) + " · "}{item.time || (item.kind === "구글" ? "하루 종일" : "시간 미정")}</span>
+        <span className={cn("rounded px-1.5 py-0.5 text-xs", styleOf(item))}>{item.kind}</span>
         <span className="min-w-0 flex-1 break-words text-sm font-medium">{item.title}</span>
         {!!collisions.get(item.id)?.length && <span className="shrink-0 text-xs text-warning">시간 겹침</span>}
       </button>
@@ -83,9 +104,12 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented size="sm" value={view} onChange={setView} options={[{ value: "month", label: "월간" }, { value: "week", label: "주간" }]} />
+          {google.can && <Button size="xs" variant="secondary" onClick={() => google.connect().catch(error => toast.error("구글 연결을 시작하지 못했어요.", why(error)))}><CalendarPlus />구글 연결</Button>}
+          {google.on && <Button size="xs" variant="secondary" aria-pressed={!google.hidden} title={google.hidden ? "구글 일정 보이기" : "구글 일정 감추기"} onClick={google.toggle}>{google.hidden ? <EyeOff /> : <Eye />}구글 일정</Button>}
           <Button size="xs" variant="secondary" onClick={() => setEdit(blank())}><Plus />일정 등록</Button>
         </div>
       </div>
+      {google.failed && <p className="mb-2 text-right text-xs text-warning">구글 일정을 불러오지 못했어요. <button type="button" className="font-medium underline" onClick={() => void google.load()}>다시 불러오기</button></p>}
       <div aria-label="캘린더 날짜" className="grid grid-cols-7 overflow-hidden rounded-xl border border-border">
         {["일", "월", "화", "수", "목", "금", "토"].map(name => <div key={name} className="border-b border-border bg-surface-2 py-1.5 text-center text-xs text-muted">{name}</div>)}
         {days.map(day => {
@@ -106,7 +130,7 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
               <div className="hidden space-y-0.5 sm:block">
                 {items.slice(0, limit).map(item => (
                   <button key={item.id} onClick={() => show(item)} title={item.title}
-                    className={cn("block w-full truncate rounded px-1 py-0.5 text-left text-[11px]", KIND_STYLE[item.kind])}>
+                    className={cn("block w-full truncate rounded px-1 py-0.5 text-left text-[11px]", styleOf(item))}>
                     {item.time && <span className="mr-1">{item.time}</span>}{item.title}
                   </button>
                 ))}
@@ -127,20 +151,24 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
         {upcoming.length ? <ul className="mt-1">{upcoming.map(item => renderRow(item, true))}</ul>
           : <p className="mt-1 text-xs text-muted">다가오는 일정이 없어요.</p>}
       </section>
-      {edit ? <EventDialog key={edit.id} ev={edit} events={events} isNew={!events.some(item => item.id === edit.id)}
+      {edit ? <EventDialog key={edit.id} ev={edit} events={events} google={google.on} isNew={!mine.some(item => item.id === edit.id)}
         onClose={() => setEdit(undefined)} onSave={save} onDelete={id => {
           update(current => ({ calendar: current.calendar.filter(item => item.id !== id) }));
           setEdit(undefined);
           setDetail(undefined);
           toast.success("일정을 삭제했어요.");
+          if (google.on && edit.googleId) removeFromGoogle(edit.googleId).then(google.load, error => toast.error("구글 캘린더에서는 지우지 못했어요. 구글에서 직접 지워 주세요.", why(error)));
         }} /> : event && (
         <Dialog open onOpenChange={open => { if (!open) setDetail(undefined); }}>
           <DialogContent title={event.title} desc="일정 상세" size="sm" footer={<>
             <Button variant="secondary" size="sm" onClick={() => setDetail(undefined)}>닫기</Button>
-            <Button size="sm" onClick={() => setEdit(event)}>일정 수정</Button>
+            {event.kind === "구글" ? event.link.startsWith("https://www.google.com/calendar/") && <a href={event.link} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm" })}><ExternalLink />구글에서 열기</a> : <>
+              {google.on && !event.googleId && <Button variant="secondary" size="sm" onClick={() => { setDetail(undefined); void toGoogle(event); }}><CalendarPlus />구글에 넣기</Button>}
+              <Button size="sm" onClick={() => setEdit(event)}>일정 수정</Button>
+            </>}
           </>}>
-            <p className="text-sm">{format(parseISO(event.date), "yyyy년 M월 d일 EEEE", { locale: ko })} · {event.time || "시간 미정"}</p>
-            <p className="mt-1 text-sm text-muted">{event.kind}{event.durationMinutes && event.time ? ` · ${event.durationMinutes}분` : ""}</p>
+            <p className="text-sm">{format(parseISO(event.date), "yyyy년 M월 d일 EEEE", { locale: ko })} · {event.time || (event.kind === "구글" ? "하루 종일" : "시간 미정")}</p>
+            <p className="mt-1 text-sm text-muted">{event.kind === "구글" ? "내 구글 캘린더" : event.kind}{event.kind !== "구글" && event.googleId && " · 구글 캘린더에도 있어요"}{event.durationMinutes && event.time ? ` · ${event.durationMinutes}분` : ""}</p>
             {event.memo && <p className="mt-3 whitespace-pre-wrap break-words text-sm">{event.memo}</p>}
             {!!collisions.get(event.id)?.length && <Callout className="mt-3" tone="warning" title="시간이 겹치는 일정이 있어요">{collisions.get(event.id)?.map(item => item.title).join(" · ")}</Callout>}
             {event.applicationId && <Link href={`/applications/${event.applicationId}`} className="mt-3 inline-block text-sm text-primary hover:underline">연결된 지원 건 열기</Link>}
@@ -151,12 +179,13 @@ export function CalendarWidget({ initialView = "month", compact }: { initialView
   );
 }
 
-function EventDialog({ ev, events, onClose, onSave, onDelete, isNew }: {
-  ev: CalendarEvent; events: CalendarEvent[]; onClose: () => void;
-  onSave: (event: CalendarEvent) => void; onDelete: (id: string) => void; isNew: boolean;
+function EventDialog({ ev, events, google, onClose, onSave, onDelete, isNew }: {
+  ev: CalendarEvent; events: Shown[]; google: boolean; onClose: () => void;
+  onSave: (event: CalendarEvent, share: boolean) => void; onDelete: (id: string) => void; isNew: boolean;
 }) {
   const { d } = useUserData();
   const [f, setF] = React.useState(ev);
+  const [share, setShare] = React.useState(isNew || !!ev.googleId);
   const applications = d.applications.filter((app) => app.userId === d.userId && (app.id === f.applicationId || !["불합격", "지원 철회", "입사 확정"].includes(app.stage)));
   const formId = React.useId();
   const conflicts = calendarConflicts(f, events);
@@ -170,7 +199,7 @@ function EventDialog({ ev, events, onClose, onSave, onDelete, isNew }: {
         <form id={formId} className="space-y-4" onSubmit={event => {
           event.preventDefault();
           if (!f.title.trim()) { toast.error("일정 제목을 입력해 주세요."); return; }
-          onSave({ ...f, title: f.title.trim(), durationMinutes: f.time ? f.durationMinutes : undefined });
+          onSave({ ...f, title: f.title.trim(), durationMinutes: f.time ? f.durationMinutes : undefined }, google && share);
         }}>
           <label className="block text-sm font-medium">제목<Input className="mt-1" required value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /></label>
           <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
@@ -187,6 +216,8 @@ function EventDialog({ ev, events, onClose, onSave, onDelete, isNew }: {
           </div>
           {(f.kind === "면접" || f.kind === "입사") && <label className="block text-sm font-medium">연결할 지원 공고<NativeSelect className="mt-1 w-full" value={f.applicationId ?? ""} onChange={(event) => setF({ ...f, applicationId: event.target.value || undefined })}><option value="">연결하지 않음</option>{applications.map((app) => <option key={app.id} value={app.id}>{co(app.companyId)?.name ?? app.companyId} · {job(app.jobId)?.title ?? app.jobId}</option>)}</NativeSelect></label>}
           <label className="block text-sm font-medium">메모<Textarea className="mt-1" rows={3} value={f.memo ?? ""} onChange={e => setF({ ...f, memo: e.target.value })} /></label>
+          {google && (ev.googleId ? <p className="text-xs text-muted">구글 캘린더에도 있는 일정이에요. 고치거나 삭제하면 구글에서도 똑같이 바뀌어요.</p>
+            : <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)} className="size-4 accent-[var(--primary)]" />내 구글 캘린더에도 넣기</label>)}
           {!!conflicts.length && <Callout tone="warning" title="시간이 겹치는 일정이 있어요">{conflicts.map(item => item.title).join(" · ")}</Callout>}
         </form>
       </DialogContent>

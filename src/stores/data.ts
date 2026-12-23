@@ -59,6 +59,8 @@ export interface UserData extends EngineState {
   compareJobs: string[];
   chat: ChatMessage[];
   reminders?: Reminder[];
+  /** 홈 캘린더에서 구글 일정을 잠시 감췄는지 */
+  hideGoogleEvents?: boolean;
   /** 홈의 오늘 할 일(features/today.ts) */
   today?: TodayState;
   settings: Settings;

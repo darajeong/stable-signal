@@ -42,6 +42,8 @@ const ALLOWED = [
   /^connections$/, // 구글·슬랙 연결과 예약 알림 (backend/app/reminders.py). reminders/run은 GitHub Actions가 직접 부른다
   /^google$/,
   /^google\/(start|connect)$/,
+  /^calendar$/, // 홈 캘린더와 구글 캘린더 (backend/app/google_link.py)
+  /^calendar\/[\w-]{5,200}$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
   /^reminders$/,
   /^reminders\/parse$/,

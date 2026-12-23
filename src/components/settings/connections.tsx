@@ -43,7 +43,7 @@ export function ConnectionSettings() {
     setBusy(true);
     try { await work(); } catch (e) { toast.error(fail, reason(e)); } finally { setBusy(false); }
   };
-  const connect = () => run(startGoogle, "구글 연결을 시작하지 못했어요.");
+  const connect = () => run(() => startGoogle(), "구글 연결을 시작하지 못했어요.");
   const disconnect = () => {
     if (!window.confirm("구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.")) return;
     void run(async () => { await disconnectGoogle(); await load(); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
@@ -75,7 +75,7 @@ export function ConnectionSettings() {
   return (
     <>
       <Line icon={<Mail />} title="Gmail" desc={g?.gmail ? `${g.email} · 예약한 알림을 내 메일로 보내요.` : "예약한 알림을 내 메일로 받아요. 메일을 읽는 권한은 받지 않아요."}>{google(g?.gmail)}</Line>
-      <Line icon={<CalendarDays />} title="Google Calendar" desc={g?.calendar ? `${g.email} · 예약하면 일정이 바로 들어가고 휴대폰으로 알려요.` : "예약하면 내 캘린더에 일정이 들어가고, 그 시각에 휴대폰으로 알려요."}>{google(g?.calendar)}</Line>
+      <Line icon={<CalendarDays />} title="Google Calendar" desc={g?.calendar ? `${g.email} · 내 일정이 홈 캘린더에 보이고, 예약하면 일정이 바로 들어가고 휴대폰으로 알려요.` : "내 일정을 홈 캘린더에서 함께 봐요. 예약하면 내 캘린더에 일정이 들어가고, 그 시각에 휴대폰으로 알려요."}>{google(g?.calendar)}</Line>
       {g?.email && <div className="border-b border-border py-2 text-right"><Button size="xs" variant="ghost" onClick={disconnect} disabled={busy}>구글 연결 끊기</Button></div>}
       <Line icon={<MessageSquare />} title="Slack" desc={links?.slack ? "팀 슬랙 채널로 보내요." : "팀 시연 키가 있는 브라우저에서만 팀 채널로 보낼 수 있어요."}>
         <Badge tone={links?.slack ? "success" : "outline"}>{state || (links?.slack ? "연결됨" : "연결 안 됨")}</Badge>

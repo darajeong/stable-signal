@@ -4,6 +4,7 @@
  * 사이트 안 알림은 이 브라우저가 띄우고, 캘린더·Gmail·슬랙은 서버가 맡는다. 서버에는 할 일 이름과 시각만 보낸다.
  */
 import { uid } from "@/lib/utils";
+import { workspaceDestination } from "@/lib/entry-navigation";
 import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
@@ -16,7 +17,7 @@ export const CHANNELS: { id: ReminderChannel; label: string }[] = [
 ];
 
 /** 서버가 자고 있으면 깨운 뒤 한 번 더 부른다. 다시 불러도 괜찮은 요청에만 쓴다 */
-async function call<T>(path: string, init?: Parameters<typeof api>[1], onWaking?: () => void): Promise<T> {
+export async function call<T>(path: string, init?: Parameters<typeof api>[1], onWaking?: () => void): Promise<T> {
   try {
     return await api<T>(path, init);
   } catch (error) {
@@ -40,11 +41,20 @@ export const cancelReminder = (id: string) => api<{ ok: boolean; note: string | 
 // 구글 연결
 const STATE_KEY = "ss-google-state";
 const redirectUri = () => `${window.location.origin}/settings/google`;
-export async function startGoogle() {
+const BACK_KEY = "ss-google-back";
+/** back: 연결을 마치고 돌아올 화면. 없으면 환경설정 */
+export async function startGoogle(back?: string) {
+  if (back) window.sessionStorage.setItem(BACK_KEY, back); else window.sessionStorage.removeItem(BACK_KEY);
   const state = crypto.randomUUID();
   const { url } = await call<{ url: string }>("google/start", { method: "POST", body: { redirect_uri: redirectUri(), state } });
   window.sessionStorage.setItem(STATE_KEY, state);
   window.location.assign(url);
+}
+/** 연결을 마치고 돌아갈 화면. 한 번 읽으면 지운다 */
+export function googleBack(): string {
+  const back = workspaceDestination(window.sessionStorage.getItem(BACK_KEY));
+  window.sessionStorage.removeItem(BACK_KEY);
+  return back ?? "/settings#integrations";
 }
 /** 구글에서 돌아온 주소의 code를 한 번만 쓴다. 우리가 시작한 연결이 아니면 받지 않는다 */
 export async function finishGoogle(search: string) {

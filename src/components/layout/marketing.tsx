@@ -71,7 +71,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
       <div className={cn("mx-auto grid gap-8 py-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]", wrap)}>
         <div>
           <Link href={inApp ? "/dashboard" : "/"} aria-label="Stable Signal 홈"><Logo /></Link>
-          <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">당신의 경험을, 기업이 원하는 언어로. 지원하기 전에 먼저 일해보세요.</p>
+          <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-muted">채용공고 하나로, 지원부터 면접까지.<br />다음 할 일을 먼저 준비하는 AI 커리어 매니저</p>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
