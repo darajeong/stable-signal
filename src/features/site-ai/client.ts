@@ -11,7 +11,13 @@ import { hashString } from "@/lib/utils";
 
 export interface AiPosting { company: string; title: string; company_info?: string; responsibilities: string[]; required: string[]; preferred: string[]; text?: string }
 
-export interface PostingAi { overview: string; why: string; tasks: string[]; competencies: { label: string; weight: number }[]; skills: string[]; tools: string[] }
+/** 지원 전에 준비할 것. numbers는 필수부터 우대까지 이어 센 요건 순서(0부터) */
+export interface NeedAi { name: string; numbers: number[]; why: string; /** 경험이 있을 때 지원서에 보여 줄 것 */ prepare: string; /** 경험이 없을 때 지금 시작할 것 */ start: string }
+/** 하게 될 일. numbers는 주요 업무 순서(0부터) */
+export interface WorkAi { name: string; numbers: number[]; scene: string; result: string }
+export interface AboutAi { business: string; team: string; terms: string; steps: string }
+/** must·plus·others·works·about은 12/23에 생겼다. 서버가 아직 옛 버전이면 없다 */
+export interface PostingAi { overview: string; why: string; tasks: string[]; must?: NeedAi[]; plus?: NeedAi[]; others?: number[]; works?: WorkAi[]; about?: AboutAi; competencies: { label: string; weight: number }[]; skills: string[]; tools: string[] }
 export interface StrategyAi { resume: string; portfolio: string; interview: string; refs: RagEvidence[] }
 export interface ResumeAi {
   focus: { label: string; quote: string; must: boolean; status: "있음" | "약함" | "없음"; note: string; projects: string[] }[];
@@ -71,9 +77,9 @@ export function siteAiError(error: unknown): string {
 
 const lines = (list: string[], max = 400) => list.map((t) => t.trim().slice(0, max)).filter(Boolean).slice(0, 30);
 
-export function postingOf(o: { companyName: string; title: string; version: Pick<JobVersion, "responsibilities" | "required" | "preferred">; companyId?: string; text?: string }): AiPosting {
+export function postingOf(o: { companyName: string; title: string; version: Pick<JobVersion, "responsibilities" | "required" | "preferred">; companyId?: string; /** 예시 회사 자료 대신 보낼 글 */ companyInfo?: string; text?: string }): AiPosting {
   return {
-    company: o.companyName.slice(0, 100), title: o.title.slice(0, 200), company_info: (o.companyId && companyDoc(o.companyId)?.text) || "",
+    company: o.companyName.slice(0, 100), title: o.title.slice(0, 200), company_info: o.companyInfo ?? ((o.companyId && companyDoc(o.companyId)?.text) || ""),
     responsibilities: lines(o.version.responsibilities), required: lines(o.version.required.map((r) => r.text)), preferred: lines(o.version.preferred.map((r) => r.text)),
     text: o.text?.trim().slice(0, 8000) ?? "",
   };
