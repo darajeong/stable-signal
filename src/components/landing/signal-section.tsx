@@ -95,7 +95,7 @@ export function SignalSection() {
         <div className="mt-12 grid items-start gap-8 lg:grid-cols-[1fr_440px]">
           <ol className="relative space-y-3">
             {PIPE.map((p, i) => (
-              <li key={p.n} className="relative flex gap-4 rounded-[16px] border border-border bg-surface p-5 shadow-[var(--shadow-sm)]">
+              <li key={p.n} className="relative flex gap-4 rounded-[16px] border border-border bg-bg p-5">
                 {i < PIPE.length - 1 && <span className="absolute top-[64px] bottom-[-14px] left-[38px] w-px bg-border" aria-hidden />}
                 <span className="relative flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-primary text-primary-fg"><p.icon className="size-[18px]" /></span>
                 <div>
