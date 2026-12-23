@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
@@ -24,7 +25,7 @@ const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", or
 function perspectives(p: Project) {
   const m = p.quantitative[0] ?? p.outcome;
   return [
-    { role: "마케팅", text: `${p.purpose}을(를) 위해 ${p.process.split(/[,·]/)[0]}을(를) 실행해 ${m}의 고객·매출 성과를 만들었습니다.` },
+    { role: "마케팅", text: fixJosa(`${p.purpose}을(를) 위해 ${p.process.split(/[,·]/)[0]}을(를) 실행해 ${m}의 고객·매출 성과를 만들었습니다.`) },
     { role: "컨설팅", text: `[문제] ${p.problem} → [접근] ${p.process} → [결과] ${m}. 이해관계자 합의를 이끈 구조화 경험입니다.` },
     { role: "데이터 분석", text: `${p.tools.filter((t) => /SQL|Python|Tableau|BigQuery|Excel/i.test(t)).join("·") || "분석 도구"}로 ${p.problem.slice(0, 30)}… 문제를 정량화하고, ${m}로 효과를 검증했습니다.` },
     { role: "AI 기획", text: `${p.problem.slice(0, 32)}… 문제를 자동화·개인화 관점에서 재정의할 수 있는 근거 데이터를 확보한 경험(${m})입니다.` },

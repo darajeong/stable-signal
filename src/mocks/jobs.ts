@@ -123,7 +123,7 @@ for (const co of COMPANIES) {
       location: co.hq.split(" ").slice(0, 2).join(" "), salaryMin: n % 4 === 0 ? undefined : 5200 + (n % 6) * 400, salaryMax: n % 4 === 0 ? undefined : 7600 + (n % 6) * 500,
       workType: "정규직", remote: (["출근", "하이브리드", "하이브리드", "원격"] as const)[n % 4],
       postedAt: posted, deadline, keywords: rt.keywords, currentVersion: 1, versions,
-      source: (["사람인(Mock)", "잡코리아(Mock)", "기업 채용 사이트(Mock)"] as const)[n % 3],
+      source: "예시 공고",
       summary: `${co.name} ${p.dept}에서 ${rt.name} 담당자를 채용합니다. ${rt.responsibilities[0].text} 업무가 중심입니다.`,
       featured: p.featured,
     });

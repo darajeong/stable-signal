@@ -39,7 +39,7 @@ function JobsInner() {
   const [f, setF] = React.useState<JobFilters>({ sort: "추천순", segment: "전체" });
   const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
-  const [showFilters, setShowFilters] = React.useState(true);
+  const [showFilters, setShowFilters] = React.useState(false);
   const [cmpOpen, setCmpOpen] = React.useState(false);
   React.useEffect(() => { const t = setTimeout(() => { setF((x) => ({ ...x, q })); setPage(1); }, 250); return () => clearTimeout(t); }, [q]);
   const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["jobs", f, d.scheduleDay], queryFn: () => services.jobs.searchJobs(f, d.scheduleDay) });
@@ -64,7 +64,7 @@ function JobsInner() {
         <Segmented value={f.segment ?? "전체"} onChange={(v) => setF({ ...f, segment: v })} options={[{ value: "전체", label: "전체" }, { value: "경력", label: "경력" }, { value: "신입", label: "신입" }]} />
         <NativeSelect value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value as JobFilters["sort"] })} className="md:w-[150px]" aria-label="정렬"><option>추천순</option><option>최신순</option><option>마감 임박순</option></NativeSelect>
         <Link href="/jobs/analyze" className={buttonVariants({ variant: "secondary" })}>공고 직접 분석</Link>
-        <Button variant="secondary" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal />필터{active ? ` ${active}` : ""}</Button>
+        <Button variant="secondary" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal />필터{active ? ` ${active}` : ""}</Button>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

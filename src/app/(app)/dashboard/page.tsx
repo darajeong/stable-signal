@@ -12,6 +12,10 @@ import { Sig } from "@/components/brand/sig";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { CalendarWidget } from "@/components/dashboard/calendar";
 import { NotionNotesCard } from "@/components/dashboard/notion-notes-card";
+import { buttonVariants } from "@/components/ui/button";
+import { useSignedIn } from "@/features/backend/sign-in";
+import { entryLink } from "@/lib/entry-navigation";
+import { fixJosa } from "@/lib/josa";
 import { cn, fmtDate } from "@/lib/utils";
 
 const FUNNEL = [
@@ -29,6 +33,7 @@ const FUNNEL = [
  */
 export default function DashboardPage() {
   const { d, user } = useUserData();
+  const signedIn = useSignedIn();
   const now = useApprovalClock(d.approvals);
   const { awaitingReview, needsAttention: holds, silentCount } = briefingItems(d, now);
   const unread = unreadNotificationCount(d.notifications);
@@ -48,6 +53,12 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {!signedIn && (
+        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-primary/20 bg-primary-surface px-4 py-2.5 text-[13px]">
+          <span className="min-w-0">{fixJosa(`예시 사용자 ${user.name}(으)로 둘러보는 중이에요.`)}</span>
+          <Link href={entryLink("/login", "/dashboard")} className={cn(buttonVariants({ size: "xs" }), "shrink-0")}>로그인</Link>
+        </div>
+      )}
       <section aria-labelledby="briefing-heading">
         <Card className="overflow-hidden">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">

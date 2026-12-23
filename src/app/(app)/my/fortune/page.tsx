@@ -6,6 +6,7 @@
  * 점수·행운의 숫자·오행의 기운은 AI가 아니라 계산한 재미용 값이다.
  */
 import * as React from "react";
+import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { Check, Clover, MessageCircleQuestion, Mic, Pencil, Sparkles, Sun } from "lucide-react";
 import { AiStatus } from "@/components/ai/ai-status";
@@ -199,7 +200,7 @@ export default function FortunePage() {
             {asked.loading ? <Skeleton className="mt-3 h-32" /> : (<>
             <div className="mt-3 text-[19px] leading-snug font-bold tracking-[-0.02em]">&ldquo;{aiQ?.question ?? eq.question}&rdquo;</div>
             <p className="mt-2 text-[13px] text-muted">{aiQ ? `질문 의도 · ${aiQ.intent.replace(/\.$/, "")}.` : eq.why}{(aiQ ? about : eq.project) ? ` 내 프로젝트 '${(aiQ ? about : eq.project)!.name}'로 물어볼 수 있어요.` : ""}</p>
-            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{aiQ ? `${aiQ.keywords.join(", ")}을(를) 넣어 답해 보세요. 피할 것: ${aiQ.avoid[0] ?? "근거 없는 말"}` : eq.tip}</span></div>
+            <div className="mt-4 rounded-[12px] bg-surface-2/70 p-3.5 text-[13px] leading-relaxed"><span className="font-semibold">답변 팁</span> <span className="text-fg-2">{aiQ ? fixJosa(`${aiQ.keywords.join(", ")}을(를) 넣어 답해 보세요. 피할 것: ${aiQ.avoid[0] ?? "근거 없는 말"}`) : eq.tip}</span></div>
             </>)}
             <div className="mt-auto flex justify-end pt-4">
               <Link href={about ? `/interview/practice?mode=projects&projects=${about.id}` : "/interview/practice"} className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-primary px-3.5 text-[13px] font-medium text-primary-fg transition hover:bg-primary-hover"><Mic className="size-4" />이 프로젝트로 모의 면접</Link>

@@ -1,4 +1,4 @@
-import { fixJosa } from "./cover-letter";
+import { fixJosa } from "@/lib/josa";
 import type { CareerProfile, CompetencyKey, JobAnalysis, JobPosting, JobRequirement, JobVersion, MatchResult, Project, RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
 import { COMPETENCIES, compLabel, extractCompetencies } from "@/mocks/competencies";

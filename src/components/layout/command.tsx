@@ -36,6 +36,7 @@ export function CommandPalette() {
     { label: "시그 데모", href: "/demo" },
   ];
   const item = "flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] text-fg aria-selected:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted";
+  const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted";
   return (
     <D.Root open={cmdOpen} onOpenChange={setCmd}>
       <D.Portal>
@@ -46,27 +47,27 @@ export function CommandPalette() {
           <Command loop label="통합 검색">
             <div className="flex items-center gap-3 border-b border-border px-4">
               <Search className="size-4 text-muted" />
-              <Command.Input autoFocus placeholder="메뉴, 기업, 채용공고, 명령 검색…" className="h-14 flex-1 bg-transparent text-[15px] text-fg outline-none placeholder:text-muted" />
+              <Command.Input autoFocus placeholder="메뉴, 기업, 채용공고, 명령 검색…" className="h-14 flex-1 bg-transparent text-[15px] text-fg outline-none! placeholder:text-muted" />
               <Kbd>ESC</Kbd>
             </div>
             <Command.List className="max-h-[420px] overflow-y-auto p-2 scroll-thin">
               <Command.Empty className="p-8 text-center text-[13px] text-muted">검색 결과가 없어요.</Command.Empty>
-              <Command.Group heading="빠른 실행" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
+              <Command.Group heading="빠른 실행" className={group}>
                 <Command.Item className={item} onSelect={() => go("/jobs/analyze")}><Sparkles />새 채용공고 분석하기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setCmd(false); setAiPanel(true); }}><Sparkles />AI 매니저 열기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setTheme(theme === "dark" ? "light" : "dark"); setCmd(false); }}><Moon />테마 전환</Command.Item>
                 <Command.Item className={item} onSelect={() => { if (!window.confirm("현재 사용자의 데모 데이터를 초기화할까요?")) return; resetUser(); setCmd(false); toast("데모 데이터를 초기화했어요."); }}><RefreshCw />현재 사용자 데모 초기화</Command.Item>
               </Command.Group>
-              <Command.Group heading="메뉴" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
+              <Command.Group heading="메뉴" className={group}>
                 {pages.map((p) => <Command.Item key={p.href + p.label} value={p.label} className={item} onSelect={() => go(p.href)}><LayoutGrid />{p.label}<ArrowRight className="ml-auto opacity-0" /></Command.Item>)}
               </Command.Group>
-              <Command.Group heading="기업" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
+              <Command.Group heading="기업" className={group}>
                 {COMPANIES.map((c) => <Command.Item key={c.id} value={`${c.name} ${c.nameEn} ${c.industry}`} className={item} onSelect={() => go(`/companies/${c.id}`)}><Building2 />{c.name}<span className="ml-auto text-[12px] text-muted">{c.industry}</span></Command.Item>)}
               </Command.Group>
-              {data && <><Command.Group heading="내 지원 건">{data.applications.map((app) => { const posting = JOBS.find((j) => j.id === app.jobId); const company = COMPANIES.find((c) => c.id === app.companyId); return <Command.Item key={app.id} value={`지원 건 ${company?.name} ${posting?.title} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{company?.name} · {posting?.title}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
-              <Command.Group heading="최근 항목">{(data.recentLocations ?? []).slice(0, 5).map((entry) => <Command.Item key={entry.href} value={`최근 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group>
-              <Command.Group heading="즐겨찾기">{workspaceFavorites(data).slice(0, 10).map((entry) => <Command.Item key={entry.href} value={`즐겨찾기 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group></>}
-              <Command.Group heading="채용공고 (가상)" className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
+              {data && <><Command.Group heading="내 지원 건" className={group}>{data.applications.map((app) => { const posting = JOBS.find((j) => j.id === app.jobId); const company = COMPANIES.find((c) => c.id === app.companyId); return <Command.Item key={app.id} value={`지원 건 ${company?.name} ${posting?.title} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{company?.name} · {posting?.title}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
+              <Command.Group heading="최근 항목" className={group}>{(data.recentLocations ?? []).slice(0, 5).map((entry) => <Command.Item key={entry.href} value={`최근 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group>
+              <Command.Group heading="즐겨찾기" className={group}>{workspaceFavorites(data).slice(0, 10).map((entry) => <Command.Item key={entry.href} value={`즐겨찾기 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group></>}
+              <Command.Group heading="채용공고 (가상)" className={group}>
                 {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; const title = data ? latestVersion(data, j.id)?.title ?? j.title : j.title; return <Command.Item key={j.id} value={`공고 ${co.name} ${co.nameEn} ${title} ${j.keywords.join(" ")} ${j.id}`} className={item} onSelect={() => go(`/jobs/${j.id}?instant=1`)}><Briefcase />{co.name} · {title}</Command.Item>; })}
               </Command.Group>
             </Command.List>

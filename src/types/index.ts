@@ -230,7 +230,7 @@ export interface JobPosting {
   keywords: string[];
   currentVersion: number;
   versions: JobVersion[];
-  source: "사람인(Mock)" | "잡코리아(Mock)" | "기업 채용 사이트(Mock)" | "사용자 입력";
+  source: "예시 공고" | "사용자 입력";
   summary: string;
   featured?: boolean;
 }

@@ -6,6 +6,7 @@
  * - 뽑은 본문은 전화번호·이메일·주민등록번호를 가리고 AI에게 보내 읽게 한다. AI를 못 쓰면 규칙으로 읽는다
  */
 import * as React from "react";
+import { fixJosa } from "@/lib/josa";
 import { del as idbDel, set as idbSet } from "idb-keyval";
 import { toast } from "sonner";
 import type { CareerDocument, DocKind } from "@/types";
@@ -30,7 +31,7 @@ export function useIngest() {
     if (!before) return null;
     let ai: ReadAi | null = null;
     if (before.doc.kind !== "자격증") {
-      const wait = toast.loading(`AI가 ${before.doc.name}을(를) 읽고 있어요…`);
+      const wait = toast.loading(fixJosa(`AI가 ${before.doc.name}을(를) 읽고 있어요…`));
       try { ai = await siteAi<ReadAi>("read", { name: hidePersonal(before.doc.name).slice(0, 300), kind: before.doc.kind, text: hidePersonal(before.text).slice(0, 20_000) }); } catch { /* 아래에서 규칙으로 읽는다 */ }
       toast.dismiss(wait);
     }
@@ -51,7 +52,7 @@ export function useIngest() {
       if (!current()) break;
       if (f.size > 20e6) { toast.error(`${f.name}: 20MB 이하 파일만 올릴 수 있어요.`); continue; }
       const dup = findDuplicate(current()?.documents ?? [], f.name, f.size);
-      if (dup) { toast(`${f.name}은(는) 이미 읽은 자료예요.`, { description: "같은 파일이라 프로젝트를 다시 만들지 않았어요. 내용이 바뀌었으면 이름을 바꿔 올려 주세요." }); ids.push(dup.id); continue; }
+      if (dup) { toast(fixJosa(`${f.name}은(는) 이미 읽은 자료예요.`), { description: "같은 파일이라 프로젝트를 다시 만들지 않았어요. 내용이 바뀌었으면 이름을 바꿔 올려 주세요." }); ids.push(dup.id); continue; }
       const id = uid("doc");
       const doc: CareerDocument = { id, userId: ud.userId, name: f.name, kind: guessKind(f.name), size: f.size, mime: f.type || "application/octet-stream", uploadedAt: new Date().toISOString(), status: "분석 중", inUse: true, simulated: false };
       update((dd) => ({ documents: [doc, ...dd.documents] }));
@@ -90,7 +91,7 @@ export function useIngest() {
         setDoc(id, { status: "분석 완료", extractedText: text.slice(0, 20000) });
         const r = await read(id);
         if (!r) continue;
-        toast.success(`${r.result.ai ? "AI가 " : ""}${f.name}을(를) 읽었어요.`, { description: r?.projects.length ? `프로젝트 ${r.projects.length}개를 새로 만들었어요.` : doc.kind === "자격증" ? "자격증은 내 프로필 정보로 써요." : "새로 만든 프로젝트는 없어요." });
+        toast.success(fixJosa(`${r.result.ai ? "AI가 " : ""}${f.name}을(를) 읽었어요.`), { description: r?.projects.length ? `프로젝트 ${r.projects.length}개를 새로 만들었어요.` : doc.kind === "자격증" ? "자격증은 내 프로필 정보로 써요." : "새로 만든 프로젝트는 없어요." });
       } catch { setDoc(id, { status: "추출 실패" }); toast.error(`${f.name}: 본문을 읽지 못했어요.`); }
     }
     return ids;

@@ -45,17 +45,17 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     try {
       const done = await waitRun((await sendEvent(userId, event.event_id)).id);
       const d = done.result.decision;
-      if (d?.action === "ACTION") toast.success("실제 백엔드: 공시 면접 포인트를 준비했어요.", { description: "아래 카드에서 승인하면 보낸 기록에 남아요." });
-      else if (d?.action === "HOLD") toast.warning("실제 백엔드: 정정 공시라 판단을 보류했어요.", { description: d.reason });
+      if (d?.action === "ACTION") toast.success("실제 서버: 공시 면접 포인트를 준비했어요.", { description: "아래 카드에서 승인하면 보낸 기록에 남아요." });
+      else if (d?.action === "HOLD") toast.warning("실제 서버: 정정 공시라 판단을 보류했어요.", { description: d.reason });
       else if (d) toast(d.reason);
       else if (done.status === "실패") toast.error("면접 포인트를 만들지 못했어요.", { description: done.result.error });
       await refresh();
     } catch (e) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 아래 카드의 버튼을 눌러 주세요."
-        : e instanceof BackendError && e.status === 404 ? `실제 백엔드 ${userId}는 무신사 공고를 관심 공고로 등록하지 않았어요. 정다라로 바꿔 주세요.`
+        : e instanceof BackendError && e.status === 404 ? `실제 서버 ${userId}는 무신사 공고를 관심 공고로 등록하지 않았어요. 정다라로 바꿔 주세요.`
         : e instanceof Error ? e.message : String(e);
-      toast.error("실제 백엔드로 보내지 못했어요.", { description: msg });
+      toast.error("실제 서버로 보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
     }
@@ -88,7 +88,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
       </div>
     );
   } else if (events.length === 0) {
-    body = <p className="text-[13px] text-muted">실제 백엔드에 예제 공시 사건이 없어요. 서버를 최신 버전으로 배포했는지 확인해 주세요.</p>;
+    body = <p className="text-[13px] text-muted">실제 서버에 예제 공시 사건이 없어요. 서버를 최신 버전으로 배포했는지 확인해 주세요.</p>;
   } else if (busy && !decision) {
     body = <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />공시를 확인하는 중이에요…</p>;
   } else if (!run) {
@@ -149,9 +149,9 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<Landmark className="size-[18px] text-primary" />}
-        title="실제 백엔드 새 공시 → 면접 포인트"
-        desc="화면의 공시 목록은 예시라서, 실제 백엔드는 아래에서 고른 예제 공시(무신사)를 무신사 지원 건과 비교해 판단해요. 승인 전까지 아무것도 보내지 않아요."
-        action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
+        title="실제 서버 새 공시 → 면접 포인트"
+        desc="아래에서 고른 예제 공시(무신사)를 실제 서버가 무신사 지원 건과 비교해 판단해요. 승인 전까지 아무것도 보내지 않아요."
+        action={<Badge tone="outline" size="sm" title="예시 화면이 아니라 서버의 AI가 실제로 판단한 결과예요"><Server />실제 서버 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">
         {events.length > 1 && (

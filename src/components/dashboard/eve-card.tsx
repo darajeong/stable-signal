@@ -69,7 +69,7 @@ export function EveCard() {
       icon={<CalendarClock className="size-[18px] text-primary" />}
       title="내일 면접 브리핑"
       desc="면접 하루 전, 기업 요약과 예상 질문을 한 장으로 준비해요. 승인 전까지 아무것도 보내지 않아요."
-      action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
+      action={<Badge tone="outline" size="sm" title="예시 화면이 아니라 서버의 AI가 실제로 판단한 결과예요"><Server />실제 서버 · {userId}</Badge>}
     />
   );
 

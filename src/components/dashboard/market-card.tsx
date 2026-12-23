@@ -1,4 +1,5 @@
 "use client";
+import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { ArrowRight, TrendingUp } from "lucide-react";
 import { useUserData } from "@/stores/data";
@@ -33,8 +34,8 @@ export function MarketCard() {
             </div>
             <Progress value={(signal.hits / Math.max(1, signal.window)) * 100} className="mt-2.5" />
             <p className="mt-3 text-sm text-fg-2">
-              {request.status === "승인" ? `‘${signal.projectName}’을(를) ${signal.resumeTitle} 첫 프로젝트로 반영했어요.`
-                : pending ? `‘${signal.projectName}’을(를) ${signal.resumeTitle} 앞부분으로 옮기는 제안이에요.`
+              {request.status === "승인" ? fixJosa(`‘${signal.projectName}’을(를) ${signal.resumeTitle} 첫 프로젝트로 반영했어요.`)
+                : pending ? fixJosa(`‘${signal.projectName}’을(를) ${signal.resumeTitle} 앞부분으로 옮기는 제안이에요.`)
                 : "이 제안의 검토가 종료됐어요."}
             </p>
             <Link href={request.status === "승인" ? `/studio/resume?doc=${encodeURIComponent(signal.resumeId)}&mode=edit` : approvalReviewHref(request.id) + "&from=market"}
