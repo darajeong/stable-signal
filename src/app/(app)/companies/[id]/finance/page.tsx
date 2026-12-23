@@ -9,10 +9,19 @@ import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor } from "@/components/journey/journey";
 import { BalanceChart, CashFlowChart, MarginLine, MetricBar, RevenueOpCombo, RndBar, SegmentGrowth, SegmentStack, type Period, type Unit } from "@/components/companies/fin-charts";
 import { Badge, Card, Empty, NativeSelect, Segmented, Skeleton } from "@/components/ui/primitives";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
+import { JumpBar, Sec, SrcBadge, type SecDef } from "@/components/jobs/sections";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { cn, downloadText, fmtPct, toCsv } from "@/lib/utils";
+
+const badge = <SrcBadge label="DART 자료" title="금융감독원 DART에 올라온 자료를 그대로 정리했어요" />;
+const SECTIONS: SecDef[] = [
+  { id: "charts", label: "차트", badge, desc: "매출 · 이익 · 현금흐름 · 재무상태를 그림으로" },
+  { id: "is", label: "손익계산서", badge, desc: "얼마를 벌고 얼마를 썼는지" },
+  { id: "bs", label: "재무상태표", badge, desc: "가진 것과 갚아야 할 것" },
+  { id: "cf", label: "현금흐름표", badge, desc: "실제로 들어오고 나간 돈" },
+  { id: "ratio", label: "주요 재무비율", badge, desc: "성장성 · 수익성 · 안정성을 비율로" },
+];
 
 export default function FinancePage() {
   const { id } = useParams<{ id: string }>();
@@ -34,6 +43,7 @@ export default function FinancePage() {
   return (
     <div>
       <CompanyHeader c={c} at={dart?.fetchedAt} live={live} />
+      {fs && <JumpBar items={SECTIONS} className="-mt-4 mb-5" />}
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <Segmented value={basis} onChange={setBasis} options={[{ value: "연결", label: "연결" }, { value: "별도", label: "별도" }]} />
         {hasQuarters && <Segmented value={period} onChange={setPeriod} options={[{ value: "annual", label: "연간" }, { value: "quarter", label: "분기" }]} />}
@@ -47,29 +57,26 @@ export default function FinancePage() {
       ) : !dart || !fs ? (
         <div className="grid gap-4 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <Card key={i} className="p-5"><Skeleton className="mb-4 w-40" /><Skeleton className="h-[240px]" /></Card>)}</div>
       ) : (
-        <Tabs defaultValue="charts">
-          <TabsList><TabsTrigger value="charts">차트</TabsTrigger><TabsTrigger value="is">손익계산서</TabsTrigger><TabsTrigger value="bs">재무상태표</TabsTrigger><TabsTrigger value="cf">현금흐름표</TabsTrigger><TabsTrigger value="ratio">주요 재무비율</TabsTrigger></TabsList>
-          <div className="pt-6">
-            <TabsContent value="charts">
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <MetricBar id={id} fs={fs} k="revenue" period={period} years={years} unit={unit} title="매출액 추이" source={src} />
-                <MetricBar id={id} fs={fs} k="operatingIncome" period={period} years={years} unit={unit} title="영업이익 추이" color="var(--chart-3)" source={src} />
-                <MarginLine id={id} fs={fs} years={years} source={src} />
-                <MetricBar id={id} fs={fs} k="netIncome" period={period} years={years} unit={unit} title="당기순이익 추이" color="var(--chart-2)" source={src} />
-                <RevenueOpCombo id={id} fs={fs} years={years} unit={unit} period={period} source={src} />
-                {segments && <SegmentStack id={id} segments={segments} source={report} />}
-                {segments && segments.years.length > 1 && <SegmentGrowth id={id} segments={segments} source={report} />}
-                <CashFlowChart id={id} fs={fs} years={years} unit={unit} source={src} />
-                <BalanceChart id={id} fs={fs} years={years} unit={unit} source={src} />
-                {rnd.length > 1 && <RndBar id={id} rnd={rnd} unit={unit} source={report} />}
-              </div>
-            </TabsContent>
-            <TabsContent value="is"><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="손익계산서" rows={[["매출액(영업수익)", "revenue"], ["매출원가", "cogs"], ["매출총이익", "grossProfit", true], ["판매비와관리비", "sga"], ["영업비용", "opex"], ["영업이익", "operatingIncome", true], ["법인세차감전순이익", "pretaxIncome"], ["법인세비용", "tax"], ["당기순이익", "netIncome", true]]} /></TabsContent>
-            <TabsContent value="bs"><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="재무상태표" rows={[["유동자산", "currentAssets"], ["  (현금및현금성자산)", "cash"], ["자산총계", "totalAssets", true], ["유동부채", "currentLiabilities"], ["부채총계", "totalLiabilities", true], ["자본총계", "equity", true]]} /></TabsContent>
-            <TabsContent value="cf"><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="현금흐름표" rows={[["영업활동현금흐름", "cfo", true], ["투자활동현금흐름", "cfi"], ["  (유형자산 취득 CAPEX)", "capex"], ["재무활동현금흐름", "cff"]]} /></TabsContent>
-            <TabsContent value="ratio"><Ratios fs={fs} /></TabsContent>
-          </div>
-        </Tabs>
+        <div className="space-y-12">
+          <Sec s={SECTIONS[0]}>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <MetricBar id={id} fs={fs} k="revenue" period={period} years={years} unit={unit} title="매출액 추이" source={src} />
+              <MetricBar id={id} fs={fs} k="operatingIncome" period={period} years={years} unit={unit} title="영업이익 추이" color="var(--chart-3)" source={src} />
+              <MarginLine id={id} fs={fs} years={years} source={src} />
+              <MetricBar id={id} fs={fs} k="netIncome" period={period} years={years} unit={unit} title="당기순이익 추이" color="var(--chart-2)" source={src} />
+              <RevenueOpCombo id={id} fs={fs} years={years} unit={unit} period={period} source={src} />
+              {segments && <SegmentStack id={id} segments={segments} source={report} />}
+              {segments && segments.years.length > 1 && <SegmentGrowth id={id} segments={segments} source={report} />}
+              <CashFlowChart id={id} fs={fs} years={years} unit={unit} source={src} />
+              <BalanceChart id={id} fs={fs} years={years} unit={unit} source={src} />
+              {rnd.length > 1 && <RndBar id={id} rnd={rnd} unit={unit} source={report} />}
+            </div>
+          </Sec>
+          <Sec s={SECTIONS[1]}><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="손익계산서" rows={[["매출액(영업수익)", "revenue"], ["매출원가", "cogs"], ["매출총이익", "grossProfit", true], ["판매비와관리비", "sga"], ["영업비용", "opex"], ["영업이익", "operatingIncome", true], ["법인세차감전순이익", "pretaxIncome"], ["법인세비용", "tax"], ["당기순이익", "netIncome", true]]} /></Sec>
+          <Sec s={SECTIONS[2]}><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="재무상태표" rows={[["유동자산", "currentAssets"], ["  (현금및현금성자산)", "cash"], ["자산총계", "totalAssets", true], ["유동부채", "currentLiabilities"], ["부채총계", "totalLiabilities", true], ["자본총계", "equity", true]]} /></Sec>
+          <Sec s={SECTIONS[3]}><Statement id={id} fs={fs} at={dart.fetchedAt} unit={unit} name="현금흐름표" rows={[["영업활동현금흐름", "cfo", true], ["투자활동현금흐름", "cfi"], ["  (유형자산 취득 CAPEX)", "capex"], ["재무활동현금흐름", "cff"]]} /></Sec>
+          <Sec s={SECTIONS[4]}><Ratios fs={fs} /></Sec>
+        </div>
       )}
       <CompanyNextStepFor companyId={c.id} />
     </div>
