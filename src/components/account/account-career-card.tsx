@@ -30,7 +30,7 @@ export function AccountCareerCard() {
         <UserRound className="size-8 text-muted" />
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-semibold">내 경력으로 쓰려면 로그인해 주세요</div>
-          <p className="mt-1 text-[13px] text-muted">지금은 게스트라 예제 사용자(U1~U4) 경력으로 판단해요. 로그인하면 내 경력이 내 계정에만 저장돼요.</p>
+          <p className="mt-1 text-[13px] text-muted">지금은 게스트라 예시 사용자의 경력으로 판단해요. 로그인하면 내 경력이 내 계정에만 저장돼요.</p>
         </div>
         <Link href="/login"><Button size="sm"><LogIn />로그인</Button></Link>
       </Card>

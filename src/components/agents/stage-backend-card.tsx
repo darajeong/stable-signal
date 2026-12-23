@@ -39,7 +39,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   const send = async (fromKanban: boolean) => {
     if (!event || busy) return;
     if (run?.status === "승인 대기" || run?.status === "발송됨") {
-      if (fromKanban) toast.message(`실제 백엔드에는 ${event.job_id} 면접 패키지가 이미 있어요.`, { description: "아래 카드에서 확인해 주세요." });
+      if (fromKanban) toast.message(`실제 서버에는 ${event.job_id} 면접 패키지가 이미 있어요.`, { description: "아래 카드에서 확인해 주세요." });
       return;
     }
     setBusy(true);
@@ -47,8 +47,8 @@ export function StageBackendCard({ className }: { className?: string }) {
       await changeStatus(userId, event.job_id, event.to ?? DOC_PASSED); // 이미 서류 합격이면 서버가 그대로 둔다
       const done = await waitRun((await sendEvent(userId, event.event_id)).id);
       const d = done.result.decision;
-      if (d?.action === "ACTION") toast.success("실제 백엔드: 면접 패키지를 준비했어요.", { description: `${done.result.slack === "보냄" ? "슬랙으로도 알렸어요. " : ""}아래 카드에서 승인하면 보낸 기록에 남아요.` });
-      else if (d?.action === "HOLD") toast.warning("실제 백엔드: 면접 정보가 부족해요.", { description: d.reason });
+      if (d?.action === "ACTION") toast.success("실제 서버: 면접 패키지를 준비했어요.", { description: `${done.result.slack === "보냄" ? "슬랙으로도 알렸어요. " : ""}아래 카드에서 승인하면 보낸 기록에 남아요.` });
+      else if (d?.action === "HOLD") toast.warning("실제 서버: 면접 정보가 부족해요.", { description: d.reason });
       else if (d) toast(d.reason);
       else if (done.status === "실패") toast.error("면접 패키지를 만들지 못했어요.", { description: done.result.error });
       await refresh();
@@ -56,7 +56,7 @@ export function StageBackendCard({ className }: { className?: string }) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 아래 카드의 버튼을 눌러 주세요."
         : e instanceof Error ? e.message : String(e);
-      toast.error("실제 백엔드로 보내지 못했어요.", { description: msg });
+      toast.error("실제 서버로 보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
     }
@@ -90,7 +90,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   if (!waking && !loading && !error && state && events.length === 0) {
     return (
       <p className={`flex items-center gap-2 text-[12px] text-muted ${className ?? ""}`}>
-        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 서류 합격 사건이 없어서 면접 패키지는 화면 안 시뮬레이션으로만 만들어요. 정다라로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
+        <Server className="size-3.5" />실제 서버 {userId}에는 예제 서류 합격 사건이 없어서 면접 패키지는 화면 안 시뮬레이션으로만 만들어요. 정다라로 바꾸면 실제 서버 결과를 볼 수 있어요.
       </p>
     );
   }
@@ -101,7 +101,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   } else if (error || !state) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
-        <span>서버에 연결하지 못했어요. 칸반과 화면 안 시뮬레이션은 그대로 돼요.</span>
+        <span>서버에 연결하지 못했어요. 다른 화면은 그대로 쓸 수 있어요.</span>
         <Button size="xs" variant="secondary" onClick={() => refresh()}><RotateCcw />다시 연결</Button>
       </div>
     );
@@ -110,7 +110,7 @@ export function StageBackendCard({ className }: { className?: string }) {
   } else if (!run) {
     body = (
       <div className="flex flex-wrap items-center gap-3 text-[13px] text-fg-2">
-        <span>선택한 백엔드 예제 지원 건에 서류 합격 이벤트를 보내 면접 패키지를 확인해요.</span>
+        <span>고른 예시 지원 건이 서류에 합격했다고 알려, 면접 패키지를 만들어 봐요.</span>
         <Button size="xs" variant="secondary" onClick={() => send(false)} disabled={busy} loading={busy}><BriefcaseBusiness />지금 서류 합격 보내기</Button>
       </div>
     );
@@ -176,9 +176,9 @@ export function StageBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<BriefcaseBusiness className="size-[18px] text-primary" />}
-        title="실제 백엔드 서류 합격 → 면접 패키지"
-        desc="칸반의 공고는 화면용 예시라서, 실제 백엔드는 아래에서 고른 예제 지원 건으로 판단해요. 승인 전까지 아무것도 보내지 않아요."
-        action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
+        title="실제 서버 서류 합격 → 면접 패키지"
+        desc="지원 현황의 공고는 화면용 예시라서, 실제 서버는 아래에서 고른 예제 지원 건으로 판단해요. 승인 전까지 아무것도 보내지 않아요."
+        action={<Badge tone="outline" size="sm" title="예시 화면이 아니라 서버의 AI가 실제로 판단한 결과예요"><Server />실제 서버 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">
         {events.length > 1 && (

@@ -1,4 +1,4 @@
-import { fixJosa } from "./cover-letter";
+import { fixJosa } from "@/lib/josa";
 import { lgRevision } from "@/features/lg-tvod";
 import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
 import { compLabel } from "@/mocks/competencies";

@@ -41,16 +41,16 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
     try {
       const done = await waitRun((await sendEvent(userId, eventId)).id);
       const d = done.result.decision;
-      if (d?.action === "ACTION") toast.warning("실제 백엔드: 지원서끼리 수치가 다른 곳이 있어요.", { description: d.reason });
-      else if (d?.action === "HOLD") toast.warning("실제 백엔드: 어느 수치가 맞는지 확인이 필요해요.", { description: d.reason });
-      else if (d) toast.success("실제 백엔드: 다른 지원서와 수치가 모두 같아요.");
+      if (d?.action === "ACTION") toast.warning("실제 서버: 지원서끼리 수치가 다른 곳이 있어요.", { description: d.reason });
+      else if (d?.action === "HOLD") toast.warning("실제 서버: 어느 수치가 맞는지 확인이 필요해요.", { description: d.reason });
+      else if (d) toast.success("실제 서버: 다른 지원서와 수치가 모두 같아요.");
       else if (done.status === "실패") toast.error("일관성 검사를 하지 못했어요.", { description: done.result.error });
       await refresh();
     } catch (e) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 검사를 다시 눌러 주세요."
         : e instanceof Error ? e.message : String(e);
-      toast.error("실제 백엔드로 보내지 못했어요.", { description: msg });
+      toast.error("실제 서버로 보내지 못했어요.", { description: msg });
     } finally {
       setBusy(false);
     }
@@ -75,7 +75,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
   if (!waking && !loading && !error && state && events.length === 0) {
     return (
       <p className={`flex items-center gap-2 text-[12px] text-muted ${className ?? ""}`}>
-        <Server className="size-3.5" />실제 백엔드 {userId}에는 예제 지원서 저장 사건이 없어서 일관성 검사는 화면 안 시뮬레이션으로만 해요. 정다라로 바꾸면 실제 백엔드 결과를 볼 수 있어요.
+        <Server className="size-3.5" />실제 서버 {userId}에는 예제 지원서 저장 사건이 없어서 일관성 검사는 화면 안 시뮬레이션으로만 해요. 정다라로 바꾸면 실제 서버 결과를 볼 수 있어요.
       </p>
     );
   }
@@ -161,9 +161,9 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
     <Card className={`overflow-hidden ${className ?? ""}`}>
       <CardHeader
         icon={<Scale className="size-[18px] text-primary" />}
-        title="실제 백엔드 일관성 검사"
+        title="실제 서버 일관성 검사"
         desc="지금 검사를 누르면 고른 예제 지원서를 같은 사용자의 다른 지원서와 비교해요. 편집 중인 본문은 보내지 않아요."
-        action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
+        action={<Badge tone="outline" size="sm" title="예시 화면이 아니라 서버의 AI가 실제로 판단한 결과예요"><Server />실제 서버 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">
       {events.length > 1 && (

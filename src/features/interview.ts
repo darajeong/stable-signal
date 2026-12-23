@@ -1,3 +1,4 @@
+import { fixJosa } from "@/lib/josa";
 import type { InterviewQuestion, Project } from "@/types";
 
 export function pickProject(q: InterviewQuestion, projects: Project[]) {
@@ -10,8 +11,8 @@ export function buildAnswers(q: InterviewQuestion, projects: Project[]) {
   if (!p) return null;
   const metric = p.quantitative[0] ?? p.outcome;
   const s20 = `결론부터 말씀드리면, ${p.name}에서 ${metric}의 성과를 낸 경험이 이 질문의 답입니다.`;
-  const s30 = `${s20} 당시 ${p.problem.split(/[,.]/)[0]} 문제가 있었고, 저는 ${p.role.split(/[,·]/)[0]}을(를) 맡았습니다.`;
-  const m1 = `${s30} ${p.process}. 그 결과 ${p.quantitative.join(", ") || p.outcome}을(를) 달성했습니다. 이 경험으로 ${q.intent.replace(/·/g, "과 ")} 역량을 증명할 수 있다고 생각합니다.`;
+  const s30 = fixJosa(`${s20} 당시 ${p.problem.split(/[,.]/)[0]} 문제가 있었고, 저는 ${p.role.split(/[,·]/)[0]}을(를) 맡았습니다.`);
+  const m1 = fixJosa(`${s30} ${p.process}. 그 결과 ${p.quantitative.join(", ") || p.outcome}을(를) 달성했습니다. 이 경험으로 ${q.intent.replace(/·/g, "과 ")} 역량을 증명할 수 있다고 생각합니다.`);
   const m2 = `${m1} 다시 한다면 ${p.qualitative[0] ? `'${p.qualitative[0]}'의 경험을 살려 ` : ""}초기 단계에서 성과 기준을 더 일찍 합의하겠습니다. 지원 직무에서도 같은 방식으로 파트너·유관부서와 기준을 먼저 맞추고 실행하겠습니다.`;
   return {
     project: p,

@@ -8,11 +8,9 @@
  *   제안에는 어느 핵심을 위한 것인지 표시한다. '직접 고치기'를 누르면 같은 자리에서 편집기로 바뀐다.
  * - 오른쪽은 AI 패널: [수정 제안] 목록 | [AI에게 부탁하기] 대화(형준 RAG: 내 경험에서 찾아 답함).
  * - 사건 6(지원서끼리 숫자가 다름)은 발견됐을 때만 알림 한 줄 + [확인하기]. 이 검사는 화면 안 시뮬레이션이다.
- *   실제 서버 검증은 맨 아래 '백엔드 검증용 예제'에서 따로 실행한다(편집 중인 문서는 보내지 않음).
+ *   실제 서버 검증은 시그 데모의 '지원서 수치 비교' 시연에서 따로 실행한다(편집 중인 문서는 보내지 않음).
  * - 어떤 문서를 보는지는 주소(?doc=)에 남긴다. 새로고침해도 같은 문서가 열리고, AI 매니저의 답이 다른 문서에 들어가지 않는다.
  */
-import { BackendResultCard } from "@/components/agents/backend-result-card";
-import { ConsistencyBackendCard } from "@/components/agents/consistency-backend-card";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
@@ -95,7 +93,6 @@ function Studio() {
   const [savedAt, setSavedAt] = React.useState<string | null>(doc?.updatedAt ?? null);
   const [dirty, setDirty] = React.useState(false);
   const [compareOpen, setCompareOpen] = React.useState(false);
-  const [showBackend, setShowBackend] = React.useState(false);
   const [exporting, setExporting] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [imp, setImp] = React.useState<{ tab: "file" | "project"; preselect: string[] } | null>(null);
@@ -282,11 +279,6 @@ function Studio() {
           editorRef={editorRef}
           onRestoreOriginal={original ? () => { commit(original.html, "원본 복구", "복원"); toast("처음 상태로 되돌렸어요."); } : undefined}
         />
-        {/* 열었을 때만 서버를 부른다. 위 화면의 시뮬레이션과 섞이지 않게 접어 둔다 */}
-        <details className="group mt-5" onToggle={(e) => { if (e.currentTarget.open) setShowBackend(true); }}>
-          <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12px] text-muted hover:text-fg"><ChevronDown className="size-3.5 transition group-open:rotate-180" />백엔드 검증용 예제 · 실제 서버가 만든 수정안과 일관성 검사 보기</summary>
-          {showBackend && <><BackendResultCard view="revision" className="mt-3 p-5" /><ConsistencyBackendCard className="mt-3" /></>}
-        </details>
       </div>
 
       <ResumeImport open={!!imp} tab={imp?.tab ?? "file"} preselect={imp?.preselect ?? []} documents={d.documents} projects={d.projects} blocks={blocks}

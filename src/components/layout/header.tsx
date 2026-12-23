@@ -53,7 +53,7 @@ export function NotificationCenter() {
           ))}
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
-          <span className="text-[11px] text-muted">SILENT 결과는 알림 없이 기록만 남아요.</span>
+          <span className="text-[11px] text-muted">챙길 일이 없는 소식은 기록만 남아요.</span>
           <button onClick={() => { setNotif(false); router.push("/inbox"); }} className="shrink-0 text-[12px] font-medium text-primary hover:underline">전체 보기 →</button>
         </div>
       </PopoverContent>

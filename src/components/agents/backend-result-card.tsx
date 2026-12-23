@@ -18,9 +18,9 @@ import { DraftText } from "@/components/agents/draft-text";
 type View = "match" | "strategy" | "revision";
 
 const TITLE: Record<View, string> = {
-  match: "실제 백엔드 적합도 · TOP5",
-  strategy: "실제 백엔드 지원 전략서",
-  revision: "실제 백엔드 경력기술서 수정안",
+  match: "실제 서버 적합도 · TOP5",
+  strategy: "실제 서버 지원 전략서",
+  revision: "실제 서버 경력기술서 수정안",
 };
 
 /** requirements.md에서 '이전 버전과 달라진 점' 부분만 꺼낸다. */
@@ -37,9 +37,9 @@ export function BackendResultCard({ view, className, jobId }: { view: View; clas
     : latestWithDraft(state);
   // 적합도 화면에서는 카드가 갑자기 없어 보이지 않게, 불러오는 중·연결 실패·결과 없음도 알려 준다
   if (view === "match" && (!state || !run || !run.result.matching)) {
-    const msg = loading || waking ? "실제 백엔드(Deep Agents)에서 적합도 결과를 불러오는 중이에요. 서버가 잠들어 있었다면 1~2분 걸릴 수 있어요."
-      : error ? "실제 백엔드에 연결하지 못했어요. 아래는 목업 데이터로 계산한 결과예요."
-      : "이 공고에 연결된 백엔드 적합도 실행 기록이 없어요. 아래에서 현재 프로필로 계산한 적합도를 볼 수 있어요.";
+    const msg = loading || waking ? "실제 서버(Deep Agents)에서 적합도 결과를 불러오는 중이에요. 서버가 잠들어 있었다면 1~2분 걸릴 수 있어요."
+      : error ? "실제 서버에 연결하지 못했어요. 아래는 예시 자료로 계산한 결과예요."
+      : "이 공고는 서버에서 따로 계산한 기록이 없어요. 아래에서 현재 프로필로 계산한 적합도를 볼 수 있어요.";
     return (
       <Card className={className ?? "mb-5 p-5"}>
         <div className="flex flex-wrap items-center gap-2 text-[14px] font-semibold"><Server className={cn("size-4", loading || waking ? "animate-pulse text-primary" : "text-muted")} />{TITLE.match}<Badge tone="primary" size="sm">Deep Agents</Badge>
@@ -66,7 +66,7 @@ export function BackendResultCard({ view, className, jobId }: { view: View; clas
           <Link href="/inbox?tab=activity" className="text-primary hover:underline">실행 기록 →</Link>
         </span>
       </div>
-      <p className="mt-1 text-[12px] text-muted">아래 목업 화면과 별개로, 예제 공고 {run.job_id} v{run.version}를 파이썬 백엔드가 실제로 처리한 결과예요.</p>
+      <p className="mt-1 text-[12px] text-muted">아래 예시 화면과 별개로, 예제 공고 {run.job_id} v{run.version}를 서버의 AI가 실제로 처리한 결과예요.</p>
 
       {view === "match" && matching && (
         <div className="mt-4 grid gap-4 md:grid-cols-[180px_1fr]">

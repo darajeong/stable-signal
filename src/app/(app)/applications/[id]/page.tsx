@@ -4,6 +4,7 @@ import { applicationDeadline, canCompareOffers } from "@/features/application-st
 import { tellPassed } from "@/features/backend/alerts";
 import { coverLetterHref, coverLetterJob } from "@/features/cover-letter";
 import * as React from "react";
+import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { ArrowRight, Bookmark, BookmarkCheck, FileText, Inbox, Landmark, Mail, PenLine, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
@@ -147,7 +148,7 @@ function Inner() {
             <div className="grid gap-4 lg:grid-cols-3">
               <Card className="p-6 lg:col-span-2">
                 <div className="text-[13px] text-muted">지원 전략 요약 (근거 포함)</div>
-                <h3 className="mt-1 text-[19px] font-semibold tracking-tight">&ldquo;{c.hiringThemes[0].need}&rdquo;을(를) {m.topProjects[0]?.project.name ?? "대표 경험"}으로 증명한다</h3>
+                <h3 className="mt-1 text-[19px] font-semibold tracking-tight">{fixJosa(`“${c.hiringThemes[0].need}”을(를) ${m.topProjects[0]?.project.name ?? "대표 경험"}(으)로 증명한다`)}</h3>
                 <ol className="mt-5 space-y-4">
                   {c.hiringThemes.map((h, i) => (
                     <li key={h.change} className="flex gap-4"><span className="num flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-surface text-[13px] font-bold text-primary">{i + 1}</span><div><div className="text-[14px] font-semibold">{h.strategy}</div><div className="mt-0.5 text-[13px] text-fg-2">기업 변화: {h.change} → 요구 역량: {h.need}</div><div className="mt-0.5 text-[12px] text-muted">근거: {h.source}</div></div></li>

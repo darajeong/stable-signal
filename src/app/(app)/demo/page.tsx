@@ -15,6 +15,10 @@ import { EveCard } from "@/components/dashboard/eve-card";
 import { DemoFold } from "@/components/agents/demo-fold";
 import { DemoNav } from "@/components/agents/demo-nav";
 import { BackendPanel } from "@/components/agents/backend-panel";
+import { BackendResultCard } from "@/components/agents/backend-result-card";
+import { ConsistencyBackendCard } from "@/components/agents/consistency-backend-card";
+import { DisclosureBackendCard } from "@/components/agents/disclosure-backend-card";
+import { StageBackendCard } from "@/components/agents/stage-backend-card";
 import { fmtDateTime } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -28,6 +32,7 @@ export default function DemoPage() {
   const results = d.demoResults as unknown as Record<string, Stored>;
   const [view, setView] = React.useState<{ kind: "before" | "after" | "runs" | "output"; r: Stored } | null>(null);
   const [showPreparationDemo, setShowPreparationDemo] = React.useState(false);
+  const [showServerExamples, setShowServerExamples] = React.useState(false);
 
   const exec = (id: string) => {
     const def = SCENARIOS.find((s) => s.id === id)!;
@@ -79,6 +84,12 @@ export default function DemoPage() {
         onToggle={event => setShowPreparationDemo(event.currentTarget.open)}>
         <summary className="cursor-pointer font-semibold">마감 체크리스트·면접 전날 브리핑 시연</summary>
         {showPreparationDemo && <div className="mt-4 space-y-4"><DeadlineCard /><EveCard /></div>}
+      </details>
+      {/* 지원 현황·경력기술서·공시 화면 아래에 있던 실제 서버 카드. 열었을 때만 서버를 부른다 */}
+      <details id="server-examples" className="scroll-mt-24 rounded-xl border border-border p-4"
+        onToggle={event => { if (event.target === event.currentTarget) setShowServerExamples(event.currentTarget.open); }}>
+        <summary className="cursor-pointer font-semibold">서류 합격·지원서 수치 비교·새 공시 시연</summary>
+        {showServerExamples && <div className="mt-4 space-y-4"><StageBackendCard /><BackendResultCard view="revision" className="p-5" /><ConsistencyBackendCard /><DisclosureBackendCard /></div>}
       </details>
 
       <DemoFold id="verification-records" title="검증 기록" desc="정해 둔 7가지 상황에서 시그가 맞게 판단하는지 확인하는 점검표예요.">

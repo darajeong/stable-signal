@@ -42,7 +42,7 @@ export function DeadlineCard() {
     } catch (e) {
       const msg = e instanceof BackendError && e.status === 429 ? `이 세션의 체험 횟수 ${state?.run_limit ?? 30}회를 다 썼어요. '이 세션 초기화'는 기록만 지우고 횟수는 그대로예요.`
         : e instanceof BackendError && (e.status === 502 || e.status === 504) ? "서버가 잠들어 있었어요. 잠시 뒤 한 번 더 눌러 주세요."
-        : e instanceof BackendError && e.status === 404 ? `실제 백엔드 ${userId}는 이 공고를 관심 공고로 등록하지 않았어요.`
+        : e instanceof BackendError && e.status === 404 ? `실제 서버 ${userId}는 이 공고를 관심 공고로 등록하지 않았어요.`
         : e instanceof Error ? e.message : String(e);
       toast.error("보내지 못했어요.", { description: msg });
     } finally {
@@ -86,7 +86,7 @@ export function DeadlineCard() {
       </div>
     );
   } else if (events.length === 0) {
-    body = <p className="text-[13px] text-muted">실제 백엔드 {userId}에는 예제 마감 사건이 없어요. 서버를 최신 버전으로 배포했는지 확인해 주세요.</p>;
+    body = <p className="text-[13px] text-muted">실제 서버 {userId}에는 예제 마감 사건이 없어요. 서버를 최신 버전으로 배포했는지 확인해 주세요.</p>;
   } else if (run?.status === "처리 중" || (busy && !run)) {
     body = <p className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-4 animate-spin" />마감을 확인하는 중이에요…</p>;
   } else if (draft && summary) {
@@ -148,7 +148,7 @@ export function DeadlineCard() {
         icon={<AlarmClock className="size-[18px] text-primary" />}
         title="마감 D-3 알림"
         desc="마감이 3일 안으로 다가온 지원 건의 남은 할 일을 정리해요. 승인 전까지 아무것도 보내지 않아요."
-        action={<Badge tone="outline" size="sm" title="목업이 아니라 파이썬 백엔드가 실제로 판단한 결과예요"><Server />실제 백엔드 · {userId}</Badge>}
+        action={<Badge tone="outline" size="sm" title="예시 화면이 아니라 서버의 AI가 실제로 판단한 결과예요"><Server />실제 서버 · {userId}</Badge>}
       />
       <div className="px-5 pb-5">{picker}{body}</div>
     </Card>

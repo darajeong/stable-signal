@@ -68,7 +68,7 @@ describe("문항 사이 겹침", () => {
 
 describe("조사·직접 입력한 회사·직무", () => {
   it("'을(를)' 같은 표시를 앞 글자 받침에 맞춘다", async () => {
-    const { fixJosa } = await import("@/features/cover-letter");
+    const { fixJosa } = await import("@/lib/josa");
     expect(fixJosa("LG전자은(는) 'Excel, SQL'을(를) 서울(으)로 1년(으)로 0건(이)라는 +12%(이)라는 매출을(를)")).toBe("LG전자는 'Excel, SQL'을 서울로 1년으로 0건이라는 +12%라는 매출을");
   });
   it("직무 이름으로 직무 유형을 짐작한다", async () => {

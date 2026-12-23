@@ -187,11 +187,16 @@ function useHelloBubble(blocked: boolean) {
 }
 
 /** AI 매니저: 오른쪽 아래 보라색 버튼을 누르면 채팅 창이 뜬다 (휴대폰은 하단 메뉴의 AI 매니저 버튼, 창은 전체 화면) */
+const onScroll = (cb: () => void) => { window.addEventListener("scroll", cb, { passive: true }); return () => window.removeEventListener("scroll", cb); };
+/** 화면을 조금이라도 내렸는지. 내려서 읽는 동안에는 버튼을 얼굴만 남겨 다른 버튼을 덜 가린다 */
+const useScrolled = () => React.useSyncExternalStore(onScroll, () => window.scrollY > 40, () => false);
+
 export function AIPanel() {
   const { aiPanelOpen, setAiPanel } = useUI();
   const { user } = useMe();
   const hello = useHelloBubble(aiPanelOpen);
   const dismissHello = hello.dismiss;
+  const small = useScrolled() && !aiPanelOpen;
   const panelRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
     if (!aiPanelOpen) return;
@@ -223,17 +228,18 @@ export function AIPanel() {
         aria-expanded={aiPanelOpen}
         aria-controls="ai-manager"
         aria-label={aiPanelOpen ? "AI 매니저 닫기" : "AI 매니저 열기"}
-        className={cn(launcher, aiPanelOpen ? "size-14 justify-center" : "h-14 gap-2.5 pr-5 pl-1.5")}
+        className={cn(launcher, aiPanelOpen ? "size-14 justify-center" : small ? "size-12 justify-center" : "h-14 gap-2.5 pr-5 pl-1.5")}
+        title={small ? "AI 매니저" : undefined}
       >
         {aiPanelOpen ? (
           <ChevronDown className="size-6" />
         ) : (
           <>
-            <span className="relative flex size-11 items-center justify-center rounded-full bg-white">
-              <Sig size={36} mood="happy" />
+            <span className={cn("relative flex items-center justify-center rounded-full bg-white", small ? "size-10" : "size-11")}>
+              <Sig size={small ? 32 : 36} mood="happy" />
               <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />
             </span>
-            <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>
+            {!small && <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>}
           </>
         )}
       </button>

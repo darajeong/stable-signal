@@ -224,7 +224,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
                 <p>무료 서버라 오래 쉬면 잠들어요. 깨어나는 데 1분쯤 걸리고, 깨면 자동으로 이어져요.</p>
               </Callout>
             ) : error ? (
-              <Callout tone="warning" title="백엔드에 연결하지 못했어요">
+              <Callout tone="warning" title="서버에 연결하지 못했어요">
                 <p>{error}</p>
                 <Button size="xs" variant="secondary" className="mt-2" onClick={reconnect}><RotateCcw />다시 연결</Button>
                 <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 위의 4명 비교는 그대로 볼 수 있어요.</p>

@@ -15,7 +15,6 @@ import { DecisionBadge } from "@/components/agents/run-view";
 import type { Decision, DisclosureType } from "@/types";
 import { services } from "@/services";
 import { DISCLOSURES } from "@/mocks/disclosures";
-import { DisclosureBackendCard } from "@/components/agents/disclosure-backend-card";
 import { Badge, Card, Chip, Empty, MockBadge, Skeleton } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { cn, fmtDate } from "@/lib/utils";
@@ -28,7 +27,6 @@ export function DemoDisclosures({ id, entry }: { id: string; entry: string | nul
   const [type, setType] = React.useState<DisclosureType | null>(null);
   const [selection, setSelection] = React.useState<{ entry: string | null; id: string }>();
   const sel = selection?.entry === entry ? selection?.id : entry;
-  const [showBackend, setShowBackend] = React.useState(false);
   const [compare, setCompare] = React.useState(false);
   const { d } = useUserData();
   const sendDisclosure = useData((st) => st.sendDisclosure);
@@ -86,10 +84,6 @@ export function DemoDisclosures({ id, entry }: { id: string; entry: string | nul
           </Card>
         )}
       </div>
-      <details className="mt-5" onToggle={(event) => { if (event.currentTarget.open) setShowBackend(true); }}>
-        <summary className="cursor-pointer text-sm text-muted">백엔드 검증용 무신사 공시 데모</summary>
-        {showBackend && <DisclosureBackendCard className="mt-3" />}
-      </details>
     </div>
   );
 }

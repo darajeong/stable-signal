@@ -53,7 +53,7 @@ function Inner() {
     router.replace(!guest && (mode === "signup" || !onboarded) ? entryLink("/onboarding", destination) : destination ?? "/dashboard");
   };
   return (
-    <div className="mx-auto flex max-w-[1080px] flex-col items-center gap-10 px-5 py-14 md:flex-row md:items-start md:py-20">
+    <div className="mx-auto flex max-w-[1080px] flex-col items-center gap-10 px-5 py-14 md:flex-row md:items-start md:justify-center md:py-20">
       <div className="max-w-sm flex-1 pt-4">
         <Sig size={72} mood="happy" animate />
         <h1 className="mt-5 text-[32px] leading-tight font-bold tracking-[-0.035em]">{mode === "login" ? "다시 만나서 반가워요." : "다음 커리어를\n함께 준비해요."}</h1>

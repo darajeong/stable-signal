@@ -1,3 +1,4 @@
+import { fixJosa } from "@/lib/josa";
 import type {
   Application, ApprovalRequest, CompetencyKey, ConsistencyItem, ConsistencySignal, Decision, DisclosureSignal, JobEvent, JobPosting, JobVersion,
   MarketSignal, Project, ResumeSnapshot, Resume, RetrySignal,
@@ -131,10 +132,10 @@ export function buildRetrySignal(state: EngineState, prevApp: Application, job: 
       const g = byProject.get(p.id) ?? { p, items: [] };
       g.items.push({ c, level: b });
       byProject.set(p.id, g);
-    } else strategy.push(`'${compLabel(c)}'은(는) 이번에도 ${b}인데 근거 프로젝트가 없어요. 지원 전에 보완 자료가 필요해요.`);
+    } else strategy.push(fixJosa(`'${compLabel(c)}'은(는) 이번에도 ${b}인데 근거 프로젝트가 없어요. 지원 전에 보완 자료가 필요해요.`));
   }
   for (const { p, items } of byProject.values()) {
-    strategy.push(`${items.map((x) => `'${compLabel(x.c)}'(${x.level})`).join(", ")}은(는) 이번에도 요구돼요. ${p.name}의 수치(${p.quantitative[0]})와 실제 작업 과정을 먼저 보여줘요.`);
+    strategy.push(fixJosa(`${items.map((x) => `'${compLabel(x.c)}'(${x.level})`).join(", ")}은(는) 이번에도 요구돼요. ${p.name}의 수치(${p.quantitative[0]})와 실제 작업 과정을 먼저 보여줘요.`));
     evidence.push({ label: p.name, text: `${p.process} → ${p.quantitative.join(", ")}` });
   }
   const top = nm?.topProjects[0];
@@ -392,18 +393,18 @@ export function handleMarket(state: EngineState, event: JobEvent, nowIso: string
   const job = r.window[0] ?? fallback;
   const title = `숨은 강점 · 최근 공고 ${r.window.length}건`;
   const scan = step("Job Analyst", `최근 관심 직무 공고 ${r.window.length}건 요건 집계`, r.top.length ? `자주 나오는 요건: ${r.top.slice(0, 3).map((t) => `${compLabel(t.comp)} ${t.hits}/${r.window.length}`).join(", ")}` : "두드러지게 반복되는 요건이 없어요.", 1300, r.window.map((j) => `${coName(j.companyId)} ${j.title}`), [{ name: "jobs.count_requirements", input: `window=${MARKET_WINDOW}, min=${MARKET_MIN_HITS}`, output: r.top.map((t) => `${t.comp}:${t.hits}`).join(", ") || "-" }]);
-  const place = step("Career Matcher", "경력기술서 위치 확인", r.signal ? `'${r.signal.projectName}'이(가) ${r.signal.fromIndex < 0 ? "경력기술서에 없어요" : `${r.signal.fromIndex + 1}번째에 있어요`}.` : "자주 찾는 경험이 이미 앞쪽에 있거나 경력에 없어요.", 700, [resume.title, "내 경험"], [{ name: "resume.project_order", input: resume.title, output: projectOrder(resume.html).slice(0, 3).join(" / ") || "-" }]);
+  const place = step("Career Matcher", "경력기술서 위치 확인", r.signal ? fixJosa(`'${r.signal.projectName}'이(가) ${r.signal.fromIndex < 0 ? "경력기술서에 없어요" : `${r.signal.fromIndex + 1}번째에 있어요`}.`) : "자주 찾는 경험이 이미 앞쪽에 있거나 경력에 없어요.", 700, [resume.title, "내 경험"], [{ name: "resume.project_order", input: resume.title, output: projectOrder(resume.html).slice(0, 3).join(" / ") || "-" }]);
   if (r.code !== "MARKET_BURIED" && r.code !== "MARKET_PROOF_MISSING") return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place] });
   const s = r.signal!;
   if (r.code === "MARKET_PROOF_MISSING") {
-    return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place], holdHref: `/career/experience`, reason: `'${s.projectName}'은(는) 요즘 ${s.label} 요건(${s.hits}/${s.window}건)과 맞지만 성과 수치·역할이 비어 있어요. 이 프로젝트에서 어떤 결과를 냈나요?` });
+    return finishSignal(state, event, nowIso, { code: r.code, title, job, steps: [scan, place], holdHref: `/career/experience`, reason: fixJosa(`'${s.projectName}'은(는) 요즘 ${s.label} 요건(${s.hits}/${s.window}건)과 맞지만 성과 수치·역할이 비어 있어요. 이 프로젝트에서 어떤 결과를 냈나요?`) });
   }
   const dupKey = `${state.userId}:market:${hash(`${s.competency}|${s.jobIds.join(",")}|${s.beforeOrder.join("|")}`)}`;
   if (state.processedKeys.includes(dupKey)) return finishSignal(state, event, nowIso, { code: "SIGNAL_DUPLICATE", title, job, steps: [scan], reason: "같은 공고 흐름과 같은 경력기술서로 이미 제안했어요. 추가 작업이 없어요." });
   const approval = makeSignalApproval(state, {
     job, version: latest(state, job.id)?.version ?? 1, kind: "숨은 강점 제안", nowIso,
-    change: `최근 관심 직무 공고 ${s.window}건 중 ${s.hits}건이 '${s.label}'을(를) 필수로 요구해요.`,
-    output: `'${s.projectName}'을(를) ${s.resumeTitle} 첫 번째 프로젝트로 올리기`, signal: s, to: s.resumeTitle, title: `숨은 강점 · ${s.resumeTitle}`,
+    change: fixJosa(`최근 관심 직무 공고 ${s.window}건 중 ${s.hits}건이 '${s.label}'을(를) 필수로 요구해요.`),
+    output: fixJosa(`'${s.projectName}'을(를) ${s.resumeTitle} 첫 번째 프로젝트로 올리기`), signal: s, to: s.resumeTitle, title: `숨은 강점 · ${s.resumeTitle}`,
   });
   const res = finishSignal({ ...state, processedKeys: [...state.processedKeys, dupKey] }, event, nowIso, {
     code: "MARKET_BURIED", title, job, approval,
@@ -487,7 +488,7 @@ export function applySignalEffect({ approval: a, applications, resumes, projects
     const p = projects.find((x) => x.id === s.projectId);
     if (!p) return null;
     const out = resumes.map((r) => (r.id === s.resumeId ? version(r, moveProjectFirst(r.html, p), `숨은 강점 반영: ${p.name} 앞으로`) : r));
-    return { resumes: out, summary: `'${p.name}'을(를) 첫 번째 프로젝트로 올렸어요.` };
+    return { resumes: out, summary: fixJosa(`'${p.name}'을(를) 첫 번째 프로젝트로 올렸어요.`) };
   }
   return null;
 }

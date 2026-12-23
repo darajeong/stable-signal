@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleHelp, FileInput, Mail, Plus, Send, Trash2 } from "lucide-react";
@@ -97,7 +98,7 @@ function Inner() {
             <ResponsiveContainer><BarChart data={offers.map((o) => ({ label: o.label, 확정: fixed(o) + o.welfare, 변동: variable(o) }))} barCategoryGap="35%"><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} /><YAxis {...axisProps} width={56} /><Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip unit="만" />} /><Bar dataKey="확정" stackId="a" fill={SERIES[0]} stroke="var(--surface)" strokeWidth={2} /><Bar dataKey="변동" stackId="a" fill={SERIES[3]} stroke="var(--surface)" strokeWidth={2} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer>
           </ChartCard>
           <div className="grid gap-4 md:grid-cols-2">
-            <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><CircleHelp className="size-4 text-warning" />미확인 조건 · HR에 확인할 질문</div><ul className="mt-2 space-y-1.5 text-[13px]">{offers.filter((o) => !o.isCurrent).flatMap((o) => o.unknown.map((u) => <li key={o.id + u}>• [{o.company}] {u}을(를) 확인할 수 있을까요?</li>))}{!offers.some((o) => o.unknown.length) && <li className="text-muted">모든 조건이 확인됐어요.</li>}</ul></Card>
+            <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><CircleHelp className="size-4 text-warning" />미확인 조건 · HR에 확인할 질문</div><ul className="mt-2 space-y-1.5 text-[13px]">{offers.filter((o) => !o.isCurrent).flatMap((o) => o.unknown.map((u) => <li key={o.id + u}>• {fixJosa(`[${o.company}] ${u}을(를) 확인할 수 있을까요?`)}</li>))}{!offers.some((o) => o.unknown.length) && <li className="text-muted">모든 조건이 확인됐어요.</li>}</ul></Card>
             <Card className="p-5"><div className="text-[14px] font-semibold">판단 가이드</div><ul className="mt-2 space-y-1.5 text-[13px] text-fg-2"><li>• 변동 보상은 평가·회사 실적에 따라 0이 될 수 있어요.</li><li>• 스톡옵션은 행사가·베스팅·행사 기간을 확인하기 전 금액으로 환산하지 않아요.</li><li>• 최종 결정은 사용자가 내려요. AI는 비교 근거만 제공해요.</li></ul></Card>
           </div>
           {app && target ? <Card className="p-5">
