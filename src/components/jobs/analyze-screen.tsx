@@ -26,7 +26,6 @@ import { CareerGrowth, CareerTracks, MyDay, SolveProblem, type CareerPreview, ty
 import { AiStatus } from "@/components/ai/ai-status";
 import { postingOf, type AiPosting, type PostingAi } from "@/features/site-ai/client";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
-import { dartInfo } from "@/features/company-match";
 import { ROLE_INSIGHT } from "@/mocks/role-insight";
 import { analyzeVersion, matchJob } from "@/features/analysis";
 import { applyRagMatch } from "@/features/rag/match";
@@ -145,7 +144,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
 
   // 공고를 AI가 읽고 풀어 쓴 내용. 못 쓰면 직무별로 준비한 기본 안내를 보여 준다
   const knownCompany = res ? res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id : undefined;
-  const posting = res ? postingOf({ companyName: res.companyName, title: res.title, version: { ...res.version, responsibilities: res.analysis.responsibilities.map((x) => x.text) }, companyId: knownCompany, companyInfo: res.job ? undefined : dartInfo(knownCompany), text: rawText }) : null;
+  const posting = res ? postingOf({ companyName: res.companyName, title: res.title, version: { ...res.version, responsibilities: res.analysis.responsibilities.map((x) => x.text) }, companyId: knownCompany, text: rawText }) : null;
   const read = useSiteAi<PostingAi>("posting", posting && { posting });
 
   // 예전 탭 링크(?tab=req, ?tab=kpi …)는 공고 분석 안의 그 항목으로 내려 준다
@@ -203,8 +202,8 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
               <AiStatus ai={read} doing="AI가 공고를 읽고 풀어 쓰고 있어요." fallback="지금 보이는 풀이는 직무별로 준비한 기본 안내예요." className="mt-4" />
               <div className="space-y-12 pt-6">
                 <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={versions ?? res.job.versions} current={d.knownVersions[res.job.id] ?? res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
-                <Sec s={aiSec(ANALYSIS_SECTIONS[1], read)}>{read.loading ? <Skeleton className="h-64" /> : <JobGlance ai={read.data} match={match} intro={res.parsed?.intro} roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={read.data?.competencies ?? a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} />}</Sec>
-                <Sec s={aiSec(ANALYSIS_SECTIONS[2], read)}><Tasks a={a} works={read.data?.works} jobId={res.job?.id} projects={d.projects} meaning={meaning} /></Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[1], read)}>{read.loading ? <Skeleton className="h-64" /> : <JobGlance why={read.data?.why} roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={read.data?.competencies ?? a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} />}</Sec>
+                <Sec s={ANALYSIS_SECTIONS[2]}><Tasks a={a} jobId={res.job?.id} projects={d.projects} meaning={meaning} /></Sec>
                 <Sec s={aiSec(ANALYSIS_SECTIONS[3], read)}>{read.loading ? <Skeleton className="h-32" /> : <ToolsNeeded ai={read.data} roleKey={res.roleKey} text={jdText} />}</Sec>
               </div>
             </TabsContent>
@@ -318,8 +317,8 @@ function JobMeta({ jobId }: { jobId: string }) {
  */
 const ANALYSIS_SECTIONS: SecDef[] = [
   { id: "jd", label: "채용공고 원문", kind: "src", desc: "채용 사이트에 올라온 공고 그대로 · 바뀐 공고는 이전과 나란히 보여 드려요" },
-  { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 지원 전에 준비할 것 · 회사 · 요구 역량" },
-  { id: "tasks", label: "주요 업무", kind: "ai", desc: "입사하면 실제로 무엇을 하게 되는지, 많이 할 일부터" },
+  { id: "glance", label: "한눈에 보기", kind: "ai", desc: "왜 이 사람을 뽑으려 하는지 · 회사 특성 · 필수·우대 요건 · 요구 역량" },
+  { id: "tasks", label: "주요 업무", kind: "src", desc: "공고에 적힌 담당 업무와 그게 실제로 무슨 일인지" },
   { id: "tools", label: "필요한 기술과 도구", kind: "ai", desc: "이 일을 하려면 알아야 할 기술과 쓰게 될 도구" },
 ];
 const PREVIEW_SECTIONS: SecDef[] = [
