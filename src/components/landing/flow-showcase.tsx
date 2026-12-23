@@ -139,7 +139,7 @@ function StepDocs({ go }: StepProps) {
   const linked = [
     ["지원 기업", CO.name],
     ["지원 직무", `${v.title} · ${JOB.department}`],
-    ["채용공고 원문", `v${v.version} · ${v.changeNote ?? "최신"}`],
+    ["채용공고 원문", "최신 공고"],
     ["요구 역량", a.competencies.slice(0, 3).map((c) => c.label).join(" · ")],
     ["기업 분석 결과", CO.hiringThemes.map((h) => h.change).join(" · ")],
     ["MY 커리어", `적용한 프로젝트 중 이 공고에 맞는 ${m.topProjects.length}개`],
