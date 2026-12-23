@@ -208,3 +208,17 @@ it("LG전자 공고는 발표일에 접수 중이고, 예전 마감일을 저장
   expect(lgOf(reopened.data())).toEqual(lgOf(expected));
   expect(sent(reopened, id)).toHaveLength(1);
 });
+
+/** 12/22 실제 사이트: 탭 2개를 열어 두니 예약한 알림 카드가 다시 '예약하기'로 돌아가 두 번 예약됐다. 따라가던 탭이 옛 내용을 되써서 생긴 일 */
+it("다른 탭을 따라갈 때는 저장 공간에 다시 쓰지 않는다", async () => {
+  const browser = new Browser();
+  const first = await openTab(browser);
+  first.run((s) => s.login("dara", true));
+  const second = await openTab(browser);
+  first.run((s) => s.update(() => ({ chat: [{ id: "m1", role: "assistant", text: "예약했어요", at: "2026-12-22T01:00:00.000Z" }] }) as Partial<UserData>));
+
+  const write = vi.spyOn(browser, "setItem");
+  second.receive();
+  expect(second.data().chat.map((m) => m.id)).toEqual(["m1"]);
+  expect(write).not.toHaveBeenCalled();
+});
