@@ -2,7 +2,7 @@
 /**
  * /demo '실제 백엔드' 카드 (노션 12/17 다라 '사이트 → 백엔드 연결').
  * 목업 엔진 대신 파이썬 백엔드(LangGraph)로 공고 사건을 보내고, 판단·근거·결과물과 승인/거절을 보여 준다.
- * 백엔드가 꺼져 있으면 안내만 보이고, 위의 4명 비교는 그대로 볼 수 있다.
+ * 백엔드가 꺼져 있으면 안내만 보이고, 아래의 사용자별 비교는 그대로 볼 수 있다.
  * 이 카드는 늘 예제 사용자(U1~U4)만 다룬다. 로그인한 사람은 계정 세션 대신 체험용 게스트 세션("demo")으로 부른다.
  */
 import * as React from "react";
@@ -227,7 +227,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
               <Callout tone="warning" title="서버에 연결하지 못했어요">
                 <p>{error}</p>
                 <Button size="xs" variant="secondary" className="mt-2" onClick={reconnect}><RotateCcw />다시 연결</Button>
-                <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 위의 4명 비교는 그대로 볼 수 있어요.</p>
+                <p className="mt-2 text-[12px]">개발 중이라면 백엔드를 켜 주세요: <code>cd backend</code> → <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>. 배포 사이트는 Vercel 환경변수 <code>BACKEND_URL</code>이 필요해요. 그동안 아래의 사용자별 비교는 그대로 볼 수 있어요.</p>
               </Callout>
             ) : !run ? (
               <div className="flex h-full min-h-[200px] items-center justify-center rounded-[12px] border border-dashed border-border p-6 text-center text-[13px] text-muted">
