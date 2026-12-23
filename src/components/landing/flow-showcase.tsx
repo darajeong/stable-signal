@@ -68,7 +68,7 @@ function StepJob({ go }: StepProps) {
   const [sel, setSel] = React.useState(0);
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted"><CompanyMark name={CO.name} color={CO.color} size={22} className="rounded-[6px]" />{CO.name} · {JOB.department}<MockBadge label="가상 공고" /><Badge size="sm" tone="warning">v{v.version} · {v.changeNote}</Badge></div>
+      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted"><CompanyMark name={CO.name} color={CO.color} size={22} className="rounded-[6px]" />{CO.name} · {JOB.department}<MockBadge label="가상 공고" /></div>
       <div className="mt-1.5 text-[20px] font-bold tracking-[-0.02em]">{v.title}</div>
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_1fr]">
         <div className="space-y-4">
@@ -313,7 +313,7 @@ export function FlowShowcase() {
       <div className="max-w-2xl">
         <Badge tone="primary"><Compass />공고 하나로</Badge>
         <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">채용공고 하나를 넣으면,<br />입사 준비까지 이어져요.</h2>
-        <p className="mt-4 text-[16px] leading-relaxed text-fg-2">같은 정보를 다시 입력할 필요가 없어요. 공고에서 시작해 기업 분석, 지원서, 면접, 합격 후 처우 협의와 입사 준비까지 한 줄로 연결돼요. LG전자 TVOD 제휴마케팅 공고로 따라가 보세요.</p>
+        <p className="mt-4 text-[16px] leading-relaxed text-fg-2">같은 정보를 다시 입력할 필요가 없어요. 공고에서 시작해 기업 분석, 지원서, 면접, 합격 후 처우 협의와 입사 준비까지 한 줄로 연결돼요.</p>
       </div>
 
       <ol className="no-scrollbar mt-10 flex items-stretch gap-1 overflow-x-auto" aria-label="5단계">
