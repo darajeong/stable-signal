@@ -12,6 +12,7 @@ import { JOB_PDF_PAGES, JOB_URL_LIMIT, isUrlOnly, jobFileError, jobInputError } 
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
 import { useSpeechInput } from "@/hooks/use-speech-input";
 import { useData } from "@/stores/data";
+import { useSignedIn } from "@/features/backend/sign-in";
 import { AuthDialog } from "@/components/auth/auth-dialog";
 
 export const ANALYZE_KEY = "ss-analyze-input";
@@ -106,7 +107,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
   const [focused, setFocused] = React.useState(false);
   const [authOpen, setAuthOpen] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
-  const signedIn = useData((s) => s.loggedIn && !s.isGuest);
+  const signedIn = useSignedIn();
   const empty = value.length === 0;
   const taRef = React.useRef<HTMLTextAreaElement>(null);
   // 첫 화면 입력창은 한 줄로 시작해 글이 늘면 같이 커진다(최대 240px, 그 뒤로는 스크롤)
