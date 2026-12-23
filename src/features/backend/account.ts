@@ -42,9 +42,6 @@ export async function leaveAccount() {
 
 export const setTraceConsent = (trace: boolean) => api<{ trace_consent: boolean }>("account/consent", { method: "POST", body: { trace } });
 export const readAccount = () => api<{ user_id: string; trace_consent: boolean }>("account");
+/** 예전(12/18~12/23)에 넣은 경력 문서. 이제 새로 받지 않고, 환경설정에서 지울 수만 있다 */
 export const listCareers = () => api<Career[]>("careers");
-export const saveCareer = (docId: string, title: string, body: string) =>
-  api<{ ok: boolean }>(`careers/${encodeURIComponent(docId)}`, { method: "PUT", body: { title, body } });
 export const deleteCareer = (docId: string) => api<{ ok: boolean }>(`careers/${encodeURIComponent(docId)}`, { method: "DELETE" });
-export const addApplication = (jobId: string) =>
-  api<{ ok: boolean; added: boolean }>("applications/add", { method: "POST", body: { job_id: jobId } });

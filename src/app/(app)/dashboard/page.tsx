@@ -30,7 +30,7 @@ const FUNNEL = [
 
 /**
  * 홈: 오늘 무엇을 할지만 본다. 브리핑 → 오늘 할 일·캘린더 → 지원 현황 → 추천 공고.
- * 넓은 화면(xl)에서는 스크롤 없이 한 화면에 모두 보인다. 추천 공고는 짧은 목록이고, 자세히 보기를 누르면 아래에 펼쳐진다.
+ * 넓은 화면(xl)에서는 할 일 | 캘린더 | 지원 현황·추천 공고 3칸이다. 추천 공고는 짧은 목록이고, 자세히 보기를 누르면 아래에 펼쳐진다.
  * 준비한 작업·지켜보는 대상·활동 기록은 시그 레이더에, 공고 직접 분석은 직무 탐색에 있다.
  */
 export default function DashboardPage() {
@@ -60,37 +60,37 @@ export default function DashboardPage() {
   const max = Math.max(...funnel.map((f) => f.n), 1);
 
   return (
-    <div className="space-y-6 xl:-mt-5 xl:space-y-3">
+    <div className="space-y-6">
       {!signedIn && (
-        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-primary/20 bg-primary-surface px-4 py-2.5 text-[13px] xl:py-1.5">
+        <div className="flex items-center justify-between gap-3 rounded-[12px] border border-primary/20 bg-primary-surface px-4 py-2.5 text-[13px]">
           <span className="min-w-0">{fixJosa(`예시 사용자 ${user.name}(으)로 둘러보는 중이에요.`)}</span>
           <Link href={entryLink("/login", "/dashboard")} className={cn(buttonVariants({ size: "xs" }), "shrink-0")}>로그인</Link>
         </div>
       )}
       <section aria-labelledby="briefing-heading">
-        <Card className="overflow-hidden xl:flex xl:items-stretch">
-          <div className="flex items-start gap-4 px-5 py-5 sm:px-6 xl:min-w-0 xl:flex-1 xl:items-center xl:gap-3 xl:px-5 xl:py-2">
+        <Card className="overflow-hidden">
+          <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
             <Sig size={56} mood={awaitingReview.length || holds.length ? "happy" : "calm"} className="hidden shrink-0 sm:block" />
             <div>
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
                 <span>{fmtDate(new Date(), "yyyy년 M월 d일 EEEE")}</span>
                 <MockBadge label="시뮬레이션" />
               </div>
-              <h1 id="briefing-heading" className="mt-1 text-[25px] font-bold tracking-tight md:text-[30px] xl:mt-0 xl:text-[20px]">{user.name.slice(1)}님의 커리어 브리핑</h1>
-              <p className="mt-1.5 text-[14px] text-fg-2 xl:mt-0.5 xl:text-[13px]">
+              <h1 id="briefing-heading" className="mt-1 text-[25px] font-bold tracking-tight md:text-[30px]">{user.name.slice(1)}님의 커리어 브리핑</h1>
+              <p className="mt-1.5 text-[14px] text-fg-2">
                 {awaitingReview.length > 0 && <>검토 대기 중인 작업이 <b>{awaitingReview.length}건</b> 있어요. </>}
                 {holds.length > 0 && <>추가로 확인할 항목이 <b>{holds.length}건</b> 있어요.</>}
                 {!awaitingReview.length && !holds.length && (lastRun ? "지금 검토하거나 추가로 확인할 항목이 없어요." : "아직 처리 기록이 없어요. 새 기록이 생기면 여기에 표시돼요.")}
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:grid-cols-3 xl:w-[58%] xl:shrink-0 xl:grid-cols-6 xl:border-l xl:border-t-0">
+          <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:grid-cols-3 xl:grid-cols-6">
             {metrics.map(({ label, count, href, icon: Icon, tone }) => (
-              <Link key={label} href={href} className="group relative min-w-0 bg-surface px-4 py-3.5 transition-colors xl:flex xl:flex-col xl:justify-center xl:px-3 xl:py-2 hover:bg-surface-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary">
+              <Link key={label} href={href} className="group relative min-w-0 bg-surface px-4 py-3.5 transition-colors hover:bg-surface-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary">
                 <span className={cn("flex items-center gap-1.5 text-[12px] font-medium", tone)}><Icon className="size-4 shrink-0" aria-hidden />{label}</span>
                 <span className="mt-1 flex items-baseline justify-between gap-2">
                   <span className="num text-2xl font-semibold">{count}<span className="ml-0.5 text-[12px] font-medium text-muted">건</span></span>
-                  <ArrowUpRight className="size-4 shrink-0 text-muted group-hover:text-primary xl:hidden" aria-hidden />
+                  <ArrowUpRight className="size-4 shrink-0 text-muted group-hover:text-primary" aria-hidden />
                 </span>
               </Link>
             ))}
@@ -99,19 +99,19 @@ export default function DashboardPage() {
       </section>
 
       {/* 넓은 화면: 할 일 | 캘린더 | 지원 현황과 추천 공고. 좁은 화면: 할 일 → 캘린더 → 지원 현황 → 추천 공고 */}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr] xl:gap-3">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
         <TodayCard className="xl:row-span-2" />
-        <Card className="min-w-0 p-3 sm:p-5 xl:row-span-2 xl:p-4">
+        <Card className="min-w-0 p-3 sm:p-5 xl:row-span-2">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold">지원 일정 캘린더</h2><Link href="/applications?view=calendar" className="text-sm text-primary hover:underline">전체 캘린더 열기</Link></div>
-          <div id="calendar" className="scroll-mt-24"><CalendarWidget compact oneScreen /></div>
+          <div id="calendar" className="scroll-mt-24"><CalendarWidget compact short /></div>
         </Card>
         <Card>
           <CardHeader title="지원 현황" desc={`진행 중 ${d.applications.length - ended}건 · 종료 ${ended}건`} action={<Link href="/applications" className="text-[13px] text-primary">전체 보기</Link>} />
-          <div className="space-y-2 px-5 pb-5 xl:space-y-1.5 xl:pb-4">
+          <div className="space-y-2 px-5 pb-5">
             {funnel.map(({ label, stages, n }, i) => (
               <Link key={label} href={`/applications?stage=${encodeURIComponent(stages.join(","))}`} className="group flex items-center gap-3">
                 <span className="w-[72px] shrink-0 text-[13px] text-fg-2 group-hover:text-primary">{label}</span>
-                <span className="relative h-7 flex-1 xl:h-[18px] overflow-hidden rounded-[8px] bg-surface-2">
+                <span className="relative h-7 flex-1 overflow-hidden rounded-[8px] bg-surface-2">
                   <span className="absolute inset-y-0 left-0 rounded-[8px] transition-all group-hover:brightness-110" style={{ width: `${Math.max(6, (n / max) * 100)}%`, background: `color-mix(in oklab, var(--primary) ${100 - i * 14}%, var(--surface-2))` }} />
                 </span>
                 <span className="num w-8 text-right text-[15px] font-semibold">{n}</span>

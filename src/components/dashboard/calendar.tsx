@@ -29,8 +29,8 @@ type Shown = CalendarEvent | GoogleItem;
 const styleOf = (item: Shown) => (item.kind === "구글" ? "bg-surface-3 text-fg-2" : KIND_STYLE[item.kind]);
 const why = (error: unknown) => ({ description: error instanceof Error ? error.message : undefined });
 
-/** oneScreen: 넓은 홈 화면에서 스크롤 없이 보이게 칸을 낮추고, 아래 목록은 날짜를 눌렀을 때만 보인다 */
-export function CalendarWidget({ initialView = "month", compact, oneScreen }: { initialView?: "month" | "week"; compact?: boolean; oneScreen?: boolean }) {
+/** short: 넓은 홈 화면에서는 옆 칸과 높이를 맞추려고 달력 아래 '다가오는 일정'을 보이지 않는다 */
+export function CalendarWidget({ initialView = "month", compact, short }: { initialView?: "month" | "week"; compact?: boolean; short?: boolean }) {
   const { d } = useUserData();
   const update = useData(s => s.update);
   const agendaId = React.useId();
@@ -118,12 +118,12 @@ export function CalendarWidget({ initialView = "month", compact, oneScreen }: { 
           const items = events.filter(item => item.date === date);
           const limit = view === "week" ? 4 : 2;
           return (
-            <div key={date} className={cn("min-w-0 border-b border-r border-border p-0.5 sm:p-1", oneScreen ? "sm:min-h-16 xl:min-h-16" : compact ? "sm:min-h-16 xl:min-h-[5.5rem]" : "sm:min-h-20",
+            <div key={date} className={cn("min-w-0 border-b border-r border-border p-0.5 sm:p-1", compact ? "sm:min-h-16 xl:min-h-[5.5rem]" : "sm:min-h-20",
               !isSameMonth(day, cursor) && view === "month" && "bg-surface-2/40 text-muted")}>
               <button type="button" aria-pressed={date === selected} aria-current={date === today ? "date" : undefined}
                 aria-label={`${format(day, "M월 d일")} 일정 ${items.length}건`}
                 onClick={() => setCursor(day)}
-                className={cn("flex min-h-9 w-full min-w-0 flex-col items-center justify-center rounded-md text-xs hover:bg-surface-2 sm:min-h-7", oneScreen && "xl:min-h-6",
+                className={cn("flex min-h-9 w-full min-w-0 flex-col items-center justify-center rounded-md text-xs hover:bg-surface-2 sm:min-h-7",
                   date === selected && "bg-primary-surface font-semibold text-primary")}>
                 {format(day, "d")}
                 {!!items.length && <span className="size-1 rounded-full bg-primary sm:hidden" aria-hidden="true" />}
@@ -147,7 +147,7 @@ export function CalendarWidget({ initialView = "month", compact, oneScreen }: { 
         {agenda.length ? <ul className="mt-1">{agenda.map(item => renderRow(item, false))}</ul>
           : <p className="mt-1 text-xs text-muted">선택한 날짜에 등록된 일정이 없어요.</p>}
       </section>}
-      <section aria-label="다가오는 일정" className={cn("mt-4 border-t border-border pt-3", oneScreen && "xl:hidden")}>
+      <section aria-label="다가오는 일정" className={cn("mt-4 border-t border-border pt-3", short && "xl:hidden")}>
         <h3 className="text-sm font-semibold">다가오는 일정 <span className="font-normal text-muted">· 오늘부터 7일 뒤까지</span></h3>
         {upcoming.length ? <ul className="mt-1">{upcoming.map(item => renderRow(item, true))}</ul>
           : <p className="mt-1 text-xs text-muted">다가오는 일정이 없어요.</p>}

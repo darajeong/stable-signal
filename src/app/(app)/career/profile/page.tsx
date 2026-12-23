@@ -18,7 +18,6 @@ import { TagInput } from "@/components/ui/tag-input";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
 import { toast } from "sonner";
-import { AccountCareerCard } from "@/components/account/account-career-card";
 import { CatalogTagInput } from "@/components/ui/catalog-input";
 import { CompanyPicker } from "@/components/ui/company-picker";
 import { LanguageInput } from "@/components/ui/language-input";
@@ -209,8 +208,6 @@ function ProfileInner() {
     </form>
     <ImportFactsDialog key={importOpen ? "open" : "closed"} open={importOpen} onOpenChange={setImportOpen} onApply={applyImport}
       current={{ segment: getValues("segment"), totalYears: Number(getValues("totalYears")) || 0, currentCompany: getValues("currentCompany"), currentRole: getValues("currentRole"), skills: getValues("skills"), certificates: getValues("certificates"), languages: getValues("languages"), awards: getValues("awards") }} />
-    {/* 로그인 계정: 내 경력·관심 공고·기록 동의 (폼 안에 두면 form이 겹쳐서 밖에 둔다) */}
-    <div className="mt-6"><AccountCareerCard /></div>
     </>
   );
 }
