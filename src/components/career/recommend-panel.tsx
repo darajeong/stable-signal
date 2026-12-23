@@ -23,7 +23,6 @@ export function RecommendPanel() {
         <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-fg-2"><InferBadge /><span>적용한 프로젝트 {applied.length}개를 비교했어요. {goal && `첫 번째 희망 직무는 ‘${goal}’이에요. 해당 직무에 연결되는 경험이 있으면 먼저 보여줘요.`}</span></div>
         <Link href="/jobs?reco=1"><Button size="sm">추천 직무 공고 모두 보기<ArrowRight /></Button></Link>
       </div>
-      <Link href="/my/strengths#posting-comparison" className="mb-4 inline-block text-sm font-medium text-primary hover:underline">LG전자·삼성전자 공고별 근거 비교</Link>
       {!recs.length && <Card className="mb-4 p-5 text-sm text-fg-2">추천에 연결할 경험이 아직 없어요. 프로젝트를 등록하고 적용해 주세요.</Card>}
       <div className="grid gap-4 lg:grid-cols-2">
         {recs.map((r, i) => (
