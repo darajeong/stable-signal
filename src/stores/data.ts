@@ -11,7 +11,7 @@ import { applySignalEffect, toSnapshots } from "@/features/agent/signals";
 import { JOBS, LG_DEADLINE, LG_OLD_DEADLINE } from "@/mocks/jobs";
 import type { ScenarioResult } from "@/features/agent/scenarios";
 import { CALENDAR, DOCUMENTS, INTERVIEW_RECORDS, OFFERS, USERS } from "@/mocks/users";
-import { DEMO_VALUE_ANSWERS } from "@/mocks/personal";
+import { OLD_DEMO_VALUE_ANSWERS } from "@/mocks/personal";
 import type { CoverLetterDocument } from "@/features/cover-letter";
 import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
@@ -105,7 +105,7 @@ function seedUser(userId: string): UserData {
     ],
     interviewRecords: structuredClone(INTERVIEW_RECORDS.filter(r => r.userId === userId).map(r => ({ ...r, date: shiftDemoDate(r.date, offset) }))),
     practice: [],
-    valueAnswers: userId === "dara" ? Object.entries(DEMO_VALUE_ANSWERS).map(([k, v]) => ({ qid: Number(k), answer: v, updatedAt: now })) : [],
+    valueAnswers: [],
     valueKeywords: [],
     valuesUseInApplications: false,
     fortunes: [],
@@ -186,6 +186,12 @@ function moveLgDeadline(d: UserData): UserData {
     applications: d.applications.map((a) => (appIds.has(a.id) && a.deadline === LG_OLD_DEADLINE ? { ...a, deadline: LG_DEADLINE } : a)),
     calendar: d.calendar.map((c) => (c.kind === "마감" && c.applicationId && appIds.has(c.applicationId) && c.date === seoulDay(LG_OLD_DEADLINE) ? { ...c, date: seoulDay(LG_DEADLINE) } : c)),
   };
+}
+
+/** 예전에 처음부터 적혀 있던 가치관 답을 지운다. 직접 쓰거나 고친 답은 그대로 둔다 */
+function dropDemoAnswers(d: UserData): UserData {
+  if (!d.valueAnswers?.some((a) => OLD_DEMO_VALUE_ANSWERS.includes(a.answer))) return d;
+  return { ...d, valueAnswers: d.valueAnswers.filter((a) => !OLD_DEMO_VALUE_ANSWERS.includes(a.answer)) };
 }
 
 export const useData = create<DataState>()(
@@ -313,7 +319,7 @@ export const useData = create<DataState>()(
       merge: (saved, current) => {
         const s = saved as Partial<DataState> | undefined;
         if (!s?.byUser) return { ...current, ...s };
-        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, moveLgDeadline(d)])) };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, dropDemoAnswers(moveLgDeadline(d))])) };
       },
       onRehydrateStorage: () => (state) => { state?.setHydrated(); },
     },
