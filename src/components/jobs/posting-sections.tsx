@@ -132,16 +132,17 @@ function Ready({ ai, required, preferred, match }: { ai: NeedsAi; required: stri
     const must = numbers.filter((n) => n < required.length);
     return worst((must.length ? must : numbers).map((n) => status[n]).filter(Boolean));
   };
-  const must = ai.must ?? [], plus = ai.plus ?? [];
+  // 위아래를 세 칸씩 맞춘다. 예전에 저장된 결과에는 네 개도 있다
+  const must = (ai.must ?? []).slice(0, 3), plus = (ai.plus ?? []).slice(0, 3), grid = "mt-2 grid gap-3 lg:grid-cols-3";
   if (!must.length) return null;
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex items-center gap-2 text-[16px] font-semibold"><ListChecks className="size-[18px] text-primary" aria-hidden />지원 전에 이것부터 준비하세요</div>
       <div className="mt-4 text-[13px] font-semibold text-primary">꼭 필요해요 <span className="num">{must.length}</span></div>
-      <ul className="mt-2 grid gap-3 md:grid-cols-2">{must.map((n) => <NeedCard key={n.name} need={n} status={mine(n.numbers)} must />)}</ul>
+      <ul className={grid}>{must.map((n) => <NeedCard key={n.name} need={n} status={mine(n.numbers)} must />)}</ul>
       {plus.length > 0 && <>
         <div className="mt-5 text-[13px] font-semibold">있으면 유리해요 <span className="num font-normal text-muted">{plus.length}</span></div>
-        <ul className="mt-2 grid gap-3 md:grid-cols-2 lg:grid-cols-3">{plus.map((n) => <NeedCard key={n.name} need={n} status={mine(n.numbers)} />)}</ul>
+        <ul className={grid}>{plus.map((n) => <NeedCard key={n.name} need={n} status={mine(n.numbers)} />)}</ul>
       </>}
       <div className="mt-4 border-t border-border pt-3">
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline">{open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}공고에 적힌 그대로 보기 (필수 {required.length} · 우대 {preferred.length})</button>

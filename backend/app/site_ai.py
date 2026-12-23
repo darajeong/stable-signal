@@ -156,8 +156,8 @@ class Glance(BaseModel):
 
 class Needs(BaseModel):
     """지원 전에 준비할 것"""
-    must: list[Need] = Field(description="지원 전에 꼭 준비할 것 2~4개. 필수 요건에서만 고른다. 소통·협업·꼼꼼함처럼 누구에게나 묻는 것은 뺀다. 중요한 순서로")
-    plus: list[Need] = Field(description="있으면 유리한 것 0~3개. 우대 요건에서 고른다. must와 겹치는 것은 뺀다")
+    must: list[Need] = Field(description="지원 전에 꼭 준비할 것 3개. 필수 요건에서만 고른다. 소통·협업·꼼꼼함처럼 누구에게나 묻는 것은 뺀다. 함께 준비할 수 있는 요건은 하나로 묶는다. 필수 요건이 모자라면 있는 만큼만 쓴다. 중요한 순서로")
+    plus: list[Need] = Field(description="있으면 유리한 것 3개. 우대 요건에서만 고른다. must와 겹치는 것은 뺀다. 우대 요건이 모자라면 있는 만큼만, 없으면 비워 둔다")
 
 
 class Works(BaseModel):
@@ -218,7 +218,7 @@ def posting(body: PostingBody, model: BaseChatModel) -> dict:
     if isinstance(result, Needs):
         needs = [*keep(result.must), *keep(result.plus)]
         # 필수 요건이 하나라도 들어 있으면 '꼭 필요한 것', 우대만 묶었으면 '있으면 유리한 것'이다. AI가 어디에 넣었든 번호로 다시 나눈다
-        made["must"] = [row for row in needs if row["numbers"][0] < must_have][:6]
+        made["must"] = [row for row in needs if row["numbers"][0] < must_have][:3]
         made["plus"] = [row for row in needs if row["numbers"][0] >= must_have][:3]
     if isinstance(result, Works):
         works = [{**w.model_dump(), "numbers": sorted({n - 1 for n in w.numbers if 0 < n <= duties})} for w in result.works[:4]]
