@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, daily, data, google_link, models, notify, private_notes, reminders, site_ai, store as st
+from . import auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -44,6 +44,12 @@ class AccountLogin(BaseModel):
 
 class Consent(BaseModel):
     trace: bool
+
+
+class ReadFiling(BaseModel):
+    company: str = Field(max_length=20)
+    name: str = Field(max_length=40)
+    no: str = Field(pattern=r"^\d{14}$")  # DART 접수번호
 
 
 MAX_CAREER_DOCS = 30
@@ -264,6 +270,54 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+
+    # 기업 분석: 금융감독원 DART (app/dart.py). 화면의 12개 회사만, 받은 자료는 6시간 다시 쓴다
+    filings = dart.Dart(settings.opendart_api_key)
+    filing_notes: dict[str, dict] = {}
+
+    def dart_company(company: str) -> str:
+        if company not in dart.CODES:
+            raise HTTPException(404, "없는 회사입니다.")
+        if not filings.ready:
+            raise HTTPException(503, "DART 키가 설정되지 않았어요.")
+        return company
+
+    @app.get("/dart/{company}")
+    def dart_overview(company: str):
+        """기업개황, 직원 현황, 최근 공시 목록."""
+        try:
+            return filings.overview(dart_company(company))
+        except dart.DartError as error:
+            raise HTTPException(502, str(error)) from None
+
+    @app.get("/dart/{company}/finance")
+    def dart_finance(company: str):
+        """연결·별도 재무제표. 연간 5년과 분기."""
+        try:
+            return filings.finance(dart_company(company))
+        except dart.DartError as error:
+            raise HTTPException(502, str(error)) from None
+
+    @app.post("/ai/filing")
+    def read_filing(body: ReadFiling, model: ChosenModel, session_id: SessionDep):
+        """공시 하나의 원문을 DART에서 받아 AI가 읽고 정리한다. 그 회사 공시 목록에 있는 접수번호만 받는다."""
+        company = dart_company(body.company)
+        if model is None:
+            return {"ai": False}
+        try:
+            filing = next((row for row in filings.overview(company)["disclosures"] if row["no"] == body.no), None)
+            if filing is None:
+                raise HTTPException(404, "없는 공시입니다.")
+            if body.no not in filing_notes:
+                if not ai_limit.use(session_id):
+                    raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+                filing_notes[body.no] = dart_ai.read_filing(filings, body.name, filing, model, settings.run_token_limit)
+            return {"ai": True, **filing_notes[body.no]}
+        except HTTPException:
+            raise
+        except Exception as error:  # noqa: BLE001 - 주소(키)가 섞이지 않게 종류만 남긴다
+            log.warning("공시 읽기 실패: %s", type(error).__name__)
+            raise HTTPException(502, "공시를 읽지 못했어요. 다시 시도해 주세요.") from None
 
     @app.post("/ai/{task}")
     def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep, x_style: Annotated[str | None, Header()] = None):

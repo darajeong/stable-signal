@@ -1,9 +1,8 @@
 "use client";
 import * as React from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis, Cell } from "recharts";
-import type { FinancialStatement, FinancialYear } from "@/types";
 import { ChartCard, ChartTooltip, SERIES, axisProps, gridProps } from "@/components/charts/chart-kit";
-import { splitQuarter, ratios } from "@/mocks/companies";
+import { ratios, type DartStatement, type DartYear, type Segments } from "@/features/dart/data";
 
 export type Period = "annual" | "quarter";
 export type Unit = "억원" | "조원";
@@ -11,23 +10,22 @@ export type Unit = "억원" | "조원";
 export function fmtUnit(v: number, unit: Unit) {
   return unit === "조원" ? `${(v / 10000).toFixed(2)}조` : `${Math.round(v).toLocaleString()}억`;
 }
-const conv = (v: number, unit: Unit) => (unit === "조원" ? Math.round((v / 10000) * 100) / 100 : v);
+const conv = (v: number, unit: Unit) => (unit === "조원" ? Math.round((v / 10000) * 100) / 100 : Math.round(v));
 
-export function seriesOf(fs: FinancialStatement, keys: (keyof FinancialYear)[], period: Period, years: number): ({ label: string } & Record<string, number | string>)[] {
-  const ys = fs.years.slice(-years);
-  if (period === "annual") return ys.map((y) => ({ label: String(y.year), ...Object.fromEntries(keys.map((k) => [k, y[k] as number])) }));
-  return ys.flatMap((y) => {
-    const qs = keys.map((k) => splitQuarter(y[k] as number));
-    return [0, 1, 2, 3].map((q) => ({ label: `${String(y.year).slice(2)}.Q${q + 1}`, ...Object.fromEntries(keys.map((k, i) => [k, qs[i][q]])) }));
-  });
+/** DART에 없는 값(null)이 있는 해는 뺀다. 분기는 매출·영업이익·순이익만 있다 */
+export function seriesOf(fs: DartStatement, keys: (keyof DartYear)[], period: Period, years: number): ({ label: string } & Record<string, number | string>)[] {
+  const rows: (Record<string, unknown> & { label: string })[] = period === "annual"
+    ? fs.years.slice(-years).map((y) => ({ ...y, label: String(y.year) }))
+    : fs.quarters.slice(-years * 4).map((q) => ({ ...q }));
+  return rows.filter((row) => keys.every((k) => typeof row[k] === "number")).map((row) => ({ label: row.label, ...Object.fromEntries(keys.map((k) => [k, row[k] as number])) }));
 }
 
-const LABEL: Partial<Record<keyof FinancialYear, string>> = { revenue: "매출액", operatingIncome: "영업이익", netIncome: "당기순이익", rnd: "연구개발비", cfo: "영업활동CF", cfi: "투자활동CF", cff: "재무활동CF", totalAssets: "자산총계", totalLiabilities: "부채총계", equity: "자본총계" };
+const LABEL: Partial<Record<keyof DartYear, string>> = { revenue: "매출액", operatingIncome: "영업이익", netIncome: "당기순이익", cfo: "영업활동CF", cfi: "투자활동CF", cff: "재무활동CF", totalAssets: "자산총계", totalLiabilities: "부채총계", equity: "자본총계" };
 
-export function MetricBar({ fs, k, period, years, unit, title, color = SERIES[0], source }: { fs: FinancialStatement; k: keyof FinancialYear; period: Period; years: number; unit: Unit; title: string; color?: string; source: string }) {
+export function MetricBar({ id, fs, k, period, years, unit, title, color = SERIES[0], source }: { id: string; fs: DartStatement; k: keyof DartYear; period: Period; years: number; unit: Unit; title: string; color?: string; source: string }) {
   const data = seriesOf(fs, [k], period, years).map((r) => ({ ...r, v: conv(r[k as string] as number, unit) }));
   return (
-    <ChartCard title={title} desc={`단위: ${unit} · ${fs.basis} · ${period === "annual" ? "연간" : "분기(연간 실적의 계절 가중 분할, 가상)"}`} filename={`${fs.companyId}_${String(k)}`} header={["기간", `${LABEL[k] ?? String(k)}(${unit})`, "전기 대비(%)"]}
+    <ChartCard title={title} desc={`단위: ${unit} · ${fs.basis} · ${period === "annual" ? "연간" : "분기(4분기는 연간에서 3분기까지의 누적을 뺀 값)"}`} filename={`${id}_${String(k)}`} header={["기간", `${LABEL[k] ?? String(k)}(${unit})`, "전기 대비(%)"]}
       rows={data.map((r, i) => [r.label, r.v, i ? Number((((r.v - data[i - 1].v) / Math.abs(data[i - 1].v || 1)) * 100).toFixed(1)) : "-"])} source={source}>
       <ResponsiveContainer>
         <BarChart data={data} barCategoryGap={period === "annual" ? "30%" : "18%"}>
@@ -60,11 +58,11 @@ function YoYTooltip({ active, payload, label, data, unit, name }: { active?: boo
   );
 }
 
-export function MarginLine({ fs, years, source }: { fs: FinancialStatement; years: number; source: string }) {
+export function MarginLine({ id, fs, years, source }: { id: string; fs: DartStatement; years: number; source: string }) {
   const ys = fs.years.slice(-years);
-  const data = ys.map((y) => { const r = ratios(y); return { label: String(y.year), 영업이익률: Number(r.opMargin.toFixed(1)), 순이익률: Number(r.netMargin.toFixed(1)) }; });
+  const data = ys.map((y) => { const r = ratios(y); return { label: String(y.year), 영업이익률: Number((r.opMargin ?? 0).toFixed(1)), 순이익률: Number((r.netMargin ?? 0).toFixed(1)) }; });
   return (
-    <ChartCard title="수익성 추이" desc="영업이익률·순이익률 (%)" filename={`${fs.companyId}_margin`} header={["연도", "영업이익률(%)", "순이익률(%)"]} rows={data.map((d) => [d.label, d.영업이익률, d.순이익률])} legend={[{ label: "영업이익률", color: SERIES[0] }, { label: "순이익률", color: SERIES[1] }]} source={source}>
+    <ChartCard title="수익성 추이" desc="영업이익률·순이익률 (%)" filename={`${id}_margin`} header={["연도", "영업이익률(%)", "순이익률(%)"]} rows={data.map((d) => [d.label, d.영업이익률, d.순이익률])} legend={[{ label: "영업이익률", color: SERIES[0] }, { label: "순이익률", color: SERIES[1] }]} source={source}>
       <ResponsiveContainer>
         <LineChart data={data}>
           <CartesianGrid {...gridProps} />
@@ -80,10 +78,10 @@ export function MarginLine({ fs, years, source }: { fs: FinancialStatement; year
 }
 
 /** 매출·영업이익 복합: 이중축 대신 두 패널(같은 X축)로 구성 */
-export function RevenueOpCombo({ fs, years, unit, period, source }: { fs: FinancialStatement; years: number; unit: Unit; period: Period; source: string }) {
+export function RevenueOpCombo({ id, fs, years, unit, period, source }: { id: string; fs: DartStatement; years: number; unit: Unit; period: Period; source: string }) {
   const data = seriesOf(fs, ["revenue", "operatingIncome"], period, years).map((r) => ({ label: r.label, 매출액: conv(r.revenue as number, unit), 영업이익: conv(r.operatingIncome as number, unit) }));
   return (
-    <ChartCard title="매출액과 영업이익" desc="척도가 달라 두 패널로 나눠 같은 기간을 비교해요 (이중축 미사용)" filename={`${fs.companyId}_rev_op`} header={["기간", `매출액(${unit})`, `영업이익(${unit})`]} rows={data.map((d) => [d.label, d.매출액, d.영업이익])} legend={[{ label: "매출액", color: SERIES[0] }, { label: "영업이익", color: SERIES[2] }]} source={source} height={300}>
+    <ChartCard title="매출액과 영업이익" desc="척도가 달라 두 패널로 나눠 같은 기간을 비교해요 (이중축 미사용)" filename={`${id}_rev_op`} header={["기간", `매출액(${unit})`, `영업이익(${unit})`]} rows={data.map((d) => [d.label, d.매출액, d.영업이익])} legend={[{ label: "매출액", color: SERIES[0] }, { label: "영업이익", color: SERIES[2] }]} source={source} height={300}>
       <div className="flex h-full flex-col">
         <div className="h-[58%]"><ResponsiveContainer><BarChart data={data} syncId="combo"><CartesianGrid {...gridProps} /><XAxis dataKey="label" hide /><YAxis {...axisProps} width={70} tickFormatter={(v) => Number(v).toLocaleString()} /><Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip />} /><Bar dataKey="매출액" fill={SERIES[0]} radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>
         <div className="h-[42%]"><ResponsiveContainer><BarChart data={data} syncId="combo"><CartesianGrid {...gridProps} /><XAxis dataKey="label" {...axisProps} interval={period === "quarter" ? 1 : 0} /><YAxis {...axisProps} width={70} tickFormatter={(v) => Number(v).toLocaleString()} /><Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip />} /><Bar dataKey="영업이익" radius={[4, 4, 0, 0]}>{data.map((r, i) => <Cell key={i} fill={r.영업이익 < 0 ? "var(--error)" : SERIES[2]} />)}</Bar></BarChart></ResponsiveContainer></div>
@@ -92,31 +90,41 @@ export function RevenueOpCombo({ fs, years, unit, period, source }: { fs: Financ
   );
 }
 
-export function SegmentStack({ fs, years, source }: { fs: FinancialStatement; years: number; source: string }) {
-  const ys = fs.years.slice(-years);
-  const names = ys[0].segments.map((s) => s.name);
-  const data = ys.map((y) => ({ label: String(y.year), ...Object.fromEntries(y.segments.map((s) => [s.name, s.revenue])) }));
-  const colors = names.map((_, i) => SERIES[i] ?? "var(--chart-5)");
+/** 사업보고서의 사업부 매출 표. 내부거래 제거처럼 음수인 줄은 표에만 넣는다 */
+export function SegmentStack({ id, segments, source }: { id: string; segments: Segments; source: string }) {
+  const years = segments.years.map((year, k) => ({ year, k })).reverse();
+  const plus = segments.rows.filter((r) => r.values.some((v) => v > 0));
+  const big = plus.length > SERIES.length ? [...plus].sort((a, b) => b.values[0] - a.values[0]).slice(0, SERIES.length - 1) : plus;
+  const small = plus.filter((r) => !big.includes(r));
+  const rows = small.length ? [...big, { name: "그 밖", values: segments.years.map((_, k) => small.reduce((sum, r) => sum + r.values[k], 0)) }] : plus;
+  const data = years.map(({ year, k }) => ({ label: String(year), ...Object.fromEntries(rows.map((r) => [r.name, Math.max(0, Math.round(r.values[k]))])) }));
+  const colors = rows.map((_, i) => SERIES[i]);
+  const minus = segments.rows.filter((r) => !plus.includes(r)).map((r) => r.name);
   return (
-    <ChartCard title="사업부별 매출 구성" desc="단위: 억원 · 막대 사이 2px 간격으로 구분" filename={`${fs.companyId}_segments`} header={["연도", ...names]} rows={data.map((d) => [d.label, ...names.map((n) => (d as Record<string, number | string>)[n] as number)])} legend={names.map((n, i) => ({ label: n, color: colors[i] }))} source={source}>
+    <ChartCard title={`${segments.kind}별 매출 구성`} desc={`단위: 억원 · 사업보고서의 매출 표${minus.length ? ` · 음수인 '${minus.join(", ")}'은 표에서 볼 수 있어요` : ""}`} filename={`${id}_segments`} header={["구분", ...years.map(({ year }) => String(year))]} rows={segments.rows.map((r) => [r.name, ...years.map(({ k }) => Math.round(r.values[k]))])} legend={rows.map((r, i) => ({ label: r.name, color: colors[i] }))} source={source}>
       <ResponsiveContainer>
         <BarChart data={data} barCategoryGap="30%">
           <CartesianGrid {...gridProps} />
           <XAxis dataKey="label" {...axisProps} />
           <YAxis {...axisProps} width={70} tickFormatter={(v) => Number(v).toLocaleString()} />
           <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<ChartTooltip unit="억" />} />
-          {names.map((n, i) => <Bar key={n} dataKey={n} stackId="s" fill={colors[i]} stroke="var(--surface)" strokeWidth={2} radius={i === names.length - 1 ? [4, 4, 0, 0] : 0} />)}
+          {rows.map((r, i) => <Bar key={r.name} dataKey={r.name} stackId="s" fill={colors[i]} stroke="var(--surface)" strokeWidth={2} radius={i === rows.length - 1 ? [4, 4, 0, 0] : 0} />)}
         </BarChart>
       </ResponsiveContainer>
     </ChartCard>
   );
 }
 
-export function SegmentGrowth({ fs, source }: { fs: FinancialStatement; source: string }) {
-  const y = fs.years[4], p = fs.years[3];
-  const data = y.segments.map((s) => { const prev = p.segments.find((x) => x.name === s.name)!; return { label: s.name, 성장률: Number((((s.revenue - prev.revenue) / prev.revenue) * 100).toFixed(1)) }; }).sort((a, b) => b.성장률 - a.성장률);
+/** 사업부마다 최근 해 매출, 비중, 전년 대비. 비중은 합계(내부거래 제거 포함)로 나눈다 */
+export function segmentGrowth(segments: Segments) {
+  const total = segments.rows.reduce((sum, r) => sum + r.values[0], 0);
+  return segments.rows.filter((r) => r.values[0] > 0).map((r) => ({ name: r.name, revenue: r.values[0], share: (r.values[0] / total) * 100, growth: r.values[1] > 0 ? ((r.values[0] - r.values[1]) / r.values[1]) * 100 : null }));
+}
+
+export function SegmentGrowth({ id, segments, source }: { id: string; segments: Segments; source: string }) {
+  const data = segmentGrowth(segments).filter((s) => s.growth !== null).map((s) => ({ label: s.name, 성장률: Number(s.growth!.toFixed(1)) })).sort((a, b) => b.성장률 - a.성장률);
   return (
-    <ChartCard title="사업부별 성장률" desc="2025년 전년 대비 (%)" filename={`${fs.companyId}_seg_growth`} header={["사업부", "성장률(%)"]} rows={data.map((d) => [d.label, d.성장률])} source={source}>
+    <ChartCard title={`${segments.kind}별 성장률`} desc={`${segments.years[0]}년 전년 대비 (%)`} filename={`${id}_seg_growth`} header={[segments.kind, "성장률(%)"]} rows={data.map((d) => [d.label, d.성장률])} source={source}>
       <ResponsiveContainer>
         <BarChart data={data} layout="vertical" margin={{ left: 10 }}>
           <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
@@ -130,10 +138,28 @@ export function SegmentGrowth({ fs, source }: { fs: FinancialStatement; source: 
   );
 }
 
-export function CashFlowChart({ fs, years, unit, source }: { fs: FinancialStatement; years: number; unit: Unit; source: string }) {
-  const data = fs.years.slice(-years).map((y) => ({ label: String(y.year), 영업활동: conv(y.cfo, unit), 투자활동: conv(y.cfi, unit), 재무활동: conv(y.cff, unit) }));
+/** 사업보고서의 연구개발비용 표(최근 3년까지) */
+export function RndBar({ id, rnd, unit, source }: { id: string; rnd: { year: number; value: number }[]; unit: Unit; source: string }) {
+  const data = rnd.map((r) => ({ label: String(r.year), v: conv(r.value, unit) }));
   return (
-    <ChartCard title="현금흐름 추이" desc={`단위: ${unit}`} filename={`${fs.companyId}_cashflow`} header={["연도", "영업활동", "투자활동", "재무활동"]} rows={data.map((d) => [d.label, d.영업활동, d.투자활동, d.재무활동])} legend={[{ label: "영업활동", color: SERIES[0] }, { label: "투자활동", color: SERIES[1] }, { label: "재무활동", color: SERIES[2] }]} source={source}>
+    <ChartCard title="연구개발비 추이" desc={`단위: ${unit} · 사업보고서의 연구개발비용 합계`} filename={`${id}_rnd`} header={["연도", `연구개발비(${unit})`]} rows={data.map((d) => [d.label, d.v])} source={source}>
+      <ResponsiveContainer>
+        <BarChart data={data} barCategoryGap="30%">
+          <CartesianGrid {...gridProps} />
+          <XAxis dataKey="label" {...axisProps} />
+          <YAxis {...axisProps} width={70} tickFormatter={(v) => (unit === "조원" ? `${v}조` : Number(v).toLocaleString())} />
+          <Tooltip cursor={{ fill: "var(--surface-2)" }} content={<YoYTooltip data={data} unit={unit} name="연구개발비" />} />
+          <Bar dataKey="v" name="연구개발비" radius={[4, 4, 0, 0]} fill="var(--chart-4)" />
+        </BarChart>
+      </ResponsiveContainer>
+    </ChartCard>
+  );
+}
+
+export function CashFlowChart({ id, fs, years, unit, source }: { id: string; fs: DartStatement; years: number; unit: Unit; source: string }) {
+  const data = seriesOf(fs, ["cfo", "cfi", "cff"], "annual", years).map((y) => ({ label: y.label, 영업활동: conv(y.cfo as number, unit), 투자활동: conv(y.cfi as number, unit), 재무활동: conv(y.cff as number, unit) }));
+  return (
+    <ChartCard title="현금흐름 추이" desc={`단위: ${unit}`} filename={`${id}_cashflow`} header={["연도", "영업활동", "투자활동", "재무활동"]} rows={data.map((d) => [d.label, d.영업활동, d.투자활동, d.재무활동])} legend={[{ label: "영업활동", color: SERIES[0] }, { label: "투자활동", color: SERIES[1] }, { label: "재무활동", color: SERIES[2] }]} source={source}>
       <ResponsiveContainer>
         <BarChart data={data} barCategoryGap="24%" barGap={2}>
           <CartesianGrid {...gridProps} />
@@ -149,10 +175,10 @@ export function CashFlowChart({ fs, years, unit, source }: { fs: FinancialStatem
   );
 }
 
-export function BalanceChart({ fs, years, unit, source }: { fs: FinancialStatement; years: number; unit: Unit; source: string }) {
+export function BalanceChart({ id, fs, years, unit, source }: { id: string; fs: DartStatement; years: number; unit: Unit; source: string }) {
   const data = fs.years.slice(-years).map((y) => ({ label: String(y.year), 부채: conv(y.totalLiabilities, unit), 자본: conv(y.equity, unit) }));
   return (
-    <ChartCard title="자산 · 부채 · 자본 구성" desc={`자산총계 = 부채 + 자본 · 단위: ${unit}`} filename={`${fs.companyId}_balance`} header={["연도", "부채", "자본", "자산총계"]} rows={data.map((d) => [d.label, d.부채, d.자본, Math.round((d.부채 + d.자본) * 100) / 100])} legend={[{ label: "부채", color: SERIES[1] }, { label: "자본", color: SERIES[0] }]} source={source}>
+    <ChartCard title="자산 · 부채 · 자본 구성" desc={`자산총계 = 부채 + 자본 · 단위: ${unit}`} filename={`${id}_balance`} header={["연도", "부채", "자본", "자산총계"]} rows={data.map((d) => [d.label, d.부채, d.자본, Math.round((d.부채 + d.자본) * 100) / 100])} legend={[{ label: "부채", color: SERIES[1] }, { label: "자본", color: SERIES[0] }]} source={source}>
       <ResponsiveContainer>
         <BarChart data={data} barCategoryGap="30%">
           <CartesianGrid {...gridProps} />
