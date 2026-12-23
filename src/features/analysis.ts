@@ -40,6 +40,12 @@ const bare = (raw: string) => raw.replace(MARK, "").replace(/^[[【<]\s*|\s*[\]�
 const isItem = (raw: string) => /^\s*[-•·*]/.test(raw);
 const isHead = (raw: string, re: RegExp) => raw.length < 30 && re.test(raw) && (!isItem(raw) || H_EXACT.test(bare(raw)));
 const isNotice = (raw: string) => raw.length < 40 && !isItem(raw) && bare(raw).split(/\s*(?:및|·|\/|,|&|\band\b)\s*/i).every((part) => H_NOTICE.test(part));
+/** 문장처럼 길게 쓴 제목 (당근 '이런 일을 해요', 크래프톤 '이런 경험을 가진 분과 함께 성장하고 싶습니다! (필수요건)', 'What we require') */
+const L_RESP = /이런\s?일을|하는\s?일|하게\s?될\s?(일|업무)|함께\s?할\s?(미션|업무)|what you.?(ll| will)( actually)? (do|be doing|achieve)|in this role,? you/i;
+const L_PREF = /우대\s?(요건|사항|조건)|더(욱)?\s?좋(아요|습니다)|이런\s?(경험들?|점)이\s?있|nice.to.have|bonus if|what we value|added value|helpful experience/i;
+const L_REQ = /필수\s?(요건|사항|조건)|이런\s?분(과|을|이|께)|이런\s?경험을\s?가진|지원\s?요건|good fit if|this person if|you need to have|skills you.?(ll| will) need|what we require|what we.?(re| are) looking for/i;
+const L_NOTICE = /^\W*(전형|채용|지원)\s?(절차|방법|과정|단계|일정|프로세스)|전형\s?과정이|^\W*(참고|안내|유의|기타)\s?사항|^\W*(참고해|아래 안내)|^\W*기타\W*$|개인정보|서류\s?반환|서류를 확인|^\W*(지원 서류|근무\s?(지|조건|형태|장소)|고용\s?형태|복리\s?후생)|이렇게\s?합류|이력서나 포트폴리오|아래 내용을|why (work|join)|(interview|recruitment|hiring) process|additional (information|notes|resources)|details to consider|privacy notice|document return|benefits|perks|^\W*contact\W*$/i;
+const isLong = (raw: string, re: RegExp) => raw.length <= 50 && !isItem(raw) && re.test(raw);
 
 export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKey {
   let best: RoleKey = "partner-mkt";
@@ -52,7 +58,13 @@ export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKe
 }
 
 export function parseJD(text: string): ParsedJD {
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines: string[] = [];
+  for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
+    // 글머리표만 있는 줄은 다음 줄과 한 줄이다
+    if (/^[-•·*]$/.test(lines.at(-1) ?? "")) lines[lines.length - 1] = isItem(line) ? line : `- ${line}`;
+    else lines.push(line);
+  }
+  let bulleted: boolean | null = null; // 이 칸의 첫 줄에 글머리표가 있었는지
   let section: "none" | "intro" | "notice" | "resp" | "req" | "pref" | "doc" = "none";
   const resp: string[] = [], reqs: string[] = [], prefs: string[] = [], intro: string[] = [], loose: string[] = [];
   let docs: string[] | undefined;
@@ -70,10 +82,12 @@ export function parseJD(text: string): ParsedJD {
     const m = raw.match(/^\[(.+?)\]\s*(.+)$/);
     if (!title && m && !H_RESP.test(raw) && !H_REQ.test(raw) && !H_PREF.test(raw) && !H_DOC.test(raw)) { companyName = companyName ?? m[1]; title = m[2]; continue; }
     if (H_DOC.test(raw) && (section !== "notice" || raw.length < 40)) { section = "doc"; const after = raw.split(/[:：]/)[1]; if (after && !/표기 없음/.test(after)) docs = after.split(/[,，]/).map((s) => s.trim()).filter(Boolean); continue; }
-    if (isHead(raw, H_RESP)) { section = "resp"; continue; }
-    if (isHead(raw, H_PREF)) { section = "pref"; continue; }
-    if (isHead(raw, H_REQ)) { section = "req"; continue; }
+    const head = isHead(raw, H_RESP) ? "resp" : isHead(raw, H_PREF) ? "pref" : isLong(raw, L_NOTICE) ? "notice" : isLong(raw, L_RESP) ? "resp" : isLong(raw, L_PREF) ? "pref" : isLong(raw, L_REQ) || isHead(raw, H_REQ) ? "req" : null;
+    if (head) { section = head; bulleted = null; continue; }
     if (!title && section === "none" && l.length < 60) { title = l; continue; }
+    // 글머리표로 적은 요건 칸에서 글머리표 없는 줄은 요건이 아니다. 우대 뒤에 나오면 복지·회사 안내가 시작된 것이다
+    bulleted ??= isItem(raw);
+    if (bulleted && !isItem(raw) && (section === "req" || section === "pref")) { if (section === "pref") section = "notice"; continue; }
     if (l.length < 4) continue;
     if (section === "resp") resp.push(l);
     else if (section === "req") reqs.push(l);
