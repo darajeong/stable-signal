@@ -597,7 +597,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         run_id: str, body: Decide, service: ServiceDep, session_id: SessionDep,
         x_demo_key: Annotated[str | None, Header()] = None,
     ):
-        """승인·거절. 팀 시연 키로 지원서 수정안을 승인하면 슬랙에 '지원 준비가 끝났어요'를 알린다."""
+        """승인·거절. 팀 시연 키로 공고에 맞춘 지원서 수정안을 승인하면 슬랙에 '지원서가 완성됐어요'를 알린다."""
         try:
             return service.decide(session_id, run_id, body.approved, notify.is_demo_request(settings, x_demo_key), body.feedback, body.mute)
         except KeyError:

@@ -156,7 +156,7 @@ def test_now_messages_once_per_application(case):
         "id": ID, "name": "다라", "kind": kind, "company": "무신사", "ref": ref}).json()["slack"]
     assert send("passed", "w1:app1") == "보냄" and send("passed", "w1:app1") is None and send("ready", "w1:ap1") == "보냄"
     assert case.sent == ["무신사 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요.",
-                         "무신사 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"]
+                         "무신사 지원서가 완성됐어요\n승인한 내용으로 제출하면 돼요. 응원할게요!"]
 
 
 def test_key_is_needed_except_for_the_schedule(case):

@@ -44,8 +44,8 @@ class Demo:
         return self.client.get("/outbox", params={"user_id": "U1"}, headers=self.headers).json()
 
 
-NEW_JOB = "다라 님, 이런 곳을 찾고 계셨죠?\n데이원컴퍼니에서 그로스 분석가를 모집해요."
-READY = "데이원컴퍼니 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!"
+NEW_JOB = "다라 님, 이런 곳을 찾고 계셨죠?\n데이원컴퍼니에서 그로스 분석가를 모집해요. 맞춤 수정안도 준비했으니 확인해 보세요!"
+READY = "데이원컴퍼니 지원서가 완성됐어요\n승인한 내용으로 제출하면 돼요. 응원할게요!"
 
 
 @pytest.fixture
@@ -90,8 +90,8 @@ def test_demo_order_sends_all_six(demo):
     for event_id in ("U1-JOB-001-docpass", "U1-JOB-001-eve", "JOB-005-v1"):
         assert demo.event(event_id)["result"]["slack"] == "보냄"
     assert demo.sent == [
-        "다라 님, 이런 곳을 찾고 계셨죠?\n무신사에서 데이터 분석가를 모집해요.",
-        "무신사 지원 준비가 끝났어요\n이제 서류만 제출하면 돼요. 응원할게요!",
+        "다라 님, 이런 곳을 찾고 계셨죠?\n무신사에서 데이터 분석가를 모집해요. 맞춤 수정안도 준비했으니 확인해 보세요!",
+        "무신사 지원서가 완성됐어요\n승인한 내용으로 제출하면 돼요. 응원할게요!",
         "무신사 지원 마감이 3일 남았어요\n빠진 서류가 없는지 함께 확인해 볼까요?",
         "무신사 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요.",
         "내일은 무신사 면접이 있어요!\n예상 질문도 정리해 뒀어요. 응원할게요!",
@@ -99,11 +99,44 @@ def test_demo_order_sends_all_six(demo):
     ]
 
 
+def test_changed_posting_tells_what_changed(demo):
+    """조건이 바뀌면 달라진 점을, 승인하면 새 조건에 맞게 고쳤다고 알린다. 문장만 바뀐 버전은 조용하다."""
+    demo.event("JOB-010-v1")
+    demo.sent.clear()
+    run = demo.event("JOB-010-v2")
+    assert run["result"]["slack"] == "보냄"
+    demo.event("JOB-010-v2")  # 다시 보내도 한 번만
+    demo.decide(run["id"])
+    assert demo.event("JOB-010-v3")["status"] == "완료"
+    assert demo.sent == [
+        "LG전자 공고 조건이 바뀌었어요\nSQL 실무 경험이 필수가 되고, 마감이 12월 28일로 바뀌었어요. 수정안도 새로 준비했으니 확인해 보세요!",
+        "LG전자 지원서를 새 조건에 맞게 고쳤어요\n승인한 내용으로 제출하면 돼요. 응원할게요!",
+    ]
+
+
+def test_first_seen_new_version_is_a_new_posting(demo):
+    """앞 버전을 본 적이 없으면 달라진 점을 알 수 없으므로 새 공고로 알린다."""
+    run = demo.event("JOB-010-v2")
+    assert "changes" not in run["result"] and demo.sent[0].startswith("다라 님, 이런 곳을 찾고 계셨죠?")
+
+
+@pytest.mark.parametrize("changes, expected", [
+    ([("우대 → 필수", "SQL 실무 경험")], "SQL 실무 경험이 필수가 됐어요."),
+    ([("필수 추가", "Python")], "Python 항목이 필수가 됐어요."),
+    ([("필수 추가", "영어 회화"), ("필수 추가", "SQL")], "필수 요건이 달라졌어요."),
+    ([("필수 삭제", None), ("마감 바뀜", "2027-01-05")], "필수 요건이 달라지고, 마감이 1월 5일로 바뀌었어요."),
+    ([("마감 바뀜", "채용 시 마감")], "마감 안내가 바뀌었어요."),
+    ([("우대 추가", "대시보드 구축 경험")], "우대 요건이 달라졌어요."),
+])
+def test_changed_sentence(changes, expected):
+    assert notify.changed([{"kind": kind, "after": after} for kind, after in changes]) == expected
+
+
 def test_other_events_are_not_told(demo):
-    """이미 본 공고의 새 버전, 숨은 강점, 공시, 지원서 저장은 승인 대기가 되어도 알리지 않는다."""
+    """숨은 강점, 공시, 지원서 저장은 승인 대기가 되어도 알리지 않는다."""
     demo.event("JOB-001-v1")
     before = list(demo.sent)
-    for event_id in ("JOB-001-v4", "MARKET-001", "DIS-D-001", "U1-JOB-003-resume"):
+    for event_id in ("MARKET-001", "DIS-D-001", "U1-JOB-003-resume"):
         assert "slack" not in demo.event(event_id)["result"]
     assert demo.sent == before
 
