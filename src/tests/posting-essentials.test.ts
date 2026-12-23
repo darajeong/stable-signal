@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { JobGlance, shortNeed, Tasks } from "@/components/jobs/posting-sections";
 import { analyzeVersion, parseJD } from "@/features/analysis";
 import { dartInfo, findCompany } from "@/features/company-match";
-import { postingOf, type PostingAi } from "@/features/site-ai/client";
+import { postingOf, type GlanceAi, type NeedsAi, type WorksAi } from "@/features/site-ai/client";
+import { together, type SiteAi } from "@/features/site-ai/use-site-ai";
 
 const POST = `[Coupang] [쿠팡] 고객 상담 기획 (경력 5년 이상)
 
@@ -72,14 +73,32 @@ describe("공고 분석 화면", () => {
   const p = parseJD(POST);
   const base = { roleKey: p.roleKey, companyName: "가나다", counts: { req: 2, pref: 1, met: 0, total: 2 }, competencies: [], required: p.required.map((r) => r.text), preferred: p.preferred.map((r) => r.text) };
   const need = { name: "상담 데이터 분석", numbers: [0], why: "원인을 찾을 때 써요.", prepare: "사례를 적어 두세요.", start: "공개 자료로 연습해 보세요." };
-  const ai: PostingAi = { overview: "", why: "이유", tasks: [], competencies: [], skills: [], tools: [], must: [need], plus: [], short: ["서비스 기획 3년 이상", "", "상담 시스템 구축"], works: [{ name: "불만의 원인 찾기", numbers: [0], scene: "예를 들어, 문의가 늘면 기록을 봐요.", result: "원인 보고서" }], about: { industry: "고객 상담", form: "", services: "상담 대행", customers: "온라인 쇼핑몰", team: "", terms: "정규직 · 서울", steps: "" } };
+  const ai: GlanceAi & NeedsAi & WorksAi = { overview: "", why: "이유", tasks: [], competencies: [], skills: [], tools: [], must: [need], plus: [], short: ["서비스 기획 3년 이상", "", "상담 시스템 구축"], works: [{ name: "불만의 원인 찾기", numbers: [0], scene: "예를 들어, 문의가 늘면 기록을 봐요.", result: "원인 보고서" }], about: { industry: "고객 상담", form: "", services: "상담 대행", customers: "온라인 쇼핑몰", team: "", terms: "정규직 · 서울", steps: "" } };
   const glance = (props: object) => renderToStaticMarkup(createElement(JobGlance, { ...base, ...props }));
   it("AI가 읽으면 준비할 것을 앞에 두고, 원문은 접어 둔다", () => {
-    const html = glance({ ai });
+    const html = glance({ ai, needs: ai });
     for (const text of ["지원 전에 이것부터 준비하세요", need.name, need.prepare, need.start, "산업 분야", "고객 상담", "상담 대행", "온라인 쇼핑몰", "정규직 · 서울", "서비스 기획 3년 이상", "기업 검색에 없는 회사"]) expect(html).toContain(text);
     expect(html).not.toContain("조직 형태"); // 공고에 없는 칸은 만들지 않는다
     expect(html).toContain("SQL 필수"); // 줄인 이름이 비면 원문을 쓴다
     expect(html).not.toContain("있으신 분");
+  });
+  it("나눠 부른 것 중 먼저 끝난 것부터 보여 준다", () => {
+    const html = glance({ ai, needs: "wait" });
+    expect(html).toContain("이유");
+    expect(html).toContain("skeleton");
+    expect(html).not.toContain("이것부터 준비하세요");
+    expect(glance({ ai: null, needs: ai })).toContain(need.name); // 한눈에 보기만 못 써도 준비할 것은 남는다
+  });
+  it("나눠 부른 상태는 못 쓴 것을 먼저 알리고, 다시 시도는 못 쓴 것만 부른다", () => {
+    const calls: string[] = [];
+    const part = (name: string, state: SiteAi<unknown>["state"]): SiteAi<unknown> => ({ state, data: null, loading: state.status === "loading", retry: () => { calls.push(name); } });
+    const done = part("끝", { status: "done", data: {} }), wait = part("중", { status: "loading", waking: false }), off = (name: string) => part(name, { status: "off", message: name });
+    expect(together(done, wait, done).state.status).toBe("loading");
+    expect(together(done, done).state.status).toBe("done");
+    const mixed = together(done, off("가"), wait, off("나"));
+    expect(mixed.state).toEqual({ status: "off", message: "가" });
+    mixed.retry();
+    expect(calls).toEqual(["가", "나"]);
   });
   it("AI가 꺼져 있으면 요건을 짧게 줄여 보여 주고 공고의 회사 소개를 쓴다", () => {
     const html = glance({ ai: null, intro: p.intro });

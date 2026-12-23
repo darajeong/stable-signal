@@ -112,6 +112,7 @@ def _refs(numbers: list[int], shown: dict[int, dict]) -> list[dict]:
 
 class PostingBody(BaseModel):
     posting: Posting
+    part: Literal["glance", "needs", "works"] | None = None  # 한 번에 다 쓰면 오래 걸려서 화면이 셋을 동시에 부른다. 없으면 한 번에 다 쓴다
 
 
 class Work(BaseModel):
@@ -144,60 +145,91 @@ class Weight(BaseModel):
     weight: int = Field(description="이 공고에서 얼마나 중요한지 1~100. 가장 중요한 것이 100")
 
 
-class PostingAnalysis(BaseModel):
+class Glance(BaseModel):
+    """한눈에 보기"""
     overview: str = Field(description="이 자리가 무슨 일을 하는 자리인지 2문장. 해요체")
     why: str = Field(description="왜 이런 사람을 뽑으려 하는지 2문장. 공고와 회사 자료에서 추론한다. 해요체")
-    works: list[Work] = Field(description="주요 업무를 비슷한 것끼리 묶은 2~4개. 시간을 많이 쓸 일부터. 모든 업무 번호가 한 번씩 들어간다")
-    must: list[Need] = Field(description="지원 전에 꼭 준비할 것 2~4개. 필수 요건에서만 고른다. 소통·협업·꼼꼼함처럼 누구에게나 묻는 것은 뺀다. 중요한 순서로")
-    plus: list[Need] = Field(description="있으면 유리한 것 0~3개. 우대 요건에서 고른다. must와 겹치는 것은 뺀다")
     short: list[str] = Field(description="자격 요건을 번호 순서대로 하나씩 줄인 이름. 요건 수와 똑같은 개수. 16자 이내의 명사로 끝낸다. 경력 연수는 남긴다. 예: '서비스 기획 3~5년', 'SQL 데이터 분석'")
     about: About
     competencies: list[Weight] = Field(description="요구 역량 4~6개, 중요한 순서로")
+
+
+class Needs(BaseModel):
+    """지원 전에 준비할 것"""
+    must: list[Need] = Field(description="지원 전에 꼭 준비할 것 2~4개. 필수 요건에서만 고른다. 소통·협업·꼼꼼함처럼 누구에게나 묻는 것은 뺀다. 중요한 순서로")
+    plus: list[Need] = Field(description="있으면 유리한 것 0~3개. 우대 요건에서 고른다. must와 겹치는 것은 뺀다")
+
+
+class Works(BaseModel):
+    """주요 업무, 기술과 도구"""
+    works: list[Work] = Field(description="주요 업무를 비슷한 것끼리 묶은 2~4개. 시간을 많이 쓸 일부터. 모든 업무 번호가 한 번씩 들어간다")
     skills: list[str] = Field(description="알아야 할 기술·지식 5~8개. 짧은 이름")
     tools: list[str] = Field(description="쓰게 될 도구 3~7개. 공고에 적힌 것 먼저, 나머지는 이 일에서 흔히 쓰는 것")
+
+
+class PostingAnalysis(Works, Needs, Glance):
+    """셋을 한 번에"""
+
+
+POSTING_PROMPT = """너는 채용공고를 지원자에게 풀어 주는 분석가다. 읽는 사람은 이 공고를 보고 '이걸 준비해야겠다'를 바로 알고 싶다.
+- 공고와 회사 자료에 있는 내용에서 출발한다. 회사 내부 사정을 확인한 것처럼 단정하지 말고 '~로 보여요'처럼 쓴다."""
+PART_RULES = {
+    "glance": """
+- short는 요건을 합치거나 빼지 않는다. '경험이 있으신 분', '우대', '필수' 같은 말은 뺀다.
+- about에는 자료에서 확인되는 것만 쓴다. 회사 규모나 상장 여부를 짐작하지 않는다.""",
+    "needs": """
+- must와 plus의 name은 공고 문장을 옮기지 말고 핵심만 남긴 이름이다. 필요한 경력 연수는 name에 남긴다. 경력 연수가 서로 다른 요건은 하나로 묶지 않는다.
+- why를 '요구해요', '우대해요', '필수예요'로 끝내지 않는다. 그건 읽는 사람도 안다. 어떤 일을 할 때 쓰는지를 쓴다.
+- prepare와 start는 '경험을 쌓아 두세요'처럼 두루뭉술하게 쓰지 않는다. 무엇을 골라 무엇을 만들지까지 쓴다. 경력 연수처럼 당장 만들 수 없는 것의 start에는 대신 보여 줄 수 있는 것을 쓴다. 없는 경험을 있는 것처럼 적으라고 하지 않는다.""",
+    "works": """
+- works의 scene은 공고 문장을 되풀이하지 않는다. 이 업종에서 흔히 생기는 구체적인 상황(예: 환불이 늦다는 문의가 늘었다)에서 시작한다. 회사 이름, 숫자, 요일은 지어내지 않는다.""",
+}
+PARTS: dict[str | None, type[BaseModel]] = {"glance": Glance, "needs": Needs, "works": Works, None: PostingAnalysis}
 
 
 def posting(body: PostingBody, model: BaseChatModel) -> dict:
     job, source = body.posting, body.posting.show()
     must_have, total, duties = len(job.required), len(job.requirements), len(job.responsibilities)
 
-    def problems(made: PostingAnalysis) -> list[str]:
+    def problems(made: BaseModel) -> list[str]:
         """묶다가 빠뜨린 업무, 개수가 안 맞는 줄인 이름, 공고에 없는 숫자"""
-        found = _numbers_note(" ".join([*[f"{n.name} {n.why}" for n in [*made.must, *made.plus]], *[f"{w.name} {w.scene}" for w in made.works],
-                                        *made.about.model_dump().values()]), source)
-        if len(made.short) != total:
-            found.append(f"short는 자격 요건과 똑같이 {total}개여야 한다. 지금은 {len(made.short)}개다.")
-        lost = set(range(1, duties + 1)) - {n for w in made.works for n in w.numbers}
-        if lost:
-            found.append(f"주요 업무 {sorted(lost)}번이 works에 빠졌다.")
-        return found
+        found, said = [], []
+        if isinstance(made, Needs):
+            said += [f"{n.name} {n.why}" for n in [*made.must, *made.plus]]
+        if isinstance(made, Works):
+            said += [f"{w.name} {w.scene}" for w in made.works]
+            if lost := set(range(1, duties + 1)) - {n for w in made.works for n in w.numbers}:
+                found.append(f"주요 업무 {sorted(lost)}번이 works에 빠졌다.")
+        if isinstance(made, Glance):
+            said += made.about.model_dump().values()
+            if len(made.short) != total:
+                found.append(f"short는 자격 요건과 똑같이 {total}개여야 한다. 지금은 {len(made.short)}개다.")
+        return [*_numbers_note(" ".join(said), source), *found]
 
-    result = _write(model, PostingAnalysis, """너는 채용공고를 지원자에게 풀어 주는 분석가다. 읽는 사람은 이 공고를 보고 '이걸 준비해야겠다'를 바로 알고 싶다.
-- 공고와 회사 자료에 있는 내용에서 출발한다. 회사 내부 사정을 확인한 것처럼 단정하지 말고 '~로 보여요'처럼 쓴다.
-- must와 plus의 name은 공고 문장을 옮기지 말고 핵심만 남긴 이름이다. 필요한 경력 연수는 name에 남긴다. 경력 연수가 서로 다른 요건은 하나로 묶지 않는다.
-- why를 '요구해요', '우대해요', '필수예요'로 끝내지 않는다. 그건 읽는 사람도 안다. 어떤 일을 할 때 쓰는지를 쓴다.
-- prepare와 start는 '경험을 쌓아 두세요'처럼 두루뭉술하게 쓰지 않는다. 무엇을 골라 무엇을 만들지까지 쓴다. 경력 연수처럼 당장 만들 수 없는 것의 start에는 대신 보여 줄 수 있는 것을 쓴다. 없는 경험을 있는 것처럼 적으라고 하지 않는다.
-- works의 scene은 공고 문장을 되풀이하지 않는다. 이 업종에서 흔히 생기는 구체적인 상황(예: 환불이 늦다는 문의가 늘었다)에서 시작한다. 회사 이름, 숫자, 요일은 지어내지 않는다.
-- short는 요건을 합치거나 빼지 않는다. '경험이 있으신 분', '우대', '필수' 같은 말은 뺀다.
-- about에는 자료에서 확인되는 것만 쓴다. 회사 규모나 상장 여부를 짐작하지 않는다.""", source, problems)
+    rules = PART_RULES[body.part] if body.part else "".join(PART_RULES.values())
+    result = _write(model, PARTS[body.part], POSTING_PROMPT + rules, source, problems)
+    made = result.model_dump()
 
     def keep(needs: list[Need]) -> list[dict]:
         """실제로 있는 요건 번호만 남긴다. 화면에서 원문과 이어 주는 번호라 0부터 센다"""
         rows = [{**need.model_dump(), "prepare": need.prepare.rstrip(". ") + ".", "start": need.start.rstrip(". ") + ".", "numbers": sorted({n - 1 for n in need.numbers if 0 < n <= total})} for need in needs]
         return [row for row in rows if row["numbers"]]
 
-    needs = [*keep(result.must), *keep(result.plus)]
-    # 필수 요건이 하나라도 들어 있으면 '꼭 필요한 것', 우대만 묶었으면 '있으면 유리한 것'이다. AI가 어디에 넣었든 번호로 다시 나눈다
-    must = [row for row in needs if row["numbers"][0] < must_have][:6]
-    plus = [row for row in needs if row["numbers"][0] >= must_have][:3]
-    # 줄인 이름은 개수가 맞을 때만, 그리고 그 요건에 있는 숫자만 썼을 때만 쓴다. 비워 두면 화면이 원문을 줄여 보여 준다
-    short = [name if set(re.findall(r"\d+", name)) <= set(re.findall(r"\d+", text)) else "" for name, text in zip(result.short, job.requirements)] if len(result.short) == total else []
-    works = [{**w.model_dump(), "numbers": sorted({n - 1 for n in w.numbers if 0 < n <= duties})} for w in result.works[:4]]
-    scenes = {n: w["scene"] for w in works for n in w["numbers"]}
-    return {**result.model_dump(), "must": must, "plus": plus, "short": short,
-            "works": [w for w in works if w["numbers"]], "tasks": [scenes.get(n, "") for n in range(duties)],
-            "about": {key: "" if unknown_numbers(text, source) else text for key, text in result.about.model_dump().items()},
-            "competencies": [{"label": c.label, "weight": min(100, max(1, c.weight))} for c in result.competencies[:6]]}
+    if isinstance(result, Needs):
+        needs = [*keep(result.must), *keep(result.plus)]
+        # 필수 요건이 하나라도 들어 있으면 '꼭 필요한 것', 우대만 묶었으면 '있으면 유리한 것'이다. AI가 어디에 넣었든 번호로 다시 나눈다
+        made["must"] = [row for row in needs if row["numbers"][0] < must_have][:6]
+        made["plus"] = [row for row in needs if row["numbers"][0] >= must_have][:3]
+    if isinstance(result, Works):
+        works = [{**w.model_dump(), "numbers": sorted({n - 1 for n in w.numbers if 0 < n <= duties})} for w in result.works[:4]]
+        scenes = {n: w["scene"] for w in works for n in w["numbers"]}
+        made |= {"works": [w for w in works if w["numbers"]], "tasks": [scenes.get(n, "") for n in range(duties)]}
+    if isinstance(result, Glance):
+        # 줄인 이름은 개수가 맞을 때만, 그리고 그 요건에 있는 숫자만 썼을 때만 쓴다. 비워 두면 화면이 원문을 줄여 보여 준다
+        made["short"] = [name if set(re.findall(r"\d+", name)) <= set(re.findall(r"\d+", text)) else "" for name, text in zip(result.short, job.requirements)] if len(result.short) == total else []
+        made["about"] = {key: "" if unknown_numbers(text, source) else text for key, text in result.about.model_dump().items()}
+        made["competencies"] = [{"label": c.label, "weight": min(100, max(1, c.weight))} for c in result.competencies[:6]]
+    return made
 
 
 # 2. 입사 후 미리보기 -----------------------------------------------------------
@@ -763,6 +795,9 @@ TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "questions": (QuestionsBody, questions), "answer": (AnswerBody, answer), "feedback": (FeedbackBody, feedback),
     "today": (TodayBody, today),
 }
+
+# 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초)
+QUICK = {"posting"}
 
 
 def run(task: str, body: BaseModel, model: BaseChatModel | None, limit: int) -> dict:

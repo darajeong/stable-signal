@@ -24,8 +24,8 @@ import { JobGlance, PastedOriginal, PostingVersions, Tasks, ToolsNeeded } from "
 import { aiSec, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CareerGrowth, CareerTracks, MyDay, SolveProblem, type CareerPreview, type DayPreview } from "@/components/jobs/role-preview";
 import { AiStatus } from "@/components/ai/ai-status";
-import { postingOf, type AiPosting, type PostingAi } from "@/features/site-ai/client";
-import { useSiteAi } from "@/features/site-ai/use-site-ai";
+import { postingOf, type AiPosting, type GlanceAi, type NeedsAi, type WorksAi } from "@/features/site-ai/client";
+import { together, useSiteAi } from "@/features/site-ai/use-site-ai";
 import { dartInfo } from "@/features/company-match";
 import { ROLE_INSIGHT } from "@/mocks/role-insight";
 import { analyzeVersion, matchJob } from "@/features/analysis";
@@ -146,7 +146,10 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
   // 공고를 AI가 읽고 풀어 쓴 내용. 못 쓰면 직무별로 준비한 기본 안내를 보여 준다
   const knownCompany = res ? res.job?.companyId ?? COMPANIES.find((c) => c.name === res.companyName)?.id : undefined;
   const posting = res ? postingOf({ companyName: res.companyName, title: res.title, version: { ...res.version, responsibilities: res.analysis.responsibilities.map((x) => x.text) }, companyId: knownCompany, companyInfo: res.job ? undefined : dartInfo(knownCompany), text: rawText }) : null;
-  const read = useSiteAi<PostingAi>("posting", posting && { posting });
+  // 한 번에 다 쓰면 오래 걸려서 셋을 동시에 부르고, 먼저 끝난 것부터 보여 준다
+  const glance = useSiteAi<GlanceAi>("posting", posting && { posting, part: "glance" });
+  const needs = useSiteAi<NeedsAi>("posting", posting && { posting, part: "needs" });
+  const works = useSiteAi<WorksAi>("posting", posting && { posting, part: "works" });
 
   // 예전 탭 링크(?tab=req, ?tab=kpi …)는 공고 분석 안의 그 항목으로 내려 준다
   React.useEffect(() => {
@@ -161,8 +164,11 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
   if (error || (phase === "input" && !jobId && !sp.get("job"))) return <InputPhase error={error} initialValue={rawText} />;
   if (phase === "loading" || phase === "input" || !res || !run || !match) return <Loading />;
   const rt = ROLES[res.roleKey];
-  const a = read.data ? { ...res.analysis, overview: read.data.overview, responsibilities: res.analysis.responsibilities.map((x, i) => ({ ...x, meaning: read.data!.tasks[i] || x.meaning })) } : res.analysis;
-  const meaning = read.data ? "ai" : read.loading ? "wait" : "guide";
+  const a = {
+    ...res.analysis, overview: glance.data?.overview ?? res.analysis.overview,
+    responsibilities: res.analysis.responsibilities.map((x, i) => ({ ...x, meaning: works.data?.tasks[i] || x.meaning })),
+  };
+  const meaning = works.data ? "ai" : works.loading ? "wait" : "guide";
   const versions = res.job ? d.jobVersions[res.job.id] ?? res.job.versions : undefined;
   const isRepresentative = res.job?.id === "lg-tvod" || res.job?.id === "samsung-gbs";
   const previewSections = isRepresentative ? PREVIEW_SECTIONS : PREVIEW_SECTIONS.slice(1);
@@ -200,12 +206,12 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
             {/* 공고 분석: 원문 → 한눈에 보기 → 업무 → 자격 요건 → 역량·도구 → 용어 → 과거 경험·KPI */}
             <TabsContent value="analysis">
               <JumpBar items={ANALYSIS_SECTIONS} />
-              <AiStatus ai={read} doing="AI가 공고를 읽고 풀어 쓰고 있어요." fallback="지금 보이는 풀이는 직무별로 준비한 기본 안내예요." className="mt-4" />
+              <AiStatus ai={together(glance, needs, works)} doing="AI가 공고를 읽고 풀어 쓰고 있어요." wait="끝난 것부터 보여 드려요. 5~15초쯤 걸려요." fallback="지금 보이는 풀이는 직무별로 준비한 기본 안내예요." className="mt-4" />
               <div className="space-y-12 pt-6">
                 <Sec s={ANALYSIS_SECTIONS[0]}>{res.job ? <PostingVersions versions={versions ?? res.job.versions} current={d.knownVersions[res.job.id] ?? res.job.currentVersion} source={res.job.source} job={res.job} /> : <PastedOriginal text={rawText} source={source} />}</Sec>
-                <Sec s={aiSec(ANALYSIS_SECTIONS[1], read)}>{read.loading ? <Skeleton className="h-64" /> : <JobGlance ai={read.data} match={match} intro={res.parsed?.intro} roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={read.data?.competencies ?? a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} />}</Sec>
-                <Sec s={aiSec(ANALYSIS_SECTIONS[2], read)}><Tasks a={a} works={read.data?.works} jobId={res.job?.id} projects={d.projects} meaning={meaning} /></Sec>
-                <Sec s={aiSec(ANALYSIS_SECTIONS[3], read)}>{read.loading ? <Skeleton className="h-32" /> : <ToolsNeeded ai={read.data} roleKey={res.roleKey} text={jdText} />}</Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[1], glance)}>{glance.loading ? <Skeleton className="h-64" /> : <JobGlance ai={glance.data} needs={needs.loading ? "wait" : needs.data} match={match} intro={res.parsed?.intro} roleKey={res.roleKey} companyName={res.companyName} companyId={companyId} job={res.job ?? undefined} competencies={glance.data?.competencies ?? a.competencies} required={a.required.map((r) => r.text)} preferred={a.preferred.map((r) => r.text)} counts={{ req: a.required.length, pref: a.preferred.length, met: match.requiredMet, total: match.requiredTotal }} />}</Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[2], works)}><Tasks a={a} works={works.data?.works} jobId={res.job?.id} projects={d.projects} meaning={meaning} /></Sec>
+                <Sec s={aiSec(ANALYSIS_SECTIONS[3], works)}>{works.loading ? <Skeleton className="h-32" /> : <ToolsNeeded ai={works.data} roleKey={res.roleKey} text={jdText} />}</Sec>
               </div>
             </TabsContent>
             {/* 입사 후 미리보기: 하루 → 장기 업무 → 현직자의 시선 → 주요 업무 해석을 위에서 아래로 */}
@@ -233,10 +239,9 @@ function Preview({ posting, roleKey, companyName }: { posting: AiPosting; roleKe
   const career = useSiteAi<CareerPreview>("preview", { posting, part: "career" });
   const base = ROLE_INSIGHT[roleKey];
   const wait = <Skeleton className="h-64" />;
-  const worst = [day, career].find((x) => x.state.status === "off") ?? [day, career].find((x) => x.loading) ?? day;
   return (
     <>
-      <AiStatus ai={worst} doing="AI가 이 공고로 입사했을 때의 모습을 그리고 있어요." fallback="'기본 안내' 표시가 붙은 항목은 직무별로 준비한 글이에요." />
+      <AiStatus ai={together(day, career)} doing="AI가 이 공고로 입사했을 때의 모습을 그리고 있어요." fallback="'기본 안내' 표시가 붙은 항목은 직무별로 준비한 글이에요." />
       <Sec s={aiSec(PREVIEW_SECTIONS[1], day)}>{day.loading ? wait : <MyDay ins={day.data ?? base} />}</Sec>
       <Sec s={aiSec(PREVIEW_SECTIONS[2], day)}>{day.loading ? wait : <SolveProblem ins={day.data ?? base} />}</Sec>
       <Sec s={aiSec(PREVIEW_SECTIONS[3], career)}>{career.loading ? wait : <CareerGrowth ins={career.data ?? base} companyName={companyName} />}</Sec>

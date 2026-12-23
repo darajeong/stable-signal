@@ -324,7 +324,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "공시를 읽지 못했어요. 다시 시도해 주세요.") from None
 
     @app.post("/ai/{task}")
-    def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep, x_style: Annotated[str | None, Header()] = None):
+    def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep, x_style: Annotated[str | None, Header()] = None, x_effort: Annotated[str | None, Header()] = None):
         """화면의 AI 기능(app/site_ai.py). 보낸 글은 저장하지 않는다. 모델이 없으면 {"ai": false}."""
         if task not in site_ai.TASKS:
             raise HTTPException(404, "없는 AI 기능입니다.")
@@ -334,6 +334,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(422, "보낸 글이 너무 길거나 형식이 맞지 않아요.") from None
         if model is not None and not ai_limit.use(session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        if task in site_ai.QUICK and x_effort not in models.EFFORTS:  # 설정에서 깊이를 고른 사람은 고른 대로 쓴다
+            model = models.with_effort(model, "low")
         if model is not None and x_style in models.STYLES:
             model = models.Styled(model, x_style)
         try:

@@ -8,7 +8,7 @@ import Link from "next/link";
 import { Building2, ChevronDown, ChevronUp, Lightbulb, ListChecks, PackageCheck, Sparkles } from "lucide-react";
 import type { JobAnalysis, JobPosting, JobVersion, MatchResult, Project, RoleKey } from "@/types";
 import { dartFacts } from "@/features/company-match";
-import type { AboutAi, NeedAi, PostingAi, WorkAi } from "@/features/site-ai/client";
+import type { AboutAi, GlanceAi, NeedAi, NeedsAi, WorkAi } from "@/features/site-ai/client";
 import { COMPANIES } from "@/mocks/companies";
 import { Badge, Card, Skeleton } from "@/components/ui/primitives";
 import { cn, fmtDateTime } from "@/lib/utils";
@@ -125,7 +125,7 @@ function NeedCard({ need, status, must }: { need: NeedAi; status?: Status; must?
 }
 
 /** 지원 전에 준비할 것. AI가 읽었을 때만 나온다 */
-function Ready({ ai, required, preferred, match }: { ai: PostingAi; required: string[]; preferred: string[]; match?: MatchResult }) {
+function Ready({ ai, required, preferred, match }: { ai: NeedsAi; required: string[]; preferred: string[]; match?: MatchResult }) {
   const [open, setOpen] = React.useState(false);
   const status = [...(match?.required ?? []), ...(match?.preferred ?? [])].map((x) => x.status);
   const mine = (numbers: number[]) => {
@@ -180,7 +180,7 @@ function PostedCompany({ about, intro, companyId, companyName }: { about?: About
   );
 }
 
-export function JobGlance({ ai, roleKey, companyName, companyId, job, intro = [], counts, competencies, required, preferred, match }: { /** AI가 읽은 결과. 없으면 직무별로 준비한 글 */ ai?: PostingAi | null; roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; /** 공고에 적힌 회사 소개 */ intro?: string[]; counts: { req: number; pref: number; met: number; total: number }; competencies: { label: string; weight: number }[]; required: string[]; preferred: string[]; match?: MatchResult }) {
+export function JobGlance({ ai, needs, roleKey, companyName, companyId, job, intro = [], counts, competencies, required, preferred, match }: { /** AI가 읽은 결과. 없으면 직무별로 준비한 글 */ ai?: GlanceAi | null; /** 지원 전에 준비할 것. 쓰는 중이면 wait */ needs?: NeedsAi | "wait" | null; roleKey: RoleKey; companyName: string; companyId?: string; job?: JobPosting; /** 공고에 적힌 회사 소개 */ intro?: string[]; counts: { req: number; pref: number; met: number; total: number }; competencies: { label: string; weight: number }[]; required: string[]; preferred: string[]; match?: MatchResult }) {
   const pr = ROLE_PROFILE[roleKey];
   // 예시 회사 자료는 예시 공고에만 쓴다. 직접 넣은 실제 공고에는 공고 글과 DART 자료만 보여 준다
   const co = job && companyId ? COMPANIES.find((c) => c.id === companyId) : undefined;
@@ -227,7 +227,7 @@ export function JobGlance({ ai, roleKey, companyName, companyId, job, intro = []
           </div>
         </Card>
       </div>
-      {ai && <Ready ai={ai} required={required} preferred={preferred} match={match} />}
+      {needs === "wait" ? <Skeleton className="h-48" /> : needs && <Ready ai={needs} required={required} preferred={preferred} match={match} />}
     </div>
   );
 }
