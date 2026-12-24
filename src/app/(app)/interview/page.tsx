@@ -49,8 +49,8 @@ function Inner() {
   return (
     <div>
       <PageHeader title="면접 준비" desc="서류 합격이 등록되면 시뮬레이션으로 면접 준비 자료를 만들어요. 공고를 선택하면 예상 질문과 연습을 바로 열 수 있어요." actions={<><Link href={qHref}><Button variant="secondary" size="sm"><MessageCircleQuestion />예상 질문</Button></Link><Link href={practiceHref}><Button size="sm"><Mic />AI 모의 면접</Button></Link></>} />
-      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
-        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
+      <div className="mb-5 grid grid-cols-1 gap-4 lg:grid-cols-3">
+        <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center lg:col-span-2">
           <CompanyMark name={c.name} color={c.color} size={48} />
           <div className="flex-1"><div className="text-[12px] text-muted">면접 준비 · 시뮬레이션</div><div className="text-[18px] font-semibold">{c.name} · {version.title}</div><div className="mt-1 flex flex-wrap gap-1.5">{pkgReady ? <Badge tone="success" size="sm">면접 준비 자료 생성됨</Badge> : <Badge tone="outline" size="sm">즉시 생성 (시뮬레이션)</Badge>}{app && <Badge size="sm">{app.stage}</Badge>}</div></div>
           <NativeSelect value={job.id} onChange={(e) => router.push(withJob("/interview", e.target.value))} className="sm:max-w-[300px]" aria-label="지원 공고">{JOBS.map((item) => <option key={item.id} value={item.id}>{COMPANIES.find((x) => x.id === item.companyId)?.name} · {item.title}</option>)}</NativeSelect>
