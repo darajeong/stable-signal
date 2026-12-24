@@ -153,6 +153,8 @@ interface DataState {
   setHydrated: () => void;
   login: (userId: string, guest?: boolean, account?: MyAccount) => void;
   logout: () => void;
+  /** 한 사람의 작업 공간을 이 브라우저에서 없앤다(계정 전체 삭제) */
+  forget: (userId: string) => void;
   switchUser: (userId: string) => void;
   resetUser: (userId?: string) => void;
   resetAll: () => void;
@@ -226,6 +228,7 @@ export const useData = create<DataState>()(
       }),
       // 내 작업 공간은 지우지 않고 남겨 두고(다시 로그인하면 이어서 쓴다), 화면은 게스트 데모로 돌린다
       logout: () => set((s) => ({ loggedIn: false, isGuest: true, currentUserId: demoUserId(s.currentUserId), update: scopedUpdate(set) })),
+      forget: (userId) => set((s) => ({ byUser: Object.fromEntries(Object.entries(s.byUser).filter(([id]) => id !== userId)) })),
       switchUser: (userId) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
       resetUser: (userId) => set((s) => ({ update: !userId || userId === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId, s.byUser[userId ?? s.currentUserId]?.account) } })),
       // 데모 사용자만 처음으로 되돌린다. 로그인한 사람의 작업 공간은 건드리지 않는다

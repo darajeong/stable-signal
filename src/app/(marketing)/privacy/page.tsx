@@ -9,7 +9,7 @@ import { WorkspaceReturn } from "@/components/layout/workspace-return";
 
 export const metadata: Metadata = { title: "개인정보처리방침" };
 
-const EFFECTIVE = "2026년 12월 23일";
+const EFFECTIVE = "2026년 12월 24일";
 const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
 const PROCESSORS: [string, string, string][] = [
@@ -85,7 +85,8 @@ export default function PrivacyPage() {
 
       <Section title="5. 보관 기간과 파기">
         <p>모든 정보(로그인 계정, 경력 문서, 지원 기록, 실행 결과, 실행 기록)는 <b className="font-medium text-fg">{DELETE_BY}</b> 삭제해요. 데이터베이스의 줄을 지우고, Supabase 로그인 계정과 LangSmith 기록도 지워요.</p>
-        <p>예전에 넣은 경력 문서가 있으면 그 전에라도 환경설정 &gt; 개인정보에서 직접 지울 수 있고, 계정 전체 삭제는 아래 연락처로 요청하면 7일 안에 지우고 알려 드려요.</p>
+        <p>그 전에라도 환경설정 &gt; 개인정보의 <b className="font-medium text-fg">계정 전체 삭제</b>로 직접 지울 수 있어요. 누르면 우리 서버의 자료와 로그인 계정, 구글 연결, 그 브라우저에 저장된 내 자료를 바로 지우고 모든 기기에서 로그아웃해요. LangSmith 기록은 삭제를 바로 요청하고, 실제로 지워지기까지 몇 시간 걸려요. 자동으로 지우지 못한 것이 있으면 화면에 알려 드리고, 아래 연락처로 알려 주시면 7일 안에 지워요.</p>
+        <p>이미 받은 메일, 내 구글 캘린더에 넣은 일정, 다른 기기의 브라우저에 저장된 자료는 함께 지워지지 않아요. 서버 접속 기록(IP 주소, 시각)은 각 회사의 기록 보관 기간이 끝나면 없어져요.</p>
       </Section>
 
       <Section title="6. 브라우저에 저장하는 것">
@@ -93,7 +94,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="7. 내 권리">
-        <p>내 정보를 보거나, 고치거나, 지우거나, 처리를 멈추게 요청할 수 있어요. 예전에 넣은 경력 문서는 환경설정 &gt; 개인정보에서 바로 지울 수 있고, 그 밖의 요청은 아래 연락처로 보내 주세요.</p>
+        <p>내 정보를 보거나, 고치거나, 지우거나, 처리를 멈추게 요청할 수 있어요. 내보내기와 계정 전체 삭제는 환경설정 &gt; 개인정보에서 바로 할 수 있고, 그 밖의 요청은 아래 연락처로 보내 주세요.</p>
       </Section>
 
       <Section title="8. 연락처">

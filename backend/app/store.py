@@ -347,9 +347,12 @@ class Store:
             )
             return changed.rowcount == 1
 
+    def run_ids(self, session_id: str) -> list[str]:
+        return [row["id"] for row in self._all(select(runs.c.id).where(runs.c.session_id == session_id))]
+
     def reset(self, session_id: str) -> list[str]:
         """예제를 처음 상태로 되돌린다. 실행 횟수는 되돌리지 않는다. 지운 실행 ID를 돌려준다."""
-        run_ids = [row["id"] for row in self._all(select(runs.c.id).where(runs.c.session_id == session_id))]
+        run_ids = self.run_ids(session_id)
         account = (self.session(session_id) or {}).get("account_id")
         with self.engine.begin() as db:
             # 로그인 계정은 실행 기록만 지운다. 지원 현황과 시그의 기억은 사용자가 직접 남긴 것이라 그대로 둔다.
