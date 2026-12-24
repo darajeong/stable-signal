@@ -31,15 +31,16 @@ function statusTone(status: string) {
   return "outline" as const;
 }
 
-export function BackendPanel() {
+type Person = ReturnType<typeof useUserData>["user"];
+
+/** person: 누구의 상황으로 실행할지 (늘 예시 사용자 네 명 중 하나) */
+export function BackendPanel({ person }: { person: Person }) {
   const accountId = useAccountId();
-  const { user } = useUserData();
   // 로그인·로그아웃하거나 데모 사용자를 바꾸면 카드를 처음부터 다시 연다(앞 사람의 실행이 남아 있지 않게).
-  return <Panel key={`${accountId ?? "guest"}-${user.id}`} loggedIn={accountId !== null} />;
+  return <Panel key={`${accountId ?? "guest"}-${person.id}`} user={person} loggedIn={accountId !== null} />;
 }
 
-function Panel({ loggedIn }: { loggedIn: boolean }) {
-  const { user } = useUserData();
+function Panel({ user, loggedIn }: { user: Person; loggedIn: boolean }) {
   const update = useData((s) => s.update);
   const userId = user.backendId;
   const [state, setState] = React.useState<BackendState | null>(null);
@@ -120,7 +121,7 @@ function Panel({ loggedIn }: { loggedIn: boolean }) {
       const next = await decideRun(run.id, approved, "demo", rejection);
       setRun(next);
       setRejecting(null);
-      recordSent(update, next, next.result.draft ?? run.result.draft);
+      if (!loggedIn) recordSent(update, next, next.result.draft ?? run.result.draft); // 로그인한 사람의 보낸 기록에는 예시 실행을 섞지 않는다
       // 승인 응답이 '승인 처리 중' 등으로 끝날 수 있어, 실제 상태를 보고 알린다(알림함 카드와 같은 규칙).
       if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 발송 없음).", { description: next.result.slack_approved === "보냄" ? "슬랙으로도 알렸어요." : undefined });
       else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.", { description: rejection?.feedback || rejection?.mute ? "말씀하신 내용을 기억했어요. 다음부터 반영할게요." : undefined });

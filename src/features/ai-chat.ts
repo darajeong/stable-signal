@@ -1,3 +1,4 @@
+import { callName } from "@/lib/my-workspace";
 import { seoulDay } from "@/lib/schedule";
 import type { ChatMessage, UserData } from "@/stores/data";
 import { COMPANIES } from "@/mocks/companies";
@@ -92,7 +93,7 @@ const msg = (text: string, extra?: Partial<ChatMessage>): ChatMessage => ({ id: 
  */
 export function respond(input: string, ctx: ChatContext, data: UserData, userName: string): ChatMessage | null {
   const t = input.trim();
-  const first = userName.slice(1);
+  const first = callName(userName);
   const holds = data.runs.filter((r) => r.decision === "HOLD").slice(0, 3);
 
   const special = respondByScreen(t, ctx, data);

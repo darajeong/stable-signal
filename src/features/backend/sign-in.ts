@@ -6,7 +6,8 @@
  */
 import * as React from "react";
 import { useData } from "@/stores/data";
-import { loginEnabled } from "@/lib/supabase";
+import { loginEnabled, supabase } from "@/lib/supabase";
+import { accountName, demoUserId, LOCAL_WORKSPACE, workspaceIdOf } from "@/lib/my-workspace";
 import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY } from "@/lib/entry-navigation";
 import { currentAccount, leaveAccount } from "./account";
 import { useAccountId } from "./use-backend";
@@ -24,10 +25,29 @@ export function useSignedIn(): boolean {
   return mounted && isSignedIn(loginEnabled(), accountId !== null, { loggedIn, isGuest });
 }
 
-/** 작업 공간을 열 때: 처음 온 사람과, 계정이 사라졌는데 로그인 표시만 남은 사람을 게스트로 맞춘다 */
-export function settleGuest() {
+/**
+ * 작업 공간을 열 때: 로그인한 사람은 내 작업 공간으로, 나머지(처음 온 사람, 계정이 사라졌는데 로그인 표시만 남은 사람)는 게스트 데모로 맞춘다.
+ * 예전에는 로그인해도 데모 사용자(정다라) 화면을 썼다. 그때 로그인해 둔 브라우저도 여기서 내 작업 공간으로 옮겨 온다.
+ */
+export function settleWorkspace() {
   const s = useData.getState();
-  if (!s.loggedIn || (!s.isGuest && !isSignedIn(loginEnabled(), currentAccount() !== null, s))) s.login(s.currentUserId || "dara", true);
+  const account = currentAccount();
+  if (isSignedIn(loginEnabled(), account !== null, s)) {
+    const id = account ? workspaceIdOf(account.userId) : LOCAL_WORKSPACE;
+    if (s.currentUserId === id && s.loggedIn && !s.isGuest) return;
+    s.login(id, false, s.byUser[id]?.account ?? (account ? { name: accountName(undefined, account.email), email: account.email } : undefined));
+    if (account) void fillName(id, account.email);
+    return;
+  }
+  const demo = demoUserId(s.currentUserId);
+  if (!s.loggedIn || !s.isGuest || s.currentUserId !== demo) s.login(demo, true);
+}
+
+/** 이메일 앞부분 대신 소셜 로그인이 준 이름을 넣는다. 이름을 못 받으면 그대로 둔다 */
+async function fillName(id: string, email: string) {
+  const session = await supabase()?.auth.getSession().then((r) => r.data.session, () => null);
+  if (session?.user.email !== email || useData.getState().currentUserId !== id) return;
+  useData.getState().update(() => ({ account: { name: accountName(session.user.user_metadata, email), email } }));
 }
 
 export function signOut() {

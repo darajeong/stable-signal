@@ -1,5 +1,6 @@
 import type { JobEvent } from "@/types";
 import { APPLICATIONS, CALENDAR, PROFILES, PROJECTS } from "@/mocks/users";
+import { emptyProfile, isMyWorkspace } from "@/lib/my-workspace";
 import { FIXTURE_CLOCK, FIXTURE_DAY, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { JOBS, scheduledJobs } from "@/mocks/jobs";
 import { type EngineState, initialJobState, makeEvent, processEvent } from "./engine";
@@ -9,7 +10,7 @@ export function emptyEngineState(userId: string, day = FIXTURE_DAY): EngineState
   const offset = seoulDaysBetween(FIXTURE_DAY, day);
   return {
     userId,
-    profile: structuredClone(PROFILES[userId]),
+    profile: isMyWorkspace(userId) ? emptyProfile(userId) : structuredClone(PROFILES[userId]),
     projects: structuredClone(PROJECTS.filter((p) => p.userId === userId)),
     applications: structuredClone(APPLICATIONS.filter(a => a.userId === userId).map(a => ({
       ...a,
@@ -37,6 +38,7 @@ export function emptyEngineState(userId: string, day = FIXTURE_DAY): EngineState
 /** 과거 이벤트 처리 이력을 엔진으로 실제 재생해 시드를 만든다 (하드코딩된 결과 없음) */
 export function buildSeedState(userId: string, day = FIXTURE_DAY, now?: string): EngineState {
   let s = emptyEngineState(userId, day);
+  if (isMyWorkspace(userId)) return s; // 로그인한 사람은 지난 기록 없이 시작한다
   const evs: { e: JobEvent; at: string }[] = [];
   const base = now ? Date.parse(now) : Date.parse(FIXTURE_CLOCK) + seoulDaysBetween(FIXTURE_DAY, day) * 86_400_000;
   const push = (type: JobEvent["type"], jobId: string, hoursAgo: number, payload?: JobEvent["payload"]) => {

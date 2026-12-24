@@ -27,7 +27,7 @@ import { judgePosting, previewPrefs } from "@/features/preferences";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
-  headline: z.string().min(2, "한 줄 소개를 입력해 주세요.").max(80),
+  headline: z.string().max(80, "한 줄 소개는 80자까지 적을 수 있어요."),
   status: z.enum(["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"]),
   segment: z.enum(["신입", "경력"]),
   totalYears: z.coerce.number().min(0).max(45),
@@ -39,6 +39,9 @@ const schema = z.object({
   skills: z.array(z.string()), certificates: z.array(z.string()), languages: z.array(z.string()), awards: z.array(z.string()),
 });
 type F = z.infer<typeof schema>;
+
+/** 아직 적지 않은 숫자는 0 대신 빈칸으로 보여 준다 (저장할 때는 다시 0이 된다) */
+const formValues = (p: Partial<F>) => ({ ...p, totalYears: p.totalYears || "", desiredSalary: p.desiredSalary || "", currentSalary: p.currentSalary || "" }) as unknown as F;
 
 /** 칸 이름 + 이 칸이 쓰이는 곳 */
 function FieldLabel({ htmlFor, children, uses }: { htmlFor?: string; children: React.ReactNode; uses?: string }) {
@@ -129,12 +132,12 @@ export default function ProfilePage() {
 }
 
 function ProfileInner() {
-  const { d, user } = useUserData();
+  const { d, user, mine } = useUserData();
   const sp = useSearchParams();
   const setProfile = useData((s) => s.setProfile);
   const p = d.profile;
-  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: p as unknown as F });
-  React.useEffect(() => { reset(p as unknown as F); }, [d.userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: formValues(p) });
+  React.useEffect(() => { reset(formValues(p)); }, [d.userId]); // eslint-disable-line react-hooks/exhaustive-deps
   const appliedJobIds = React.useMemo(() => d.applications.filter((a) => a.stage !== "지원 철회").map((a) => a.jobId), [d.applications]);
   // 내 경험의 'AI가 방금 읽었어요' 카드에서 [확인하기]로 오면 불러오기 창을 바로 연다
   const [importOpen, setImportOpen] = React.useState(sp.get("import") === "1");
@@ -146,7 +149,7 @@ function ProfileInner() {
 
   const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} id={String(name)} />} />;
   const onSubmit = (v: F) => {
-    setProfile(v); reset(v);
+    setProfile(v); reset(formValues(v));
     toast.success("프로필을 저장했어요.", { description: "알림 받을 공고 조건은 다음 새 공고·공고 변경부터 반영돼요." });
   };
   const blankFacts = !p.currentCompany && !p.skills.length && !p.totalYears;
@@ -154,12 +157,12 @@ function ProfileInner() {
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
-      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(p as unknown as F)} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
+      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(p))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
         <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
-          <div className="flex-1"><div className="text-[20px] font-bold">{user.name} <Badge size="sm" tone="warning">데모용 가상 프로필</Badge></div><div className="text-[13px] text-muted">{user.email}</div></div>
-          <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
+          <div className="flex-1"><div className="text-[20px] font-bold">{user.name} {!mine && <Badge size="sm" tone="warning">데모용 가상 프로필</Badge>}</div><div className="text-[13px] text-muted">{user.email}</div></div>
+          <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} placeholder="예: 제휴 마케팅 6년, 데이터 분석가로 이직 준비 중" />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
         </Card>
 
         <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 내 경험에서 추출한 항목을 확인하고 선택해 불러올 수 있어요."

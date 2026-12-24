@@ -32,14 +32,17 @@ export function buildBaseResumeHtml(profile: CareerProfile, name: string, projec
   const h: string[] = [];
   h.push(`<h1>${esc(name)} · 경력기술서</h1>`);
   h.push(`<h2>기본 정보</h2>`);
-  h.push(`<p>${esc(`${profile.currentCompany} ${profile.currentRole} · 총 경력 ${Math.floor(profile.totalYears)}년 ${Math.round((profile.totalYears % 1) * 12)}개월`)}</p>`);
+  // 아직 적지 않은 칸은 '0년 0개월'처럼 채우지 않고 뺀다
+  h.push(`<p>${esc([`${profile.currentCompany} ${profile.currentRole}`.trim(), profile.totalYears > 0 && `총 경력 ${Math.floor(profile.totalYears)}년 ${Math.round((profile.totalYears % 1) * 12)}개월`].filter(Boolean).join(" · "))}</p>`);
   h.push(`<h2>Professional Summary</h2>`);
   h.push(`<p>${esc(!dara ? profile.headline || profile.currentRole : "콘텐츠 플랫폼에서 제휴 캠페인과 프로모션을 기획·운영해 온 6년 차 마케터입니다. 다양한 파트너사와 협업하며 매출 성장에 기여했습니다.")}</p>`);
   h.push(`<h2>Core Competencies</h2>`);
-  if (!dara) h.push(`<ul>${profile.skills.map(skill => `<li><p>${esc(skill)}</p></li>`).join("")}</ul>`);
+  if (!dara && !profile.skills.length) h.push("<p></p>");
+  else if (!dara) h.push(`<ul>${profile.skills.map(skill => `<li><p>${esc(skill)}</p></li>`).join("")}</ul>`);
   else h.push(`<ul><li><p>제휴마케팅</p></li><li><p>캠페인 기획·운영</p></li><li><p>파트너 커뮤니케이션</p></li><li><p>성과 리포트 작성</p></li></ul>`);
   h.push(`<h2>Work Experience</h2>`);
-  h.push(`<h3>${esc(profile.currentCompany)} · ${esc(profile.currentRole)}${dara ? " (2020.09 – 현재)" : ""}</h3>`);
+  const work = [profile.currentCompany, profile.currentRole].filter(Boolean).join(" · ");
+  if (work) h.push(`<h3>${esc(work)}${dara ? " (2020.09 – 현재)" : ""}</h3>`);
   if (dara) h.push(`<ul><li><p>OTT·TVOD 콘텐츠 제휴 프로모션 기획 및 운영</p></li><li><p>카드사·통신사 제휴 혜택 운영 및 정산 관리</p></li><li><p>마케팅 성과 리포트 작성</p></li></ul>`);
   h.push(`<h2>Project Experience</h2>`);
   for (const p of ordered) {

@@ -184,7 +184,7 @@ export function Callout({ tone = "info", title, children, className, icon }: { t
 export function Avatar({ name, color, size = 32, className, src }: { name: string; color?: string; size?: number; className?: string; src?: string }) {
   return (
     <span className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white", className)} style={{ width: size, height: size, background: color ?? "#4F46E5", fontSize: size * 0.4 }}>
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : name.slice(-2)}
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : /^[가-힣]/.test(name) ? name.slice(-2) : name.slice(0, 1).toUpperCase()}
     </span>
   );
 }

@@ -4,6 +4,7 @@ import { CheckCircle2, CircleDashed, Play, PlayCircle, RotateCcw, XCircle } from
 import { SCENARIOS, runScenario, type ScenarioResult } from "@/features/agent/scenarios";
 import { useData, useUserData } from "@/stores/data";
 import { USERS } from "@/mocks/users";
+import { DEFAULT_DEMO_USER } from "@/lib/my-workspace";
 import type { AgentRun } from "@/types";
 import { Avatar, Badge, Card, CardHeader, NativeSelect, PageHeader } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,10 @@ import { toast } from "sonner";
 type Stored = Omit<ScenarioResult, "state"> & { runs: AgentRun[] };
 
 export default function DemoPage() {
-  const { d, user } = useUserData();
+  const { d, user: me, mine } = useUserData();
+  // 로그인한 사람은 내 작업 공간을 그대로 두고, 이 화면에서만 예시 사용자를 골라 본다
+  const [picked, setPicked] = React.useState(DEFAULT_DEMO_USER);
+  const user = mine ? USERS.find((u) => u.id === picked)! : me;
   const update = useData((s) => s.update);
   const switchUser = useData((s) => s.switchUser);
   const resetUser = useData((s) => s.resetUser);
@@ -51,17 +55,18 @@ export default function DemoPage() {
 
       <DemoNav />
 
-      <BackendPanel />
+      <BackendPanel person={user} />
 
       <UserComparison />
 
       <section id="demo-user" aria-labelledby="demo-user-title" className="scroll-mt-24">
         <h2 id="demo-user-title" className="text-[16px] font-semibold">데모 사용자</h2>
         <p className="mb-3 mt-1 text-[13px] text-muted">누구의 상황으로 볼지 골라요. 이름 옆 표시는 위 비교표의 LG전자 제휴마케팅 공고가 바뀌었을 때의 예상 결과예요.</p>
-        {!d.workspaceId && <p className="mb-3 text-[13px] text-muted">이전에 저장한 {user.name}의 자료를 유지하고 있어요. 새 예시로 시작하려면 필요한 자료를 보관한 뒤 이 사용자만 초기화해 주세요.</p>}
+        {!mine && !d.workspaceId && <p className="mb-3 text-[13px] text-muted">이전에 저장한 {user.name}의 자료를 유지하고 있어요. 새 예시로 시작하려면 필요한 자료를 보관한 뒤 이 사용자만 초기화해 주세요.</p>}
         <Card className="grid items-start gap-4 p-4 md:grid-cols-[minmax(0,16rem)_1fr_auto]">
           <NativeSelect aria-labelledby="demo-user-title" value={user.id} onChange={(event) => {
-            switchUser(event.target.value);
+            if (mine) setPicked(event.target.value);
+            else switchUser(event.target.value);
             setView(null);
           }}>
             {USERS.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
@@ -73,12 +78,12 @@ export default function DemoPage() {
               <p className="mt-1 text-muted">{user.demoNote}</p>
             </div>
           </div>
-          <Button size="sm" variant="ghost" onClick={() => {
+          {!mine && <Button size="sm" variant="ghost" onClick={() => {
             if (!window.confirm(user.name + "의 브라우저 작업 공간을 초기화할까요? 이 사용자가 수정한 자료와 처리·검증 기록이 사라져요.")) return;
             resetUser(user.id);
             setView(null);
             toast.success(user.name + "의 작업 공간을 초기화했어요.");
-          }}><RotateCcw />이 사용자 작업 공간 초기화</Button>
+          }}><RotateCcw />이 사용자 작업 공간 초기화</Button>}
         </Card>
       </section>
 

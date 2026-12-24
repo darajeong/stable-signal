@@ -24,7 +24,7 @@ function Row({ title, desc, children }: { title: string; desc?: string; children
 }
 
 export default function SettingsPage() {
-  const { d, user } = useUserData();
+  const { d, user, mine } = useUserData();
   const router = useRouter();
   const update = useData((s) => s.update);
   const resetUser = useData((s) => s.resetUser);
@@ -57,7 +57,7 @@ export default function SettingsPage() {
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.account = el; }}>
             <div className="py-4 text-[16px] font-semibold">회원 정보</div>
             <Row title="프로필 이미지" desc="이 브라우저에만 저장돼요."><div className="flex items-center gap-3"><Avatar name={user.name} color={user.avatarColor} src={s.avatar} size={44} /><label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[9px] border border-border px-3 text-[13px] hover:bg-surface-2"><ImageUp className="size-4" />변경<input type="file" accept="image/*" className="hidden" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 1.5e6) { toast.error("1.5MB 이하 이미지를 올려 주세요."); return; } set({ avatar: await fileToDataUrl(f) }); toast.success("프로필 이미지를 바꿨어요."); }} /></label>{s.avatar && <Button size="xs" variant="ghost" onClick={() => set({ avatar: undefined })}>삭제</Button>}</div></Row>
-            <Row title="이름 · 이메일" desc="데모용 가상 계정이에요."><div className="text-right text-[13px]"><div className="font-medium">{user.name}</div><div className="text-muted">{user.email}</div></div></Row>
+            <Row title="이름 · 이메일" desc={mine ? "로그인한 계정이에요." : "데모용 가상 계정이에요."}><div className="text-right text-[13px]"><div className="font-medium">{user.name}</div><div className="text-muted">{user.email}</div></div></Row>
             <Row title="경력 프로필" desc="희망 직무와 경력·근무 조건을 수정해요."><Link className="text-sm font-medium text-primary hover:underline" href="/career/profile">내 프로필 열기</Link></Row>
             <Row title="계정 유형"><Badge tone={isGuest ? "warning" : "success"}>{isGuest ? "게스트 체험" : "로그인"}</Badge></Row>
           </Card>
@@ -98,15 +98,15 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.privacy = el; }}>
             <div className="py-4 text-[16px] font-semibold">개인정보</div>
-            <Callout tone="info" className="mb-2">이 설정과 데모 작업 기록은 브라우저에 사용자별로 저장돼요. 별도 서버 기능은 해당 화면에서 전송 내용을 안내해요.</Callout>
+            <Callout tone="info" className="mb-2">{mine ? "이 설정과 적은 자료·작업 기록은 이 브라우저에만 저장돼요. 다른 기기에서 로그인하면 보이지 않아요." : "이 설정과 데모 작업 기록은 브라우저에 사용자별로 저장돼요."} 별도 서버 기능은 해당 화면에서 전송 내용을 안내해요.</Callout>
             <AccountPrivacy />
             <Row title="개인정보 내보내기" desc="현재 사용자의 데이터를 파일로 받아요."><Button size="xs" variant="secondary" onClick={exportData}><Download />내보내기</Button></Row>
-            <Row title="개인정보 삭제" desc="현재 사용자의 데이터를 모두 지우고 데모 초기 상태로 되돌려요."><Button size="xs" variant="danger-soft" onClick={() => { if (window.confirm(`${user.name}의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.`)) { resetUser(); toast("데이터를 삭제하고 초기 상태로 되돌렸어요."); } }}><Trash2 />삭제</Button></Row>
-            <Row title="게스트 초기화" desc="네 데모 사용자의 체험 데이터를 모두 지우고 처음부터 시작해요."><Button size="xs" variant="secondary" onClick={() => { if (!window.confirm("네 데모 사용자의 체험 데이터를 모두 지울까요? 되돌릴 수 없어요.")) return; useData.getState().resetAll(); useData.setState({ loggedIn: false }); toast("게스트 데이터를 초기화했어요."); router.push("/"); }}><RefreshCw />초기화</Button></Row>
+            <Row title="개인정보 삭제" desc={mine ? "이 브라우저에 저장된 내 자료를 모두 지우고 빈 상태로 되돌려요." : "현재 사용자의 데이터를 모두 지우고 데모 초기 상태로 되돌려요."}><Button size="xs" variant="danger-soft" onClick={() => { if (window.confirm(`${user.name}의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.`)) { resetUser(); toast("데이터를 삭제하고 초기 상태로 되돌렸어요."); } }}><Trash2 />삭제</Button></Row>
+            {!mine && <Row title="게스트 초기화" desc="네 데모 사용자의 체험 데이터를 모두 지우고 처음부터 시작해요."><Button size="xs" variant="secondary" onClick={() => { if (!window.confirm("네 데모 사용자의 체험 데이터를 모두 지울까요? 되돌릴 수 없어요.")) return; useData.getState().resetAll(); useData.setState({ loggedIn: false }); toast("게스트 데이터를 초기화했어요."); router.push("/"); }}><RefreshCw />초기화</Button></Row>}
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.billing = el; }}>
             <div className="py-4 text-[16px] font-semibold">구독 관리</div>
-            <Row title={`현재 플랜 · ${s.plan}`} desc="게스트 데모에서는 모든 유료 기능이 열려 있어요. 실제 결제는 연결되지 않아요."><div className="flex gap-2"><Segmented size="sm" value={s.plan} onChange={(v) => { set({ plan: v }); toast(`${v} 플랜으로 전환했어요 (모의).`); }} options={[{ value: "Free", label: "Free" }, { value: "Pro", label: "Pro" }]} /><Link href="/pricing"><Button size="xs" variant="secondary"><FileText />요금제</Button></Link></div></Row>
+            <Row title={`현재 플랜 · ${s.plan}`} desc={`${mine ? "지금은" : "게스트 데모에서는"} 모든 유료 기능이 열려 있어요. 실제 결제는 연결되지 않아요.`}><div className="flex gap-2"><Segmented size="sm" value={s.plan} onChange={(v) => { set({ plan: v }); toast(`${v} 플랜으로 전환했어요 (모의).`); }} options={[{ value: "Free", label: "Free" }, { value: "Pro", label: "Pro" }]} /><Link href="/pricing"><Button size="xs" variant="secondary"><FileText />요금제</Button></Link></div></Row>
           </Card>
         </div>
       </div>
