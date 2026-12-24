@@ -69,6 +69,7 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 | `eval/hit_at_3.md` | 검색 비교 결과(키워드·벡터·하이브리드 × 필터·제목 붙임, 8가지). `python -m evals.hit_at_3 --langsmith`로 다시 만든다 |
 | `eval/scenarios.json` | S01~S07의 시작 상태, 조작 순서, 기대 결과 |
 | `eval/eval_sheet.md` | 사람이 보는 평가 시트 10줄 (다라 5줄, 형준 5줄) |
+| `eval/holdout/` | 독립 평가 시험지와 결과(가상 사용자 8명, 공고 8개, 사례 103개, 근거 문항 63개). 얼려 두었으니 고치지 않는다. 만드는 법과 결과는 [`eval/holdout/README.md`](eval/holdout/README.md) |
 
 ## 최근 공고 흐름 (사건 3 숨은 강점, `events.json`의 `MARKET-001`)
 

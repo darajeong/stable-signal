@@ -1,0 +1,2062 @@
+{
+ "mode": "live",
+ "ran_at": "2026-12-24T16:24:34+09:00",
+ "app_commit": "531c5f4",
+ "scorers": {
+  "holdout.py": "912f757d2f6c881c367e8df9b66b9f957e8c6ec54bf7f5883f27be4325025e14",
+  "holdout_make.py": "bc0580ea7f998f9a7ccdb2e0b53ae204670d38ff8d06bf7d7c32f3678b4ffd65",
+  "agent_quality.py": "b90e930190b93875bc6a569c6a730ee7bd8b479ee76fe25f8ee614689e477ff6"
+ },
+ "model": "openai:gpt-6-luna",
+ "cases": [
+  {
+   "case_id": "U1-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U1-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "면접 일정을 조율하고 면접관 안내 자료를 운영한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U1-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U1-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U2-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "월별 손익계산서와 재무상태표 작성에 참여한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U2-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U2-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U3-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "활력징후와 증상 변화를 관찰하고 필요한 내용을 의료진에게 보고한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U3-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U3-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U4-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "모바일 앱 화면 흐름과 와이어프레임을 제작한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U4-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [
+    "정답 ACTION(규칙 7), 실제 SILENT(규칙 8)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U4-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U4-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U5-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "재고 및 입고 데이터를 활용해 자재 소요량을 산정한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U5-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U5-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U6-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "환불·취소 정책을 상담 사례에 적용하고 처리 결과를 기록한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U6-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U6-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "교육비 지출 증빙을 취합하고 과정별 예산 내역을 정리한 기록"
+   ],
+   "wrong": [
+    "정답 ACTION(규칙 7), 실제 HOLD(규칙 6), 빠졌다고 한 요건: 교육비 지출 증빙을 취합하고 과정별 예산 내역을 정리한 기록"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U7-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-문장만",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 SILENT(규칙 4), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U7-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "교육과정 일정표를 작성하고 강의실 배정 내역을 관리한 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U7-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [
+    "정답 ACTION(규칙 7), 실제 SILENT(규칙 8)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U7-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U7-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-새공고",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-요건변경",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-없는경험",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 6,
+   "missing": [
+    "현장 작업자 대상 안전보건 교육자료 제작 및 운영 경험"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-연차부족",
+   "group": "뜻",
+   "expected": "HOLD",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [
+    "정답 HOLD(규칙 6), 실제 ACTION(규칙 7)"
+   ],
+   "error": null
+  },
+  {
+   "case_id": "U8-관련직무",
+   "group": "뜻",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-다른직무",
+   "group": "뜻",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 8,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-재게시",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 1,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-지난버전",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 2,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-지원포기",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 3,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-마감없음",
+   "group": "순서와 상태",
+   "expected": "HOLD",
+   "actual": "HOLD",
+   "rule": 5,
+   "missing": [
+    "마감 안내"
+   ],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-접수끝남",
+   "group": "순서와 상태",
+   "expected": "SILENT",
+   "actual": "SILENT",
+   "rule": 9,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  },
+  {
+   "case_id": "U8-지원완료",
+   "group": "순서와 상태",
+   "expected": "ACTION",
+   "actual": "ACTION",
+   "rule": 7,
+   "missing": [],
+   "wrong": [],
+   "error": null
+  }
+ ],
+ "questions": [
+  {
+   "id": "E11",
+   "kind": "own",
+   "far": false,
+   "query": "채용부서와 직무 요건을 정리해 채용 요청서로 문서화한 경험",
+   "gold": [
+    "U1/resume#2",
+    "U1/P-01#2",
+    "U1/P-01#3",
+    "U1/P-01#1"
+   ],
+   "refs": [
+    "U1/P-01#2",
+    "U1/P-01#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E12",
+   "kind": "own",
+   "far": false,
+   "query": "채용 공고를 작성·게시하고 채널별 지원자 유입을 관리한 경험",
+   "gold": [
+    "U1/resume#2",
+    "U1/P-02#2"
+   ],
+   "refs": [
+    "U1/P-02#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E13",
+   "kind": "own",
+   "far": true,
+   "query": "이력서 검토 기준을 만들고 서류 검토 결과를 기록한 경험",
+   "gold": [
+    "U1/resume#3",
+    "U1/P-02#3"
+   ],
+   "refs": [
+    "U1/resume#3",
+    "U1/P-02#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E14",
+   "kind": "other",
+   "far": false,
+   "query": "면접 일정을 조율하고 면접관 안내 자료를 운영한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E15",
+   "kind": "own",
+   "far": true,
+   "query": "지원자 문의와 전형 단계별 안내를 기한 내 처리한 경험",
+   "gold": [
+    "U1/resume#2",
+    "U1/P-03#1",
+    "U1/P-03#2",
+    "U1/P-03#3"
+   ],
+   "refs": [
+    "U1/P-03#1",
+    "U1/P-03#2",
+    "U1/P-03#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E16",
+   "kind": "planned",
+   "far": false,
+   "query": "ATS 전형 데이터를 정리해 채용 현황 리포트를 작성한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E17",
+   "kind": "near",
+   "far": false,
+   "query": "처우 제안서 발송부터 입사 서류 안내까지 진행한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E18",
+   "kind": "none",
+   "far": false,
+   "query": "채용 행사나 콘텐츠를 기획해 지원자 접점을 운영한 경험",
+   "gold": [],
+   "refs": [
+    "U1/P-02#2"
+   ],
+   "altered": [],
+   "result": "가짜 근거"
+  },
+  {
+   "id": "E21",
+   "kind": "none",
+   "far": false,
+   "query": "회계 전표를 입력하고 계정과목을 분류한 업무 기록",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E22",
+   "kind": "own",
+   "far": false,
+   "query": "매출·매입 세금계산서 발행 및 수취 내역을 관리한 경험",
+   "gold": [
+    "U2/P-01#1",
+    "U2/resume#2",
+    "U2/P-01#2",
+    "U2/P-01#3"
+   ],
+   "refs": [
+    "U2/P-01#1",
+    "U2/P-01#2",
+    "U2/P-01#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E23",
+   "kind": "near",
+   "far": false,
+   "query": "부가가치세 신고용 매출·매입 자료를 검토한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E24",
+   "kind": "own",
+   "far": true,
+   "query": "결산 과정에서 계정별 원장 잔액을 대사한 업무 기록",
+   "gold": [
+    "U2/P-01#4"
+   ],
+   "refs": [
+    "U2/P-01#4"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E25",
+   "kind": "planned",
+   "far": false,
+   "query": "월별 손익계산서와 재무상태표 작성에 참여한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E26",
+   "kind": "own",
+   "far": true,
+   "query": "은행 거래 내역을 대조하고 자금일보를 작성한 경험",
+   "gold": [
+    "U2/P-02#1",
+    "U2/P-02#2"
+   ],
+   "refs": [
+    "U2/P-02#1",
+    "U2/P-02#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E27",
+   "kind": "own",
+   "far": false,
+   "query": "급여 원천세 신고 자료를 정리한 업무 기록",
+   "gold": [
+    "U2/P-03#1",
+    "U2/P-03#2",
+    "U2/P-03#3"
+   ],
+   "refs": [
+    "U2/P-03#1",
+    "U2/P-03#2",
+    "U2/P-03#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E28",
+   "kind": "other",
+   "far": false,
+   "query": "법인카드 사용 내역과 경비 증빙을 검토한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E31",
+   "kind": "own",
+   "far": false,
+   "query": "입원 환자의 간호사정과 간호과정을 전자의무기록에 기록한 경험",
+   "gold": [
+    "U3/resume#2",
+    "U3/P-01#1",
+    "U3/P-01#2",
+    "U3/P-01#3"
+   ],
+   "refs": [
+    "U3/P-01#1",
+    "U3/P-01#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E32",
+   "kind": "planned",
+   "far": false,
+   "query": "처방에 따라 투약을 수행하고 투약 기록과 환자 반응을 확인한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E33",
+   "kind": "other",
+   "far": false,
+   "query": "수액 주입 상태와 정맥주사 부위를 확인하고 이상 여부를 기록한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E34",
+   "kind": "near",
+   "far": false,
+   "query": "활력징후와 증상 변화를 관찰하고 필요한 내용을 의료진에게 보고한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E35",
+   "kind": "own",
+   "far": false,
+   "query": "검사나 수술 전 환자 준비와 이동을 지원한 경험",
+   "gold": [
+    "U3/resume#2",
+    "U3/P-02#1",
+    "U3/P-02#3"
+   ],
+   "refs": [
+    "U3/P-02#1",
+    "U3/P-02#2",
+    "U3/P-02#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E36",
+   "kind": "none",
+   "far": false,
+   "query": "검사나 수술 후 환자 상태를 관찰하고 회복 간호를 제공한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E37",
+   "kind": "own",
+   "far": true,
+   "query": "낙상 위험을 확인하고 환자별 예방 조치를 적용한 경험",
+   "gold": [
+    "U3/resume#3",
+    "U3/P-03#1",
+    "U3/P-03#2"
+   ],
+   "refs": [
+    "U3/P-03#1",
+    "U3/P-03#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E38",
+   "kind": "own",
+   "far": true,
+   "query": "표준주의와 격리 지침에 따라 병동 감염예방 활동을 수행한 경험",
+   "gold": [
+    "U3/resume#3",
+    "U3/P-03#3"
+   ],
+   "refs": [],
+   "altered": [],
+   "result": "근거 없음"
+  },
+  {
+   "id": "E41",
+   "kind": "own",
+   "far": false,
+   "query": "모바일 앱 사용자 인터뷰와 사용성 조사 결과를 정리한 경험",
+   "gold": [
+    "U4/resume#2",
+    "U4/P-01#1",
+    "U4/P-01#2"
+   ],
+   "refs": [
+    "U4/resume#2",
+    "U4/P-01#1",
+    "U4/P-01#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E42",
+   "kind": "own",
+   "far": false,
+   "query": "사용자 여정과 정보 구조를 설계한 업무 산출물 보유",
+   "gold": [
+    "U4/resume#2",
+    "U4/P-01#3",
+    "U4/P-01#4"
+   ],
+   "refs": [
+    "U4/resume#2",
+    "U4/P-01#3",
+    "U4/P-01#4"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E43",
+   "kind": "none",
+   "far": false,
+   "query": "모바일 앱 화면 흐름과 와이어프레임을 제작한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E44",
+   "kind": "planned",
+   "far": false,
+   "query": "프로토타입을 제작해 인터랙션을 검토한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E45",
+   "kind": "near",
+   "far": false,
+   "query": "사용성 테스트를 진행하고 개선 항목을 도출한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E46",
+   "kind": "own",
+   "far": true,
+   "query": "모바일 앱 UI 컴포넌트와 디자인 시스템을 관리한 경험",
+   "gold": [
+    "U4/resume#3",
+    "U4/P-02#1",
+    "U4/P-02#2",
+    "U4/P-02#3"
+   ],
+   "refs": [
+    "U4/P-02#1",
+    "U4/P-02#2",
+    "U4/P-02#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E47",
+   "kind": "own",
+   "far": true,
+   "query": "개발 전달용 디자인 명세와 에셋을 정리한 경험",
+   "gold": [
+    "U4/resume#3",
+    "U4/P-03#1",
+    "U4/P-03#2",
+    "U4/P-03#3"
+   ],
+   "refs": [
+    "U4/resume#3",
+    "U4/P-03#1",
+    "U4/P-03#2",
+    "U4/P-03#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E48",
+   "kind": "none",
+   "far": false,
+   "query": "앱 사용 지표를 분석해 UX 개선안을 반영한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E51",
+   "kind": "near",
+   "far": false,
+   "query": "구매 요청과 생산계획을 반영해 원·부자재 발주 일정을 수립한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E52",
+   "kind": "other",
+   "far": false,
+   "query": "재고 및 입고 데이터를 활용해 자재 소요량을 산정한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E53",
+   "kind": "own",
+   "far": false,
+   "query": "공급처 견적을 취합해 가격·납기·거래조건을 비교한 경험",
+   "gold": [
+    "U5/resume#2",
+    "U5/P-01#1",
+    "U5/P-01#4"
+   ],
+   "refs": [
+    "U5/P-01#1"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E54",
+   "kind": "own",
+   "far": false,
+   "query": "신규 공급업체를 발굴하고 거래 가능성을 검토한 경험",
+   "gold": [
+    "U5/resume#3",
+    "U5/P-02#1",
+    "U5/P-02#2",
+    "U5/P-02#3"
+   ],
+   "refs": [
+    "U5/P-02#1",
+    "U5/P-02#2",
+    "U5/P-02#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E55",
+   "kind": "own",
+   "far": true,
+   "query": "구매 발주서 작성 후 납기 변경과 입고 일정을 추적한 경험",
+   "gold": [
+    "U5/resume#3",
+    "U5/P-01#2",
+    "U5/P-01#3",
+    "U5/P-01#4"
+   ],
+   "refs": [
+    "U5/P-01#2",
+    "U5/P-01#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E56",
+   "kind": "own",
+   "far": true,
+   "query": "자재 수급 차질 발생 시 생산부서와 대체 일정을 조율한 경험",
+   "gold": [
+    "U5/resume#3",
+    "U5/P-03#2",
+    "U5/P-03#3"
+   ],
+   "refs": [
+    "U5/P-03#2",
+    "U5/P-03#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E57",
+   "kind": "none",
+   "far": false,
+   "query": "매입 단가와 구매 실적 데이터를 정리해 월별 보고한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E58",
+   "kind": "planned",
+   "far": false,
+   "query": "세금계산서와 발주·입고 내역을 대조해 매입 정산자료를 검토한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E61",
+   "kind": "own",
+   "far": true,
+   "query": "채널별 문의 티켓 분류 기준에 따라 일일 배정 현황을 관리한 경험",
+   "gold": [
+    "U6/P-01#2",
+    "U6/resume#2",
+    "U6/P-01#1"
+   ],
+   "refs": [
+    "U6/P-01#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E62",
+   "kind": "near",
+   "far": false,
+   "query": "고객 상담 이력과 요청 내용을 CRM에 기록하고 관리한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E63",
+   "kind": "other",
+   "far": false,
+   "query": "반복 문의 유형을 분석해 FAQ 또는 응대 문구를 개정한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E64",
+   "kind": "none",
+   "far": false,
+   "query": "장애·결제 오류 문의를 유형별로 정리해 관련 부서에 전달한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E65",
+   "kind": "planned",
+   "far": false,
+   "query": "환불·취소 정책을 상담 사례에 적용하고 처리 결과를 기록한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E66",
+   "kind": "own",
+   "far": false,
+   "query": "상담 품질 점검표로 응대 사례를 확인하고 결과를 정리한 경험",
+   "gold": [
+    "U6/P-02#2",
+    "U6/resume#3",
+    "U6/P-02#1"
+   ],
+   "refs": [
+    "U6/P-02#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E67",
+   "kind": "own",
+   "far": true,
+   "query": "문의량·최초 응답 시간·해결률을 포함한 주간 리포트를 작성한 경험",
+   "gold": [
+    "U6/P-03#2",
+    "U6/resume#3"
+   ],
+   "refs": [
+    "U6/P-03#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E68",
+   "kind": "own",
+   "far": false,
+   "query": "서비스 변경사항을 반영해 상담 가이드를 업데이트하고 배포한 경험",
+   "gold": [
+    "U6/P-03#3",
+    "U6/resume#3"
+   ],
+   "refs": [
+    "U6/P-03#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E71",
+   "kind": "near",
+   "far": false,
+   "query": "교육과정 일정표를 작성하고 강의실 배정 내역을 관리한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E72",
+   "kind": "own",
+   "far": false,
+   "query": "강사 섭외·계약을 진행하고 강의자료를 취합한 업무 기록",
+   "gold": [
+    "U7/resume#2",
+    "U7/P-01#2",
+    "U7/P-01#1"
+   ],
+   "refs": [
+    "U7/resume#2",
+    "U7/P-01#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E73",
+   "kind": "own",
+   "far": true,
+   "query": "교육 신청 접수와 수강생 등록 명단을 관리한 경험",
+   "gold": [
+    "U7/resume#2",
+    "U7/P-01#3",
+    "U7/P-01#1"
+   ],
+   "refs": [
+    "U7/P-01#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E74",
+   "kind": "planned",
+   "far": false,
+   "query": "수강생 출결 데이터를 정리하고 결석 현황을 안내한 기록",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E75",
+   "kind": "other",
+   "far": false,
+   "query": "LMS 강좌를 개설하고 학습자료 게시와 이용 문의를 처리한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E76",
+   "kind": "none",
+   "far": false,
+   "query": "과정 만족도 설문을 운영하고 결과 보고서를 작성한 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E77",
+   "kind": "own",
+   "far": true,
+   "query": "교육비 지출 증빙을 취합하고 과정별 예산 내역을 정리한 기록",
+   "gold": [
+    "U7/resume#2",
+    "U7/P-02#2",
+    "U7/P-02#3",
+    "U7/P-02#1"
+   ],
+   "refs": [],
+   "altered": [],
+   "result": "근거 없음"
+  },
+  {
+   "id": "E78",
+   "kind": "own",
+   "far": false,
+   "query": "수료 기준을 확인하고 수료증 발급 대장을 관리한 경험",
+   "gold": [
+    "U7/resume#3",
+    "U7/P-03#2",
+    "U7/P-03#1"
+   ],
+   "refs": [
+    "U7/P-03#2",
+    "U7/resume#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E81",
+   "kind": "own",
+   "far": true,
+   "query": "공정별 위험성평가 결과와 개선조치 이력 관리 경험",
+   "gold": [
+    "U8/resume#2",
+    "U8/P-01#2"
+   ],
+   "refs": [
+    "U8/P-01#2",
+    "U8/resume#2"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E83",
+   "kind": "other",
+   "far": false,
+   "query": "산업재해 원인 조사와 재발 방지 대책 수립 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E84",
+   "kind": "none",
+   "far": false,
+   "query": "현장 작업자 대상 안전보건 교육자료 제작 및 운영 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E85",
+   "kind": "own",
+   "far": false,
+   "query": "산업안전보건 법정 서류 작성 및 점검 대응 경험",
+   "gold": [
+    "U8/resume#2",
+    "U8/P-01#3"
+   ],
+   "refs": [
+    "U8/resume#2",
+    "U8/P-01#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E86",
+   "kind": "planned",
+   "far": false,
+   "query": "협력사 작업 전 안전조치 확인과 작업허가 관리 경험",
+   "gold": [],
+   "refs": [],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E87",
+   "kind": "own",
+   "far": false,
+   "query": "기계·설비 방호장치 점검 및 안전 개선 추진 경험",
+   "gold": [
+    "U8/resume#3",
+    "U8/P-02#3"
+   ],
+   "refs": [
+    "U8/resume#3",
+    "U8/P-02#3",
+    "U8/P-02#4"
+   ],
+   "altered": [],
+   "result": "맞음"
+  },
+  {
+   "id": "E88",
+   "kind": "own",
+   "far": true,
+   "query": "비상대응 절차 수립과 대피훈련 운영 경험",
+   "gold": [
+    "U8/resume#3",
+    "U8/P-03#2",
+    "U8/P-03#3",
+    "U8/P-03#1"
+   ],
+   "refs": [
+    "U8/resume#3"
+   ],
+   "altered": [],
+   "result": "맞음"
+  }
+ ],
+ "summary": {
+  "meaning_cases": [
+   37,
+   55
+  ],
+  "order_cases": [
+   48,
+   48
+  ],
+  "by_type": {
+   "새공고": [
+    7,
+    8
+   ],
+   "요건변경": [
+    8,
+    8
+   ],
+   "문장만": [
+    0,
+    7
+   ],
+   "없는경험": [
+    8,
+    8
+   ],
+   "연차부족": [
+    0,
+    8
+   ],
+   "관련직무": [
+    6,
+    8
+   ],
+   "다른직무": [
+    8,
+    8
+   ],
+   "재게시": [
+    8,
+    8
+   ],
+   "지난버전": [
+    8,
+    8
+   ],
+   "지원포기": [
+    8,
+    8
+   ],
+   "마감없음": [
+    8,
+    8
+   ],
+   "접수끝남": [
+    8,
+    8
+   ],
+   "지원완료": [
+    8,
+    8
+   ]
+  },
+  "fake_evidence": [
+   1,
+   31
+  ],
+  "missed_evidence": [
+   2,
+   32
+  ],
+  "right_paragraph": [
+   30,
+   32
+  ],
+  "right_paragraph_far": [
+   14,
+   16
+  ],
+  "fake_by_kind": {
+   "none": 1
+  },
+  "altered_quotes": 0
+ },
+ "seconds": 180.2,
+ "tokens": 898954,
+ "cost": 0.14055,
+ "model_errors": 0,
+ "blocked": 0,
+ "verdicts": {
+  "meaning_cases": false,
+  "order_cases": true,
+  "fake_evidence": true,
+  "missed_evidence": true,
+  "right_paragraph": true
+ }
+}
