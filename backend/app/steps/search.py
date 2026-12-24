@@ -13,6 +13,7 @@ from langgraph.runtime import Runtime
 from .. import data
 from ..contracts import MAX_RESEARCH, Deps, Evidence, State, decide
 from .match import matching
+from .tenure import as_of, needed_months, spell, worked
 
 
 def tokens(text: str) -> list[str]:
@@ -258,6 +259,34 @@ def _company_line(passage: Evidence) -> bool:
     return doc == "resume" and bool(HEADER.search(passage["text"].strip()))
 
 
+def career_months(user_id: str, requirement: str, today: str) -> int | None:
+    """'경력 N년' 요건과 견줄 경력(달). 회사·기간 줄로 세고, 겹친 달은 한 번만 센다. 셀 수 없으면 None(견주지 않는다).
+
+    요건과 같은 일을 한 회사만 센다: '채용 담당자 경력' ← '채용담당자'. 요건에 '데이터 분석'처럼 흔한 말만 있으면 그 말이 든 줄을 센다.
+    어느 줄과도 이어지지 않으면('SQL 활용 3년 이상') 전체 경력을 센다. 전체가 모자라면 그 일도 그만큼 했을 수 없다.
+    """
+    lines = [row for row in data.career(user_id) if _company_line(row)]
+    if not lines:
+        return None
+    common = {word for word in COMMON.findall(GENERIC.sub(" ", requirement)) if len(word) > 1}
+    _, words = _parts(requirement)
+    same = [row for row in lines if supports(requirement, row)] if words else [row for row in lines if any(w in row["text"] for w in common)]
+    months: set[int] = set()
+    for row in same or lines:
+        counted = worked(row["text"], today)
+        if counted is None:
+            return None
+        months |= counted
+    return len(months)
+
+
+def short_of_years(user_id: str, requirement: str, today: str) -> int | None:
+    """요건의 햇수보다 경력이 짧으면 지금까지의 경력(달)을, 아니면 None을 준다."""
+    needed = needed_months(requirement)
+    months = career_months(user_id, requirement, today) if needed else None
+    return months if months is not None and months < needed else None
+
+
 def supports(query: str, passage: Evidence, requirement: str | None = None) -> bool:
     """본인이 실제로 한 일이고 요건을 정말 뒷받침하는지 문장 단위로 본다(모델 없이 규칙으로).
 
@@ -299,8 +328,11 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
     attempt = state.get("searches", 0)
     evidence = dict(state.get("evidence", {}))
     facts = state["facts"]
+    today = as_of(state)
 
     def look(requirement: str) -> list[Evidence]:
+        if short_of_years(state["user_id"], requirement, today) is not None:
+            return []  # 회사·기간 줄이 있어도 햇수가 모자라면 근거가 아니다
         query = rewrite(requirement, attempt)
         found = runtime.context.search(state["user_id"], query)
         passed = [row for row in found if supports(query, row, requirement)]
@@ -340,7 +372,11 @@ def mostly_met(state: State) -> bool:
 
 
 def hold(state: State) -> dict:
-    return decide("HOLD", 6, f"경력 자료에 근거가 없습니다. 이런 경험이 있나요? {', '.join(state['missing'])}", "INSUFFICIENT_EVIDENCE")
+    short = {r: short_of_years(state["user_id"], r, as_of(state)) for r in state["missing"]}
+    asked = [r for r in state["missing"] if short[r] is None]
+    reason = [f"경력 자료에 근거가 없습니다. 이런 경험이 있나요? {', '.join(asked)}"] if asked else []
+    reason += [f"요건보다 경력이 짧습니다: {r} (경력 자료로는 {spell(months)})" for r, months in short.items() if months is not None]
+    return decide("HOLD", 6, " ".join(reason), "INSUFFICIENT_EVIDENCE")
 
 
 def accept(state: State) -> dict:

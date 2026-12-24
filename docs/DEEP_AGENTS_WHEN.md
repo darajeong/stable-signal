@@ -12,9 +12,9 @@
 
 | 순서 | 단계 (graph 노드) | 누가 | 왜 이렇게 나눴나 | 근거 파일 |
 | --- | --- | --- | --- | --- |
-| 1 | 공고 비교 `compare` | 규칙 | 중복·옛 버전·지원 포기·관련 없음은 결과가 하나로 정해져야 한다 | `steps/compare.py` |
+| 1 | 공고 비교 `compare` | 규칙 + 선택: AI | 중복·옛 버전·지원 포기는 결과가 하나로 정해져야 한다. 등록하지 않은 공고가 희망 직무와 같은 일인지만 AI가 본다(`EVIDENCE_JUDGE=1`) | `steps/compare.py`, `steps/meaning.py` |
 | 2 | 재도전 확인 `retry` | 규칙 | 같은 회사 지난 불합격·철회 기록은 표에서 찾으면 된다 | `steps/retry.py` |
-| 3 | 요건 뽑기 `extract` | 규칙 | 공고의 필수·우대 줄을 원문 위치와 함께 뽑는다 | `steps/extract.py` |
+| 3 | 요건 뽑기 `extract` | 규칙 + 선택: AI | 공고의 필수·우대 줄을 원문 위치와 함께 뽑는다. 다시 쓴 요건이 이전과 같은 뜻인지만 AI가 본다. 숫자·마감·개수는 규칙이 견준다 | `steps/extract.py`, `steps/meaning.py` |
 | 4 | 근거 찾기 `search` | 규칙 (BM25 키워드) + 선택: AI 재확인 | 근거가 있는지가 ACTION/HOLD를 가른다. AI 재확인(`EVIDENCE_JUDGE=1`)은 규칙을 통과한 근거만 한 번 더 거른다 | `steps/search.py`, `steps/verify.py` |
 | 5 | 판단 `hold` / `accept` | 규칙 | 근거 없는 요건이 있으면 지어내지 않고 HOLD | `graph.py` |
 | 6 | **결과물 쓰기 `write`** | **Deep Agents** (모델 없으면 템플릿) | 요건·근거·이전 버전을 엮어 읽히는 글로 바꾸는 일은 규칙으로 못 한다 | `steps/write.py` |

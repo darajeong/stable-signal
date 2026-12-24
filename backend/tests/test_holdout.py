@@ -8,9 +8,33 @@ import pytest
 
 from evals import holdout
 
+SECOND = holdout.HERE.parents[2] / "data" / "eval" / "holdout2"
 
-def test_exam_is_exactly_what_was_frozen():
+
+@pytest.mark.parametrize("folder", [holdout.ROOT, SECOND], ids=["holdout", "holdout2"])
+def test_exam_is_exactly_what_was_frozen(monkeypatch, folder):
+    monkeypatch.setattr(holdout, "ROOT", folder)
+    monkeypatch.setattr(holdout, "RUNS", folder / "runs")
     assert holdout.changed() == []
+
+
+def test_second_exam_has_new_jobs_and_both_sides(monkeypatch):
+    first = {p["job"] for p in holdout.load("author.json")["people"]}
+    monkeypatch.setattr(holdout, "ROOT", SECOND)
+    assert not first & {p["job"] for p in holdout.load("author.json")["people"]}
+    cases, questions = holdout.exam()
+    kinds = Counter(c["case_id"].split("-", 1)[1] for c in cases)
+    assert (len(cases), len(questions)) == (128, 63)
+    assert all(kinds[name] >= 7 for both in holdout.PAIRS.values() for name in both)
+    for q in questions:
+        assert bool(q["gold"]) == q["has"] and set(q["gold"]) <= holdout.paragraphs(q["user_id"]).keys(), q["id"]
+
+
+@pytest.mark.parametrize(("action", "rule", "right"), [("ACTION", 7, True), ("HOLD", 6, True), ("SILENT", 4, False), ("HOLD", 5, False)])
+def test_a_real_change_must_be_told(action, rule, right):
+    case = {"case_id": "U1-살짝바뀜", "group": "뜻", "expected_action": "알림", "expected_rule": None, "reason": "가 → 나"}
+    row = holdout.check_case(case, {"result": {"decision": {"action": action, "rule": rule}}})
+    assert (not row["wrong"]) == right
 
 
 def test_a_changed_question_is_noticed(monkeypatch):
