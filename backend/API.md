@@ -242,13 +242,16 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 
 | 주소 | 하는 일 |
 | --- | --- |
-| `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 계정 고정 세션을 돌려준다 `{"session_id", "user_id", "email", "trace_consent"}`. 꺼져 있으면 503, 토큰이 틀리면 401 |
+| `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 계정을 여는 새 열쇠를 준다 `{"session_id", "expires_at", "user_id", "email", "trace_consent"}`. `session_id`를 `Authorization: Bearer`로 쓴다. 꺼져 있으면 503, 토큰이 틀리면 401, Supabase에 잠시 닿지 못하면 502 |
+| `DELETE /sessions/account` | 로그아웃. 들고 온 열쇠를 바로 없앤다 `{"ok": true}`. 이미 끝난 열쇠여도 같다. 다른 기기의 로그인과 자료는 그대로다 |
 | `GET /account` | `{"user_id", "trace_consent"}` |
 | `POST /account/consent` `{"trace": true}` | LangSmith 기록 동의. false면 입력·출력은 가리고 단계·시간·토큰만 남긴다 |
 | `GET /careers` | 내 경력 문서 `[{"doc_id", "title", "body"}]` |
 | `PUT /careers/{doc_id}` `{"title", "body"}` | 저장(있으면 바꿈). doc_id는 영문·숫자·`_ . -` 80자, 본문 20,000자, 문서 30개까지 |
 | `DELETE /careers/{doc_id}` | 삭제 |
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
+
+열쇠는 `LOGIN_TTL_HOURS`(기본 24시간) 뒤에 끝나고 401이 온다. 화면은 Supabase 로그인이 살아 있으면 새 열쇠를 받아 이어 가고, 아니면 로그아웃 상태로 돌린다(`src/features/backend/client.ts` `renewLogin`). DB(`logins`)에는 열쇠의 지문만 있다. 계정의 자료를 묶는 번호(`sessions.id`)는 열쇠가 아니라서 그것으로는 열리지 않는다.
 
 쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
 계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력, 시그의 기억은 남긴다.

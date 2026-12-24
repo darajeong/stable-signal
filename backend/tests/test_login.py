@@ -1,20 +1,23 @@
 """로그인 계정 (다라 12/18 '진짜 로그인', 형준 리뷰 반영).
 
 - 게스트는 예제 사용자(U1~U4)만, 로그인 계정 세션은 자기 계정 id만 쓴다(Access 하나로).
-- 계정 id는 요청 본문이 아니라 Supabase 토큰 확인 결과로만 정한다. 계정마다 세션은 하나다.
+- 계정 id는 요청 본문이 아니라 Supabase 토큰 확인 결과로만 정한다. 계정마다 자료는 하나다.
+- 로그인할 때마다 새 열쇠를 준다. 만료되거나 로그아웃한 열쇠는 거부하고, 다시 로그인한 열쇠만 받는다.
 - 경력은 계정 세션만 저장·삭제하고, doc_id 규칙과 길이를 거른다.
 - 로그인이 꺼져 있어도(SUPABASE_URL 없음) 게스트·예제 체험은 그대로다.
 - LangSmith: 동의한 계정은 그대로, 동의 안 한 계정은 입력·출력을 가린 추적기를 붙인다.
 """
 import sqlite3
 
+import httpx
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app import auth, service as service_module
 from app import store as st
 from app.config import Settings
-from app.main import create_app
+from app.main import create_app, get_session
 
 DARA = "0b6f2c1e-1111-4a5b-9c3d-0000000000aa"
 OTHER = "7d3e9a40-2222-4c6d-8e1f-0000000000bb"
@@ -35,6 +38,8 @@ def client(login_settings, monkeypatch):
     def fake_verify(settings, token, timeout=5.0):  # Supabase에 묻지 않고 토큰 → 계정 id
         if not auth.login_ready(settings):
             raise auth.LoginOff
+        if token == "down":
+            raise auth.LoginDown
         if token not in TOKENS:
             raise auth.BadToken
         return {"id": TOKENS[token], "email": "me@example.com"}
@@ -67,20 +72,90 @@ def test_guest_cannot_use_account_id(client):
     assert client.get("/state", params={"user_id": "U1"}, headers=me).status_code == 200  # 예제 사용자는 그대로
 
 
-def test_account_session_is_fixed_and_uses_token_id(client):
+def test_account_data_is_fixed_and_uses_token_id(client):
     first, again = login(client), login(client)
-    assert first == again  # 계정마다 세션 하나
+    assert first != again  # 로그인할 때마다 새 열쇠
     assert client.get("/account", headers=first).json() == {"user_id": DARA, "trace_consent": False}
     state = client.get("/state", params={"user_id": DARA}, headers=first)
     assert state.status_code == 200 and state.json()["applications"] == []  # 처음엔 지원 건이 없다
+    client.post("/applications/add", json={"job_id": "JOB-001"}, headers=again)
+    assert len(client.get("/state", params={"user_id": DARA}, headers=first).json()["applications"]) == 1  # 자료는 한곳에 있다
     # 다른 계정 id나 예제 사용자는 못 쓴다
     assert client.get("/state", params={"user_id": OTHER}, headers=first).status_code == 403
     assert client.get("/state", params={"user_id": "U1"}, headers=first).status_code == 403
     assert login(client, "other-token") != first
 
 
+def protected(app) -> list[tuple[str, str]]:
+    """세션을 확인하는 주소 전부. 새 주소가 생기면 저절로 들어온다."""
+    def needs_session(dependant) -> bool:
+        return any(sub.call is get_session or needs_session(sub) for sub in dependant.dependencies)
+
+    return [(method, route.path) for route in app.routes if isinstance(route, APIRoute) and needs_session(route.dependant)
+            for method in route.methods]
+
+
+def assert_closed(client, headers) -> None:
+    routes = protected(client.app)
+    assert len(routes) >= 25  # 찾는 방법이 깨져 빈 목록으로 통과하지 않게
+    for method, path in routes:
+        assert client.request(method, path.replace("{", "").replace("}", ""), headers=headers).status_code == 401, (method, path)
+
+
+def test_logout_closes_only_that_login(client):
+    phone, laptop, other = login(client), login(client), login(client, "other-token")
+    client.put("/careers/resume", json={"title": "경력기술서", "body": RESUME}, headers=phone)
+    assert client.delete("/sessions/account", headers=phone).json() == {"ok": True}
+    assert_closed(client, phone)
+    assert client.delete("/sessions/account", headers=phone).status_code == 200  # 두 번 눌러도 괜찮다
+    assert client.get("/account", headers=laptop).json()["user_id"] == DARA  # 다른 기기와 다른 계정은 그대로
+    assert client.get("/account", headers=other).json()["user_id"] == OTHER
+    assert [doc["doc_id"] for doc in client.get("/careers", headers=login(client)).json()] == ["resume"]  # 다시 로그인하면 자료가 있다
+
+
+def test_login_expires(client, login_settings):
+    me, store = login(client), client.app.state.service.store
+    assert client.get("/account", headers=me).status_code == 200
+    with store.engine.begin() as db:
+        [row] = db.execute(st.select(st.logins)).mappings()
+        hours = (st.datetime.fromisoformat(row["expires_at"]) - st.datetime.fromisoformat(row["created_at"])).total_seconds() / 3600
+        assert hours == login_settings.login_ttl_hours == 24
+        db.execute(st.update(st.logins).values(expires_at=(st.datetime.now(st.UTC) - st.timedelta(seconds=1)).isoformat()))
+    assert_closed(client, me)
+    again = login(client)
+    assert client.get("/account", headers=again).json()["user_id"] == DARA
+    assert len(store._all(st.select(st.logins))) == 1  # 끝난 열쇠는 다음 로그인 때 치운다
+
+
+def test_account_session_id_is_not_a_key(client):
+    """예전에는 이 번호가 곧 열쇠라서 로그아웃해도 계속 통했다."""
+    key = login(client)["Authorization"].removeprefix("Bearer ")
+    store = client.app.state.service.store
+    old = {"Authorization": f"Bearer {store.account_session(DARA)}"}
+    assert_closed(client, old)
+    saved = str(store._all(st.select(st.logins)))
+    assert key not in saved and st.key_hash(key) in saved  # DB에는 지문만 있다
+    assert client.get("/account", headers={"Authorization": f"Bearer {st.key_hash(key)}"}).status_code == 401
+
+
+def test_login_survives_restart_but_logout_too(client, login_settings):
+    kept, ended = login(client), login(client)
+    client.delete("/sessions/account", headers=ended)
+    with TestClient(create_app(login_settings)) as again:  # 같은 DB로 서버를 다시 켠다
+        assert again.get("/account", headers=kept).status_code == 200
+        assert again.get("/account", headers=ended).status_code == 401
+
+
+def test_logout_does_not_touch_guests(client):
+    me = guest(client)
+    assert client.delete("/sessions/account", headers=me).status_code == 200
+    assert client.delete("/sessions/account").status_code == 200
+    assert client.get("/state", params={"user_id": "U1"}, headers=me).status_code == 200
+
+
 def test_bad_token_and_login_off(client, settings):
     assert client.post("/sessions/account", json={"access_token": "nope"}).status_code == 401
+    assert client.post("/sessions/account", json={"access_token": "down"}).status_code == 502  # 잠깐 안 닿는 것은 로그아웃이 아니다
     off_settings = settings.model_copy(update={"supabase_url": "", "supabase_publishable_key": ""})  # .env에 값이 있어도 꺼진 상태로
     with TestClient(create_app(off_settings)) as off:
         assert off.get("/health").json() == {"ok": True, "login": False}
@@ -176,3 +251,15 @@ def test_verify_asks_supabase_with_both_headers(login_settings, monkeypatch):
     Res.status_code = 401
     with pytest.raises(auth.BadToken):
         auth.verify(login_settings, "expired")
+
+    for status in (429, 500, 503):
+        Res.status_code = status
+        with pytest.raises(auth.LoginDown):
+            auth.verify(login_settings, "token-abc")
+
+    def broken_get(url, headers, timeout):
+        raise httpx.ConnectError("닿지 않음")
+
+    monkeypatch.setattr(auth.httpx, "get", broken_get)
+    with pytest.raises(auth.LoginDown):
+        auth.verify(login_settings, "token-abc")

@@ -2,7 +2,7 @@
 from pathlib import Path
 
 from dotenv import load_dotenv
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 # 모델 키와 LANGSMITH_* 값은 라이브러리가 os.environ에서 직접 읽으므로 먼저 올려 둔다.
@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     # publishable 키는 브라우저용 공개 키라 비밀값은 아니지만 .env와 서버 환경변수에만 둔다. secret 키는 쓰지 않는다.
     supabase_url: str = ""
     supabase_publishable_key: str = ""
+    # 로그인 열쇠 하나가 통하는 시간. 지나면 화면이 Supabase 로그인을 다시 확인하고 새 열쇠를 받는다.
+    login_ttl_hours: int = Field(default=24, ge=1)
 
     @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key", "google_client_id", "google_client_secret", "opendart_api_key")
     @classmethod

@@ -6,7 +6,7 @@
  * - 'end'는 승인 대기나 끝에 닿았다는 뜻이라 거기서 멈춘다. 승인한 뒤에는 같은 seq부터 다시 부르면 이어진다.
  * - 새로고침하면 after=0부터 다시 받는다. 기록은 서버 DB에 있어서 같은 seq·같은 줄이 그대로 다시 나온다.
  */
-import { authHeader, type SessionKind } from "./client";
+import { authHeader, renewLogin, usesLogin, type SessionKind } from "./client";
 
 export interface RunLogEvent {
   seq: number;
@@ -45,10 +45,16 @@ export async function followRun(
   { after = 0, signal, maxRetries = 20, session }: { after?: number; signal?: AbortSignal; maxRetries?: number; session?: SessionKind } = {},
 ): Promise<{ seq: number; status: string | null }> {
   let seq = after;
+  let renewed = false;
   for (let tries = 0; tries <= maxRetries; tries++) {
     const res = await fetch(`/api/backend/runs/${encodeURIComponent(runId)}/stream?after=${seq}`, {
       headers: authHeader(session), cache: "no-store", signal,
     });
+    if (res.status === 401 && !renewed && usesLogin(session)) { // 로그인 열쇠가 끝났다. 새로 받아 이어서 연다
+      renewed = true;
+      await renewLogin();
+      continue;
+    }
     if (!res.ok || !res.body) throw new Error(res.status === 404 ? "이 세션의 실행이 아니에요." : `진행 기록을 열지 못했어요(HTTP ${res.status}).`);
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = "";

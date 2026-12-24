@@ -106,10 +106,18 @@ def get_service(request: Request) -> Service:
 ServiceDep = Annotated[Service, Depends(get_service)]
 
 
-def get_session(service: ServiceDep, authorization: Annotated[str, Header()] = "") -> str:
-    session_id = authorization.removeprefix("Bearer ")
-    if not service.store.session(session_id):
-        raise HTTPException(401, "게스트 세션이 없습니다. 새로 시작해 주세요.")
+def get_key(authorization: Annotated[str, Header()] = "") -> str:
+    """요청이 들고 온 열쇠. 게스트는 세션 id, 로그인 계정은 로그인할 때 받은 열쇠다."""
+    return authorization.removeprefix("Bearer ")
+
+
+KeyDep = Annotated[str, Depends(get_key)]
+
+
+def get_session(service: ServiceDep, key: KeyDep) -> str:
+    session_id = service.store.open_session(key)
+    if not session_id:
+        raise HTTPException(401, "세션이 없거나 로그인이 끝났습니다. 다시 시작해 주세요.")
     return session_id
 
 
@@ -183,17 +191,29 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     # 로그인 계정 (다라 12/18). 로그인이 꺼져 있어도(SUPABASE_URL 없음) 게스트·예제 체험은 그대로 된다.
     @app.post("/sessions/account")
     def account_session(body: AccountLogin, service: ServiceDep):
-        """Supabase access token을 확인하고 그 계정의 고정 세션을 돌려준다. 계정 id는 토큰으로만 정한다."""
+        """Supabase access token을 확인하고 그 계정을 여는 새 열쇠를 준다. 계정 id는 토큰으로만 정한다.
+
+        열쇠는 LOGIN_TTL_HOURS 뒤에 끝난다. 화면이 게스트 세션과 같은 자리에 쓰도록 이름은 session_id 그대로 둔다.
+        """
         try:
             user = auth.verify(settings, body.access_token)
         except auth.LoginOff:
             raise HTTPException(503, "로그인이 아직 켜져 있지 않습니다. 게스트로 체험해 주세요.") from None
         except auth.BadToken:
             raise HTTPException(401, "로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.") from None
+        except auth.LoginDown:
+            raise HTTPException(502, "로그인 확인 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.") from None
         session_id = service.store.account_session(user["id"])
         session = service.store.session(session_id)
-        return {"session_id": session_id, "user_id": user["id"], "email": user["email"],
+        key, expires_at = service.store.start_login(session_id, settings.login_ttl_hours)
+        return {"session_id": key, "expires_at": expires_at, "user_id": user["id"], "email": user["email"],
                 "trace_consent": session.get("trace_consent")}
+
+    @app.delete("/sessions/account")
+    def end_account_session(service: ServiceDep, key: KeyDep):
+        """로그아웃. 들고 온 열쇠를 서버에서 없앤다. 이미 끝난 열쇠여도 결과가 같으므로 똑같이 답한다."""
+        service.store.end_login(key)
+        return {"ok": True}
 
     @app.get("/account")
     def read_account(access: AccessDep):

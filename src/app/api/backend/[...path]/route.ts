@@ -23,7 +23,7 @@ export const maxDuration = 60;
 const ALLOWED = [
   /^health$/,
   /^sessions$/,
-  /^sessions\/account$/, // 로그인: Supabase 토큰 → 계정 고정 세션 (다라 12/18)
+  /^sessions\/account$/, // 로그인: Supabase 토큰 → 24시간짜리 열쇠. DELETE는 로그아웃
   /^account$/,
   /^account\/consent$/,
   /^careers$/,
