@@ -6,7 +6,7 @@
  * 숫자와 문장은 데모 데이터(가상 공고·데모 사용자 정다라)에서 계산한다.
  */
 import * as React from "react";
-import { ArrowRight, Bookmark, BookmarkCheck, Building2, Check, ChevronRight, ClipboardList, Compass, FileText, Flag, Handshake, Mic, PenLine, Target } from "lucide-react";
+import { ArrowRight, Building2, Check, ChevronRight, ClipboardList, Compass, FileText, Flag, Handshake, Mic, PenLine, Target } from "lucide-react";
 import { Badge, CompanyMark, InferBadge, MockBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { analyzeJob, matchJob } from "@/features/analysis";
@@ -64,7 +64,6 @@ function NextBox({ title, desc, children }: { title: string; desc: string; child
 
 function StepJob({ go }: StepProps) {
   const { v, a, m } = useDemo();
-  const [saved, setSaved] = React.useState(false);
   const [sel, setSel] = React.useState(0);
   return (
     <div>
@@ -95,7 +94,6 @@ function StepJob({ go }: StepProps) {
       </div>
       <NextBox title="이 직무에 관심이 생겼나요?" desc={`${CO.name}가 어떤 사업을 하고, 왜 이 직무를 채용하는지 알아보세요.`}>
         <Button size="sm" onClick={() => go("company")}>{CO.name} 분석하기<ArrowRight /></Button>
-        <Button size="sm" variant={saved ? "soft" : "secondary"} onClick={() => setSaved((s) => !s)} aria-pressed={saved}>{saved ? <BookmarkCheck /> : <Bookmark />}{saved ? "저장됨" : "관심 공고에 저장"}</Button>
       </NextBox>
     </div>
   );
