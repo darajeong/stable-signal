@@ -20,8 +20,11 @@ export interface User {
 
 export interface CareerProfile {
   userId: ID;
-  status: CareerStatus;
-  segment: Segment;
+  /** 로그인한 사람이 직접 적은 이름. 비어 있으면 소셜 로그인이 준 이름을 쓰고, undefined면 아직 물어보지 않았다 */
+  name?: string;
+  /** 빈 문자열은 아직 고르지 않은 것 */
+  status: CareerStatus | "";
+  segment: Segment | "";
   totalYears: number;
   currentCompany: string;
   currentRole: string;

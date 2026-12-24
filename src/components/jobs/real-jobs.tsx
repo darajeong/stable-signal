@@ -72,7 +72,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
       if (!response.ok) { toast.error(body.detail ?? "공고를 불러오지 못했어요.", { action: original }); return; }
       const posting = withName(body as ImportedJob, job);
       sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({
-        text: posting.text, segment: job.entry ? "신입" : job.years ? "경력" : d.profile.segment ?? "경력",
+        text: posting.text, segment: job.entry ? "신입" : job.years ? "경력" : d.profile.segment || "경력",
         source: { source: posting.source, url: job.url, company: posting.company },
       }));
       router.push(newAnalysis());

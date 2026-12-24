@@ -8,18 +8,19 @@ import { Button } from "@/components/ui/button";
 
 export function LanguageInput({ id, value, onChange }: { id?: string; value: string[]; onChange: (v: string[]) => void }) {
   const langs = Object.keys(LANGUAGE_TESTS);
-  const [lang, setLang] = React.useState(langs[0]);
-  const tests = LANGUAGE_TESTS[lang];
-  const [testName, setTestName] = React.useState(tests[0].name);
-  const test = tests.find((t) => t.name === testName) ?? tests[0];
-  const [grade, setGrade] = React.useState(test.grades?.[0] ?? "");
+  // 고르지 않은 값이 내 성적처럼 보이지 않게 모두 빈칸에서 시작한다
+  const [lang, setLang] = React.useState("");
+  const tests = LANGUAGE_TESTS[lang] ?? [];
+  const [testName, setTestName] = React.useState("");
+  const test = tests.find((t) => t.name === testName);
+  const [grade, setGrade] = React.useState("");
   const [other, setOther] = React.useState("");
 
-  const pickLang = (l: string) => { setLang(l); const t = LANGUAGE_TESTS[l][0]; setTestName(t.name); setGrade(t.grades?.[0] ?? ""); };
-  const pickTest = (n: string) => { setTestName(n); const t = tests.find((x) => x.name === n); setGrade(t?.grades?.[0] ?? ""); };
-  const label = langLabel(lang === "기타" ? other.trim() || "기타" : lang, test.name, grade);
-  const valid = !!grade && (lang !== "기타" || !!other.trim()) && (!test.score || (Number(grade) >= test.score.min && Number(grade) <= test.score.max));
-  const add = () => { if (!valid || value.includes(label)) return; onChange([...value, label]); };
+  const pickLang = (l: string) => { setLang(l); const only = LANGUAGE_TESTS[l]?.length === 1 ? LANGUAGE_TESTS[l][0].name : ""; setTestName(only); setGrade(""); };
+  const pickTest = (n: string) => { setTestName(n); setGrade(""); };
+  const label = test ? langLabel(lang === "기타" ? other.trim() || "기타" : lang, test.name, grade) : "";
+  const valid = !!test && !!grade && (lang !== "기타" || !!other.trim()) && (!test.score || (Number(grade) >= test.score.min && Number(grade) <= test.score.max));
+  const add = () => { if (!valid || value.includes(label)) return; onChange([...value, label]); pickLang(""); setOther(""); };
 
   return (
     <div>
@@ -29,12 +30,12 @@ export function LanguageInput({ id, value, onChange }: { id?: string; value: str
         </div>
       )}
       <div className="flex flex-wrap items-center gap-1.5">
-        <NativeSelect id={id} aria-label="언어" value={lang} onChange={(e) => pickLang(e.target.value)} className="h-9 w-[92px]">{langs.map((l) => <option key={l}>{l}</option>)}</NativeSelect>
+        <NativeSelect id={id} aria-label="언어" placeholder="언어" value={lang} onChange={(e) => pickLang(e.target.value)} className="h-9 w-[92px]">{langs.map((l) => <option key={l}>{l}</option>)}</NativeSelect>
         {lang === "기타" && <Input aria-label="언어 이름" value={other} onChange={(e) => setOther(e.target.value)} placeholder="예: 스페인어" className="h-9 w-[110px]" />}
-        <NativeSelect aria-label="시험" value={test.name} onChange={(e) => pickTest(e.target.value)} className="h-9 w-[150px]">{tests.map((t) => <option key={t.name}>{t.name}</option>)}</NativeSelect>
-        {test.grades
-          ? <NativeSelect aria-label="등급" value={grade} onChange={(e) => setGrade(e.target.value)} className="h-9 w-[140px]">{test.grades.map((g) => <option key={g}>{g}</option>)}</NativeSelect>
-          : <Input aria-label="점수" type="number" min={test.score?.min} max={test.score?.max} step={test.score?.step} value={grade} onChange={(e) => setGrade(e.target.value)} placeholder={`점수 (${test.score?.min}~${test.score?.max})`} className="h-9 w-[140px]" />}
+        <NativeSelect aria-label="시험" placeholder="시험" disabled={!lang} value={testName} onChange={(e) => pickTest(e.target.value)} className="h-9 w-[150px] disabled:opacity-60">{tests.map((t) => <option key={t.name}>{t.name}</option>)}</NativeSelect>
+        {!test?.score
+          ? <NativeSelect aria-label="등급" placeholder={test ? "등급" : "등급·점수"} disabled={!test} value={grade} onChange={(e) => setGrade(e.target.value)} className="h-9 w-[140px] disabled:opacity-60">{test?.grades?.map((g) => <option key={g}>{g}</option>)}</NativeSelect>
+          : <Input aria-label="점수" type="number" min={test.score.min} max={test.score.max} step={test.score.step} value={grade} onChange={(e) => setGrade(e.target.value)} placeholder={`점수 (${test.score.min}~${test.score.max})`} className="h-9 w-[140px]" />}
         <Button type="button" size="sm" variant="secondary" onClick={add} disabled={!valid || value.includes(label)}><Plus />추가</Button>
       </div>
     </div>

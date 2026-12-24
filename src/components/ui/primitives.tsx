@@ -70,10 +70,12 @@ export function Label({ className, ...p }: React.LabelHTMLAttributes<HTMLLabelEl
   return <label className={cn("mb-1.5 block text-[13px] font-medium text-fg-2", className)} {...p} />;
 }
 
-export function NativeSelect({ className, children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
+/** placeholder를 주면 맨 위에 빈 항목이 생기고, 고르기 전에는 안내 글처럼 흐리게 보인다 */
+export function NativeSelect({ className, children, placeholder, ...p }: React.ComponentProps<"select"> & { placeholder?: string }) {
   return (
-    <select className={cn("h-11 w-full appearance-none rounded-[10px] border border-border bg-surface bg-[length:16px] bg-[right_12px_center] bg-no-repeat px-3.5 pr-9 text-[14px] text-fg outline-none focus:border-primary focus:ring-4 focus:ring-[var(--ring)]", className)}
+    <select className={cn("h-11 w-full appearance-none rounded-[10px] border border-border bg-surface bg-[length:16px] bg-[right_12px_center] bg-no-repeat px-3.5 pr-9 text-[14px] text-fg outline-none focus:border-primary focus:ring-4 focus:ring-[var(--ring)]", placeholder && "has-[option[value='']:checked]:text-muted [&>option]:text-fg", className)}
       style={{ backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")" }} {...p}>
+      {placeholder && <option value="">{placeholder}</option>}
       {children}
     </select>
   );

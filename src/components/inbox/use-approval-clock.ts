@@ -36,7 +36,7 @@ export function useBellCount(): number {
   return data ? bellCount(data.notifications, data.approvals, briefingItems(data, now).awaitingReview) : 0;
 }
 
-/** 지금 승인을 기다리는 결과물 수. 종 아이콘과 상단 메뉴가 같이 쓴다. */
+/** 지금 승인을 기다리는 결과물 수. 종 아이콘의 알림창과 휴대폰 전체 메뉴가 같이 쓴다. */
 export function usePendingCount(): number {
   const { data } = useMe();
   const now = useApprovalClock(data?.approvals);

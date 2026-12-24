@@ -7,7 +7,7 @@ import { Sig } from "@/components/brand/sig";
 import { Button } from "@/components/ui/button";
 import { Card, Chip, Input, Label, Progress } from "@/components/ui/primitives";
 import { ensureSeed, useData } from "@/stores/data";
-import { isMyWorkspace } from "@/lib/my-workspace";
+import { isMyWorkspace, suggestedName } from "@/lib/my-workspace";
 import { settleWorkspace } from "@/features/backend/sign-in";
 import { COMPANIES } from "@/mocks/companies";
 import type { CareerStatus } from "@/types";
@@ -30,16 +30,20 @@ function Onboarding() {
   const [mounted, setMounted] = React.useState(false);
   const hydrated = useData((s) => s.hydrated);
   const mine = useData((s) => isMyWorkspace(s.currentUserId));
+  const known = useData((s) => { const d = s.byUser[s.currentUserId]; return d?.profile.name || suggestedName(d?.account); });
   const setProfile = useData((s) => s.setProfile);
   const update = useData((s) => s.update);
   const [step, setStep] = React.useState(0);
-  const [f, setF] = React.useState({ status: "이직 준비" as CareerStatus, industries: [] as string[], roles: [] as string[], companies: [] as string[], regions: [] as string[], upload: "" as "" | "upload" | "manual" | "later", salary: "", size: [] as string[], work: [] as string[], culture: [] as string[], values: [] as string[] });
+  const [f, setF] = React.useState({ name: null as string | null, years: "", status: "" as CareerStatus | "", industries: [] as string[], roles: [] as string[], companies: [] as string[], regions: [] as string[], upload: "" as "" | "upload" | "manual" | "later", salary: "", size: [] as string[], work: [] as string[], culture: [] as string[], values: [] as string[] });
   React.useEffect(() => { setMounted(true); }, []);
   React.useEffect(() => { if (hydrated) { settleWorkspace(); ensureSeed(); } }, [hydrated]);
   if (!mounted || !hydrated) return null;
   const tog = (k: "industries" | "roles" | "companies" | "regions" | "size" | "work" | "culture" | "values", v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
+  const saveName = () => { if (mine) setProfile({ name: (f.name ?? known).trim() }); }; // 적지 않아도 물어본 것으로 남겨, 들어가서 또 묻지 않는다
+  const years = Math.min(45, Math.max(0, Number(f.years) || 0));
   const finish = () => {
-    setProfile({ status: f.status, segment: f.status === "신입" ? "신입" : "경력", ...(f.industries.length && { industries: f.industries }), ...(f.roles.length && { desiredRoles: f.roles }), ...(f.companies.length && { interestCompanies: f.companies }), ...(f.regions.length && { locations: f.regions }), ...(f.salary && { desiredSalary: Number(f.salary) }), ...(f.size.length && { companySize: f.size }), ...(f.work.length && { workStyle: f.work }), ...(f.culture.length && { culture: f.culture }), ...(f.values.length && { values: f.values }) });
+    saveName();
+    setProfile({ ...(f.status && { status: f.status, segment: f.status === "신입" ? "신입" as const : "경력" as const, ...(f.status !== "신입" && years > 0 && { totalYears: years }) }), ...(f.industries.length && { industries: f.industries }), ...(f.roles.length && { desiredRoles: f.roles }), ...(f.companies.length && { interestCompanies: f.companies }), ...(f.regions.length && { locations: f.regions }), ...(f.salary && { desiredSalary: Number(f.salary) }), ...(f.size.length && { companySize: f.size }), ...(f.work.length && { workStyle: f.work }), ...(f.culture.length && { culture: f.culture }), ...(f.values.length && { values: f.values }) });
     update(() => ({ onboarded: true }));
     toast.success("설정을 저장했어요.", { description: "언제든 MY 커리어에서 수정할 수 있어요." });
     router.replace(destination ?? (f.upload === "upload" || f.upload === "manual" ? "/career/experience" : "/dashboard"));
@@ -47,14 +51,18 @@ function Onboarding() {
   const steps = ["현재 상태", "관심 분야", "경력 등록", "개인 선호도"];
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex h-16 items-center justify-between px-6"><Logo /><button onClick={() => { update(() => ({ onboarded: true })); router.replace(destination ?? "/dashboard"); }} className="text-[13px] text-muted hover:text-fg">전체 건너뛰기</button></header>
+      <header className="flex h-16 items-center justify-between px-6"><Logo /><button onClick={() => { saveName(); update(() => ({ onboarded: true })); router.replace(destination ?? "/dashboard"); }} className="text-[13px] text-muted hover:text-fg">전체 건너뛰기</button></header>
       <div className="mx-auto max-w-[680px] px-5 pt-6 pb-20">
         <div className="mb-2 flex items-center justify-between text-[12px] text-muted"><span>STEP {step + 1} / 4 · {steps[step]}</span><span>모든 항목은 건너뛸 수 있어요</span></div>
         <Progress value={((step + 1) / 4) * 100} />
         <div className="mt-3 flex gap-2">{steps.map((s, i) => <span key={s} className={cn("flex items-center gap-1 text-[12px]", i <= step ? "text-fg" : "text-muted")}>{i < step ? <Check className="size-3.5 text-success" /> : <span className={cn("size-1.5 rounded-full", i === step ? "bg-primary" : "bg-border-strong")} />}{s}</span>)}</div>
         <div className="mt-10 flex items-start gap-4"><Sig size={48} mood={step === 3 ? "cheer" : "happy"} /><div><h1 className="text-[26px] font-bold tracking-[-0.03em]">{["지금 어떤 상황인가요?", "어떤 일에 관심 있으세요?", "경력 자료를 등록할까요?", "어떤 회사를 원하세요?"][step]}</h1><p className="mt-1 text-[14px] text-fg-2">{["상황에 맞춰 분석 기준과 말투를 조정해요.", "관심 분야를 공고 추천과 예제 사건 판단에 사용해요.", "자료가 있으면 지원서 근거로 활용해요. 나중에 해도 괜찮아요.", "가치관과 선호 조건으로 기업 적합성을 비교해요."][step]}</p></div></div>
         <Card className="mt-8 p-6">
-          {step === 0 && <div className="grid gap-2 sm:grid-cols-2">{STATUS.map((s) => <button key={s.v} onClick={() => setF({ ...f, status: s.v })} className={cn("rounded-[12px] border p-4 text-left transition", f.status === s.v ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}><div className="font-semibold">{s.v}</div><div className="mt-0.5 text-[13px] text-muted">{s.d}</div></button>)}</div>}
+          {step === 0 && <div className="space-y-5">
+            {mine && <div><Label htmlFor="name">이름</Label><Input id="name" autoComplete="name" maxLength={20} value={f.name ?? known} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="예: 정다라" /></div>}
+            <div className="grid gap-2 sm:grid-cols-2">{STATUS.map((s) => <button key={s.v} onClick={() => setF({ ...f, status: s.v })} className={cn("rounded-[12px] border p-4 text-left transition", f.status === s.v ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}><div className="font-semibold">{s.v}</div><div className="mt-0.5 text-[13px] text-muted">{s.d}</div></button>)}</div>
+            {f.status && f.status !== "신입" && <div><Label htmlFor="years">총 경력 (년)</Label><Input id="years" type="number" min={0} max={45} step="0.1" value={f.years} onChange={(e) => setF({ ...f, years: e.target.value })} placeholder="예: 6" className="sm:w-[160px]" /></div>}
+          </div>}
           {step === 1 && <div className="space-y-5">
             <div><Label>관심 산업</Label><div className="flex flex-wrap gap-1.5">{INDUSTRIES.map((x) => <Chip key={x} active={f.industries.includes(x)} onClick={() => tog("industries", x)}>{x}</Chip>)}</div></div>
             <div><Label>희망 직무</Label><div className="flex flex-wrap gap-1.5">{ROLES.map((x) => <Chip key={x} active={f.roles.includes(x)} onClick={() => tog("roles", x)}>{x}</Chip>)}</div></div>

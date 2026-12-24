@@ -26,15 +26,26 @@ export function accountName(meta: Record<string, unknown> | undefined, email: st
 /** 부르는 이름: 세 글자 한글 이름은 성을 빼고, 나머지(별명·영문)는 그대로 부른다 */
 export const callName = (name: string) => (/^[가-힣]{3}$/.test(name) ? name.slice(1) : name);
 
+/** 처음 로그인했을 때 이름 칸에 미리 넣을 값. 깃허브 아이디나 이메일 앞부분처럼 보이면 비워 두고 직접 적게 한다 */
+export const suggestedName = (account?: MyAccount) => (!account || /^[\w.+-]+$/.test(account.name) || account.name === "내 계정" ? "" : account.name);
+
 /** backendId는 시그 데모에서 처음 보여 줄 예시 사용자다. 내 자료를 부를 때는 로그인 계정 id를 쓴다 */
-export const myUser = (userId: string, account?: MyAccount): User & { backendId: string } => ({
-  id: userId, backendId: "U1", name: account?.name ?? "내 계정", email: account?.email ?? "", avatarColor: "#4F46E5",
+export const myUser = (userId: string, account?: MyAccount, name?: string): User & { backendId: string } => ({
+  id: userId, backendId: "U1", name: name?.trim() || (account?.name ?? "내 계정"), email: account?.email ?? "", avatarColor: "#4F46E5",
   persona: "내 작업 공간", demoNote: "", expectedDecision: "SILENT",
 });
 
 export const emptyProfile = (userId: string): CareerProfile => ({
-  userId, status: "이직 준비", segment: "경력", totalYears: 0, currentCompany: "", currentRole: "",
+  userId, status: "", segment: "", totalYears: 0, currentCompany: "", currentRole: "",
   desiredRoles: [], industries: [], desiredSalary: 0, currentSalary: 0, locations: [], companySize: [], workStyle: [],
-  moveTiming: "미정", moveReason: "", mustHaves: [], interestCompanies: [], skills: [], certificates: [],
+  moveTiming: "", moveReason: "", mustHaves: [], interestCompanies: [], skills: [], certificates: [],
   languages: [], awards: [], culture: [], values: [], headline: "",
 });
+
+/** 12/24 전에 만든 작업 공간에는 고르지 않은 '이직 준비·경력·미정'이 들어 있다. 프로필에 손대지 않은 사람만 빈칸으로 돌린다 */
+export function clearOldDefaults(p: CareerProfile): CareerProfile {
+  if (!isMyWorkspace(p.userId) || p.name !== undefined || p.status !== "이직 준비" || p.segment !== "경력" || p.moveTiming !== "미정") return p;
+  const blank = emptyProfile(p.userId);
+  const cleared: CareerProfile = { ...p, status: "", segment: "", moveTiming: "" };
+  return Object.entries(cleared).every(([k, v]) => JSON.stringify(v) === JSON.stringify(blank[k as keyof CareerProfile])) ? cleared : p;
+}

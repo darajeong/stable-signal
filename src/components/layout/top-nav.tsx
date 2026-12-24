@@ -15,7 +15,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NAV_ITEMS, navChild, navSection, type NavChild, type NavItem } from "@/lib/nav";
-import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import { cn } from "@/lib/utils";
 
 const CLOSE_DELAY = 140;
@@ -40,7 +39,6 @@ function isHere(path: string, item: NavItem, c: NavChild) {
 export function TopNav({ className }: { className?: string }) {
   const path = usePathname();
   const current = navSection(path);
-  const pending = usePendingCount();
   const rootRef = React.useRef<HTMLElement>(null);
   const listRef = React.useRef<HTMLUListElement>(null);
   /** 메뉴판 칸의 자리(px): 헤더 왼쪽 끝에서 상단 메뉴 목록까지의 거리와, 상단 메뉴마다의 너비 */
@@ -114,8 +112,6 @@ export function TopNav({ className }: { className?: string }) {
                 }}
               >
                 {item.label}
-                {/* 숫자는 글자 오른쪽 위에 띄운다. 자리를 차지하면 옆 메뉴와의 간격과 밑줄 길이가 달라진다 */}
-                {item.badgeKey === "approvals" && pending > 0 && <span aria-label={`승인 대기 ${pending}건`} className="num absolute top-1/2 left-full -ml-1.5 xl:-ml-0.5 min-w-[17px] -translate-y-[19px] rounded-full bg-primary px-1 text-center text-[11px] leading-[17px] font-semibold text-primary-fg">{pending}</span>}
               </Link>
             </li>
           );
