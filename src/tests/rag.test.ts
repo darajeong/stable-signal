@@ -73,6 +73,13 @@ describe("서버로 보낼 글", () => {
     expect(studio.filter((d) => d.pin).map((d) => d.id)).toEqual(["job:toss-pm", "resume"]);
     expect(studio.find((d) => d.id === "resume")!.text).toBe("요약\n제휴를 맡았습니다.");
   });
+  it("경력기술서를 물으면 어느 화면에서나 그 글을 넣고, 회사 이름을 대면 그 회사에 낸 것을 고른다", () => {
+    const two = { ...data, resumes: [...data.resumes, { ...data.resumes[0], id: "r2", jobId: "toss-pm", title: "토스 제출본" }] } as UserData;
+    const pick = (q: string, path = "/dashboard") => askDocs(q, contextFromPath(path), two, path).find((d) => d.id === "resume")?.title;
+    expect(pick("내 경력기술서에서 고칠 점은?")).toBe("지금 쓰는 지원서: LG");
+    expect(pick("토스에 낸 경력 기술서는 어때?", "/companies/lg")).toBe("지금 쓰는 지원서: 토스 제출본");
+    expect(pick("협상한 경험 있어?")).toBeUndefined();
+  });
   it("서버가 받는 형식을 지킨다", () => {
     for (const q of ["안녕", "LG전자 공고 뭐가 바뀌었어?", "지원 일정 알려줘"]) {
       const docs = askDocs(q, contextFromPath("/companies/lg"), data, "/companies/lg");

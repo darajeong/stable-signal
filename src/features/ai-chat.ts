@@ -69,7 +69,9 @@ export function contextFromPath(path: string, data?: UserData, query = new URLSe
 
 export function suggestions(ctx: ChatContext): string[] {
   switch (ctx.kind) {
-    case "home": return ["오늘 해야 할 일 정리해줘", "LG전자 공고 뭐가 바뀌었어?", "보류된 항목은 왜 보류됐어?", "내일 오후 1시에 자소서 제출 알려줘"];
+    case "home": return ctx.label === "홈 브리핑"
+      ? ["오늘 해야 할 일 정리해줘", "내 경력에서 가장 큰 성과가 뭐야?", "LG전자 공고 뭐가 바뀌었어?", "내일 오후 1시에 자소서 제출 알려줘"]
+      : ["오늘 해야 할 일 정리해줘", "LG전자 공고 뭐가 바뀌었어?", "보류된 항목은 왜 보류됐어?", "내일 오후 1시에 자소서 제출 알려줘"];
     case "company": return ["이 회사는 왜 지금 채용할까?", "최근 실적을 3줄로 요약해줘", "면접에서 쓸 재무 인사이트 알려줘"];
     case "job": return ["나와의 적합도 알려줘", "이 공고 변경 요약해줘", "부족한 역량은 뭐야?", "이 공고의 예상 면접 질문 3개"];
     case "document": return ctx.jobId
