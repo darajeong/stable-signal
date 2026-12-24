@@ -7,10 +7,11 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 import { searchCatalog } from "@/mocks/catalog";
-import { COMPANY_DIRECTORY, hasPostings, interestLabel, nameKey } from "@/mocks/company-directory";
+import { COMPANY_DIRECTORY, hasPostings, interestLabel, isNameKey, nameKey } from "@/mocks/company-directory";
 import { cn } from "@/lib/utils";
 
-export function CompanyPicker({ id, value, onChange }: { id?: string; value: string[]; onChange: (v: string[]) => void }) {
+/** plain: 공고 연결 상태를 빼고 회사 이름만 보여 준다 (처음 안내) */
+export function CompanyPicker({ id, value, onChange, plain }: { id?: string; value: string[]; onChange: (v: string[]) => void; plain?: boolean }) {
   const [text, setText] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const [hi, setHi] = React.useState(0);
@@ -30,7 +31,7 @@ export function CompanyPicker({ id, value, onChange }: { id?: string; value: str
     else if (e.key === "Escape") setOpen(false);
     else if (e.key === "Backspace" && !text && value.length) onChange(value.slice(0, -1));
   };
-  const quick = COMPANY_DIRECTORY.filter((c) => c.linked && !taken(c.key));
+  const quick = COMPANY_DIRECTORY.filter((c) => c.linked && !isNameKey(c.key) && !taken(c.key));
 
   return (
     <div>
@@ -39,7 +40,7 @@ export function CompanyPicker({ id, value, onChange }: { id?: string; value: str
           {value.map((v) => (
             <span key={v} className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-surface-2 pr-1 pl-2.5 text-[13px]">
               {interestLabel(v)}
-              {!hasPostings(v) && <span className="text-[11px] text-muted" title="이 회사의 공고 데이터가 아직 연결되지 않았어요. 공고가 올라오면 알려 드려요.">· 공고 연결 전</span>}
+              {!plain && !hasPostings(v) && <span className="text-[11px] text-muted" title="이 회사의 공고 데이터가 아직 연결되지 않았어요. 공고가 올라오면 알려 드려요.">· 공고 연결 전</span>}
               <button type="button" onClick={() => onChange(value.filter((x) => x !== v))} className="rounded p-0.5 text-muted hover:text-fg" aria-label={`${interestLabel(v)} 빼기`}><X className="size-3" /></button>
             </span>
           ))}
@@ -55,7 +56,7 @@ export function CompanyPicker({ id, value, onChange }: { id?: string; value: str
                 className={cn("flex cursor-pointer items-center gap-2 rounded-[8px] px-2.5 py-2 text-[13.5px]", i === hi ? "bg-primary-surface text-primary" : "text-fg")}>
                 {o.free ? <span className="inline-flex items-center gap-1 text-fg-2"><Plus className="size-3.5" />&lsquo;{o.label}&rsquo; 직접 추가</span> : <>
                   <span className="font-medium">{o.label}</span>{o.sub && <span className="text-[12px] text-muted">{o.sub}</span>}
-                  <span className={cn("ml-auto text-[11px]", o.linked ? "text-success" : "text-muted")}>{o.linked ? "공고 있음" : "공고 연결 전"}</span>
+                  {!plain && <span className={cn("ml-auto text-[11px]", o.linked ? "text-success" : "text-muted")}>{o.linked ? "공고 있음" : "공고 연결 전"}</span>}
                 </>}
               </li>
             ))}
@@ -64,7 +65,7 @@ export function CompanyPicker({ id, value, onChange }: { id?: string; value: str
       </div>
       {quick.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12px]">
-          <span className="text-muted">공고 있는 회사:</span>
+          <span className="text-muted">{plain ? "바로 추가:" : "공고 있는 회사:"}</span>
           {quick.map((c) => <button key={c.key} type="button" onClick={() => add(c.key)} className="inline-flex items-center gap-0.5 rounded-full border border-dashed border-border px-2 py-0.5 text-fg-2 hover:border-primary hover:text-primary"><Plus className="size-3" />{c.name}</button>)}
         </div>
       )}
