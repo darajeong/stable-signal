@@ -99,11 +99,13 @@ export default function LandingPage() {
 
       {/* 기업 분석을 지원에 쓰는 법 */}
       <section id="company" className="scroll-mt-20 border-t border-border bg-surface">
-        <div className="mx-auto grid max-w-[1120px] gap-12 px-5 py-24 lg:grid-cols-[1fr_1fr]">
-          <div>
+        <div className="mx-auto grid max-w-[1120px] gap-x-12 px-5 py-24 lg:grid-cols-[1fr_1fr]">
+          <div className="lg:col-span-2">
             <Badge tone="primary"><Building2 />기업 분석</Badge>
             <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[36px]">이 회사는 왜<br />지금 채용할까?</h2>
-            <p className="mt-4 text-[16px] leading-relaxed text-fg-2">5개년 재무, 사업부별 매출, 공시 변화를 내가 보고 들어온 공고와 나란히 놓고 봐요. 분석을 읽고 끝나는 게 아니라, 지원서와 면접에 바로 쓰이게 연결해요.</p>
+          </div>
+          <div className="mt-4">
+            <p className="text-[16px] leading-relaxed text-fg-2">5개년 재무, 사업부별 매출, 공시 변화를 내가 보고 들어온 공고와 나란히 놓고 봐요. 분석을 읽고 끝나는 게 아니라, 지원서와 면접에 바로 쓰이게 연결해요.</p>
             <ul className="mt-6 space-y-3">
               {lg.hiringThemes.map((h) => (
                 <li key={h.change} className="flex gap-3 text-[14px]"><Check className="mt-0.5 size-4 shrink-0 text-primary" /><span><b className="font-semibold">{h.change}</b> <span className="text-muted">→</span> {h.need} <span className="text-muted">→</span> <span className="text-fg-2">{h.strategy}</span></span></li>
@@ -125,11 +127,11 @@ export default function LandingPage() {
               <p className="mt-2 text-[11px] text-muted">실제 기업명을 사용한 가상 재무 데이터입니다. 실제 실적이 아닙니다.</p>
             </div>
           </div>
-          <div className="flex flex-col">
-            <div className="text-[13px] font-semibold text-muted">분석 결과를 지원에 이렇게 써요 · {lg.name} 예시</div>
-            <ol className="mt-3 flex flex-1 flex-col gap-3">
+          <div className="mt-12 flex flex-col lg:mt-4">
+            <div className="text-[13px] font-semibold text-muted lg:leading-[26px]">분석 결과를 지원에 이렇게 써요 · {lg.name} 예시</div>
+            <ol className="mt-3 flex flex-1 flex-col gap-3 lg:mt-2">
               {COMPANY_USES.map((r, i) => (
-                <li key={r.what} className="flex flex-col justify-center rounded-[16px] border border-border bg-bg p-5 lg:flex-1">
+                <li key={r.what} className="flex flex-col justify-center rounded-[16px] border border-border bg-bg p-5 lg:grow lg:py-4">
                   <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">{r.what}<ArrowRight className="size-4 text-muted" /><span className="text-primary">{r.use}</span></div>
                   <p className="mt-1.5 text-[13.5px] leading-relaxed text-fg-2">{examples[i]}</p>
                 </li>
