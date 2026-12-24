@@ -3,9 +3,12 @@
  * 모든 요청은 같은 사이트의 /api/backend/* (Route Handler)를 거쳐 BACKEND_URL로 간다.
  * 목업 엔진(src/features/agent/engine.ts)은 그대로 두고, 이 파일은 /demo의 '실제 백엔드' 카드만 쓴다.
  */
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { toast } from "sonner";
+import { supabase } from "@/lib/supabase";
 
 const SESSION_KEY = "ss-backend-session";
-/** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 그 계정의 고정 세션이다(src/features/backend/account.ts). */
+/** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 로그인할 때 받은 열쇠다(24시간 뒤 끝난다. src/features/backend/account.ts). */
 export const ACCOUNT_KEY = "ss-backend-account";
 /** 같은 탭에서 로그인·로그아웃했을 때 화면에 알리는 이벤트(storage 이벤트는 다른 탭에만 온다). */
 export const ACCOUNT_EVENT = "ss-account";
@@ -134,6 +137,68 @@ export function authHeader(kind: SessionKind = "main"): Record<string, string> {
   return session ? { authorization: `Bearer ${session}` } : {};
 }
 
+export interface AccountLogin { session_id: string; user_id: string; email?: string; trace_consent?: boolean | null }
+
+/** Supabase 토큰을 보내 계정을 여는 새 열쇠를 받는다. */
+export async function openLogin(accessToken: string): Promise<AccountLogin> {
+  const res = await fetch("/api/backend/sessions/account", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ access_token: accessToken }),
+  });
+  if (!res.ok) throw new BackendError(res.status, await detail(res));
+  return res.json() as Promise<AccountLogin>;
+}
+
+/**
+ * 서버에서도 그 열쇠를 없앤다. 화면을 옮겨도 끝까지 가게 keepalive로 보내고, 서버가 깨는 중이면 두 번 더 보낸다.
+ * 끝내 닿지 못해도 열쇠는 하루 안에 저절로 끝난다.
+ */
+export async function closeLogin(sessionId: string): Promise<void> {
+  for (const wait of [0, 3000, 15_000]) {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+    const res = await fetch("/api/backend/sessions/account", {
+      method: "DELETE", headers: { authorization: `Bearer ${sessionId}` }, keepalive: true,
+    }).catch(() => null);
+    if (res && res.status < 500) return;
+  }
+}
+
+const loginOver = () => new BackendError(401, "로그인이 끝났어요. 다시 로그인해 주세요.");
+let renewing: Promise<void> | null = null;
+
+/**
+ * 서버의 로그인 열쇠가 끝났을 때(24시간) Supabase 로그인이 살아 있으면 새 열쇠를 받는다. 여러 요청이 한꺼번에 불러도 한 번만 받는다.
+ * Supabase 로그인도 끝났으면 로그아웃 상태로 돌린다. 잠깐 연결이 안 되는 것이면 로그인은 그대로 두고 오류만 알린다.
+ */
+export function renewLogin(): Promise<void> {
+  renewing ??= renew().finally(() => { renewing = null; });
+  return renewing;
+}
+
+async function renew(): Promise<void> {
+  const account = window.localStorage.getItem(ACCOUNT_KEY);
+  const { data, error } = (await supabase()?.auth.getSession()) ?? { data: { session: null }, error: null };
+  if (error && isAuthRetryableFetchError(error)) throw new BackendError(502, "로그인을 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+  const login = data.session && await openLogin(data.session.access_token).catch((e) => {
+    if (e instanceof BackendError && e.status === 401) return null; // Supabase가 거절했다
+    throw e;
+  });
+  if (account === null || window.localStorage.getItem(ACCOUNT_KEY) !== account) { // 기다리는 사이에 로그아웃했거나 다른 계정으로 바꿨다
+    if (login) void closeLogin(login.session_id);
+    throw loginOver();
+  }
+  if (login && login.user_id === JSON.parse(account).userId) return setSessionId(login.session_id);
+  if (login) void closeLogin(login.session_id);
+  window.localStorage.removeItem(ACCOUNT_KEY);
+  setSessionId(null);
+  announceAccount();
+  void supabase()?.auth.signOut({ scope: "local" }).catch(() => undefined); // 거절된 Supabase 로그인도 브라우저에 남기지 않는다
+  toast.info("로그인이 끝났어요.", { description: "내 자료를 보려면 다시 로그인해 주세요." });
+  throw loginOver();
+}
+
+/** 이 요청이 로그인 계정으로 가는지(체험용 세션이 아닌지) */
+export const usesLogin = (kind: SessionKind = "main") => sessionKey(kind) === SESSION_KEY && !!window.localStorage.getItem(ACCOUNT_KEY);
+
 async function newSession(key: string): Promise<string> {
   const res = await fetch("/api/backend/sessions", { method: "POST" });
   if (!res.ok) throw new BackendError(res.status, await detail(res));
@@ -152,7 +217,10 @@ async function detail(res: Response): Promise<string> {
   }
 }
 
-/** 세션을 붙여 백엔드를 부른다. 401(세션 만료·초기화)이면 세션을 새로 만들어 한 번 다시 부른다. */
+/**
+ * 세션을 붙여 백엔드를 부른다. 401이면 게스트는 세션을 새로 만들고, 로그인 계정은 열쇠를 새로 받아 한 번 다시 부른다.
+ * 로그인이 정말 끝났으면 게스트로 바꿔 부르지 않고 알린다(내 자료를 지웠다고 했는데 게스트 자료만 지워지는 일이 없게).
+ */
 export async function api<T>(
   path: string,
   init?: { method?: "GET" | "POST" | "PUT" | "DELETE"; body?: unknown; headers?: Record<string, string>; session?: SessionKind },
@@ -164,14 +232,14 @@ export async function api<T>(
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
     cache: "no-store",
   });
-  let res = await call(window.localStorage.getItem(key) ?? (await newSession(key)));
-  if (res.status === 401) {
-    // 세션이 없어졌다. 로그인 계정이었으면 로그아웃 상태로 돌리고 게스트 세션으로 다시 부른다.
-    // 체험용 세션이 없어진 것은 로그인과 상관없다.
-    if (key === SESSION_KEY && window.localStorage.getItem(ACCOUNT_KEY)) {
-      window.localStorage.removeItem(ACCOUNT_KEY);
-      announceAccount();
-    }
+  const login = usesLogin(init?.session);
+  const used = window.localStorage.getItem(key) ?? (login ? "" : await newSession(key));
+  let res = await call(used);
+  if (res.status === 401 && login) {
+    if ((window.localStorage.getItem(key) ?? "") === used) await renewLogin(); // 다른 요청이 벌써 새로 받았으면 그것을 쓴다
+    if (!usesLogin(init?.session)) throw loginOver();
+    res = await call(window.localStorage.getItem(key) ?? "");
+  } else if (res.status === 401) {
     res = await call(await newSession(key));
   }
   if (!res.ok) throw new BackendError(res.status, await detail(res));

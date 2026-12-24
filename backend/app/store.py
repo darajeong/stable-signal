@@ -2,8 +2,10 @@
 
 Postgres에서는 표를 public이 아닌 우리 스키마(기본 stable_signal)에 만든다.
 """
+import hashlib
 import logging
 import re
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -28,6 +30,15 @@ sessions = Table(
     Column("account_id", String(USER_ID_LEN), nullable=True),
     # LangSmith에 실행 내용(입력·출력)을 남기는 데 동의했는지. 동의 안 하면 내용만 가리고 단계·시간·토큰은 남긴다.
     Column("trace_consent", Boolean, nullable=True),
+)
+# 로그인할 때마다 새로 주는 열쇠. 계정 세션 id는 자료를 묶는 번호일 뿐이고, 요청에는 이 열쇠만 통한다.
+# 열쇠 원문은 저장하지 않고 지문(SHA-256)만 둔다. 줄을 지우면 그 로그인은 바로 끝난다(로그아웃).
+logins = Table(
+    "logins", meta,
+    Column("key_hash", String(64), primary_key=True),
+    Column("session_id", String(36), nullable=False, index=True),
+    Column("created_at", String(40), nullable=False),
+    Column("expires_at", String(40), nullable=False),
 )
 applications = Table(
     "applications", meta,
@@ -123,6 +134,13 @@ real_postings = Table(
 
 def now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+LOGIN_PREFIX = "login_"  # 게스트 세션 id(uuid)와 헷갈리지 않게 붙인다
+
+
+def key_hash(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
 
 
 SCHEMA_NAME = re.compile(r"[a-z_][a-z0-9_]{0,62}")
@@ -285,6 +303,32 @@ class Store:
         except IntegrityError:  # 같은 계정이 동시에 두 번 로그인함: 먼저 만든 세션을 쓴다
             return self._all(select(sessions.c.id).where(sessions.c.account_id == account_id))[0]["id"]
         return session_id
+
+    def start_login(self, session_id: str, hours: int) -> tuple[str, str]:
+        """계정 세션을 여는 새 열쇠와 끝나는 시각. 끝난 열쇠는 이때 함께 치운다."""
+        key, started = LOGIN_PREFIX + secrets.token_urlsafe(32), datetime.now(UTC)
+        expires_at = (started + timedelta(hours=hours)).isoformat()
+        with self.engine.begin() as db:
+            db.execute(delete(logins).where(logins.c.expires_at <= started.isoformat()))
+            db.execute(insert(logins).values(
+                key_hash=key_hash(key), session_id=session_id, created_at=started.isoformat(), expires_at=expires_at,
+            ))
+        return key, expires_at
+
+    def open_session(self, key: str) -> str | None:
+        """요청이 들고 온 열쇠로 세션 id를 찾는다. 끝났거나 로그아웃한 열쇠, 계정 세션 id 그 자체로는 열리지 않는다."""
+        if not key.startswith(LOGIN_PREFIX):
+            session = self.session(key)
+            return key if session and not session["account_id"] else None
+        rows = self._all(select(logins.c.session_id, logins.c.expires_at).where(logins.c.key_hash == key_hash(key)))
+        if not rows or datetime.fromisoformat(rows[0]["expires_at"]) <= datetime.now(UTC):
+            return None
+        return rows[0]["session_id"]
+
+    def end_login(self, key: str) -> None:
+        """로그아웃: 이 열쇠만 없앤다. 다른 기기의 로그인과 계정 자료는 그대로다."""
+        with self.engine.begin() as db:
+            db.execute(delete(logins).where(logins.c.key_hash == key_hash(key)))
 
     def set_trace_consent(self, session_id: str, consent: bool) -> None:
         with self.engine.begin() as db:
