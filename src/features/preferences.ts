@@ -57,7 +57,7 @@ function sizeMatches(sizes: string[], c: Company) {
 /** '서울'은 '서울 강남구'와, '경기 성남시'는 '경기 성남시'와 맞는다. '원격'은 원격 근무 공고와 맞는다 */
 export function locationMatches(locs: string[], job: JobPosting) {
   if (!locs.length) return true;
-  return locs.some((l) => (l === "원격" ? job.remote === "원격" : job.location.startsWith(l) || l.startsWith(job.location)));
+  return locs.some((l) => (l.startsWith("원격") ? job.remote === "원격" : job.location.startsWith(l) || l.startsWith(job.location)));
 }
 
 /** 출근을 고르면 모두 괜찮고, 하이브리드는 하이브리드·원격, 원격은 원격만 */
