@@ -5,6 +5,7 @@
  */
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { toast } from "sonner";
+import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { supabase } from "@/lib/supabase";
 
 const SESSION_KEY = "ss-backend-session";
@@ -162,6 +163,12 @@ export async function closeLogin(sessionId: string): Promise<void> {
   }
 }
 
+/** 로그인 화면으로 간다. 로그인하면 보던 화면으로 돌아온다. */
+function goLogin() {
+  const { pathname, search, hash } = window.location;
+  window.location.assign(entryLink("/login", workspaceDestination(pathname + search + hash)));
+}
+
 const loginOver = () => new BackendError(401, "로그인이 끝났어요. 다시 로그인해 주세요.");
 let renewing: Promise<void> | null = null;
 
@@ -192,7 +199,11 @@ async function renew(): Promise<void> {
   setSessionId(null);
   announceAccount();
   void supabase()?.auth.signOut({ scope: "local" }).catch(() => undefined); // 거절된 Supabase 로그인도 브라우저에 남기지 않는다
-  toast.info("로그인이 끝났어요.", { description: "내 자료를 보려면 다시 로그인해 주세요." });
+  toast.info("로그인이 끝났어요.", {
+    description: "내 자료를 보려면 다시 로그인해 주세요.",
+    duration: 10_000, // 버튼을 누를 시간을 준다
+    action: { label: "로그인", onClick: goLogin },
+  });
   throw loginOver();
 }
 
