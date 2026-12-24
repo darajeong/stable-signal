@@ -3,6 +3,8 @@ import type { UserData } from "@/stores/data";
 import type { Project } from "@/types";
 import { contextFromPath, respond, suggestions } from "@/features/ai-chat";
 import { DRAFT_TAG } from "@/features/projects-from-docs";
+import { buildSeedState } from "@/features/agent/seed";
+import { topRecommended } from "@/features/job-recommend";
 
 const proj = (over: Partial<Project>): Project => ({ id: "p", userId: "u", name: "P", originalName: "P", period: { start: "", end: "" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: "", ...over });
 const data = (over: Partial<UserData>) => ({ userId: "u", projects: [], approvals: [], runs: [], jobHistory: [], favoriteJobs: [], favoriteCompanies: [], valueAnswers: [], valueKeywords: [], profile: {}, ...over }) as unknown as UserData;
@@ -29,6 +31,18 @@ describe("AI 매니저: 화면별 맥락", () => {
   it("분석 기록: 기록이 없으면 어디서 생기는지 알려 준다", () => {
     const m = respond("최근 분석한 공고 정리해줘", contextFromPath("/jobs/history"), data({}), "정다라")!;
     expect(m.text).toContain("아직 분석한 공고가 없어요");
+  });
+  it("추천 직무: 추천 직무 탭과 같은 순서로 답하고, 경험이 없으면 무엇을 올릴지 알려 준다", () => {
+    const home = contextFromPath("/dashboard");
+    const q = "내 경험과 맞는 추천 직무 뭐 있어?";
+    expect(suggestions(home)).toContain(q);
+    const s = buildSeedState("dara");
+    const full = data({ projects: s.projects, profile: s.profile });
+    const titles = topRecommended(s.projects, 3, s.profile.desiredRoles[0]).map((r) => r.title);
+    expect(titles).toHaveLength(3);
+    expect([...respond(q, home, full, "정다라")!.text.matchAll(/^\d\. (.+)$/gm)].map((m) => m[1])).toEqual(titles);
+    expect(respond(q, home, data({ profile: s.profile }), "정다라")!.text).toContain("신입이라면");
+    expect(respond("LG전자에서 나한테 맞는 직무 추천해줘", home, full, "정다라")).toBeNull();
   });
   it.each([
     ["내가 파트너사와 협상한 경험 있어?", "/dashboard"],

@@ -75,7 +75,7 @@ function Onboarding() {
         <Card className="mt-8 p-6">
           {key === "name" && <div>
             <Label htmlFor="name">이름</Label>
-            <Input id="name" autoFocus autoComplete="name" maxLength={20} value={name} onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) next(); }} placeholder="예: 정다라" />
+            <Input id="name" autoFocus autoComplete="name" maxLength={20} value={name} onChange={(e) => setF({ ...f, name: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) next(); }} placeholder="예: 김시그" />
             <p className="mt-2 text-[13px] text-muted" aria-live="polite">{!name.trim() ? "비워 두면 로그인한 계정의 이름을 써요." : looksLikeId(name) ? "아이디처럼 보여요. 경력기술서에 넣을 이름이 맞나요?" : <>홈에서 <b className="font-semibold text-fg-2">{callName(name.trim())}님의 커리어 브리핑</b>으로 보여요.</>}</p>
           </div>}
           {key === "status" && <div className="space-y-5">
