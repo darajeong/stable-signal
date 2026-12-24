@@ -1,10 +1,11 @@
 /**
  * 로그인 계정 (다라 12/18 '진짜 로그인').
- * Supabase로 로그인 → access token을 백엔드 POST /sessions/account에 보냄 → 계정 고정 세션을 받아 저장.
- * 이후 모든 백엔드 요청은 그 세션으로 가고, 사용자 id는 계정 id다(게스트는 예제 사용자 U1~U4).
+ * Supabase로 로그인 → access token을 백엔드 POST /sessions/account에 보냄 → 이번 로그인에만 쓰는 열쇠를 받아 저장.
+ * 로그아웃하면 서버에서도 그 열쇠를 지운다(backend/app/logins.py). 로그아웃하지 않아도 14일이 지나면 끝난다.
+ * 이후 모든 백엔드 요청은 그 열쇠로 가고, 사용자 id는 계정 id다(게스트는 예제 사용자 U1~U4).
  */
 import { supabase } from "@/lib/supabase";
-import { ACCOUNT_KEY, BackendError, announceAccount, api, setSessionId } from "./client";
+import { ACCOUNT_KEY, BackendError, announceAccount, api, authHeader, setSessionId, wakeBackend } from "./client";
 
 export interface Account { userId: string; email: string }
 export interface Career { doc_id: string; title: string; body: string }
@@ -33,11 +34,19 @@ export async function enterAccount(accessToken: string): Promise<{ account: Acco
   return { account, traceConsent: body.trace_consent ?? null };
 }
 
+/** 로그아웃. 이 브라우저에서 먼저 지우고, 서버와 Supabase의 로그인도 끝낸다. */
 export async function leaveAccount() {
+  const headers = currentAccount() ? authHeader() : null;
   window.localStorage.removeItem(ACCOUNT_KEY);
   setSessionId(null); // 다음 요청에서 새 게스트 세션을 만든다
   announceAccount();
-  await supabase()?.auth.signOut().catch(() => undefined);
+  await Promise.all([headers && endLogin(headers), supabase()?.auth.signOut().catch(() => undefined)]);
+}
+
+/** 서버의 로그인 열쇠를 지운다. 창을 닫아도 요청은 끝까지 가고, 서버가 잠들어 있으면 깨운 뒤 한 번 더 보낸다. */
+async function endLogin(headers: Record<string, string>) {
+  const send = () => fetch("/api/backend/sessions/account", { method: "DELETE", headers, keepalive: true }).then((r) => r.ok, () => false);
+  if (!(await send())) await wakeBackend().then(send).catch(() => undefined);
 }
 
 export const setTraceConsent = (trace: boolean) => api<{ trace_consent: boolean }>("account/consent", { method: "POST", body: { trace } });

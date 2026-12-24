@@ -23,7 +23,7 @@ export const maxDuration = 60;
 const ALLOWED = [
   /^health$/,
   /^sessions$/,
-  /^sessions\/account$/, // 로그인: Supabase 토큰 → 계정 고정 세션 (다라 12/18)
+  /^sessions\/account$/, // 로그인(POST): Supabase 토큰 → 로그인 열쇠, 로그아웃(DELETE): 열쇠 지우기 (backend/app/logins.py)
   /^account$/,
   /^account\/consent$/,
   /^careers$/,
@@ -105,6 +105,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
   const lastEventId = request.headers.get("last-event-id");
   if (lastEventId) headers["last-event-id"] = lastEventId;
   const stream = /^runs\/[\w-]+\/stream$/.test(joined);
+  const logout = joined === "sessions/account" && request.method === "DELETE"; // 화면을 닫은 뒤에도 끝나게 오래 기다린다
 
   try {
     const response = await fetch(`${base}/${joined}${request.nextUrl.search}`, {
@@ -113,7 +114,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
       redirect: localOnly ? "error" : "follow",
-      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || stream ? 55_000 : 25_000),
+      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || stream || logout ? 55_000 : 25_000),
     });
     if (stream && response.ok && response.body) {
       return new Response(response.body, {

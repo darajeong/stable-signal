@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, real_postings, reminders, site_ai, store as st
+from . import auth, career_rag, daily, dart, dart_ai, data, google_link, logins, models, notify, private_notes, real_postings, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -107,10 +107,18 @@ ServiceDep = Annotated[Service, Depends(get_service)]
 
 
 def get_session(service: ServiceDep, authorization: Annotated[str, Header()] = "") -> str:
-    session_id = authorization.removeprefix("Bearer ")
-    if not service.store.session(session_id):
+    """게스트는 세션 id로, 로그인 계정은 로그인할 때 받은 열쇠로만 들어온다(logins.py)."""
+    key = authorization.removeprefix("Bearer ")
+    if logins.is_key(key):
+        session_id = logins.session_of(service.store.engine, key)
+        if not session_id:
+            raise HTTPException(401, "로그인이 끝났습니다. 다시 로그인해 주세요.")
+        return session_id
+    session = service.store.session(key)
+    # 계정의 고정 세션 id는 받지 않는다. 로그아웃해도 바뀌지 않아서, 받으면 로그아웃이 소용없다
+    if not session or session.get("account_id"):
         raise HTTPException(401, "게스트 세션이 없습니다. 새로 시작해 주세요.")
-    return session_id
+    return key
 
 
 SessionDep = Annotated[str, Depends(get_session)]
@@ -183,7 +191,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     # 로그인 계정 (다라 12/18). 로그인이 꺼져 있어도(SUPABASE_URL 없음) 게스트·예제 체험은 그대로 된다.
     @app.post("/sessions/account")
     def account_session(body: AccountLogin, service: ServiceDep):
-        """Supabase access token을 확인하고 그 계정의 고정 세션을 돌려준다. 계정 id는 토큰으로만 정한다."""
+        """Supabase access token을 확인하고 그 계정을 여는 새 열쇠를 session_id로 돌려준다. 계정 id는 토큰으로만 정한다."""
         try:
             user = auth.verify(settings, body.access_token)
         except auth.LoginOff:
@@ -192,8 +200,14 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(401, "로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.") from None
         session_id = service.store.account_session(user["id"])
         session = service.store.session(session_id)
-        return {"session_id": session_id, "user_id": user["id"], "email": user["email"],
+        return {"session_id": logins.start(service.store.engine, session_id), "user_id": user["id"], "email": user["email"],
                 "trace_consent": session.get("trace_consent")}
+
+    @app.delete("/sessions/account")
+    def end_login(service: ServiceDep, authorization: Annotated[str, Header()] = ""):
+        """로그아웃: 이 열쇠를 바로 못 쓰게 한다. 이미 끝난 열쇠여도 같은 답을 한다."""
+        logins.end(service.store.engine, authorization.removeprefix("Bearer "))
+        return {"ok": True}
 
     @app.get("/account")
     def read_account(access: AccessDep):

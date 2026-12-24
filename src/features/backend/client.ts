@@ -5,7 +5,7 @@
  */
 
 const SESSION_KEY = "ss-backend-session";
-/** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 그 계정의 고정 세션이다(src/features/backend/account.ts). */
+/** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 이번 로그인의 열쇠다(src/features/backend/account.ts). */
 export const ACCOUNT_KEY = "ss-backend-account";
 /** 같은 탭에서 로그인·로그아웃했을 때 화면에 알리는 이벤트(storage 이벤트는 다른 탭에만 온다). */
 export const ACCOUNT_EVENT = "ss-account";

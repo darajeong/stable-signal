@@ -67,8 +67,9 @@ describe("로그인한 사람의 빈 작업 공간", () => {
     account.now = A;
     settleWorkspace();
     account.now = null;
-    settleWorkspace();
+    expect(settleWorkspace()).toBe(true); // 화면이 다시 로그인하라고 알린다
     expect(store()).toMatchObject({ currentUserId: "dara", isGuest: true });
+    expect(settleWorkspace()).toBe(false);
   });
 
   it("내 자료를 지우면 이름은 남고 빈 상태가 되며, 게스트 초기화는 내 작업 공간을 건드리지 않는다", () => {

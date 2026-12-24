@@ -1,7 +1,8 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
 import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
 import { WorkspaceTracker } from "./workspace-tracker";
@@ -72,14 +73,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const workspace = useData((s) => s.byUser[s.currentUserId]?.workspaceId ?? s.currentUserId);
   const hasData = useData((s) => !!s.byUser[s.currentUserId]);
   const accountId = useAccountId(); // 로그인·로그아웃하거나 계정이 만료되면 바로 맞는 작업 공간을 연다
+  const router = useRouter();
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
 
   React.useEffect(() => {
     if (!hydrated) return;
-    settleWorkspace();
+    if (settleWorkspace()) {
+      toast("로그인이 끝나서 데모 화면으로 바꿨어요.", {
+        description: "다시 로그인하면 내 자료를 이어서 볼 수 있어요.",
+        action: { label: "로그인", onClick: () => router.push("/login") },
+      });
+    }
     ensureSeed();
-  }, [hydrated, accountId]);
+  }, [hydrated, accountId, router]);
 
 
   if (!mounted || !hydrated || !hasData) {

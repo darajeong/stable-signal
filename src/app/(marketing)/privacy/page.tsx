@@ -89,7 +89,7 @@ export default function PrivacyPage() {
       </Section>
 
       <Section title="6. 브라우저에 저장하는 것">
-        <p>로그인 상태(Supabase 로그인 정보, 우리 서버 세션 id, 계정 id·이메일)는 쓰는 브라우저의 저장소(localStorage)에 보관해요. 광고·추적 쿠키는 쓰지 않아요. 화면에서 로그아웃하면 이 브라우저의 로그인 정보를 지워요.</p>
+        <p>로그인 상태(Supabase 로그인 정보, 우리 서버 로그인 열쇠, 계정 id·이메일)는 쓰는 브라우저의 저장소(localStorage)에 보관해요. 광고·추적 쿠키는 쓰지 않아요. 화면에서 로그아웃하면 이 브라우저의 로그인 정보를 지우고, 서버에서도 그 열쇠를 바로 못 쓰게 해요. 로그아웃하지 않아도 14일이 지나면 로그인이 끝나요.</p>
       </Section>
 
       <Section title="7. 내 권리">

@@ -242,7 +242,8 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 
 | 주소 | 하는 일 |
 | --- | --- |
-| `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 계정 고정 세션을 돌려준다 `{"session_id", "user_id", "email", "trace_consent"}`. 꺼져 있으면 503, 토큰이 틀리면 401 |
+| `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 이번 로그인에만 쓰는 열쇠를 `session_id`로 돌려준다 `{"session_id", "user_id", "email", "trace_consent"}`. 다른 주소를 부를 때 `Bearer`로 보낸다. 14일이 지나면 끝난다. 꺼져 있으면 503, 토큰이 틀리면 401 |
+| `DELETE /sessions/account` | 로그아웃. `Bearer`로 보낸 열쇠를 바로 못 쓰게 한다. 그 뒤 그 열쇠로 부르면 모든 주소가 401 |
 | `GET /account` | `{"user_id", "trace_consent"}` |
 | `POST /account/consent` `{"trace": true}` | LangSmith 기록 동의. false면 입력·출력은 가리고 단계·시간·토큰만 남긴다 |
 | `GET /careers` | 내 경력 문서 `[{"doc_id", "title", "body"}]` |
