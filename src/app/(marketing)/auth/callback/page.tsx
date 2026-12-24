@@ -31,7 +31,7 @@ export default function AuthCallbackPage() {
   const finish = React.useCallback(() => {
     const draft = sessionStorage.getItem(AUTH_DESTINATION_KEY);
     sessionStorage.removeItem(AUTH_DESTINATION_KEY);
-    let entry: { destination?: string; signup?: boolean } | null = null;
+    let entry: { destination?: string } | null = null;
     try { entry = draft ? JSON.parse(draft) : null; } catch { /* 만료되거나 손상된 복귀 정보는 사용하지 않아요. */ }
     const destination = workspaceDestination(typeof entry?.destination === "string" ? entry.destination : null);
     // 첫 화면에서 공고를 넣고 로그인했다면 그 공고 분석으로 이어 간다
@@ -44,7 +44,10 @@ export default function AuthCallbackPage() {
       return;
     }
     toast.success("로그인했어요.");
-    router.replace(entry?.signup === true ? entryLink("/onboarding", destination) : destination ?? "/career/profile");
+    // 로그인으로 왔든 회원가입으로 왔든, 이 계정으로 처음이면 이름과 상황을 묻는 안내부터 보여 준다
+    const { byUser, currentUserId } = useData.getState();
+    const first = byUser[currentUserId]?.profile.name === undefined;
+    router.replace(first ? entryLink("/onboarding", destination) : destination ?? "/career/profile");
   }, [router]);
 
   React.useEffect(() => {

@@ -26,8 +26,10 @@ export function accountName(meta: Record<string, unknown> | undefined, email: st
 /** 부르는 이름: 세 글자 한글 이름은 성을 빼고, 나머지(별명·영문)는 그대로 부른다 */
 export const callName = (name: string) => (/^[가-힣]{3}$/.test(name) ? name.slice(1) : name);
 
-/** 처음 로그인했을 때 이름 칸에 미리 넣을 값. 깃허브 아이디나 이메일 앞부분처럼 보이면 비워 두고 직접 적게 한다 */
-export const suggestedName = (account?: MyAccount) => (!account || /^[\w.+-]+$/.test(account.name) || account.name === "내 계정" ? "" : account.name);
+/** 깃허브 아이디나 이메일 앞부분처럼 띄어쓰기 없는 영문·숫자 */
+export const looksLikeId = (name: string) => /^[\w.+-]+$/.test(name.trim());
+/** 처음 로그인했을 때 이름 칸에 미리 넣을 값. 아이디처럼 보이면 비워 두고 직접 적게 한다 */
+export const suggestedName = (account?: MyAccount) => (!account || looksLikeId(account.name) || account.name === "내 계정" ? "" : account.name);
 
 /** backendId는 시그 데모에서 처음 보여 줄 예시 사용자다. 내 자료를 부를 때는 로그인 계정 id를 쓴다 */
 export const myUser = (userId: string, account?: MyAccount, name?: string): User & { backendId: string } => ({

@@ -1,7 +1,7 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
 import { SidebarNav } from "./sidebar";
 import { AccountSheet } from "./account-sheet";
@@ -9,7 +9,6 @@ import { WorkspaceTracker } from "./workspace-tracker";
 import { Header } from "./header";
 import { MarketingFooter } from "./marketing";
 import { AIPanel } from "./ai-panel";
-import { WelcomeDialog } from "@/components/career/welcome-dialog";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
 import { ensureSeed, useData, useMe } from "@/stores/data";
@@ -21,6 +20,7 @@ import { Sheet } from "@/components/ui/overlay";
 import { Avatar } from "@/components/ui/primitives";
 import { Logo } from "@/components/brand/logo";
 import { Sig } from "@/components/brand/sig";
+import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { cn } from "@/lib/utils";
 
 function MobileNav() {
@@ -81,6 +81,19 @@ function MobileDrawer() {
 /** 화면을 그리지 않고, 매일 아침 알림에 쓸 정보만 서버와 맞춘다 */
 function AlertSync() { useAlertSync(); return null; }
 
+/**
+ * 처음 로그인해 아직 이름을 묻지 않은 사람은 안내 화면(/onboarding)으로 보내고, 마치면 보던 화면으로 돌아온다.
+ * 첫 화면에서 붙여넣은 공고를 분석하는 중이면 막지 않고, 다음 화면으로 갈 때 묻는다.
+ */
+function useFirstVisit(ready: boolean) {
+  const router = useRouter();
+  const path = usePathname();
+  const { data, mine } = useMe();
+  const first = ready && mine && !!data && data.profile.name === undefined && path !== "/jobs/analyze";
+  React.useEffect(() => { if (first) router.replace(entryLink("/onboarding", path === "/dashboard" ? null : workspaceDestination(path))); }, [first, path, router]);
+  return first;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const hydrated = useData((s) => s.hydrated);
   const workspace = useData((s) => s.byUser[s.currentUserId]?.workspaceId ?? s.currentUserId);
@@ -95,8 +108,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     ensureSeed();
   }, [hydrated, accountId]);
 
+  const first = useFirstVisit(mounted && hydrated);
 
-  if (!mounted || !hydrated || !hasData) {
+  if (!mounted || !hydrated || !hasData || first) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-bg">
         <div className="flex flex-col items-center gap-3 text-center">
@@ -123,7 +137,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MobileNav />
       <MobileDrawer />
       <AccountSheet />
-      <WelcomeDialog />
     </div>
   );
 }

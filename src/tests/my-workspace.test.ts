@@ -120,6 +120,13 @@ describe("처음 값은 빈칸", () => {
     expect(myUser(d.userId, d.account, d.profile.name).name).toBe("정다라");
     expect(myUser(d.userId, d.account, " ").name).toBe("githubid");
   });
+  it("내 자료를 지워도 직접 적은 이름은 남아, 처음 온 사람으로 보지 않는다", () => {
+    account.now = A;
+    settleWorkspace();
+    store().setProfile({ name: "정다라", currentCompany: "가나다상사" });
+    store().resetUser(store().currentUserId);
+    expect(current().profile).toMatchObject({ name: "정다라", currentCompany: "" });
+  });
   it("아이디처럼 보이는 이름은 이름 칸에 미리 넣지 않는다", () => {
     expect(["githubid", "a.kim", "내 계정", "김하나", "Hana Kim"].map((name) => suggestedName({ name, email: "" }))).toEqual(["", "", "", "김하나", "Hana Kim"]);
     expect(suggestedName(undefined)).toBe("");

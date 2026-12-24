@@ -13,12 +13,12 @@ import { cn } from "@/lib/utils";
 export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
 export const DialogClose = D.Close;
-export function DialogContent({ className, children, title, desc, size = "md", footer, hideClose, keepOpen }: { className?: string; children?: React.ReactNode; title: React.ReactNode; desc?: React.ReactNode; size?: "sm" | "md" | "lg" | "xl"; footer?: React.ReactNode; hideClose?: boolean; /** 바깥을 눌러도 닫지 않는다 (적던 내용이 사라지지 않게) */ keepOpen?: boolean }) {
+export function DialogContent({ className, children, title, desc, size = "md", footer, hideClose }: { className?: string; children?: React.ReactNode; title: React.ReactNode; desc?: React.ReactNode; size?: "sm" | "md" | "lg" | "xl"; footer?: React.ReactNode; hideClose?: boolean }) {
   const w = { sm: "max-w-[420px]", md: "max-w-[560px]", lg: "max-w-[760px]", xl: "max-w-[1040px]" }[size];
   return (
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-[80] bg-black/40 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
-      <D.Content onInteractOutside={keepOpen ? (e) => e.preventDefault() : undefined} className={cn("fixed top-1/2 left-1/2 z-[81] flex max-h-[88vh] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[16px] border border-border bg-surface shadow-pop outline-none data-[state=open]:animate-slide-up", w, className)}>
+      <D.Content className={cn("fixed top-1/2 left-1/2 z-[81] flex max-h-[88vh] w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[16px] border border-border bg-surface shadow-pop outline-none data-[state=open]:animate-slide-up", w, className)}>
         <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
           <div>
             <D.Title className="text-[17px] font-semibold tracking-tight text-fg">{title}</D.Title>

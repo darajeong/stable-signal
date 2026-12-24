@@ -232,7 +232,13 @@ export const useData = create<DataState>()(
       logout: () => set((s) => ({ loggedIn: false, isGuest: true, currentUserId: demoUserId(s.currentUserId), update: scopedUpdate(set) })),
       forget: (userId) => set((s) => ({ byUser: Object.fromEntries(Object.entries(s.byUser).filter(([id]) => id !== userId)) })),
       switchUser: (userId) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
-      resetUser: (userId) => set((s) => ({ update: !userId || userId === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId, s.byUser[userId ?? s.currentUserId]?.account) } })),
+      // 직접 적은 이름은 남긴다. 지우면 처음 온 사람으로 보고 안내 화면(/onboarding)으로 보낸다
+      resetUser: (userId) => set((s) => {
+        const id = userId ?? s.currentUserId;
+        const seed = seedUser(id, s.byUser[id]?.account);
+        const name = s.byUser[id]?.profile?.name;
+        return { update: id === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [id]: name === undefined ? seed : { ...seed, profile: { ...seed.profile, name } } } };
+      }),
       // 데모 사용자만 처음으로 되돌린다. 로그인한 사람의 작업 공간은 건드리지 않는다
       resetAll: () => set((s) => ({
         update: scopedUpdate(set),

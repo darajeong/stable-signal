@@ -36,7 +36,7 @@ function Inner() {
   const oauth = async (provider: Provider, label: string) => {
     setPending(label);
     sessionStorage.removeItem(PENDING_ANALYZE_KEY);
-    sessionStorage.setItem(AUTH_DESTINATION_KEY, JSON.stringify({ destination, signup: mode === "signup" }));
+    sessionStorage.setItem(AUTH_DESTINATION_KEY, JSON.stringify({ destination }));
     const { error } = await supabase()!.auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/auth/callback` } });
     if (error) {
       toast.error("로그인 화면을 열지 못했어요.", { description: error.message });
@@ -44,11 +44,12 @@ function Inner() {
       setPending(null);
     }
   };
-  const go = (userId: string, guest: boolean, label: string) => {
+  const go = (userId: string, guest: boolean, label: string, name = "") => {
     if (pending) return;
     if (currentAccount()) void leaveAccount();
     setPending(label);
     login(userId, guest);
+    if (name.trim()) useData.getState().setProfile({ name: name.trim() }); // 가입할 때 적은 이름은 안내에서 다시 묻지 않는다
     const onboarded = useData.getState().byUser[userId]?.onboarded;
     toast.success(guest ? "게스트로 시작했어요." : `${label} 완료 · 시뮬레이션`);
     router.replace(!guest && (mode === "signup" || !onboarded) ? entryLink("/onboarding", destination) : destination ?? "/dashboard");
@@ -77,7 +78,7 @@ function Inner() {
         </div>
         {!real && (<>
         <div className="my-6 flex items-center gap-3 text-[12px] text-muted"><span className="h-px flex-1 bg-border" />또는 이메일<span className="h-px flex-1 bg-border" /></div>
-        <form onSubmit={handleSubmit(() => go(LOCAL_WORKSPACE, false, mode === "login" ? "이메일 로그인" : "이메일 가입"))} className="space-y-3">
+        <form onSubmit={handleSubmit((v) => go(LOCAL_WORKSPACE, false, mode === "login" ? "이메일 로그인" : "이메일 가입", mode === "signup" ? v.name : ""))} className="space-y-3">
           {mode === "signup" && <div><Label htmlFor="name">이름</Label><Input id="name" {...register("name")} placeholder="이름" /></div>}
           <div><Label htmlFor="email">이메일</Label><Input id="email" type="email" {...register("email")} placeholder="you@example.com" aria-invalid={!!errors.email} />{errors.email && <p className="mt-1 text-[12px] text-error">{errors.email.message}</p>}</div>
           <p className="text-[12px] text-muted">데모에서는 비밀번호 없이 이메일 확인 링크를 보낸 것처럼 시뮬레이션해요.</p>
