@@ -50,7 +50,7 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
     setPending(id);
     keepText();
     if (id !== "guest" && real) {
-      sessionStorage.setItem(AUTH_DESTINATION_KEY, JSON.stringify({ signup: mode === "signup" }));
+      sessionStorage.removeItem(AUTH_DESTINATION_KEY);
       const { error } = await supabase()!.auth.signInWithOAuth({ provider: id, options: { redirectTo: `${window.location.origin}/auth/callback` } });
       if (error) {
         toast.error("로그인 화면을 열지 못했어요.", { description: error.message });
