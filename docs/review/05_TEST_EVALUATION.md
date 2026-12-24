@@ -2,7 +2,7 @@
 
 ## 1. 조사 개요
 
-기준 커밋 `487e60ea872c2317e24a8f16321056b1ad7a67d0`에서 E-01~E-08을 정적으로 조사했다. 본문 링크는 별도 표시가 없으면 이 SHA다. STEP 03~06의 관련 증거를 재사용했고 발표 자료 5·6·9·10쪽은 교수자가 전달한 ChatGPT Web 교차 검수([STEP 03](01_SERVICE_ARCHITECTURE.md))를 사용했다. PDF·외부 Trace는 직접 확인하지 않았다. `DOCUMENTED`는 기존 기록, `CODE_VERIFIED`는 정적 코드 확인, `INFERRED`는 증거에 따른 해석, `NOT_VERIFIED`는 미확인이다. 기존 PASS는 재실행 PASS가 아니다. 독립 테스트 실행은 의존성 부족으로 **BLOCKED**이며 새 `TEST_VERIFIED`는 없다.
+기준 커밋 `487e60ea872c2317e24a8f16321056b1ad7a67d0`에서 E-01~E-08을 정적으로 조사했다. 본문 링크는 별도 표시가 없으면 이 SHA다. STEP 03~06의 관련 증거를 재사용했고 발표 자료 5·6·9·10쪽은 교수자가 전달한 ChatGPT Web 교차 검수([STEP 03](01_SERVICE_ARCHITECTURE.md))를 사용했다. PDF·외부 Trace는 직접 확인하지 않았다. `DOCUMENTED`는 기존 기록, `CODE_VERIFIED`는 정적 코드 확인, `INFERRED`는 증거에 따른 해석, `NOT_VERIFIED`는 미확인이다. 기존 PASS는 재실행 PASS가 아니다. 독립 테스트는 최초 의존성 부족으로 차단되었고, STEP 07B에서 백엔드 설치 후에도 OS 수준 네트워크 격리 미확인과 프론트 설치 실패로 **BLOCKED**다. 교수자 지시에 따라 독립 실행을 보류하며 새 `TEST_VERIFIED`는 없다.
 
 ## 2. 전체 테스트 인벤토리
 
@@ -155,7 +155,7 @@ STEP 06의 전후 비교를 재사용한다. 프롬프트·도구 호출·역할
 
 0은 미실행 집계이며 PASS 또는 SKIP으로 간주하지 않는다. Backend·Frontend 수집 건수는 모두 미확인이다. 기존 함수 정의 수·정적 프론트 호출 표기는 수집 건수가 아니다. Python 수준 차단 자체 점검과 `pip check`는 테스트 결과가 아니다.
 
-후속에는 네트워크가 OS/컨테이너 수준으로 차단된 승인된 격리 환경, 임시 SQLite 및 무인증 환경에서 후보 파일을 수집·선별 실행한다. 프론트는 npm 설정 오류를 수정한 **새 승인 범위**에서 설치를 재시도해야 한다. 테스트·패키지·소스 변경은 하지 않았다.
+교수자 지시에 따라 추가 환경 구축과 독립 실행을 보류한다. 향후 별도 지시 시에는 네트워크가 OS/컨테이너 수준으로 차단된 승인된 격리 환경, 임시 SQLite 및 무인증 환경에서 후보 파일을 수집·선별 실행한다. 프론트는 npm 설정 오류를 수정한 **새 승인 범위**에서 설치를 재시도해야 한다. 테스트·패키지·소스 변경은 하지 않았다.
 
 ## 15. 기존 기록과 독립 재실행 결과 비교
 
@@ -190,7 +190,7 @@ EVAL-001의 상태·부작용 검증, EVAL-003의 데이터 분리 시도와 실
 모든 발견의 기준 SHA는 1절, 검증 방법은 정적 파일·기존 증적 대조다.
 
 - **EVAL-001 / E-01,E-02,E-06 / CODE_VERIFIED / P2 (강점):** 상태·부작용 0/1·재시작 검증이 있다 ([safety 13–64](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/tests/test_safety.py#L13)). 영향: 단순 상태 코드보다 강한 계약을 표현한다. 권고: 다중 프로세스·장애 경계로 확장한다.
-- **EVAL-002 / E-01,E-07 / CODE_VERIFIED, NOT_VERIFIED / P1:** 함수 정의 수와 문서의 PASS 수는 서로 다른 집계이며 수집·재실행은 의존성 부재로 BLOCKED다 ([conftest 1–18](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/tests/conftest.py#L1), [README 232–233](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/README.md#L232)). 영향: 현재 커밋의 통과 수 미확인. 권고: 승인된 오프라인 환경에서 수집·선별 실행한다.
+- **EVAL-002 / E-01,E-07 / CODE_VERIFIED, NOT_VERIFIED / P1:** 함수 정의 수와 문서의 PASS 수는 서로 다른 집계이며 최초에는 의존성 부재로 차단되었고, 이후 백엔드 의존성 설치 성공에도 OS 네트워크 격리 미확인 및 프론트 설치 실패로 수집·재실행은 BLOCKED다 ([conftest 1–18](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/tests/conftest.py#L1), [README 232–233](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/README.md#L232)). 영향: 현재 커밋의 통과 수 미확인. 권고: 승인된 오프라인 환경에서 수집·선별 실행한다.
 - **EVAL-003 / E-03,E-04,E-08 / DOCUMENTED / P1 (강점과 한계):** 데이터 분할·실패 후 dev 편입·다른 모델 작성 시험지를 기록한다 ([evidence_rules 11–24, 48–56](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/data/eval/evidence_rules.md#L11)). 영향: 개발 과정은 추적되나 동일 가상 경력·반복 사용으로 독립성 한계가 있다. 권고: 사전 동결 외부 holdout과 변경 이력을 보존한다.
 - **EVAL-004 / E-05,E-08 / DOCUMENTED / P1 (강점과 한계):** 두 모델 블라인드 채점과 의견 불일치를 공개한다 ([agent_quality 147–172](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/data/eval/agent_quality.md#L147)). 영향: 단일 채점기의 누락을 볼 수 있으나 전체 평가의 외부 독립성이나 인간 검수는 증명되지 않는다. 권고: 인간 블라인드 표본과 채점자 간 일치도를 측정한다.
 - **EVAL-005 / E-05,E-06 / CODE_VERIFIED, INFERRED / P1:** 일부 테스트는 같은 검색 경로 간 동등성·형식·gold 부분집합을 검증한다 ([search_evidence 13–27](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/tests/test_search_evidence.py#L13), [action_cases 38–48](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/tests/test_action_cases.py#L38)). 영향: 공통 오류·추가 잘못된 근거는 놓칠 수 있다. 권고: 독립 기대값과 부정 assertion을 보강한다.
