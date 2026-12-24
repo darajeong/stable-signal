@@ -45,14 +45,14 @@
 
 | ID | 검토 영역 | 검수 항목 | 검증 방법 | 예상 증적 | 중요도 | 상태 |
 | --- | --- | --- | --- | --- | --- | --- |
-| D-01 | Agent Harness | 결정론적 규칙과 LLM 판단의 경계 | 판단 및 생성 단계 추적 | 규칙·모델 호출 코드 | P1 | NOT_STARTED |
-| D-02 | Agent Harness | 도구 권한과 파일 읽기·쓰기 제어 | 역할별 허용 경로와 우회 가능 경로 검토 | 도구·파일 접근 제어 코드 | P0 | NOT_STARTED |
-| D-03 | Agent Harness | 승인·거절과 승인 직전 상태 재확인 | 중단·재개 및 최신 상태 확인 추적 | 승인·일관성 코드 | P1 | NOT_STARTED |
-| D-04 | Agent Harness | 중복 실행·행동 방지와 동시성 | 유일 키·원자적 처리 경로 검토 | 저장소·발송 기록 코드 | P1 | NOT_STARTED |
-| D-05 | Agent Harness | 오류 처리·복구·결과물 검증 및 재시도 | 실패 경로와 재시도 조건 검토 | 예외·검사·재시도 코드 | P1 | NOT_STARTED |
-| D-06 | Agent Harness | 토큰 상한과 상한 초과 동작 | 예산 설정·집계·중단 경로 검토 | 예산·모델 호출 코드 | P1 | NOT_STARTED |
-| D-07 | Agent Harness | LangSmith 관측과 기록 범위 | trace 연결 및 마스킹 경로 검토 | 추적 설정·동의 코드 | P1 | NOT_STARTED |
-| D-08 | Agent Harness | 외부 행동의 실제 범위와 문서상 통제 | 출력 경계와 외부 호출 추적 | README 하네스·도구 코드 | P1 | NOT_STARTED |
+| D-01 | Agent Harness | 결정론적 규칙과 LLM 판단의 경계 | 판단 및 생성 단계 추적 | 규칙·모델 호출 코드 | P1 | PASS |
+| D-02 | Agent Harness | 도구 권한과 파일 읽기·쓰기 제어 | 역할별 허용 경로와 우회 가능 경로 검토 | 도구·파일 접근 제어 코드 | P0 | PARTIAL |
+| D-03 | Agent Harness | 승인·거절과 승인 직전 상태 재확인 | 중단·재개 및 최신 상태 확인 추적 | 승인·일관성 코드 | P1 | PARTIAL |
+| D-04 | Agent Harness | 중복 실행·행동 방지와 동시성 | 유일 키·원자적 처리 경로 검토 | 저장소·발송 기록 코드 | P1 | PARTIAL |
+| D-05 | Agent Harness | 오류 처리·복구·결과물 검증 및 재시도 | 실패 경로와 재시도 조건 검토 | 예외·검사·재시도 코드 | P1 | PARTIAL |
+| D-06 | Agent Harness | 토큰 상한과 상한 초과 동작 | 예산 설정·집계·중단 경로 검토 | 예산·모델 호출 코드 | P1 | PARTIAL |
+| D-07 | Agent Harness | LangSmith 관측과 기록 범위 | trace 연결 및 마스킹 경로 검토 | 추적 설정·동의 코드 | P1 | PARTIAL |
+| D-08 | Agent Harness | 외부 행동의 실제 범위와 문서상 통제 | 출력 경계와 외부 호출 추적 | README 하네스·도구 코드 | P1 | PARTIAL |
 
 ## E. 테스트·평가
 
