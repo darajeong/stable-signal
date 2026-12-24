@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { accountName, callName, demoUserId, isMyWorkspace, LOCAL_WORKSPACE, workspaceIdOf } from "@/lib/my-workspace";
+import { accountName, callName, clearOldDefaults, demoUserId, emptyProfile, isMyWorkspace, LOCAL_WORKSPACE, myUser, suggestedName, workspaceIdOf } from "@/lib/my-workspace";
 import { useData } from "@/stores/data";
 import { buildBaseResumeHtml, htmlToBlocks } from "@/features/resume";
 
@@ -98,6 +98,31 @@ describe("로그인한 사람의 빈 작업 공간", () => {
     const d = current();
     const text = htmlToBlocks(buildBaseResumeHtml(d.profile, "김하나", d.projects)).filter((b) => b.tag !== "h2").map((b) => b.text);
     expect(text).toEqual(["김하나 · 경력기술서"]);
+  });
+});
+
+describe("처음 값은 빈칸", () => {
+  const old = { ...emptyProfile("me-a"), status: "이직 준비", segment: "경력", moveTiming: "미정" } as const;
+  it("새 프로필은 현재 상태·신입/경력·이직 시기를 골라 두지 않고, 이름은 아직 묻지 않은 상태다", () => {
+    expect(emptyProfile("me-a")).toMatchObject({ status: "", segment: "", moveTiming: "" });
+    expect(emptyProfile("me-a").name).toBeUndefined();
+  });
+  it("예전 처음 값이 든 프로필은 손대지 않은 것만 빈칸으로 돌린다", () => {
+    expect(clearOldDefaults(old)).toEqual(emptyProfile("me-a"));
+    for (const kept of [{ ...old, currentCompany: "가나다상사" }, { ...old, segment: "신입" as const }, { ...old, name: "정다라" }, { ...old, userId: "dara" }]) expect(clearOldDefaults(kept)).toBe(kept);
+  });
+  it("직접 적은 이름은 다시 로그인해도 소셜 로그인 이름보다 먼저 쓴다", () => {
+    account.now = A;
+    settleWorkspace();
+    store().setProfile({ name: "정다라" });
+    store().login(workspaceIdOf(A.userId), false, { name: "githubid", email: A.email });
+    const d = current();
+    expect(myUser(d.userId, d.account, d.profile.name).name).toBe("정다라");
+    expect(myUser(d.userId, d.account, " ").name).toBe("githubid");
+  });
+  it("아이디처럼 보이는 이름은 이름 칸에 미리 넣지 않는다", () => {
+    expect(["githubid", "a.kim", "내 계정", "김하나", "Hana Kim"].map((name) => suggestedName({ name, email: "" }))).toEqual(["", "", "", "김하나", "Hana Kim"]);
+    expect(suggestedName(undefined)).toBe("");
   });
 });
 

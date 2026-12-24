@@ -92,7 +92,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
         analysis: { ...analyzeVersion(job.roleKey, latest, result.companyName, latest.title), jobId: job.id },
       } : result;
       const postingSegment = job?.segment === "무관" ? undefined : job?.segment;
-      const seg = input.segment ?? postingSegment ?? d.profile.segment ?? "경력";
+      const seg = input.segment ?? postingSegment ?? (d.profile.segment || "경력");
       setSegment(seg);
       setSource(input.source ?? null);
       setRes(r);

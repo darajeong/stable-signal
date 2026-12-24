@@ -28,8 +28,9 @@ import { cn } from "@/lib/utils";
 
 const schema = z.object({
   headline: z.string().max(80, "한 줄 소개는 80자까지 적을 수 있어요."),
-  status: z.enum(["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"]),
-  segment: z.enum(["신입", "경력"]),
+  name: z.string().trim().max(20, "이름은 20자까지 적을 수 있어요.").optional(),
+  status: z.enum(["", "신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"]),
+  segment: z.enum(["", "신입", "경력"]),
   totalYears: z.coerce.number().min(0).max(45),
   currentCompany: z.string(), currentRole: z.string(),
   desiredRoles: z.array(z.string()), industries: z.array(z.string()),
@@ -136,8 +137,11 @@ function ProfileInner() {
   const sp = useSearchParams();
   const setProfile = useData((s) => s.setProfile);
   const p = d.profile;
-  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: formValues(p) });
-  React.useEffect(() => { reset(formValues(p)); }, [d.userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = mine ? { ...p, name: user.name } : p;
+  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: formValues(shown) });
+  // 처음 로그인한 사람이 인사 창에서 적은 값도 바로 보이게, 창을 마쳤을 때 한 번 더 채운다
+  const asked = p.name !== undefined;
+  React.useEffect(() => { reset(formValues(shown)); }, [d.userId, asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const appliedJobIds = React.useMemo(() => d.applications.filter((a) => a.stage !== "지원 철회").map((a) => a.jobId), [d.applications]);
   // 내 경험의 'AI가 방금 읽었어요' 카드에서 [확인하기]로 오면 불러오기 창을 바로 연다
   const [importOpen, setImportOpen] = React.useState(sp.get("import") === "1");
@@ -157,11 +161,12 @@ function ProfileInner() {
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
-      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(p))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
+      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(shown))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
         <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
           <div className="flex-1"><div className="text-[20px] font-bold">{user.name} {!mine && <Badge size="sm" tone="warning">데모용 가상 프로필</Badge>}</div><div className="text-[13px] text-muted">{user.email}</div></div>
+          {mine && <div className="w-full sm:w-[160px]"><Label htmlFor="name">이름</Label><Input id="name" autoComplete="name" {...register("name")} placeholder="예: 정다라" />{errors.name && <p className="mt-1 text-[12px] text-error">{errors.name.message}</p>}</div>}
           <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} placeholder="예: 제휴 마케팅 6년, 데이터 분석가로 이직 준비 중" />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
         </Card>
 
@@ -173,8 +178,8 @@ function ProfileInner() {
               <span className="flex-1"><b className="font-semibold">경력기술서나 이력서가 있으면 불러오세요.</b> <span className="text-fg-2">경력, 회사, 기술, 자격증, 어학을 찾아 드려요. 넣을 것만 골라요.</span></span>
             </button>
           )}
-          <div><FieldLabel htmlFor="status" uses="공고 분석의 기본 관점">현재 상태</FieldLabel><NativeSelect id="status" {...register("status")}>{["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
-          <div><FieldLabel htmlFor="segment" uses="공고 분석을 신입용·경력용으로 나눠요">신입 / 경력</FieldLabel><NativeSelect id="segment" {...register("segment")}><option>신입</option><option>경력</option></NativeSelect></div>
+          <div><FieldLabel htmlFor="status" uses="공고 분석의 기본 관점">현재 상태</FieldLabel><NativeSelect id="status" placeholder="선택해 주세요" {...register("status")}>{["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
+          <div><FieldLabel htmlFor="segment" uses="공고 분석을 신입용·경력용으로 나눠요">신입 / 경력</FieldLabel><NativeSelect id="segment" placeholder="선택해 주세요" {...register("segment")}><option>신입</option><option>경력</option></NativeSelect></div>
           <div><FieldLabel htmlFor="totalYears" uses="적합도에서 '경력 ○년 이상' 요건과 비교">총 경력 (년)</FieldLabel><Input id="totalYears" type="number" step="0.1" {...register("totalYears")} />{errors.totalYears && <p className="mt-1 text-[12px] text-error">0~45 사이로 입력해 주세요.</p>}</div>
           <div className="hidden sm:block" aria-hidden />
           <div><FieldLabel htmlFor="currentCompany" uses="경력기술서 초안 머리말">현재 회사</FieldLabel><Input id="currentCompany" {...register("currentCompany")} /></div>
@@ -202,7 +207,7 @@ function ProfileInner() {
         </Section>
 
         <Section id="plan" title="이직 계획" desc="알림과는 상관없어요. 아래 화면에서 쓰여요.">
-          <div><FieldLabel htmlFor="moveTiming" uses="홈 · '즉시'·'3개월 이내'면 마감 7일 전부터 챙겨요">이직 희망 시기</FieldLabel><NativeSelect id="moveTiming" {...register("moveTiming")}>{["즉시", "3개월 이내", "6개월 이내", "1년 이내", "미정"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
+          <div><FieldLabel htmlFor="moveTiming" uses="홈 · '즉시'·'3개월 이내'면 마감 7일 전부터 챙겨요">이직 희망 시기</FieldLabel><NativeSelect id="moveTiming" placeholder="선택해 주세요" {...register("moveTiming")}>{["즉시", "3개월 이내", "6개월 이내", "1년 이내", "미정"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
           <div><FieldLabel htmlFor="currentSalary" uses="처우 협의 · 오퍼와 비교하는 기준">현재 연봉 (만원)</FieldLabel><Input id="currentSalary" type="number" {...register("currentSalary")} /></div>
           <div className="sm:col-span-2"><FieldLabel htmlFor="moveReason" uses="AI 모의 면접 · '왜 이직하려고 하세요?' 질문에 힌트로 보여요">이직 이유</FieldLabel><Textarea id="moveReason" rows={3} {...register("moveReason")} /></div>
         </Section>

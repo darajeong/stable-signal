@@ -16,7 +16,7 @@ import { OLD_DEMO_VALUE_ANSWERS } from "@/mocks/personal";
 import type { CoverLetterDocument } from "@/features/cover-letter";
 import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
-import { demoUserId, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
+import { clearOldDefaults, demoUserId, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
@@ -85,6 +85,8 @@ export interface UserData extends EngineState {
   /** 내 경험 · 'AI가 방금 읽었어요' 카드 (자료 하나를 읽은 결과) */
   readResults?: ReadResult[];
 }
+
+const clearDefaults = (d: UserData): UserData => (d.profile ? { ...d, profile: clearOldDefaults(d.profile) } : d);
 
 const demoUser = (userId: string) => USERS.find((u) => u.id === userId)!;
 
@@ -347,7 +349,7 @@ export const useData = create<DataState>()(
       merge: (saved, current) => {
         const s = saved as Partial<DataState> | undefined;
         if (!s?.byUser) return { ...current, ...s };
-        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, dropDemoAnswers(moveLgDeadline(d))])) };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, clearDefaults(dropDemoAnswers(moveLgDeadline(d)))])) };
       },
       // 이미 읽은 탭이 다른 탭을 따라갈 때는 다시 쓰지 않는다. 되쓰면 그사이 다른 탭이 저장한 내용이 사라진다
       onRehydrateStorage: () => (state) => { if (!state?.hydrated) state?.setHydrated(); },
@@ -377,7 +379,8 @@ export function useMe() {
   const id = useData((s) => s.currentUserId);
   const d = useData((s) => s.byUser[s.currentUserId]);
   const account = d?.account;
-  const user = useMemo(() => (isMyWorkspace(id) ? myUser(id, account) : demoUser(id)), [id, account]);
+  const name = d?.profile?.name;
+  const user = useMemo(() => (isMyWorkspace(id) ? myUser(id, account, name) : demoUser(id)), [id, account, name]);
   return { user, data: d, userId: id, /** 로그인한 내 작업 공간인지. 아니면 데모 사용자의 예시 자료다 */ mine: isMyWorkspace(id) };
 }
 

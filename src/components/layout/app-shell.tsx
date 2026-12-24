@@ -9,6 +9,7 @@ import { WorkspaceTracker } from "./workspace-tracker";
 import { Header } from "./header";
 import { MarketingFooter } from "./marketing";
 import { AIPanel } from "./ai-panel";
+import { WelcomeDialog } from "@/components/career/welcome-dialog";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
 import { ensureSeed, useData, useMe } from "@/stores/data";
@@ -122,6 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MobileNav />
       <MobileDrawer />
       <AccountSheet />
+      <WelcomeDialog />
     </div>
   );
 }
