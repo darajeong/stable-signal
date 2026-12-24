@@ -229,7 +229,8 @@ R01, R06, R07은 실제 모델로 돌린 기록입니다. R01은 서버 검사�
 | **배포 서버 RAG 점검** (12/21, 사이트에 올라간 그대로) | 새로 쓴 공고 요건 26개 52/52, 새 질문 20개 40/40, 돌려 말한 질문 32개 64/64 (각 두 번). 없는 경험을 있다고 한 답 0건. 모두 가상 경력 ([기록](data/eval/rag_live.md)) | `python -m evals.rag_live` (모델 키 없이) |
 | AI 매니저 지시문 고치기: 도구 이름만 적힌 경험을 분야로 물을 때 (12/21) | 질문 28개를 두 번. 배포 서버에서 고치기 전 50/56, 고친 뒤 56/56. 위 점검 문항은 고친 뒤 155/156 ([기록](data/eval/rag_live.md)) |
 | 배포 서버와 같은 설정으로 다시 잰 근거 판정 (독립 문항 세 벌, 12/21) | 가짜 근거 0/71, 정답 문단 70/72, 근거 없음 1/72. 켠 상태 행동 사례 두 번 60/60, 근거 16/18 ([기록](data/eval/rag_live.md)) | `python -m evals.evidence_check --split indep2 --judge --fallback` |
-| 백엔드 테스트 | 620개 통과, 5개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
+| **독립 평가** (12/24): 처음 보는 사람 8명·직업 8개·공고로 끝까지 돌림. 정답과 합격선을 먼저 정하고 시험지를 얼린 뒤 배포 서버와 같은 설정으로 한 번 잼 | 여섯 항목 중 다섯 합격, **하나 불합격**. 뜻을 읽어야 하는 사례 **37/55(합격선 90%, 불합격)**, 순서·상태만 보는 사례 48/48, 가짜 근거 1/31, 근거 못 찾음 2/32, 정답 문단 30/32, Deep Agents 결과물 15/16. 틀린 18개 중 15개는 연차를 견주지 않는 것(8)과 문장만 다듬은 공고를 바뀐 것으로 보는 것(7) ([기록](data/eval/holdout/README.md)) | `python -m evals.holdout` (규칙만, 네트워크 막음). 남긴 답으로 다시 채점하기는 기록 참고 |
+| 백엔드 테스트 | 625개 통과, 5개 건너뜀 (`DATABASE_URL`이 Postgres이고 `POSTGRES_TESTS=1`일 때만 도는 테스트) | `pytest` |
 | 화면 테스트 | 522개 통과 | `npm test` |
 
 **Deep Agent와 모델 한 번 호출 비교 (S01, 같은 입력):** Deep Agent는 모델 24번, 129,247토큰, 86.2초, 추정 $0.0163이고, 한 번 호출은 1번, 3,791토큰, 12.1초, $0.0011입니다. 이 사례에서는 둘 다 출처 검사와 공고 변화 확인을 통과했습니다. Deep Agent가 더하는 것은 역할별 도구·쓰기 권한, 중간 파일로 남는 과정, Trace로 보이는 계획과 위임, 실패 시 상위 모델 재실행입니다. 전체 표는 [`data/eval/compare_single.md`](data/eval/compare_single.md)에 있습니다.
@@ -298,7 +299,7 @@ npm test           # 화면 쪽 단위 테스트 (vitest)
 | `data/users/U1` ~ `U4` | 가상 사용자 4명의 경력기술서와 프로젝트 기록 |
 | `data/applications.json` | 사용자별 관심 공고와 지원 상태 (U1 작성 중, U2 지원 완료, U3 지원 포기, U4 작성 중·근거 부족) |
 | `data/profiles.json` | 사용자별 희망 직무 (등록하지 않은 공고를 거를 때 씀) |
-| `data/eval/` | 기대 결과 (행동 사례 30, 검색 질문 20, 시나리오 7, 평가 시트, 실행 기록, 판단·효율 측정, 실패 분석). 서비스와 에이전트는 읽지 않음 |
+| `data/eval/` | 기대 결과 (행동 사례 30, 검색 질문 20, 시나리오 7, 평가 시트, 실행 기록, 판단·효율 측정, 실패 분석, 독립 평가 `holdout/`). 서비스와 에이전트는 읽지 않음 |
 
 예제를 고쳤다면 저장소 맨 위에서 `python scripts/check_data.py`로 인용, 해시, 참조를 검사합니다.
 
@@ -376,7 +377,7 @@ backend/
   app/steps/            compare · extract · search · write(Deep Agents) · draft_check(결과물 검사) · tenure(근무 기간) · approval · consistency
   app/service.py        실행 기록, 승인·거절, 체크포인트
   app/main.py           API (FastAPI)
-  evals/                시나리오, Hit@3, 한 번 호출 비교, Deep Agents 결과물 품질(agent_quality)
+  evals/                시나리오, Hit@3, 한 번 호출 비교, Deep Agents 결과물 품질(agent_quality), 독립 평가(holdout)
   tests/                pytest
 data/                   예제 공고·사용자·이벤트·평가 데이터
 src/
