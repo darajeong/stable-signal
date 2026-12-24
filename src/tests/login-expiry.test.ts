@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { toast } from "sonner";
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: () => ({ auth }), loginEnabled: () => true }));
@@ -60,7 +61,7 @@ beforeEach(() => {
   });
   vi.stubGlobal("fetch", vi.fn(server));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 it("열쇠가 끝나면 조용히 새로 받고, 요청 여러 개가 겹쳐도 한 번만 받는다", async () => {
   const got = await Promise.all([readState(ME), api<{ session: string }>("account"), api<{ session: string }>("careers")]);
@@ -91,6 +92,18 @@ it.each([
   expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
   expect(sent("POST", "reset").map((call) => call.session)).toEqual(["login_old"]);
   await vi.waitFor(() => expect(alive.size).toBe(0)); // 다른 계정으로 받은 열쇠는 바로 돌려준다
+});
+
+it("로그인이 끝났다는 알림의 버튼은 로그인 화면으로 보내고, 로그인하면 보던 화면으로 돌아온다", async () => {
+  const shown = vi.spyOn(toast, "info");
+  const assign = vi.fn();
+  Object.assign(window.location, { pathname: "/career/profile", search: "?tab=basic", assign });
+  auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  await expect(api("account")).rejects.toMatchObject({ status: 401 });
+  const { action } = shown.mock.calls[0][1] as unknown as { action: { label: string; onClick: () => void } };
+  expect(action.label).toBe("로그인");
+  action.onClick();
+  expect(assign).toHaveBeenCalledWith(`/login?next=${encodeURIComponent("/career/profile?tab=basic")}`);
 });
 
 it("잠깐 연결이 안 되는 것이면 로그인을 지우지 않는다", async () => {
