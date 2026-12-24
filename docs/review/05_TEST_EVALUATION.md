@@ -139,24 +139,34 @@ STEP 06의 전후 비교를 재사용한다. 프롬프트·도구 호출·역할
 
 ## 14. 선별 오프라인 테스트 실행 결과
 
-실행 전: 현재 Python 3.14.6, Node v24.19.0, 프로젝트 `backend/.venv` 및 `node_modules` 없음. Python 3.12, 3.14 및 기존 Conda base/chapter14에서 모듈 탐색을 한 결과 모두 `langgraph`, `deepagents`, `langchain_core`가 없고 일부에는 `fastapi` 또는 `sqlalchemy`도 없다. `backend/tests/conftest.py`가 수집 단계에 `app.service`와 해당 의존성을 import하므로 pytest 수집은 실행하지 않았다. Vitest도 프로젝트 의존성이 없다. 환경변수·인증정보 값은 읽거나 출력하지 않았다. 추가 설치 금지 조건에서 안전한 기존 실행 환경을 확보하지 못해 실행은 **BLOCKED**, 테스트 파일 0, PASS/FAIL/ERROR/SKIP 모두 0(실행 결과가 아닌 미실행 집계)이다. 외부 호출 0, DB 접속 0. 환경 확인과 AST 정적 집계는 테스트 실행이 아니다.
+### STEP 07B 환경 구성 및 격리 확인
+
+- 기준 소스 `487e60ea872c2317e24a8f16321056b1ad7a67d0`의 **추적 파일만** 검토 저장소 밖의 전용 임시 디렉터리에 `git archive`로 추출했다. 기존 `.env`는 포함하지 않았으며 `.env.example`만 존재했다. Python 3.12.10 가상환경을 만들고 고정 `backend/requirements.txt`로 설치 1회 성공, `pip check`는 `No broken requirements found`로 종료 코드 0이었다. 주요 설치 버전은 deepagents 0.7.49, langgraph 1.3.3, langchain 1.6.0, fastapi 0.168.0, pytest 9.2.0, sqlalchemy 2.1.10이다. 설치는 패키지 저장소 네트워크와 캐시를 사용했다. 요청 건수는 계측하지 않았다.
+- Node v24.19.0, npm 11.17.0과 lockfile을 확인했다. `npm ci --ignore-scripts --no-audit --no-fund`는 1회 시도했으나 격리 설정의 user/global config가 동일 경로로 해석되는 오류로 설치 시작 전에 실패했다. 지정된 1회 제한에 따라 재시도하지 않았다. 의존성 파일은 수정하지 않았다.
+- 시험용 별도 프로세스는 상위 환경을 허용 목록으로 재구성하여 인증정보·DB 주소를 전달하지 않고 지정된 모델·추적·Slack 비활성값을 설정하도록 준비했다. SQLite 접속은 격리 디렉터리 또는 `:memory:`만 허용하도록 Python audit hook을 준비했다. 자체 점검에서 Python 수준 네트워크·자식 프로세스·외부 SQLite 경로 차단을 확인했다. 이 자체 점검은 테스트 수집·실행이 아니다.
+- **차단 사유:** Python audit hook은 CPython 감사 이벤트를 통과하지 않는 네이티브 코드의 직접 네트워크 접근까지 운영체제 수준으로 보장하지 않는다. 현재 프로세스는 관리자 권한이 없고 사용 가능한 WSL 배포판도 확인되지 않아 OS 수준의 외부 네트워크 차단을 확보하지 못했다. 따라서 지시된 중단 조건에 따라 테스트 import·수집 및 실행을 하지 않았다. 임시 DB에 대한 실제 테스트 접속도 없었다. 테스트 단계 외부 API 호출은 0회다.
 
 ### Independent Execution Matrix
 
 | 실행 ID | 실행 명령 | PASS | FAIL | ERROR | SKIP | 실행 시간 | 증거 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| IE-00 | 없음: 수집 전 환경·import 경로 확인 | 0 | 0 | 0 | 0 | 해당 없음 | BLOCKED: 공통 fixture 필수 의존성 부재; 테스트 미실행 |
+| IE-00 | STEP 07: 수집 전 환경 확인 | 0 | 0 | 0 | 0 | 해당 없음 | 기존 환경 의존성 부재로 미실행 |
+| IE-01 | STEP 07B: 테스트 명령 없음 | 0 | 0 | 0 | 0 | 해당 없음 | backend 설치 성공·pip check 통과, OS 수준 네트워크 격리 미확인으로 미실행; frontend 설치 실패 |
 
-후속 후보: 승인된 오프라인 격리 환경에 **기존에 준비된** 의존성을 사용하고 환경변수·외부 네트워크·DB 경로를 안전하게 차단한 뒤 `python -m pytest tests/test_action_cases.py tests/test_safety.py tests/test_run_events.py tests/test_search_evidence.py tests/test_model_roles.py tests/test_memory.py`를 선별 실행한다. 테스트 코드·fixture를 먼저 다시 검토하고 임시 SQLite만 사용하며, 비용 0·외부 호출 0을 확인해야 한다. 위 명령은 제안일 뿐 실행하지 않았다. Postgres·실제 모델·LIVE는 별도 승인 없이는 제외한다.
+0은 미실행 집계이며 PASS 또는 SKIP으로 간주하지 않는다. Backend·Frontend 수집 건수는 모두 미확인이다. 기존 함수 정의 수·정적 프론트 호출 표기는 수집 건수가 아니다. Python 수준 차단 자체 점검과 `pip check`는 테스트 결과가 아니다.
+
+후속에는 네트워크가 OS/컨테이너 수준으로 차단된 승인된 격리 환경, 임시 SQLite 및 무인증 환경에서 후보 파일을 수집·선별 실행한다. 프론트는 npm 설정 오류를 수정한 **새 승인 범위**에서 설치를 재시도해야 한다. 테스트·패키지·소스 변경은 하지 않았다.
 
 ## 15. 기존 기록과 독립 재실행 결과 비교
 
 | 범위 | 학생 팀 기록 | 검수자 독립 결과 | 해석 |
 | --- | --- | --- | --- |
-| backend 전체 | README 525 PASS, 3 SKIP | BLOCKED, 미실행 | 수치 재현·차이 여부 미확인 |
-| frontend 전체 | README 379 PASS | BLOCKED, 미실행 | 정적 340 호출 표기와 비교 불가 |
+| backend 전체 | README 525 PASS, 3 SKIP | BLOCKED, 수집·실행 없음 | 설치 성공은 테스트 PASS가 아님 |
+| frontend 전체 | README 379 PASS | BLOCKED, 설치 실패 | 정적 호출 표기와 실행 수 비교 불가 |
 | 30 행동 사례 | 30/30 기록 | BLOCKED, 미실행 | 기존 기록은 DOCUMENTED |
-| 결과물 7×3 | 19/21, 양 채점 18/21 | 미실행: 모델 비용 발생 | 기존 기록은 DOCUMENTED |
+| 결과물 7×3 | 19/21, 양 채점 18/21 | 미실행: 유료 모델 호출 금지 | 기존 기록은 DOCUMENTED |
+
+STEP 07의 EVAL-002 및 E-07은 독립 재실행 증거가 확보되지 않아 그대로 유지한다. EVAL-001·005·006·008의 assertion은 여전히 코드상 조사이며 새 TEST_VERIFIED를 부여하지 않는다.
 
 ## 16. 주요 기술적 강점
 
@@ -207,8 +217,8 @@ EVAL-001의 상태·부작용 검증, EVAL-003의 데이터 분리 시도와 실
 
 ## 20. 미검증 사항
 
-실제 테스트 수집·실행, dependency 버전 일치, 실제 사용자 대표성, 독립 평가자·인간 채점, 모든 데이터의 확정 이후 변경 내역, 실제 비용·운영 E2E·Postgres·동시성·Trace는 미검증이다. 외부 API·DB·LIVE 테스트는 하지 않았다. 설치가 필요한 경우 별도 보고와 지시가 필요하다.
+실제 테스트 수집·실행, OS 수준 네트워크 격리, 프론트 의존성 설치, 실제 사용자 대표성, 독립 평가자·인간 채점, 모든 데이터의 확정 이후 변경 내역, 실제 비용·운영 E2E·Postgres·동시성·Trace는 미검증이다. 외부 API·DB·LIVE 테스트는 하지 않았다. 설치가 필요한 경우 별도 보고와 지시가 필요하다.
 
 ## 21. 종합 결론
 
-테스트에는 의미 있는 상태·부작용·mock 기반 실패 검증과 결과·한계를 공개하는 평가 기록이 있다. 반복 사용된 가상 사례와 일부 공통 구현 의존 assertion은 일반화의 한계다. 기존 525·379 통과 및 평가 점수는 팀의 문서 기록이며 검수자가 재현하지 못했다. 필수 독립 실행은 의존성 부족으로 BLOCKED이므로 STEP 07 전체 완료를 PASS로 판정하지 않는다.
+테스트에는 의미 있는 상태·부작용·mock 기반 실패 검증과 결과·한계를 공개하는 평가 기록이 있다. 반복 사용된 가상 사례와 일부 공통 구현 의존 assertion은 일반화의 한계다. 기존 525·379 통과 및 평가 점수는 팀의 문서 기록이며 검수자가 재현하지 못했다. 백엔드 의존성 설치 후에도 OS 수준 네트워크 격리가 확인되지 않았고 프론트 설치가 실패해 독립 실행은 BLOCKED이며 STEP 07 전체 완료를 PASS로 판정하지 않는다.
