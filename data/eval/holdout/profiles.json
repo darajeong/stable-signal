@@ -1,0 +1,58 @@
+[
+  {
+    "user_id": "U1",
+    "desired_roles": [
+      "채용담당자"
+    ],
+    "note": "기업 인사팀의 채용 담당자"
+  },
+  {
+    "user_id": "U2",
+    "desired_roles": [
+      "재무회계"
+    ],
+    "note": "중소기업 재무회계 담당자"
+  },
+  {
+    "user_id": "U3",
+    "desired_roles": [
+      "병동 간호사"
+    ],
+    "note": "종합병원 병동 간호사"
+  },
+  {
+    "user_id": "U4",
+    "desired_roles": [
+      "모바일 UX"
+    ],
+    "note": "모바일 앱 UX 디자이너"
+  },
+  {
+    "user_id": "U5",
+    "desired_roles": [
+      "구매"
+    ],
+    "note": "제조회사 구매 담당자"
+  },
+  {
+    "user_id": "U6",
+    "desired_roles": [
+      "고객지원"
+    ],
+    "note": "온라인 서비스 고객지원 운영 담당자"
+  },
+  {
+    "user_id": "U7",
+    "desired_roles": [
+      "교육운영"
+    ],
+    "note": "직업교육 기관의 교육과정 운영 담당자"
+  },
+  {
+    "user_id": "U8",
+    "desired_roles": [
+      "산업안전관리"
+    ],
+    "note": "공장 산업안전 관리자"
+  }
+]
