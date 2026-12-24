@@ -143,6 +143,10 @@ function respondByJob(t: string, ctx: ChatContext, data: UserData): ChatMessage 
   return null;
 }
 
+/** AI가 **굵게** 쓴 글을 나눈다. 홀수 번째 조각이 굵은 글씨다. 짝이 맞지 않는 별표는 그대로 둔다 */
+export const boldParts = (text: string) => text.split(/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/);
+const withoutStars = (text: string) => boldParts(text).join("");
+
 /** 서버가 찾은 답을 대화 한 줄로 바꾼다. 출처 문장과 원문으로 가는 길을 함께 남긴다. */
 export function fromServer(a: RagAnswer, ctx: ChatContext): ChatMessage {
   const links = [...new Map(a.refs.map((r) => [docHref(r.doc_id, r.kind), { label: r.kind === "경력" ? "내 경험" : r.title.slice(0, 24), href: docHref(r.doc_id, r.kind) }])).values()].slice(0, 3);
@@ -151,7 +155,7 @@ export function fromServer(a: RagAnswer, ctx: ChatContext): ChatMessage {
     : a.refs.length ? "지금은 AI가 답을 쓰지 못해서, 질문과 관련된 자료만 찾아 드려요." : "내 자료에서 관련 내용을 찾지 못했어요.";
   return msg(text, {
     tone: ctx.tone, evidence: links, sources: a.refs.slice(0, 5).map((r) => ({ title: r.title, text: r.text, href: docHref(r.doc_id, r.kind) })),
-    ...(a.rewrite && ctx.kind === "document" && !a.unverified.length && !a.unsupported?.length ? { actions: [{ label: "현재 문서에 반영", kind: "apply" as const, payload: a.rewrite }] } : {}),
+    ...(a.rewrite && ctx.kind === "document" && !a.unverified.length && !a.unsupported?.length ? { actions: [{ label: "현재 문서에 반영", kind: "apply" as const, payload: withoutStars(a.rewrite) }] } : {}),
   });
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { contextFromPath, fromServer } from "@/features/ai-chat";
+import { boldParts, contextFromPath, fromServer } from "@/features/ai-chat";
 import { matchJob, parseJD } from "@/features/analysis";
 import { compareRows, fitSummary } from "@/features/fit";
 import { buildSeedState } from "@/features/agent/seed";
@@ -102,6 +102,11 @@ describe("AI 매니저 답", () => {
     const m = fromServer(base, ctx);
     expect(m.sources?.map((x) => x.href)).toEqual(["/career/experience", "/jobs/lg-tvod"]);
     expect(m.actions).toBeUndefined();
+  });
+  it("별표로 감싼 글은 굵게 나누고, 문서에 넣을 문장에서는 별표를 뺀다", () => {
+    expect(boldParts("성과는 **OTT 제휴**이고 **38%** 늘었어요")).toEqual(["성과는 ", "OTT 제휴", "이고 ", "38%", " 늘었어요"]);
+    for (const plain of ["별표 없음", "짝이 ** 없어요", "2 ** 3 ** 4"]) expect(boldParts(plain)).toEqual([plain]);
+    expect(fromServer({ ...base, rewrite: "**협상**을 맡았습니다." }, ctx).actions?.[0].payload).toBe("협상을 맡았습니다.");
   });
   it("지원서 문장은 자료에 없는 숫자가 없을 때만 문서에 넣을 수 있다", () => {
     expect(fromServer({ ...base, rewrite: "협상을 맡았습니다." }, ctx).actions?.[0].payload).toBe("협상을 맡았습니다.");
