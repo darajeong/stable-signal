@@ -102,7 +102,7 @@ function openJobId(ctx: ChatContext, path: string, query: string): string | unde
   return (asked && JOBS.some((j) => j.id === asked) ? asked : undefined) ?? (path.startsWith("/studio") ? undefined : ctx.jobId);
 }
 
-/** 질문에 필요한 글 고르기: 내 경험 전부 + 지금 보는 화면의 공고·기업 + 질문에 이름이 나온 회사 */
+/** 질문에 필요한 글 고르기: 내 경험 전부 + 지금 보는 화면의 공고·기업 + 질문에 나온 회사와 경력기술서. 경력 질문은 어느 화면에서나 답한다 */
 export function askDocs(question: string, ctx: ChatContext, d: UserData, path: string, query = ""): RagDoc[] {
   const docs = new Map<string, RagDoc>();
   const add = (x: RagDoc | null) => { if (x?.text && !docs.has(x.id)) docs.set(x.id, x); };
@@ -117,10 +117,11 @@ export function askDocs(question: string, ctx: ChatContext, d: UserData, path: s
   }
   if (ctx.companyId && !path.startsWith("/studio")) add(companyDoc(ctx.companyId, true));
   careerDocs(d.projects, d.profile).forEach(add);
-  if (path.startsWith("/studio/resume") || ctx.kind === "document") {
+  if (path.startsWith("/studio/resume") || ctx.kind === "document" || /경력\s?기술서|이력서|지원서/.test(question)) {
     const params = new URLSearchParams(query);
     const mine = d.resumes.filter((r) => r.kind === "경력기술서");
-    const open = mine.find((r) => r.id === params.get("doc")) ?? mine.find((r) => r.jobId) ?? mine[0];
+    const companyOf = (jobId?: string) => JOBS.find((j) => j.id === jobId)?.companyId;
+    const open = mine.find((r) => r.id === params.get("doc")) ?? mine.find((r) => named.some((c) => c.id === companyOf(r.jobId))) ?? mine.find((r) => r.jobId) ?? mine[0];
     if (open) add({ ...doc("resume", "지원서", `지금 쓰는 지원서: ${open.title}`, plain(open.html), 5000), pin: true });
   }
   for (const c of named.slice(0, 2)) {
