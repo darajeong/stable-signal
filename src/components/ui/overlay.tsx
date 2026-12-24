@@ -34,13 +34,14 @@ export function DialogContent({ className, children, title, desc, size = "md", f
 }
 
 /* Sheet / Drawer */
-export function Sheet({ open, onOpenChange, side = "right", title, children, className, width = 420, desc, footer }: { open: boolean; onOpenChange: (v: boolean) => void; side?: "right" | "left" | "bottom"; title: React.ReactNode; children: React.ReactNode; className?: string; width?: number; desc?: React.ReactNode; footer?: React.ReactNode }) {
+/** slide: 오른쪽 끝에서 밀려 들어오고 나간다 (휴대폰 전체 메뉴). 없으면 제자리에서 살짝 떠오른다 */
+export function Sheet({ open, onOpenChange, side = "right", title, children, className, width = 420, desc, footer, slide }: { open: boolean; onOpenChange: (v: boolean) => void; side?: "right" | "left" | "bottom"; title: React.ReactNode; children: React.ReactNode; className?: string; width?: number; desc?: React.ReactNode; footer?: React.ReactNode; slide?: boolean }) {
   const pos = side === "right" ? "right-0 top-0 h-full" : side === "left" ? "left-0 top-0 h-full" : "bottom-0 left-0 w-full max-h-[85vh] rounded-t-[18px]";
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[80] bg-black/30 data-[state=open]:animate-fade-in" />
-        <D.Content className={cn("fixed z-[81] flex flex-col border-border bg-surface shadow-pop outline-none data-[state=open]:animate-slide-up", pos, side === "bottom" ? "border-t" : side === "right" ? "border-l" : "border-r", className)} style={side !== "bottom" ? { width: `min(${width}px, 100vw)` } : undefined}>
+        <D.Overlay className={cn("fixed inset-0 z-[80] bg-black/30", slide ? "slide-dim" : "data-[state=open]:animate-fade-in")} />
+        <D.Content className={cn("fixed z-[81] flex flex-col border-border bg-surface shadow-pop outline-none", slide ? "slide-right" : "data-[state=open]:animate-slide-up", pos, side === "bottom" ? "border-t" : side === "right" ? "border-l" : "border-r", className)} style={side !== "bottom" ? { width: `min(${width}px, 100vw)` } : undefined}>
           <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
             <div>
               <D.Title className="text-[16px] font-semibold text-fg">{title}</D.Title>

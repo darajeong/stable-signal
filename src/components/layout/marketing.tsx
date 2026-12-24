@@ -2,8 +2,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, X } from "lucide-react";
-import { Logo } from "@/components/brand/logo";
+import { Equal, X } from "lucide-react";
+import { Logo, LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { signOut, useSignedIn } from "@/features/backend/sign-in";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
@@ -11,42 +11,53 @@ import { cn } from "@/lib/utils";
 
 export function MarketingNav() {
   const signedIn = useSignedIn();
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen] = React.useState(false); // 휴대폰 메뉴
+  const close = () => setOpen(false);
   const [scrolled, setScrolled] = React.useState(false);
   React.useEffect(() => { const f = () => setScrolled(window.scrollY > 8); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
+  // 메뉴가 열려 있는 동안 뒤 화면은 멈추고, Esc를 누르거나 PC 너비가 되면 닫는다
+  React.useEffect(() => {
+    if (!open) return;
+    const wide = window.matchMedia("(min-width: 768px)");
+    const shut = () => setOpen(false);
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") shut(); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKey);
+    wide.addEventListener("change", shut);
+    return () => { document.body.style.overflow = before; window.removeEventListener("keydown", onKey); wide.removeEventListener("change", shut); };
+  }, [open]);
   // 랜딩 섹션 순서와 같게: 두 가지 차별점 → 시그 레이더 → 공고 하나로 5단계 → 기업 분석
   const links = [["서비스 소개", "/#why"], ["AI 알림", "/#how"], ["이용 흐름", "/#flow"], ["기업 분석", "/#company"], ["요금제", "/pricing"]];
   return (
-    <header className={cn("sticky top-0 z-50 transition", scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
+    <header className={cn("sticky top-0 z-50 transition", open ? "bg-bg" : scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>
       <div className="mx-auto flex h-16 max-w-[1200px] items-center gap-6 px-5 md:grid md:grid-cols-[1fr_auto_1fr]">
-        <Link href="/" aria-label="Stable Signal" className="justify-self-start"><Logo /></Link>
+        {/* 좁은 휴대폰은 버튼과 겹치지 않게 로고 글자를 조금 줄이고, 350px 미만은 심볼만 */}
+        <Link href="/" onClick={close} aria-label="Stable Signal" className="shrink-0 justify-self-start"><span className="flex min-[350px]:hidden"><LogoMark /></span><span className="hidden min-[350px]:flex md:inline"><Logo className="max-[389px]:gap-1.5 max-[389px]:[&>span]:text-[17px]" /></span></Link>
         <nav className="hidden items-center gap-1 md:flex" aria-label="서비스 메뉴">
           {links.map(([l, h]) => <Link key={h} href={h} className="rounded-full px-3 py-2 text-[14px] text-fg-2 transition hover:text-fg">{l}</Link>)}
         </nav>
-        <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end">
+        {/* 휴대폰도 로그인·시작하기를 바로 보여 주고, 나머지 메뉴는 오른쪽 끝 두 줄 버튼으로 연다 */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 md:ml-0 md:justify-self-end">
           {signedIn ? (
             <>
               <Button variant="secondary" size="sm" className="hidden rounded-full px-4 sm:inline-flex" onClick={signOut}>로그아웃</Button>
-              <Link href="/dashboard" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">Stable Signal 열기</Button></Link>
+              <Link href="/dashboard" onClick={close} aria-label="Stable Signal 열기"><Button variant="dark" size="sm" className="rounded-full px-4"><span><span className="hidden sm:inline">Stable Signal </span>열기</span></Button></Link>
             </>
           ) : (
             <>
-              <Link href="/login" className="hidden sm:block"><Button variant="secondary" size="sm" className="rounded-full px-4">로그인</Button></Link>
-              <Link href="/login?mode=signup" className="hidden sm:block"><Button variant="dark" size="sm" className="rounded-full px-4">시작하기</Button></Link>
+              <Link href="/login" onClick={close}><Button variant="secondary" size="sm" className="rounded-full px-3 sm:px-4">로그인</Button></Link>
+              <Link href="/login?mode=signup" onClick={close}><Button variant="dark" size="sm" className="rounded-full px-3 sm:px-4">시작하기</Button></Link>
             </>
           )}
-          <button onClick={() => setOpen(!open)} className="rounded-[8px] p-2 md:hidden" aria-label="메뉴">{open ? <X className="size-5" /> : <Menu className="size-5" />}</button>
+          <button type="button" onClick={() => setOpen(!open)} aria-label={open ? "메뉴 닫기" : "메뉴 열기"} aria-expanded={open} aria-controls="site-menu" className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-surface text-fg md:hidden">{open ? <X className="size-[18px]" /> : <Equal className="size-[18px]" />}</button>
         </div>
       </div>
       {open && (
-        <div className="border-t border-border bg-surface px-5 py-3 md:hidden">
-          {links.map(([l, h]) => <Link key={h} href={h} onClick={() => setOpen(false)} className="block py-2.5 text-[15px]">{l}</Link>)}
-          {signedIn ? (
-            <div className="mt-2 flex gap-2"><Button variant="secondary" className="flex-1 rounded-full" onClick={signOut}>로그아웃</Button><Link href="/dashboard" onClick={() => setOpen(false)} className="flex-1"><Button variant="dark" className="w-full rounded-full">Stable Signal 열기</Button></Link></div>
-          ) : (
-            <div className="mt-2 flex gap-2"><Link href="/login" className="flex-1"><Button variant="secondary" className="w-full rounded-full">로그인</Button></Link><Link href="/login?mode=signup" className="flex-1"><Button variant="dark" className="w-full rounded-full">시작하기</Button></Link></div>
-          )}
-        </div>
+        <nav id="site-menu" aria-label="서비스 메뉴" className="absolute inset-x-0 top-full h-[calc(100dvh-64px)] animate-fade-in overflow-y-auto bg-bg px-5 pt-2 pb-10 md:hidden">
+          {links.map(([l, h]) => <Link key={h} href={h} onClick={close} className="flex h-[52px] items-center border-b border-border text-[16px] font-medium text-fg">{l}</Link>)}
+          {signedIn && <button type="button" onClick={() => { close(); signOut(); }} className="flex h-[52px] w-full items-center border-b border-border text-[16px] font-medium text-fg-2">로그아웃</button>}
+        </nav>
       )}
     </header>
   );

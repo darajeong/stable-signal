@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger, Tip } from "@/components/ui/ov
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { TopNav } from "./top-nav";
 import { UserMenu } from "./sidebar";
+import { Avatar } from "@/components/ui/primitives";
 
 export function NotificationCenter() {
   const { data } = useMe();
@@ -62,16 +63,17 @@ export function NotificationCenter() {
 }
 
 export function Header() {
-  const { setCmd, setMobileMenu } = useUI();
+  const { setCmd, setMobileMenu, setAccountMenu } = useUI();
+  const { user, data } = useMe();
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-bg/85 backdrop-blur-md">
       {/* 한 줄: 로고 · 상단 메뉴(로고 바로 옆, PC만) · 검색·알림·프로필(오른쪽 끝).
-          좁은 화면에서는 상단 메뉴 대신 왼쪽 끝 버튼이 전체 메뉴(app-shell의 MobileDrawer)를 연다.
+          좁은 화면에서는 상단 메뉴 대신 오른쪽 끝 버튼이 전체 메뉴(app-shell의 MobileDrawer)를,
+          그 옆 프로필이 아래에서 올라오는 사용자 메뉴(AccountSheet)를 연다. PC의 프로필은 드롭다운.
           안쪽 폭과 좌우 여백은 본문(main)과 같아서 로고가 본문 왼쪽 끝, 아이콘이 오른쪽 끝에 맞는다.
           바깥 relative: 상단 메뉴의 전체 메뉴판이 이 줄 바로 아래 전체 폭으로 펼쳐지는 기준 */}
       <div className="relative h-14">
         <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-3 px-4 md:px-8">
-          <button type="button" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴" className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg lg:hidden"><Menu className="size-5" /></button>
           <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
           <TopNav className="ml-6 hidden lg:block xl:ml-10" />
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -79,7 +81,9 @@ export function Header() {
             <button onClick={() => setCmd(true)} className="inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label="통합 검색"><Search className="size-[18px]" /></button>
           </Tip>
           <NotificationCenter />
-            <div className="ml-1"><UserMenu compact /></div>
+            <div className="ml-1 hidden lg:block"><UserMenu compact /></div>
+            <button type="button" onClick={() => setAccountMenu(true)} aria-label="사용자 메뉴" aria-haspopup="dialog" className="ml-1 rounded-full lg:hidden"><Avatar name={user.name} color={user.avatarColor} src={data?.settings.avatar} size={30} /></button>
+            <button type="button" onClick={() => setMobileMenu(true)} aria-label="전체 메뉴" aria-haspopup="dialog" className="-mr-2 ml-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg lg:hidden"><Menu className="size-5" /></button>
           </div>
         </div>
       </div>

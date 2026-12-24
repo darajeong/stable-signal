@@ -3,19 +3,21 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Compass, Home, KanbanSquare, UserRound } from "lucide-react";
-import { SidebarNav, RecentAndFavorites, UserMenu } from "./sidebar";
+import { SidebarNav } from "./sidebar";
+import { AccountSheet } from "./account-sheet";
 import { WorkspaceTracker } from "./workspace-tracker";
 import { Header } from "./header";
 import { MarketingFooter } from "./marketing";
 import { AIPanel } from "./ai-panel";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
-import { ensureSeed, useData } from "@/stores/data";
+import { ensureSeed, useData, useMe } from "@/stores/data";
 import { ReminderClock } from "@/components/reminders/reminder-clock";
 import { useAlertSync } from "@/features/backend/alerts";
 import { settleWorkspace } from "@/features/backend/sign-in";
 import { useAccountId } from "@/features/backend/use-backend";
 import { Sheet } from "@/components/ui/overlay";
+import { Avatar } from "@/components/ui/primitives";
 import { Logo } from "@/components/brand/logo";
 import { Sig } from "@/components/brand/sig";
 import { cn } from "@/lib/utils";
@@ -51,14 +53,25 @@ function MobileNav() {
   );
 }
 
+/** 휴대폰 전체 메뉴. 헤더 오른쪽 끝 버튼을 누르면 오른쪽에서 열린다 */
 function MobileDrawer() {
-  const { mobileMenuOpen, setMobileMenu } = useUI();
+  const { mobileMenuOpen, setMobileMenu, setAccountMenu } = useUI();
+  const { user, data } = useMe();
+  const isGuest = useData((s) => s.isGuest);
   const close = () => setMobileMenu(false);
   return (
-    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenu} side="left" width={300} title={<Logo size={24} />}>
+    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenu} side="right" slide width={300} title={<Logo size={24} />}>
       <div className="flex h-full flex-col">
-        <div className="flex-1 p-3"><Link href="/dashboard" onClick={close} className="mb-3 flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[14px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"><Home className="size-[18px] text-muted" />홈</Link><SidebarNav onNavigate={close} /><div className="mt-6"><RecentAndFavorites onNavigate={close} /></div></div>
-        <div className="border-t border-border p-2"><UserMenu /></div>
+        <div className="flex-1 p-3"><Link href="/dashboard" onClick={close} className="mb-3 flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[14px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"><Home className="size-[18px] text-muted" />홈</Link><SidebarNav onNavigate={close} /></div>
+        <div className="border-t border-border p-2">
+          <button type="button" onClick={() => { close(); setAccountMenu(true); }} aria-haspopup="dialog" className="flex w-full items-center gap-2.5 rounded-[10px] p-2 text-left transition hover:bg-surface-2">
+            <Avatar name={user.name} color={user.avatarColor} src={data?.settings.avatar} size={32} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-fg">{user.name}{isGuest && <span className="ml-1.5 text-[11px] font-normal text-muted">게스트</span>}</span>
+              <span className="block truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</span>
+            </span>
+          </button>
+        </div>
       </div>
     </Sheet>
   );
@@ -108,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <CommandPalette />
       <MobileNav />
       <MobileDrawer />
+      <AccountSheet />
     </div>
   );
 }

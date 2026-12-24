@@ -149,6 +149,19 @@
 @keyframes slide-up { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 @keyframes pulse-dot { 0%, 100% { opacity: .35 } 50% { opacity: 1 } }
 @keyframes shimmer { 0% { background-position: -400px 0 } 100% { background-position: 400px 0 } }
+/* 휴대폰 메뉴: 오른쪽이나 아래에서 밀려 들어오고, 닫으면 같은 쪽으로 나간다 (components/ui/overlay.tsx의 slide).
+   나갈 때 시작 위치를 적지 않아서, 손으로 끌어내리던 자리에서 이어진다 */
+@keyframes from-right { from { transform: translateX(100%) } }
+@keyframes to-right { to { transform: translateX(100%) } }
+@keyframes from-bottom { from { transform: translateY(100%) } }
+@keyframes to-bottom { to { transform: translateY(100%) } }
+@keyframes fade-out { to { opacity: 0 } }
+.slide-right[data-state="open"] { animation: from-right 260ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.slide-right[data-state="closed"] { animation: to-right 200ms ease-in forwards; }
+.slide-bottom[data-state="open"] { animation: from-bottom 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.slide-bottom[data-state="closed"] { animation: to-bottom 200ms ease-in forwards; }
+.slide-dim[data-state="open"] { animation: fade-in 200ms ease-out; }
+.slide-dim[data-state="closed"] { animation: fade-out 200ms ease-in forwards; }
 @keyframes twinkle { 0%, 100% { opacity: .2 } 50% { opacity: .9 } }
 
 html { -webkit-text-size-adjust: 100%; }
