@@ -3,7 +3,7 @@ import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Star, Sun, UserRoundCog } from "lucide-react";
+import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Sun, UserRoundCog } from "lucide-react";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { signOut } from "@/features/backend/sign-in";
 import { NAV } from "@/lib/nav";
@@ -11,9 +11,8 @@ import { cn } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
-import { COMPANIES } from "@/mocks/companies";
 import { USERS } from "@/mocks/users";
-import { Avatar, CompanyMark } from "@/components/ui/primitives";
+import { Avatar } from "@/components/ui/primitives";
 import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Tip } from "@/components/ui/overlay";
 import { toast } from "sonner";
 
@@ -78,53 +77,43 @@ export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onN
   );
 }
 
-export function RecentAndFavorites({ onNavigate }: { onNavigate?: () => void }) {
-  const { data } = useMe();
-  if (!data) return null;
-  const recent = [...data.applications].filter((a) => !["불합격", "지원 철회"].includes(a.stage)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 4);
-  const favs = data.favoriteCompanies.map((id) => COMPANIES.find((c) => c.id === id)!).filter(Boolean);
-  return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">최근 지원 기업</div>
-        <ul className="flex flex-col gap-0.5">
-          {recent.map((a) => {
-            const co = COMPANIES.find((c) => c.id === a.companyId)!;
-            return (
-              <li key={a.id}>
-                <Link href={`/applications/${a.id}`} onClick={onNavigate} className="flex items-center gap-2.5 rounded-[9px] px-3 py-1.5 text-[13px] text-fg-2 hover:bg-surface-2 hover:text-fg">
-                  <CompanyMark name={co.name} color={co.color} size={20} className="rounded-[6px]" />
-                  <span className="truncate">{co.name}</span>
-                  <span className="ml-auto text-[11px] text-muted">{a.stage}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <div>
-        <div className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">즐겨찾기</div>
-        <ul className="flex flex-col gap-0.5">
-          {favs.map((co) => (
-            <li key={co.id}>
-              <Link href={`/companies/${co.id}`} onClick={onNavigate} className="flex items-center gap-2.5 rounded-[9px] px-3 py-1.5 text-[13px] text-fg-2 hover:bg-surface-2 hover:text-fg">
-                <Star className="size-3.5 fill-warning text-warning" />
-                <span className="truncate">{co.name}</span>
-              </Link>
-            </li>
-          ))}
-          {!favs.length && <li className="px-3 text-[12px] text-muted">기업 상세에서 ☆를 눌러 추가하세요.</li>}
-        </ul>
-      </div>
-    </div>
-  );
-}
+interface AccountItem { key: string; label: string; icon?: React.ReactNode; run: () => void; /** 지금 쓰는 데모 사용자 */ current?: boolean; /** 다른 화면으로 간다 */ page?: boolean }
 
-export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?: boolean }) {
-  const { user, data, mine } = useMe();
+/** 사용자 메뉴 항목. PC 드롭다운(UserMenu)과 휴대폰의 아래에서 올라오는 메뉴(AccountSheet)가 같이 쓴다 */
+export function useAccountMenu() {
+  const { user, mine } = useMe();
   const router = useRouter();
   const { switchUser, resetUser, isGuest } = useData();
   const { theme, setTheme } = useUI();
+  const dark = theme === "dark";
+  const sections: { label?: string; items: AccountItem[] }[] = [];
+  // 데모 사용자는 게스트에게만 보인다. 로그인하면 내 작업 공간 하나만 쓴다
+  if (!mine) sections.push({
+    label: "데모 사용자 전환 (가상 프로필)",
+    items: USERS.map((u) => ({
+      key: u.id, label: u.name, icon: <Avatar name={u.name} color={u.avatarColor} size={18} />, current: u.id === user.id,
+      run: () => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); },
+    })),
+  });
+  sections.push({ items: [
+    { key: "theme", label: dark ? "라이트 모드" : "다크 모드", icon: dark ? <Sun /> : <Moon />, run: () => setTheme(dark ? "light" : "dark") },
+    { key: "profile", label: "내 프로필", icon: <UserRoundCog />, page: true, run: () => router.push("/career/profile") },
+    { key: "settings", label: "환경설정", icon: <Settings />, page: true, run: () => router.push("/settings") },
+    ...(mine ? [] : [{ key: "reset", label: "데모 데이터 초기화", icon: <RefreshCw />, run: () => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); } }]),
+  ] });
+  sections.push({ items: [
+    ...(isGuest ? [{ key: "login", label: "로그인·회원가입", page: true, run: () => {
+      const { pathname, search, hash } = window.location;
+      router.push(entryLink("/login", workspaceDestination(pathname + search + hash)));
+    } }] : []),
+    { key: "logout", label: isGuest ? "게스트 체험 종료" : "로그아웃", icon: <LogOut />, run: () => { signOut(); router.replace("/"); } },
+  ] });
+  return { user, isGuest, sections };
+}
+
+export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?: boolean }) {
+  const { data } = useMe();
+  const { user, isGuest, sections } = useAccountMenu();
   return (
     <Dropdown>
       <DropdownTrigger asChild>
@@ -147,29 +136,18 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
           <div className="truncate text-[13px] font-semibold text-fg">{user.name}{isGuest && <span className="ml-1.5 text-[11px] font-normal text-muted">게스트</span>}</div>
           <div className="truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</div>
         </div>
-        <DropdownSeparator />
-        {/* 데모 사용자는 게스트에게만 보인다. 로그인하면 내 작업 공간 하나만 쓴다 */}
-        {!mine && <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>}
-        {!mine && USERS.map((u) => (
-          <DropdownItem key={u.id} onSelect={() => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); }} icon={<Avatar name={u.name} color={u.avatarColor} size={18} />}>
-            <span className="flex-1">{u.name}</span>
-            {u.id === user.id && <span className="text-[11px] text-primary">현재</span>}
-          </DropdownItem>
+        {sections.map((section, i) => (
+          <React.Fragment key={i}>
+            <DropdownSeparator />
+            {section.label && <DropdownLabel>{section.label}</DropdownLabel>}
+            {section.items.map((it) => (
+              <DropdownItem key={it.key} onSelect={it.run} icon={it.icon}>
+                <span className="flex-1">{it.label}</span>
+                {it.current && <span className="text-[11px] text-primary">현재</span>}
+              </DropdownItem>
+            ))}
+          </React.Fragment>
         ))}
-        {!mine && <DropdownSeparator />}
-        <DropdownItem icon={theme === "dark" ? <Sun /> : <Moon />} onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "라이트 모드" : "다크 모드"}</DropdownItem>
-        <DropdownItem icon={<UserRoundCog />} onSelect={() => router.push("/career/profile")}>내 프로필</DropdownItem>
-        <DropdownItem icon={<Settings />} onSelect={() => router.push("/settings")}>환경설정</DropdownItem>
-        {!mine && <DropdownItem icon={<RefreshCw />} onSelect={() => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>}
-        <DropdownSeparator />
-        {isGuest && <DropdownItem onSelect={() => {
-          const { pathname, search, hash } = window.location;
-          router.push(entryLink("/login", workspaceDestination(pathname + search + hash)));
-        }}>로그인·회원가입</DropdownItem>}
-        <DropdownItem icon={<LogOut />} onSelect={() => {
-          signOut();
-          router.replace("/");
-        }}>{isGuest ? "게스트 체험 종료" : "로그아웃"}</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );
@@ -185,7 +163,6 @@ export function Sidebar() {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-2 pb-4 scroll-thin">
         <SidebarNav collapsed={c} />
-        {!c && <div className="mt-6"><RecentAndFavorites /></div>}
       </div>
       <div className="shrink-0 border-t border-border p-2">
         {c && <button onClick={toggleSidebar} className="mb-1 flex w-full justify-center rounded-[8px] p-2 text-muted hover:bg-surface-2" aria-label="사이드바 펼치기"><ChevronsRight className="size-4" /></button>}
