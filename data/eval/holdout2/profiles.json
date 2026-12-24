@@ -1,0 +1,58 @@
+[
+  {
+    "user_id": "U1",
+    "desired_roles": [
+      "치위생사"
+    ],
+    "note": "치과 치위생사"
+  },
+  {
+    "user_id": "U2",
+    "desired_roles": [
+      "무대조명"
+    ],
+    "note": "공연장 무대 조명 담당자"
+  },
+  {
+    "user_id": "U3",
+    "desired_roles": [
+      "여행상품기획"
+    ],
+    "note": "여행사 해외여행 상품 기획자"
+  },
+  {
+    "user_id": "U4",
+    "desired_roles": [
+      "입학전형"
+    ],
+    "note": "대학교 입학처 입학전형 담당자"
+  },
+  {
+    "user_id": "U5",
+    "desired_roles": [
+      "식품연구원"
+    ],
+    "note": "식품회사 신제품 연구원"
+  },
+  {
+    "user_id": "U6",
+    "desired_roles": [
+      "시설관리"
+    ],
+    "note": "아파트 관리사무소 시설관리 담당자"
+  },
+  {
+    "user_id": "U7",
+    "desired_roles": [
+      "출판편집자"
+    ],
+    "note": "출판사 단행본 편집자"
+  },
+  {
+    "user_id": "U8",
+    "desired_roles": [
+      "손해사정사"
+    ],
+    "note": "보험회사 손해사정 담당자"
+  }
+]

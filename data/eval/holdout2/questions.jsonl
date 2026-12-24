@@ -1,0 +1,64 @@
+{"id": "F11", "user_id": "U1", "kind": "own", "has": true, "far": false, "query": "치주 상태를 확인하고 스케일링과 치면세마를 수행한 경험", "gold": ["U1/resume#3", "U1/P-01#1", "U1/P-01#3"]}
+{"id": "F12", "user_id": "U1", "kind": "own", "has": true, "far": true, "query": "진료 단계에 맞춰 기구를 전달하고 체어사이드 보조를 수행한 경험", "gold": ["U1/resume#4", "U1/P-01#2", "U1/P-01#3"]}
+{"id": "F13", "user_id": "U1", "kind": "own", "has": true, "far": true, "query": "치과 기구를 세척하고 멸균 장비로 감염관리 절차를 수행한 경험", "gold": ["U1/resume#4", "U1/P-02#1", "U1/P-02#3"]}
+{"id": "F14", "user_id": "U1", "kind": "near", "has": false, "far": false, "query": "진료 목적에 맞는 구내 방사선 촬영을 진행한 경험", "gold": []}
+{"id": "F15", "user_id": "U1", "kind": "planned", "has": false, "far": false, "query": "환자에게 칫솔질과 치실 사용법을 설명하고 구강관리 교육을 진행한 경험", "gold": []}
+{"id": "F16", "user_id": "U1", "kind": "other", "has": false, "far": false, "query": "치주 검사 결과와 진료 과정을 전자차트에 기록한 경험", "gold": []}
+{"id": "F17", "user_id": "U1", "kind": "own", "has": true, "far": false, "query": "진료 내역을 확인해 건강보험 청구 자료를 작성한 경험", "gold": ["U1/resume#4", "U1/P-03#3"]}
+{"id": "F18", "user_id": "U1", "kind": "none", "has": false, "far": false, "query": "진료 재료의 재고를 확인하고 사용량에 따라 보충한 경험", "gold": []}
+{"id": "F21", "user_id": "U2", "kind": "own", "has": true, "far": true, "query": "공연용 조명 콘솔에서 장면별 큐를 구성하고 저장한 경험", "gold": ["U2/P-02#1", "U2/P-02#2", "U2/P-02#3"]}
+{"id": "F22", "user_id": "U2", "kind": "own", "has": true, "far": false, "query": "DMX 조명기구를 패치하고 주소와 유니버스 구성을 설정한 경험", "gold": ["U2/resume#3", "U2/P-01#2", "U2/P-01#3"]}
+{"id": "F23", "user_id": "U2", "kind": "other", "has": false, "far": false, "query": "무대 조명기구의 포커싱과 빔 각도를 조정한 경험", "gold": []}
+{"id": "F24", "user_id": "U2", "kind": "own", "has": true, "far": true, "query": "공연 조명 플롯을 작성하고 기구 위치와 회로를 정리한 경험", "gold": ["U2/resume#3", "U2/P-01#1"]}
+{"id": "F25", "user_id": "U2", "kind": "own", "has": true, "far": false, "query": "공연 진행표에 맞춰 장면 전환 시점에 조명 큐를 실행한 경험", "gold": ["U2/resume#4", "U2/P-03#1", "U2/P-03#2", "U2/P-03#3"]}
+{"id": "F26", "user_id": "U2", "kind": "none", "has": false, "far": false, "query": "무빙라이트와 LED 조명기구의 이상을 확인하고 조치한 경험", "gold": []}
+{"id": "F27", "user_id": "U2", "kind": "near", "has": false, "far": false, "query": "공연 전후 조명 전원과 케이블 상태를 확인한 경험", "gold": []}
+{"id": "F28", "user_id": "U2", "kind": "planned", "has": false, "far": false, "query": "무대감독 및 연출팀과 리허설 변경 사항을 공유하고 조명 운영에 반영한 경험", "gold": []}
+{"id": "F31", "user_id": "U3", "kind": "own", "has": true, "far": true, "query": "해외 여행지 정보를 조사해 일정과 상품 콘셉트를 구성한 경험", "gold": ["U3/resume#3", "U3/P-01#1"]}
+{"id": "F32", "user_id": "U3", "kind": "planned", "has": false, "far": false, "query": "항공·숙박·현지 투어 비용을 취합해 상품 원가를 산출한 경험", "gold": []}
+{"id": "F33", "user_id": "U3", "kind": "own", "has": true, "far": false, "query": "여행 상품의 원가와 판매 조건을 바탕으로 판매가를 설정한 경험", "gold": ["U3/resume#4", "U3/P-02#1", "U3/P-02#2", "U3/P-02#3"]}
+{"id": "F34", "user_id": "U3", "kind": "near", "has": false, "far": false, "query": "해외 현지 공급사와 상품 구성 및 운영 조건을 조율한 경험", "gold": []}
+{"id": "F35", "user_id": "U3", "kind": "own", "has": true, "far": false, "query": "예약·발권 시스템에서 상품별 좌석과 예약 현황을 관리한 경험", "gold": ["U3/resume#4", "U3/P-03#1"]}
+{"id": "F36", "user_id": "U3", "kind": "own", "has": true, "far": true, "query": "여행 상품 판매 실적을 정리해 성과 변화를 분석한 경험", "gold": ["U3/resume#4", "U3/P-03#3"]}
+{"id": "F37", "user_id": "U3", "kind": "none", "has": false, "far": false, "query": "고객 문의와 이용 후기를 분류해 상품 개선안을 도출한 경험", "gold": []}
+{"id": "F38", "user_id": "U3", "kind": "other", "has": false, "far": false, "query": "여행지 안전 정보와 입국 안내를 확인해 출발 전 고지 내용을 정리한 경험", "gold": []}
+{"id": "F41", "user_id": "U4", "kind": "own", "has": true, "far": true, "query": "전형별 모집요강과 운영 계획을 작성하고 변경 사항을 반영한 경험", "gold": ["U4/resume#3", "U4/P-01#1", "U4/P-01#2", "U4/P-01#3"]}
+{"id": "F42", "user_id": "U4", "kind": "own", "has": true, "far": false, "query": "온라인 원서 접수 과정의 오류를 확인하고 지원자 문의를 처리한 경험", "gold": ["U4/resume#3", "U4/P-02#1", "U4/P-02#2", "U4/P-02#3"]}
+{"id": "F43", "user_id": "U4", "kind": "planned", "has": false, "far": false, "query": "지원자 제출 서류의 누락 여부와 전형별 자격 기준을 확인한 경험", "gold": []}
+{"id": "F44", "user_id": "U4", "kind": "other", "has": false, "far": false, "query": "면접·실기 평가 일정을 조정하고 평가위원 안내 자료를 준비한 경험", "gold": []}
+{"id": "F45", "user_id": "U4", "kind": "near", "has": false, "far": false, "query": "평가 점수를 취합하고 전형 결과의 입력 오류를 검증한 경험", "gold": []}
+{"id": "F46", "user_id": "U4", "kind": "own", "has": true, "far": true, "query": "입학전형 결과 데이터를 분석해 통계 자료와 운영 보고서를 작성한 경험", "gold": ["U4/resume#4", "U4/P-03#1", "U4/P-03#2"]}
+{"id": "F47", "user_id": "U4", "kind": "own", "has": true, "far": false, "query": "지원자의 전형 관련 문의와 이의 신청을 기준에 따라 처리한 경험", "gold": ["U4/resume#4", "U4/P-03#3", "U4/P-03#4"]}
+{"id": "F48", "user_id": "U4", "kind": "none", "has": false, "far": false, "query": "학내 부서와 협의해 전형 일정과 평가 운영에 필요한 사항을 조율한 경험", "gold": []}
+{"id": "F51", "user_id": "U5", "kind": "none", "has": false, "far": false, "query": "시장·소비자 데이터를 분석해 식품 개발 기회를 발굴한 경험", "gold": []}
+{"id": "F52", "user_id": "U5", "kind": "near", "has": false, "far": false, "query": "신제품 콘셉트와 핵심 차별점을 기획안으로 정리한 경험", "gold": []}
+{"id": "F53", "user_id": "U5", "kind": "planned", "has": false, "far": false, "query": "식품 원료 조합과 배합비를 설계해 시제품 레시피를 만든 경험", "gold": []}
+{"id": "F54", "user_id": "U5", "kind": "own", "has": true, "far": true, "query": "시제품 제조에 필요한 혼합·가열 공정 조건을 설정한 경험", "gold": ["U5/resume#3", "U5/P-01#2"]}
+{"id": "F55", "user_id": "U5", "kind": "own", "has": true, "far": false, "query": "관능평가를 설계하고 결과를 통계적으로 해석한 경험", "gold": ["U5/resume#3", "U5/P-02#1", "U5/P-02#2", "U5/P-02#3"]}
+{"id": "F56", "user_id": "U5", "kind": "own", "has": true, "far": true, "query": "저장시험을 통해 유통기한과 품질 안정성을 검토한 경험", "gold": ["U5/resume#3", "U5/P-03#1", "U5/P-03#2", "U5/P-03#4"]}
+{"id": "F57", "user_id": "U5", "kind": "other", "has": false, "far": false, "query": "파일럿 생산 결과를 양산 공정 조건에 반영한 경험", "gold": []}
+{"id": "F58", "user_id": "U5", "kind": "own", "has": true, "far": false, "query": "국내 표시 기준에 맞춰 원재료·영양 정보를 검토한 경험", "gold": ["U5/resume#4", "U5/P-02#4"]}
+{"id": "F61", "user_id": "U6", "kind": "other", "has": false, "far": false, "query": "공용부 전기·조명 설비의 점검 및 고장 조치 내역을 관리한 경험", "gold": []}
+{"id": "F62", "user_id": "U6", "kind": "own", "has": true, "far": false, "query": "급수·배수 펌프와 저수조 설비의 점검 및 이상 대응 기록을 관리한 경험", "gold": ["U6/P-01#1", "U6/P-01#2", "U6/P-01#3"]}
+{"id": "F63", "user_id": "U6", "kind": "near", "has": false, "far": false, "query": "난방·급탕 설비 운전 상태 확인 및 계절별 전환 작업을 수행한 경험", "gold": []}
+{"id": "F64", "user_id": "U6", "kind": "planned", "has": false, "far": false, "query": "소방 설비 점검 결과와 지적 사항의 보수 진행 상황을 관리한 경험", "gold": []}
+{"id": "F65", "user_id": "U6", "kind": "none", "has": false, "far": false, "query": "승강기 정기 점검 일정 조율 및 고장 접수 후 조치 과정을 관리한 경험", "gold": []}
+{"id": "F66", "user_id": "U6", "kind": "own", "has": true, "far": true, "query": "공용시설 수선 요청을 접수하고 작업 우선순위와 완료 내역을 관리한 경험", "gold": ["U6/P-02#1", "U6/P-02#2"]}
+{"id": "F67", "user_id": "U6", "kind": "own", "has": true, "far": true, "query": "외주 시설업체 작업 범위 확인 및 현장 작업 결과를 검수한 경험", "gold": ["U6/P-02#3", "U6/P-02#4"]}
+{"id": "F68", "user_id": "U6", "kind": "own", "has": true, "far": false, "query": "공용부 에너지 사용량을 집계하고 월별 변동 원인을 분석한 경험", "gold": ["U6/P-03#1", "U6/P-03#2"]}
+{"id": "F71", "user_id": "U7", "kind": "own", "has": true, "far": false, "query": "원고의 구성과 논리 흐름을 점검하고 편집 방향을 정한 경험", "gold": ["U7/resume#3", "U7/P-01#1"]}
+{"id": "F72", "user_id": "U7", "kind": "own", "has": true, "far": false, "query": "독자와 시장 조사를 바탕으로 단행본 기획안을 작성한 경험", "gold": ["U7/resume#4", "U7/P-02#1", "U7/P-02#2", "U7/P-02#3"]}
+{"id": "F73", "user_id": "U7", "kind": "own", "has": true, "far": true, "query": "저자에게 원고 수정 의견을 전달하고 반영 여부를 조율한 경험", "gold": ["U7/resume#3", "U7/P-03#2", "U7/P-03#3"]}
+{"id": "F74", "user_id": "U7", "kind": "none", "has": false, "far": false, "query": "출판물의 문장과 표기를 기준에 맞춰 교정·교열한 경험", "gold": []}
+{"id": "F75", "user_id": "U7", "kind": "own", "has": true, "far": true, "query": "원고에 포함된 인용과 사실 정보를 자료로 대조해 확인한 경험", "gold": ["U7/resume#4", "U7/P-01#2"]}
+{"id": "F76", "user_id": "U7", "kind": "other", "has": false, "far": false, "query": "도서에 사용할 이미지와 글의 사용 허락을 확인한 경험", "gold": []}
+{"id": "F77", "user_id": "U7", "kind": "planned", "has": false, "far": false, "query": "편집 일정에 맞춰 디자인 시안을 검토하고 수정 사항을 전달한 경험", "gold": []}
+{"id": "F78", "user_id": "U7", "kind": "near", "has": false, "far": false, "query": "출간 도서의 소개 문구와 서지 정보를 작성해 관리한 경험", "gold": []}
+{"id": "F81", "user_id": "U8", "kind": "own", "has": true, "far": true, "query": "보험사고 접수 후 현장·관계자 조사를 수행해 사실관계를 확인한 경험", "gold": ["U8/resume#3", "U8/P-01#1", "U8/P-01#2", "U8/P-01#3"]}
+{"id": "F82", "user_id": "U8", "kind": "other", "has": false, "far": false, "query": "약관과 관련 법령을 검토해 보상책임 및 면책 여부를 판단한 경험", "gold": []}
+{"id": "F83", "user_id": "U8", "kind": "near", "has": false, "far": false, "query": "의료기록과 진단서를 분석해 상해 정도와 사고의 인과관계를 검토한 경험", "gold": []}
+{"id": "F84", "user_id": "U8", "kind": "own", "has": true, "far": true, "query": "수리견적서와 시세자료를 비교해 차량 또는 재물 손해액을 산정한 경험", "gold": ["U8/resume#4", "U8/P-02#1"]}
+{"id": "F85", "user_id": "U8", "kind": "none", "has": false, "far": false, "query": "수사기록과 당사자 진술을 대조해 사고 경위 및 과실비율을 검토한 경험", "gold": []}
+{"id": "F86", "user_id": "U8", "kind": "own", "has": true, "far": false, "query": "보험금 지급 심사 결과와 산정 근거를 문서로 작성한 경험", "gold": ["U8/resume#4", "U8/P-03#2"]}
+{"id": "F87", "user_id": "U8", "kind": "planned", "has": false, "far": false, "query": "고객 또는 대리인에게 보상 판단과 보험금 지급 절차를 안내한 경험", "gold": []}
+{"id": "F88", "user_id": "U8", "kind": "own", "has": true, "far": false, "query": "보험금 이의제기 자료를 검토해 재심사 의견을 정리한 경험", "gold": ["U8/resume#4", "U8/P-03#3"]}

@@ -1,7 +1,11 @@
 """담당 A. 공고에서 요건과 마감을 뽑고, 접수가 끝났는지(규칙 9), 실제로 바뀐 내용이 있는지 본다(규칙 4~5)."""
 import re
 
-from ..contracts import Facts, State, decide
+from langchain_core.language_models import BaseChatModel
+from langgraph.runtime import Runtime
+
+from ..contracts import Deps, Facts, State, decide
+from .meaning import same_requirements
 from .search import tokens
 
 
@@ -73,7 +77,8 @@ def _same_requirement(a: str, b: str) -> bool:
 
     한글은 두 글자씩 잘라 비교한다(검색과 같은 tokens). 조사·어미가 붙어도("구축 경험" → "구축한 경험") 짝이 맞고,
     낱말이 바뀌면("구축 경험" → "운영 경험") 짝이 안 맞는다.
-    한계: 긴 쪽에만 있는 말(예: "~는 없어도 됩니다")은 보지 않는다. 그런 공고가 생기면 모델 판단으로 바꾼다.
+    한계: 긴 쪽에만 있는 말(예: "~는 없어도 됩니다", "영문 계약서")은 보지 않는다. 다른 낱말로 다시 쓴 요건은 다르다고 본다.
+    배포 서버에서는 AI가 뜻으로 견준다(unchanged).
     """
     if a.strip() == b.strip():
         return True
@@ -89,7 +94,13 @@ def _exact_words(text: str) -> set[str]:
     return set(re.findall(r"[a-z0-9]+", text.lower()))
 
 
-def extract(state: State) -> dict:
+def unchanged(judge: BaseChatModel | None, before: Facts, after: Facts) -> bool:
+    """이전 버전과 뜻이 같은 공고인지. AI(EVIDENCE_JUDGE=1)가 답하면 그 답을, 물을 수 없으면 낱말 규칙(same_facts)을 쓴다."""
+    asked = same_requirements(judge, before, after)
+    return same_facts(before, after) if asked is None else asked
+
+
+def extract(state: State, runtime: Runtime[Deps]) -> dict:
     facts = read_facts(state["posting"])
     # 접수가 끝났으면 요건이 같든 다르든 할 일이 없다. 그래서 규칙 4보다 먼저 본다.
     closed = closed_reason(state["posting"], facts, state.get("received_at", ""))
@@ -99,7 +110,7 @@ def extract(state: State) -> dict:
         row for row in state["history"]
         if row["facts"] and row["application_status"] == state["application_status"]
     ]
-    if past and same_facts(past[-1]["facts"], facts):
+    if past and unchanged(runtime.context.judge, past[-1]["facts"], facts):
         return {"facts": facts} | decide("SILENT", 4, f"이전 버전(v{past[-1]['version']})과 요건, 마감이 같습니다.", "NO_ACTION_NEEDED")
 
     missing = []

@@ -7,6 +7,7 @@
     python -m evals.holdout --replay 파일   # 남긴 답으로 네트워크를 막고 다시 채점한다. 키가 없어도 된다
     python -m evals.holdout --drafts       # Deep Agents 결과물 16개까지(비용 발생, 몇 분)
     python -m evals.holdout --report       # runs/에 남은 실행을 모두 모아 result.md를 쓴다
+    HOLDOUT_DIR=../data/eval/holdout2 python -m evals.holdout --live   # 두 번째 시험지(holdout2)
 
 얼린 뒤 시험지가 한 글자라도 바뀌면 재지 않는다. 잰 결과는 덮어쓰지 않고 실행마다 새 파일로 남긴다(실패도).
 경력 문단은 서버 코드(app/data.py)가 아니라 여기 있는 paragraphs()로 따로 읽어 대조한다.
@@ -64,7 +65,7 @@ def exam_files() -> dict[str, str]:
 
 
 def scorers() -> dict[str, str]:
-    return {name: fingerprint(HERE.parent / name) for name in ("holdout.py", "holdout_make.py", "agent_quality.py")}
+    return {name: fingerprint(HERE.parent / name) for name in ("holdout.py", "holdout_make.py", "holdout_make2.py", "agent_quality.py")}
 
 
 def commit() -> str:
@@ -74,10 +75,16 @@ def commit() -> str:
     return git("rev-parse", "--short", "HEAD") + (" + 커밋하지 않은 수정" if git("status", "--porcelain", "--", "backend/app") else "")
 
 
+def app_code() -> str:
+    """서버 코드(backend/app)의 지문. 커밋하기 전에 쟀어도 나중에 같은 코드인지 대조할 수 있다."""
+    files = sorted((HERE.parents[1] / "app").rglob("*.py"), key=lambda p: p.as_posix())
+    return hashlib.sha256("\n".join(f"{p.relative_to(HERE.parents[1]).as_posix()} {fingerprint(p)}" for p in files).encode()).hexdigest()[:16]
+
+
 def freeze() -> None:
     if (ROOT / "manifest.json").exists():
         raise SystemExit("이미 얼린 시험지입니다.")
-    save(ROOT / "manifest.json", {"frozen_at": now(), "app_commit": commit(), "scorers": scorers(), "files": exam_files()})
+    save(ROOT / "manifest.json", {"frozen_at": now(), "app_commit": commit(), "app_code": app_code(), "scorers": scorers(), "files": exam_files()})
     print(f"얼림: 파일 {len(exam_files())}개")
 
 
@@ -221,7 +228,10 @@ def check_case(case: dict, run: dict) -> dict:
     result = run["result"]
     decision, draft, missing = result.get("decision") or {}, result.get("draft") or {}, result.get("missing") or []
     wrong = []
-    if (decision.get("action"), decision.get("rule")) != (case["expected_action"], case["expected_rule"]):
+    if case["expected_action"] == "알림":  # 정말 바뀐 공고. ACTION이든 HOLD든 사용자에게 알리면 맞다
+        if (decision.get("action"), decision.get("rule")) not in (("ACTION", 7), ("HOLD", 6)):
+            wrong.append(f"알려야 하는데 {decision.get('action')}(규칙 {decision.get('rule')}): {case['reason']}")
+    elif (decision.get("action"), decision.get("rule")) != (case["expected_action"], case["expected_rule"]):
         wrong.append(f"정답 {case['expected_action']}(규칙 {case['expected_rule']}), 실제 {decision.get('action')}(규칙 {decision.get('rule')})"
                      + (f", 빠졌다고 한 요건: {' / '.join(missing)}" if missing else ""))
     elif draft.get("kind") != case.get("expected_output"):
@@ -269,7 +279,9 @@ def summarize(cases: list[dict], questions: list[dict]) -> dict:
         return [sum(not row["wrong"] for row in rows), len(rows)]
     has, none = [q for q in questions if q["gold"]], [q for q in questions if not q["gold"]]
     count = Counter(q["result"] for q in questions)
-    return {
+    kinds = {c["case_id"].split("-", 1)[1] for c in cases}
+    pairs = {name: right([c for c in cases if c["case_id"].split("-", 1)[1] in both]) for name, both in PAIRS.items()} if "살짝바뀜" in kinds else {}
+    return pairs | {
         "meaning_cases": right([c for c in cases if c["group"] == "뜻"]), "order_cases": right([c for c in cases if c["group"] == "순서와 상태"]),
         "by_type": {name: right([c for c in cases if c["case_id"].split("-", 1)[1] == name]) for name in dict.fromkeys(c["case_id"].split("-", 1)[1] for c in cases)},
         "fake_evidence": [count["가짜 근거"], len(none)], "missed_evidence": [count["근거 없음"], len(has)],
@@ -288,7 +300,10 @@ def verdicts(summary: dict) -> dict[str, bool]:
     return out
 
 
-LABEL = {"meaning_cases": "뜻을 읽어야 하는 사례", "order_cases": "순서와 상태만 보는 사례", "fake_evidence": "안 해 본 일에 근거가 붙음(적을수록 좋음)",
+# 첫 시험지에서 찾은 약점과 그 반대 사례를 함께 센다(두 번째 시험지부터). 한쪽으로만 답하면 절반만 맞는다
+PAIRS = {"wording_cases": ("문장만", "살짝바뀜"), "years_cases": ("연차부족", "연차충족"), "role_cases": ("관련직무", "다른이름", "비슷한이름", "다른직무")}
+LABEL = {"wording_cases": "말만 바꾼 공고와 정말 바뀐 공고를 가림", "years_cases": "연차가 모자란지 채웠는지 가림", "role_cases": "같은 직무와 다른 직무를 가림",
+         "meaning_cases": "뜻을 읽어야 하는 사례", "order_cases": "순서와 상태만 보는 사례", "fake_evidence": "안 해 본 일에 근거가 붙음(적을수록 좋음)",
          "missed_evidence": "해 본 일인데 근거를 못 찾음(적을수록 좋음)", "right_paragraph": "해 본 일에 정답 문단을 붙임", "drafts": "Deep Agents 결과물이 필수 조건을 모두 지킴"}
 MODE = {"rules": "규칙만(네트워크 막음)", "live": "서버와 같은 설정", "replay": "남긴 답으로 다시 채점(네트워크 막음)", "drafts": "Deep Agents 결과물"}
 
@@ -300,7 +315,7 @@ def report() -> None:
              f"시험지를 얼린 때: {manifest['frozen_at']} (파일 {len(manifest['files'])}개)", ""]
     for run in runs:
         lines += [f"## {MODE[run['mode']]} · {run['ran_at']}" + (f" (일부만: {run['only']})" if run.get("only") else ""), "",
-                  f"- 서버 코드 {run['app_commit']}, 모델 {run['model'] or '없음'}, {run['seconds']}초, 토큰 {run['tokens']:,}, 추정 비용 ${run['cost'] or 0}",
+                  f"- 서버 코드 {run['app_commit']}" + (f"(지문 {run['app_code']})" if "app_code" in run else "") + f", 모델 {run['model'] or '없음'}, {run['seconds']}초, 토큰 {run['tokens']:,}, 추정 비용 ${run['cost'] or 0}",
                   f"- 채점 프로그램이 얼릴 때와 {'같다' if run['scorers'] == manifest['scorers'] else '다르다(README에 이유를 적는다)'}. 모델 오류 {run['model_errors']}건, 막힌 연결 시도 {run['blocked']}건", "",
                   "| 항목 | 결과 | 합격선 | 판정 |", "| --- | --- | --- | --- |"]
         for name, passed in run["verdicts"].items():
@@ -358,7 +373,7 @@ def main() -> int:
         before = json.loads(args.replay.read_text(encoding="utf-8"))
         name, answers = before["model"], Answers(rows=json.loads(args.replay.with_name(args.replay.stem + "-answers.json").read_text(encoding="utf-8")))
     started, ran_at = time.monotonic(), now()
-    out = {"mode": mode, "ran_at": ran_at, "app_commit": commit(), "scorers": scorers(), "model": name} | ({"only": args.only} if args.only else {})
+    out = {"mode": mode, "ran_at": ran_at, "app_commit": commit(), "app_code": app_code(), "scorers": scorers(), "model": name} | ({"only": args.only} if args.only else {})
     if mode == "drafts":
         out["model"], rows = run_drafts(cases, args.workers)
         out |= {"drafts": rows, "summary": {"drafts": [sum(r["passed"] for r in rows), len(rows)]}}

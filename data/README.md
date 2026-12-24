@@ -70,6 +70,8 @@ U2와 U4의 P-03은 일부러 넣은 함정입니다. 검색에 걸리더라도 
 | `eval/scenarios.json` | S01~S07의 시작 상태, 조작 순서, 기대 결과 |
 | `eval/eval_sheet.md` | 사람이 보는 평가 시트 10줄 (다라 5줄, 형준 5줄) |
 | `eval/holdout/` | 독립 평가 시험지와 결과(가상 사용자 8명, 공고 8개, 사례 103개, 근거 문항 63개). 얼려 두었으니 고치지 않는다. 만드는 법과 결과는 [`eval/holdout/README.md`](eval/holdout/README.md) |
+| `eval/holdout2/` | 약점을 고친 뒤 새로 만든 두 번째 독립 시험지와 결과(가상 사용자 8명, 사례 128개, 근거 문항 63개). 얼려 두었으니 고치지 않는다. [`eval/holdout2/README.md`](eval/holdout2/README.md) |
+| `eval/meaning_pairs.jsonl` | AI가 '같은 뜻'과 '다른 뜻', '같은 직무'와 '다른 직무'를 가리는지 보는 연습용 160쌍. 지시문을 다듬을 때 썼으므로 독립 점수가 아니다. `python -m evals.meaning_check` |
 
 ## 최근 공고 흐름 (사건 3 숨은 강점, `events.json`의 `MARKET-001`)
 
