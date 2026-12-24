@@ -101,6 +101,26 @@ careers = Table(
 )
 
 
+# 실제 공고의 버전 (형준 12/24, app/real_postings.py). 누구나 볼 수 있는 공고라 계정마다 따로 두지 않는다.
+real_postings = Table(
+    "real_postings", meta,
+    Column("job_id", String(40), primary_key=True),  # "R-" + 공고 주소로 만든 12글자
+    Column("version", Integer, primary_key=True),
+    Column("kind", String(12), nullable=False),  # greenhouse, lever, ashby
+    Column("board", String(63), nullable=False),
+    Column("number", String(40), nullable=False),
+    Column("url", Text, nullable=False),
+    Column("company", String(200), nullable=False),
+    Column("title", Text, nullable=False),
+    Column("lines", JSON, nullable=False),  # 원문을 줄로 나눈 것
+    Column("labels", JSON, nullable=False),  # 줄마다 업무·필수·우대·기본·기타
+    Column("deadline", Text, nullable=False),
+    Column("body", Text, nullable=False),  # 예시 공고와 같은 모양으로 정리한 글. 그래프는 이것을 읽는다
+    Column("content_hash", String(64), nullable=False),
+    Column("received_at", String(40), nullable=False),
+)
+
+
 def now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -221,6 +241,29 @@ class Store:
         query = (select(careers.c.doc_id, careers.c.title, careers.c.body)
                  .where(cast(careers.c.user_id, String) == user_id).order_by(careers.c.doc_id))
         return self._all(query)
+
+    # 실제 공고
+    def real_latest(self, job_id: str) -> dict | None:
+        rows = self._all(select(real_postings).where(real_postings.c.job_id == job_id).order_by(real_postings.c.version.desc()).limit(1))
+        return rows[0] if rows else None
+
+    def save_real(self, row: dict) -> bool:
+        """새 버전을 남긴다. 같은 버전을 동시에 저장하면 먼저 온 것만 남는다."""
+        try:
+            with self.engine.begin() as db:
+                db.execute(insert(real_postings).values(**row))
+        except IntegrityError:
+            return False
+        return True
+
+    def real_event(self, job_id: str, version: int) -> dict | None:
+        """그래프가 읽는 사건 모양(data/events.json의 줄과 같고, file 대신 text가 있다)"""
+        rows = self._all(select(real_postings).filter_by(job_id=job_id, version=version))
+        if not rows:
+            return None
+        row = rows[0]
+        return {"event_id": f"{job_id}-v{version}", "source": "real", "text": row["body"],
+                **{key: row[key] for key in ("job_id", "version", "received_at", "content_hash", "title", "company", "url")}}
 
     # 게스트 세션
     def create_session(self) -> str:
@@ -417,7 +460,7 @@ class Store:
     def invalid_reason(self, run_id: str) -> str | None:
         """승인 뒤 발송 직전에 다시 확인한다."""
         run = self.run(run_id)
-        if data.events()[run["event_id"]].get("event_type") == "DEADLINE_CHECK":
+        if data.event(run["event_id"]).get("event_type") == "DEADLINE_CHECK":
             return self._deadline_invalid(run)
         if not data.is_posting(run["event_id"]):
             return None  # 지원서 수정안은 공고 버전·지원 상태와 상관없이 보낼 수 있다
@@ -451,7 +494,7 @@ class Store:
     def _deadline_passed(self, run: dict) -> str | None:
         from .steps.deadline import passed_reason  # steps가 store를 읽지 않도록 여기서만 가져온다
 
-        event = data.events()[run["event_id"]]
+        event = data.event(run["event_id"])
         return passed_reason(data.event_text(event), event["received_at"], run["created_at"])
 
     def recover(self) -> None:

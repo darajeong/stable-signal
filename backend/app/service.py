@@ -16,9 +16,9 @@ from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from . import data, notify, run_log as rl, store as st
+from . import data, notify, real_postings, run_log as rl, store as st
 from .config import Settings
-from .contracts import UNREGISTERED, Deps
+from .contracts import DRAFTING, UNREGISTERED, Deps
 from .graph import build_graph
 from .steps.deadline import company, title
 from .steps.draft_check import posting_changes
@@ -80,6 +80,7 @@ class Service:
         light = settings.model_light if settings.model_light != settings.model else ""
         self.model_light = model_light or (init_chat_model(light) if light and self.model else None)
         self.notifier = notify.send_slack  # 테스트에서 바꿔 끼운다
+        self.real = real_postings.Real(self.store, self.model_light or self.model)  # 실제 공고
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
@@ -98,7 +99,7 @@ class Service:
 
     def start(self, session_id: str, user_id: str, event_id: str) -> dict:
         """실행을 만든다. 실제 처리는 execute가 한다."""
-        event = data.events()[event_id]
+        event = data.event(event_id)
         if event.get("user_id", user_id) != user_id:
             raise KeyError(f"{event_id}는 {event['user_id']}의 지원서 사건입니다.")
         # 관심 공고로 등록하지 않은 공고도 실행을 만든다. 희망 직무와 관련 없으면 그래프가 이유를 남기고 끝낸다(규칙 8).
@@ -114,10 +115,16 @@ class Service:
             event_id=event_id, application_status=status,
         )
 
+    def add_real(self, session_id: str, user_id: str, url: str) -> dict:
+        """실제 공고를 읽어 관심 공고로 등록한다. 이미 등록했으면 다시 읽기만 한다. 판단은 돌려준 event_id로 start·execute가 한다."""
+        row, found = self.real.look(real_postings.parse_url(url))
+        self.store.add_application(session_id, user_id, row["job_id"], DRAFTING)
+        return real_postings.summary(row) | {"found": found}
+
     def execute(self, run_id: str, demo: bool = False) -> dict:
         """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 소식을 알린다(app/notify.py)."""
         run = self.store.run(run_id)
-        event = data.events()[run["event_id"]]
+        event = data.event(run["event_id"])
         posting = event.get("event_type", "NEW_POSTING") == "NEW_POSTING"
         # 공고 버전 기록(중복·이전 버전 판단)은 공고 사건만 쓴다. 지원서 저장은 저장할 때마다 다시 비교한다.
         claimed = posting and self.store.claim_seen(run, event["content_hash"])
@@ -231,7 +238,7 @@ class Service:
         status = {"sent": st.SENT, "rejected": st.REJECTED, "invalid": st.INVALID, "mismatch": st.FAILED}[state["outcome"]]
         result = {**run["result"], "outcome_reason": state["outcome_reason"]}
         if demo and status == st.SENT:
-            event = data.events()[run["event_id"]]
+            event = data.event(run["event_id"])
             self._tell_slack(result, "slack_approved", notify.approved_message(
                 event.get("event_type", "NEW_POSTING"), result, company(data.event_text(event)),
             ))
@@ -241,7 +248,7 @@ class Service:
             if feedback.strip():
                 self.store.remember(session_id, run["user_id"], st.WISH, feedback.strip())
             if mute:
-                name = company(data.event_text(data.events()[run["event_id"]]))
+                name = company(data.event_text(data.event(run["event_id"])))
                 self.store.remember(session_id, run["user_id"], st.MUTE, f"{name} {run['job_id']} 공고는 그만 알리기", run["job_id"])
         return self.store.run(run_id)
 
@@ -264,7 +271,7 @@ class Service:
         made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 패키지가 있으면 다시 만들지 않는다
         prepared = any(
             other["id"] != run["id"] and other["job_id"] == run["job_id"] and other["status"] in made
-            and data.events()[other["event_id"]].get("event_type") == "STAGE_CHANGED"
+            and data.event(other["event_id"]).get("event_type") == "STAGE_CHANGED"
             for other in self.store.runs(run["session_id"], run["user_id"])
         )
         return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "prepared": prepared}
@@ -274,7 +281,7 @@ class Service:
         made = (st.PENDING, st.DECIDING, st.SENT)  # 승인 대기 중이거나 보낸 브리핑이 있으면 다시 만들지 않는다
         briefed = any(
             other["id"] != run["id"] and other["job_id"] == run["job_id"] and other["status"] in made
-            and data.events()[other["event_id"]].get("event_type") == "INTERVIEW_EVE"
+            and data.event(other["event_id"]).get("event_type") == "INTERVIEW_EVE"
             for other in self.store.runs(run["session_id"], run["user_id"])
         )
         return {"interview": data.interviews().get((run["user_id"], run["job_id"])), "briefed": briefed}
@@ -313,7 +320,7 @@ class Service:
         """사건 3(숨은 강점)에 필요한 값: 같은 사건의 제안이 승인 대기 중인지, 승인해서 앞으로 올린 프로젝트."""
         others = [
             other for other in self.store.runs(run["session_id"], run["user_id"])
-            if other["id"] != run["id"] and data.events()[other["event_id"]].get("event_type") == "MARKET_TREND"
+            if other["id"] != run["id"] and data.event(other["event_id"]).get("event_type") == "MARKET_TREND"
         ]
         pending = any(o["event_id"] == run["event_id"] and o["status"] in (st.PENDING, st.DECIDING) for o in others)
         sent = sorted((o for o in others if o["status"] == st.SENT and (o.get("result") or {}).get("market")),

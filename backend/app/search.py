@@ -80,6 +80,12 @@ def _search_postings(query: str, job_id: str | None, version: int | None, k: int
     return _rank(rows, query, k)
 
 
+def search_text(text: str, doc_id: str, query: str, k: int) -> list[Evidence]:
+    """글 하나 안에서만 찾는다. 색인에 없는 실제 공고에 쓴다. 문단 이름 규칙은 index_postings와 같다."""
+    rows = [{"ref": f"{doc_id}#{page}", "title": doc_id, "text": part} for page, part in enumerate(data.paragraphs(text), start=1)]
+    return _rank(rows, query, k)
+
+
 def _search_disclosures(query: str, k: int) -> list[Evidence]:
     return _rank(_public_rows("disclosure"), query, k)
 

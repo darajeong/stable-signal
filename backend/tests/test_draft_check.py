@@ -212,3 +212,12 @@ def test_projects_note_gives_all_own_project_records():
 def test_repair_asks_for_changes_section_only_when_missed():
     """12/19 측정: 고치기 지시문에 '달라진 점' 절 안내를 늘 넣자 변경이 없는 사례에도 그 절을 지어 붙였다"""
     assert "달라진 점" not in dc.REPAIR and "새로 만들지 않는다" in dc.REPAIR
+
+
+def test_changes_never_pair_a_requirement_that_is_still_there():
+    """그대로 남은 요건을 '바뀌었다'고 하지 않는다(실제 공고의 긴 문장은 '경험이 있으신 분'이 겹친다, 12/24)."""
+    kept, old, new = "데이터 마트 구축 경험이 있으신 분", "SQL로 데이터를 처리할 수 있으신 분", "Snowflake 사용 경험이 있으신 분"
+    facts = lambda items: {"required": items, "preferred": [], "deadline": {"kind": "rolling", "value": "상시"}}
+    changes = dc.posting_changes({"version": 2, "facts": facts([kept, new]), "history": [{"version": 1, "facts": facts([kept, old])}]})
+    assert kept not in [change["before"] for change in changes]
+    assert {old, new} <= {change[side] for change in changes for side in ("before", "after")}

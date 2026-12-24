@@ -7,6 +7,7 @@ from functools import cache
 from langchain_core.callbacks import CallbackManagerForRetrieverRun
 from langchain_core.documents import Document
 from langchain_core.retrievers import BaseRetriever
+from langchain_core.runnables.config import ContextThreadPoolExecutor
 from langgraph.runtime import Runtime
 
 from .. import data
@@ -298,14 +299,22 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
     attempt = state.get("searches", 0)
     evidence = dict(state.get("evidence", {}))
     facts = state["facts"]
-    for requirement in facts["required"] + facts["preferred"]:
-        if not evidence.get(requirement):
-            query = rewrite(requirement, attempt)
-            found = runtime.context.search(state["user_id"], query)
-            passed = [row for row in found if supports(query, row, requirement)]
-            evidence[requirement] = confirm(runtime.context.judge, requirement, passed)  # EVIDENCE_JUDGE=1일 때만 묻는다
-            if not evidence[requirement] and attempt >= MAX_RESEARCH:  # 마지막 검색에도 없으면 AI가 전체 경력에서 찾는다
-                evidence[requirement] = find(runtime.context.finder, requirement, state["user_id"])  # EVIDENCE_FALLBACK=1일 때만
+
+    def look(requirement: str) -> list[Evidence]:
+        query = rewrite(requirement, attempt)
+        found = runtime.context.search(state["user_id"], query)
+        passed = [row for row in found if supports(query, row, requirement)]
+        kept = confirm(runtime.context.judge, requirement, passed)  # EVIDENCE_JUDGE=1일 때만 묻는다
+        if not kept and attempt >= MAX_RESEARCH:  # 마지막 검색에도 없으면 AI가 전체 경력에서 찾는다
+            kept = find(runtime.context.finder, requirement, state["user_id"])  # EVIDENCE_FALLBACK=1일 때만
+        return kept
+
+    todo = [requirement for requirement in dict.fromkeys(facts["required"] + facts["preferred"]) if not evidence.get(requirement)]
+    if data.is_real(state.get("job_id", "")):  # 실제 공고는 요건이 10개 안팎이라 한꺼번에 찾는다(하나씩이면 40~80초)
+        with ContextThreadPoolExecutor(max_workers=6) as pool:
+            evidence.update(zip(todo, pool.map(look, todo)))
+    else:
+        evidence.update((requirement, look(requirement)) for requirement in todo)
     return {
         "evidence": evidence,
         "searches": attempt + 1,
@@ -321,7 +330,13 @@ def after_search(state: State) -> str:
         return "search"
     if state.get("event_type") in ("STAGE_CHANGED", "INTERVIEW_EVE", "DISCLOSURE") or state.get("retry"):
         return "accept"  # 사건 5·8·4·2: 근거가 빈 요건은 결과물에 '근거 없음'(재도전은 '보완할 점')으로 적고 보류하지 않는다
-    return "hold" if state["missing"] else "accept"
+    return "hold" if state["missing"] and not mostly_met(state) else "accept"
+
+
+def mostly_met(state: State) -> bool:
+    """실제 공고는 필수 요건이 5~7개이고 다 갖춘 지원자가 드물다. 절반 이상에 근거가 있으면 진행하고, 빈 요건은 글에 '보완할 점'으로 적는다.
+    예시 공고(필수 1~3개)는 규칙 6 그대로 하나라도 비면 보류한다."""
+    return data.is_real(state.get("job_id", "")) and len(state["missing"]) * 2 <= len(state["facts"]["required"])
 
 
 def hold(state: State) -> dict:
@@ -343,4 +358,8 @@ def accept(state: State) -> dict:
                       "RETRY_NEW_ROLE")
     seen = any(row["application_status"] == state["application_status"] for row in state["history"])
     code = "MATERIAL_CHANGE" if seen else "NEW_RELEVANT_POSTING"
+    if state.get("missing"):
+        total = len(state["facts"]["required"])
+        return decide("ACTION", 7, f"필수 요건 {total}개 중 {total - len(state['missing'])}개에 경력 근거가 있습니다. "
+                      f"근거가 없는 요건은 '보완할 점'으로 적습니다: {', '.join(state['missing'])}", code)
     return decide("ACTION", 7, "모든 필수 요건에 경력 근거가 있습니다.", code)
