@@ -17,16 +17,16 @@
 
 | ID | 검토 영역 | 검수 항목 | 검증 방법 | 예상 증적 | 중요도 | 상태 |
 | --- | --- | --- | --- | --- | --- | --- |
-| B-01 | Advanced RAG | 경력 데이터 수집·전처리와 출처 | 입력부터 정규화까지 추적 | 수집·전처리 코드와 데이터 설명 | P1 | NOT_STARTED |
-| B-02 | Advanced RAG | 청크 경계·메타데이터·사용자별 출처 관리 | 청크 구성과 참조 ID 추적 | 인덱싱 코드·청크 예시 | P1 | NOT_STARTED |
-| B-03 | Advanced RAG | 임베딩 모델·생성 시점·저장 방식 | 설정과 인덱스 경로 검토 | 벡터 검색 코드·설정 | P2 | NOT_STARTED |
-| B-04 | Advanced RAG | BM25·벡터·하이브리드 후보 생성 및 순위 결정 | 각 검색 경로 비교 | 검색 코드·설정·검색 비교 기록 | P1 | NOT_STARTED |
-| B-05 | Advanced RAG | 리랭킹 유무와 작동 범위 | 순위 변경 단계 추적 | 검색·리랭킹 코드 | P2 | NOT_STARTED |
-| B-06 | Advanced RAG | 검색 전략 선택 근거와 평가 지표·표본 | 비교 실험 설계 검토 | 검색 비교·Hit@3 기록 | P2 | NOT_STARTED |
-| B-07 | Advanced RAG | 근거 문단 정확성·인용과 환각 방지 | 근거 검증·인용 흐름 검토 | 근거 검사 코드·평가 기록 | P1 | NOT_STARTED |
-| B-08 | Advanced RAG | 검색 성능과 최종 결과 품질의 관계 | 검색 지표와 최종 품질 실험 대조 | Hit@3·최종 결과 평가 자료 | P2 | NOT_STARTED |
-| B-09 | Advanced RAG | README의 기본 BM25, 하이브리드 10/20·확장 12/20 주장 | 측정 조건·기록·설정 대조 | README 알려진 한계·검색 비교 | P2 | NOT_STARTED |
-| B-10 | Advanced RAG | README의 메모리 벡터 저장·재임베딩 한계와 pgvector 제안 | 현재 경로 및 제안의 비용·격리·성능 비교 | README pgvector 계획·벡터 코드 | P2 | NOT_STARTED |
+| B-01 | Advanced RAG | 경력 데이터 수집·전처리와 출처 | 입력부터 정규화까지 추적 | 수집·전처리 코드와 데이터 설명 | P1 | PARTIAL |
+| B-02 | Advanced RAG | 청크 경계·메타데이터·사용자별 출처 관리 | 청크 구성과 참조 ID 추적 | 인덱싱 코드·청크 예시 | P1 | PARTIAL |
+| B-03 | Advanced RAG | 임베딩 모델·생성 시점·저장 방식 | 설정과 인덱스 경로 검토 | 벡터 검색 코드·설정 | P2 | PARTIAL |
+| B-04 | Advanced RAG | BM25·벡터·하이브리드 후보 생성 및 순위 결정 | 각 검색 경로 비교 | 검색 코드·설정·검색 비교 기록 | P1 | PASS |
+| B-05 | Advanced RAG | 리랭킹 유무와 작동 범위 | 순위 변경 단계 추적 | 검색·리랭킹 코드 | P2 | PASS |
+| B-06 | Advanced RAG | 검색 전략 선택 근거와 평가 지표·표본 | 비교 실험 설계 검토 | 검색 비교·Hit@3 기록 | P2 | PARTIAL |
+| B-07 | Advanced RAG | 근거 문단 정확성·인용과 환각 방지 | 근거 검증·인용 흐름 검토 | 근거 검사 코드·평가 기록 | P1 | PARTIAL |
+| B-08 | Advanced RAG | 검색 성능과 최종 결과 품질의 관계 | 검색 지표와 최종 품질 실험 대조 | Hit@3·최종 결과 평가 자료 | P2 | PARTIAL |
+| B-09 | Advanced RAG | README의 기본 BM25, 하이브리드 10/20·확장 12/20 주장 | 측정 조건·기록·설정 대조 | README 알려진 한계·검색 비교 | P2 | PASS |
+| B-10 | Advanced RAG | README의 메모리 벡터 저장·재임베딩 한계와 pgvector 제안 | 현재 경로 및 제안의 비용·격리·성능 비교 | README pgvector 계획·벡터 코드 | P2 | PARTIAL |
 
 ## C. LangGraph·Deep Agents
 
