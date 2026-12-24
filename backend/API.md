@@ -21,7 +21,7 @@
 | `GET /outbox?user_id=` | `GET /outbox?user_id=U1` | 보낸 기록 |
 | `POST /demo/reset?user_id=` | `POST /reset` | 이 게스트 세션 전체를 처음 상태로 |
 
-그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /runs/{run_id}/stream`(진행 기록 SSE, 6번), `GET /postings/{event_id}`(공고 원문), `GET /health`.
+그 밖에 화면이 쓰는 것: `GET /state?user_id=U1`(지원 상태, 보낼 수 있는 사건, 실행, 발송함을 한 번에), `POST /applications`(지원 상태 바꾸기), `GET /runs/{run_id}/stream`(진행 기록 SSE, 6번), `GET /postings/{event_id}`(공고 원문), `POST /postings/real`(Greenhouse·Lever·Ashby 주소의 실제 공고를 읽어 등록. 돌려준 `event_id`를 `POST /events`로 보내면 판단한다), `GET /health`.
 
 아직 없는 것: 실행 단계별 기록과 LangSmith 링크(`trace_url`). 모델과 LangSmith를 연결하는 날 `GET /runs/{run_id}`에 더한다.
 

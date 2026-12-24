@@ -14,7 +14,7 @@ from langchain_core.tools import tool
 from langgraph.runtime import Runtime
 
 from .. import data
-from ..search import search_evidence
+from ..search import search_evidence, search_text
 from ..contracts import SUBMITTED, Deps, Draft, Evidence, State, decide
 from ..usage import TokenLimitExceeded, label, track
 from .disclosure import header_count
@@ -272,6 +272,10 @@ RETRY_ORDER = (
     "지난 사유와 이번 공고 요건을 나란히 비교한 뒤 → 이번에 앞세울 경력(출처) → 근거가 없는 요건의 보완할 점 순서로 쓴다. "
     "지난 사유를 사용자의 약점으로 단정하지 말고, 이번 직무와 무엇이 다른지 중심으로 쓴다."
 )
+MISSING_ORDER = (
+    " 다음 필수 요건은 경력 근거를 찾지 못했다: {missing}. 글 끝에 '## 보완할 점'을 두고 요건마다 '근거 없음'이라고 적은 뒤, "
+    "비슷한 경험이 있다면 무엇을 더하면 좋을지 한 문장으로 쓴다. 이 요건을 갖춘 것처럼 쓰지 않는다."
+)
 PACKAGE_ORDER = (
     " 면접 패키지는 맨 위에 /input/interview.json의 면접 일정과 형식을 적고, "
     "기업·직무 요약 → 예상 질문 10개(질문마다 답변 근거와 출처) → 역질문 3개 순서로 쓴다. 근거가 없는 질문은 '근거 없음'으로 적는다."
@@ -337,13 +341,22 @@ def ledger(roles: dict, escalated: str | None, report: dict) -> dict:
 
 
 def previous_posting(state: State) -> str | None:
-    """같은 공고의 바로 앞 버전 원문. 처음 버전이거나 예제에 없으면 None."""
-    key = f"{state['job_id']}-v{state['version'] - 1}"
-    return data.posting(state["job_id"], state["version"] - 1) if key in data.events() else None
+    """같은 공고의 바로 앞 버전 원문. 처음 버전이거나 예제에 없으면 None.
+
+    실제 공고는 이 사용자에게 이미 처리해 준 버전과만 견준다(다른 사람이 먼저 등록해 쌓인 버전은 본 적이 없다)."""
+    version = state["version"] - 1
+    if data.is_real(state["job_id"]):
+        version = max((row["version"] for row in state.get("history") or [] if row["version"] < state["version"]), default=0)
+    try:
+        return data.posting(state["job_id"], version)
+    except KeyError:
+        return None
 
 
 def posting_search(state: State, query: str) -> list[Evidence]:
     """search_postings 도구가 돌려줄 조각. 지금 처리하는 공고 버전 안에서만 찾는다(다른 공고·사용자 자료는 섞이지 않는다)."""
+    if data.is_real(state["job_id"]):  # 실제 공고는 예시 공고 색인에 없다
+        return search_text(state["posting"], f"{state['job_id']}/v{state['version']}", query, k=5)
     return search_evidence(state["user_id"], query, ["posting"], job_id=state["job_id"], version=state["version"], k=5)
 
 
@@ -382,6 +395,8 @@ def build_agent(state: State, deps: Deps, interview: bool, roles: dict, searched
     disclosing = is_disclosure(state)
     goal = PACKAGE if package else DISCLOSURE if disclosing else RETRY if retry_case else INTERVIEW if interview else REVISION
     order = PACKAGE_ORDER if package else DISCLOSURE_ORDER if disclosing else RETRY_ORDER if retry_case else ""
+    if not order and state.get("missing"):  # 실제 공고: 필수 요건 일부에 근거가 없어도 진행한다(search.mostly_met)
+        order = MISSING_ORDER.format(missing=", ".join(f'"{item}"' for item in state["missing"]))
     inputs = input_names(state)
     reading = ", ".join(["/work/requirements.md", "/work/matching.json"] + [p for p in inputs if p != "/input/matching.json"])
     review = (REVIEW_BY_SERVER if getattr(deps, "draft_check", False) else REVIEW_BY_COORDINATOR).format(goal=goal)

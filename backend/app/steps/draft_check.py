@@ -102,14 +102,17 @@ def posting_changes(state: State) -> list[dict]:
     if not past:
         return []
     before, after, version = past[-1]["facts"], state["facts"], past[-1]["version"]
+    # 사라진 요건과 새로 생긴 요건끼리만 짝짓는다. 그대로 남은 요건을 '바뀌었다'고 하지 않는다.
+    gone = {kind: [old for old in before[kind] if not any(_same_requirement(old, item) for item in after[kind])] for kind in ("required", "preferred")}
+    new = [item for kind in gone for item in after[kind] if not any(_same_requirement(item, old) for old in before[kind])]
     changes = []
     for kind, other in (("required", "preferred"), ("preferred", "required")):
         name, other_name = ("필수", "우대") if kind == "required" else ("우대", "필수")
         for item in after[kind]:
             if any(_same_requirement(item, old) for old in before[kind]):
                 continue
-            same_place = next((old for old in before[kind] if _related(item, old)), None)
-            moved = next((old for old in before[other] if _related(item, old)), None)
+            same_place = next((old for old in gone[kind] if _related(item, old)), None)
+            moved = next((old for old in gone[other] if _related(item, old)), None)
             if same_place:
                 changes.append({"kind": f"{name} 요건 바뀜", "before": same_place, "after": item})
             elif moved:
@@ -118,8 +121,8 @@ def posting_changes(state: State) -> list[dict]:
                 changes.append({"kind": f"{name} 추가", "before": None, "after": item})
     for kind in ("required", "preferred"):
         name = "필수" if kind == "required" else "우대"
-        for old in before[kind]:
-            if not any(_related(old, item) for item in after["required"] + after["preferred"]):
+        for old in gone[kind]:
+            if not any(_related(old, item) for item in new):
                 changes.append({"kind": f"{name} 삭제", "before": old, "after": None})
     # 이미 지원한 뒤(면접 예상 질문)에는 마감이 바뀌어도 할 일이 없다
     if before["deadline"] != after["deadline"] and state.get("application_status") != SUBMITTED:

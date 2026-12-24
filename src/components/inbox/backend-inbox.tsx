@@ -14,7 +14,8 @@ import { toast } from "sonner";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
-import { DECISION_SHORT, exampleTitle } from "@/features/backend/demo-events";
+import { DECISION_SHORT } from "@/features/backend/demo-events";
+import { runTitle } from "@/features/backend/real-postings";
 import { useMe } from "@/stores/data";
 import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
 import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
@@ -76,7 +77,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
           <ul className="mt-3 space-y-2">
             {pending.map((run) => (
               <li key={run.id} className="rounded-[10px] border border-border p-3">
-                <RunLine run={run} />
+                <RunLine run={run} title={runTitle(state, run)} />
                 {run.result.draft && <div className="mt-1 text-[12px] text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
                 <div className="mt-2 flex gap-2">
                   <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하기</Button>
@@ -122,11 +123,11 @@ export function BackendInbox({ tab }: { tab: Tab }) {
 /** 정보 누락은 무엇이 빠졌는지(마감·요건)를 서버가 적어 주므로 그 말을 쓴다. 화면 엔진의 문구는 제출 서류 누락용이다. */
 const lineReason = (code: string, reason: string) => code === "MISSING_REQUIRED_INFO" ? reason : REASONS[code]?.text ?? reason;
 
-function RunLine({ run }: { run: BackendRun }) {
+function RunLine({ run, title }: { run: BackendRun; title: string }) {
   const d = run.result.decision;
   return (
     <div className="flex flex-wrap items-center gap-2 text-[13px]">
-      <span className="font-semibold">{exampleTitle(run.event_id)}</span>
+      <span className="font-semibold">{title}</span>
       <Badge tone={statusTone(run.status)} size="sm">{run.status === "처리 중" && <Loader2 className="animate-spin" />}{run.status}</Badge>
       {d && <Badge tone={ACTION_TONE[d.action]} size="sm">{DECISION_SHORT[d.action]}</Badge>}
       {d && <span className="text-[12px] text-muted">{lineReason(d.reason_code, d.reason)}</span>}
@@ -146,7 +147,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
   return (
     <li className="rounded-[10px] border border-border">
       <button className="flex w-full items-center gap-2 p-3 text-left" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
-        <div className="min-w-0 flex-1"><RunLine run={run} /></div>
+        <div className="min-w-0 flex-1"><RunLine run={run} title={runTitle(state, run)} /></div>
         <ChevronDown className={cn("size-4 shrink-0 text-muted transition", open && "rotate-180")} />
       </button>
       {open && (

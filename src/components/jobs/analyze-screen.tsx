@@ -20,6 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { FitPanel } from "@/components/jobs/fit-panel";
+import { SigCard } from "@/components/jobs/sig-card";
 import { JobGlance, PastedOriginal, PostingVersions, Tasks, ToolsNeeded } from "@/components/jobs/posting-sections";
 import { aiSec, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { CareerGrowth, CareerTracks, MyDay, SolveProblem, type CareerPreview, type DayPreview } from "@/components/jobs/role-preview";
@@ -195,6 +196,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       {res.job && <Link href={withJob("/studio", res.job.id)} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
       {companyId && <Link href={withJob(`/companies/${companyId}`, res.job?.id)} className={buttonVariants({ variant: "secondary", size: "sm" })}><Building2 />{res.companyName} 기업 분석</Link>}
       </div>
+      {phase === "done" && !res.job && source && <SigCard key={source.url} url={source.url} />}
       {phase === "running" ? (
         <div className="mx-auto max-w-[720px]"><RunView run={run} live speed={1.4} onDone={() => setTimeout(() => setPhase("done"), 400)} /></div>
       ) : (

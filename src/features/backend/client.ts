@@ -75,9 +75,16 @@ export interface BackendMemory { id: string; kind: "부탁" | "그만 보기" | 
 /** 거절할 때 남기는 이유. 비어 있으면 그냥 거절이다 */
 export interface Rejection { feedback?: string; mute?: boolean }
 
+/** 시그에게 맡긴 실제 공고 (backend/app/real_postings.py) */
+export interface RealPosting {
+  job_id: string; version: number; event_id: string; source: "real"; company: string; title: string; url: string; received_at: string; status?: string;
+}
+
 export interface BackendState {
   applications: { user_id: string; job_id: string; status: string }[];
   events: { event_id: string; event_type?: string; to?: string; job_id: string; version: number; source: string; received_at: string }[];
+  /** 옛 서버에는 없을 수 있다 */
+  real_postings?: RealPosting[];
   runs: BackendRun[];
   outbox: { run_id: string; recipient: string; subject: string; created_at: string }[];
   /** 옛 서버에는 없을 수 있다 */

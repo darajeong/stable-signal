@@ -60,19 +60,46 @@ def desired_roles(user_id: str) -> list[str]:
     return profiles().get(user_id, {}).get("desired_roles", [])
 
 
+# 실제 공고 (형준 12/24). 예시 공고는 data/events.json, 실제 공고는 DB의 real_postings 표에 있다.
+# 경력과 같은 방식으로 DB를 읽는 함수를 끼워 준다(app/real_postings.py).
+REAL_EVENT = re.compile(r"(R-[0-9a-f]{12})-v(\d+)")
+_real_event = None  # (job_id, version) -> 사건 | None. 사건에는 file 대신 text가 있다
+
+
+def use_real_postings(source) -> None:
+    """실제 공고를 읽는 함수를 끼운다. None이면 예시 공고만 쓴다."""
+    global _real_event
+    _real_event = source
+
+
+def is_real(job_id: str) -> bool:
+    return job_id.startswith("R-")
+
+
+def event(event_id: str) -> dict:
+    """사건 하나. 예시 사건 목록이나 등록된 실제 공고에 없으면 KeyError."""
+    if event_id in events():
+        return events()[event_id]
+    name = REAL_EVENT.fullmatch(event_id)
+    found = _real_event(name.group(1), int(name.group(2))) if name and _real_event else None
+    if found is None:
+        raise KeyError(event_id)
+    return found
+
+
 def posting(job_id: str, version: int) -> str:
     """공고 원문. 이벤트 목록에 있는 공고만 읽는다."""
-    return (DATA / events()[f"{job_id}-v{version}"]["file"]).read_text(encoding="utf-8")
+    return event_text(event(f"{job_id}-v{version}"))
 
 
 def is_posting(event_id: str) -> bool:
     """공고 사건인지. 지원서 저장 사건은 공고 버전 기록·무효 처리를 쓰지 않는다."""
-    return events()[event_id].get("event_type", "NEW_POSTING") == "NEW_POSTING"
+    return event(event_id).get("event_type", "NEW_POSTING") == "NEW_POSTING"
 
 
 def event_text(event: dict) -> str:
     """사건이 가리키는 원문. 공고 사건은 공고, 지원서 저장 사건은 그 지원서."""
-    return (DATA / event["file"]).read_text(encoding="utf-8")
+    return event["text"] if "text" in event else (DATA / event["file"]).read_text(encoding="utf-8")
 
 
 @cache

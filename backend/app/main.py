@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, reminders, site_ai, store as st
+from . import auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, real_postings, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -38,6 +38,11 @@ class ChangeStatus(BaseModel):
 class AddApplication(BaseModel):
     job_id: str = Field(max_length=40)
     status: Literal["작성 중", "지원 완료", "서류 합격", "지원 포기"] = "작성 중"
+
+
+class AddReal(BaseModel):
+    user_id: str
+    url: str = Field(min_length=8, max_length=2000)
 
 
 class AccountLogin(BaseModel):
@@ -351,7 +356,9 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if not applications and not access.account_id:  # 로그인 계정은 처음엔 지원 건이 없다
             raise HTTPException(404, "없는 사용자입니다.")
         return {
-            "applications": applications,
+            "applications": [row for row in applications if not data.is_real(row["job_id"])],
+            "real_postings": [real_postings.summary(service.store.real_latest(row["job_id"])) | {"status": row["status"]}
+                              for row in applications if data.is_real(row["job_id"])],
             # 공고 사건은 등록하지 않은 공고까지 모두 보여 준다(희망 직무와 무관한 공고를 보내 볼 수 있게, 규칙 8).
             # 지원서 저장 사건은 그 사용자 것만.
             "events": [
@@ -436,6 +443,25 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(429, f"체험 횟수 {settings.run_limit}회를 모두 사용했습니다.") from None
         tasks.add_task(service.execute, run["id"], notify.is_demo_request(settings, x_demo_key))
         return run
+
+    # 실제 공고 (app/real_postings.py). 돌려준 event_id를 /events로 보내면 시그가 판단한다.
+    @app.post("/postings/real")
+    def add_real_posting(body: AddReal, service: ServiceDep, access: AccessDep):
+        """Greenhouse·Lever·Ashby 채용 주소의 공고를 읽어 관심 공고로 등록한다. 이미 등록한 공고면 달라졌는지 본다."""
+        user_id = access.user(body.user_id)
+        try:
+            real_postings.parse_url(body.url)
+        except real_postings.BadUrl:
+            raise HTTPException(422, "Greenhouse·Lever·Ashby 채용 페이지 주소만 읽을 수 있어요.") from None
+        if not ai_limit.use(access.session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            return service.add_real(access.session_id, user_id, body.url)
+        except real_postings.Gone:
+            raise HTTPException(404, "공고를 찾지 못했어요. 마감됐거나 주소가 다를 수 있어요.") from None
+        except Exception as error:  # noqa: BLE001 - 바깥 사이트 오류는 종류만 남긴다
+            log.warning("실제 공고 읽기 실패: %s", type(error).__name__)
+            raise HTTPException(502, "채용 사이트에서 공고를 읽지 못했어요. 잠시 뒤 다시 해 주세요.") from None
 
     @app.get("/slack/check")
     def check_slack(_: SessionDep, x_demo_key: Annotated[str | None, Header()] = None):
@@ -627,9 +653,10 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     @app.get("/postings/{event_id}")
     def read_posting(event_id: str, _: SessionDep):
-        event = data.events().get(event_id)
-        if not event:
-            raise HTTPException(404, "없는 공고입니다.")
+        try:
+            event = data.event(event_id)
+        except KeyError:
+            raise HTTPException(404, "없는 공고입니다.") from None
         return {"event_id": event_id, "text": data.event_text(event)}
 
     # 내 노션 실제 자료(R1). 로컬에서 PRIVATE_NOTES=true일 때만 열린다. 배포 서버는 항상 404.
