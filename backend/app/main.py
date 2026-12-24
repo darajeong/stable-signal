@@ -6,7 +6,7 @@ import json
 import logging
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from typing import Annotated, Literal
@@ -114,11 +114,14 @@ def get_key(authorization: Annotated[str, Header()] = "") -> str:
 KeyDep = Annotated[str, Depends(get_key)]
 
 
-def get_session(service: ServiceDep, key: KeyDep) -> str:
+def get_session(service: ServiceDep, key: KeyDep) -> Iterator[str]:
     session_id = service.store.open_session(key)
     if not session_id:
         raise HTTPException(401, "세션이 없거나 로그인이 끝났습니다. 다시 시작해 주세요.")
-    return session_id
+    try:
+        yield session_id
+    finally:  # 이 요청을 처리하는 사이에 계정을 지웠으면, 이 요청이 저장한 것도 지운다
+        service.sweep_session(session_id)
 
 
 SessionDep = Annotated[str, Depends(get_session)]
@@ -167,7 +170,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.daily = daily.Daily(app.state.service)
         app.state.daily.start()
         app.state.models = models.Models(app.state.service)
-        app.state.reminders = reminders.Reminders(app.state.service, google_link.Google(settings, app.state.service.store.engine))
+        app.state.service.google = google_link.Google(settings, app.state.service.store.engine)
+        app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google)
         app.state.reminders.start()
         yield
         app.state.daily.close()
@@ -218,6 +222,11 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.get("/account")
     def read_account(access: AccessDep):
         return {"user_id": access.account(), "trace_consent": access.trace_consent}
+
+    @app.delete("/account")
+    def delete_account(service: ServiceDep, access: AccessDep):
+        """계정 전체 삭제. 되돌릴 수 없다. left는 지우지 못한 것: login(Supabase 로그인 계정), traces(LangSmith 기록)."""
+        return {"ok": True, "left": service.delete_account(access.session_id, access.account())}
 
     @app.post("/account/consent")
     def set_consent(body: Consent, service: ServiceDep, access: AccessDep):

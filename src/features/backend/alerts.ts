@@ -95,13 +95,18 @@ const current = () => {
 /** '지금 확인하기' */
 export const checkAlerts = (fullName: string) => save(alertWatch(current(), callName(fullName)), true);
 
+/** 서버에 맡긴 알림 정보를 지운다. 알림을 끄는 것은 아니라서, 화면이 데모 사용자로 돌아가면 데모 자료로 다시 맡긴다 */
+export async function dropAlertWatch() {
+  await wakeBackend();
+  await api(`alerts/watch/${alertId()}`, { method: "DELETE", headers: headers(demoKey()!) });
+}
+
 export async function setAlerts(on: boolean, fullName: string) {
   if (on) {
     window.localStorage.removeItem(OFF_KEY);
     return save(alertWatch(current(), callName(fullName)), false);
   }
-  await wakeBackend();
-  await api(`alerts/watch/${alertId()}`, { method: "DELETE", headers: headers(demoKey()!) });
+  await dropAlertWatch();
   window.localStorage.setItem(OFF_KEY, "1");
   window.localStorage.removeItem(SAVED_KEY);
 }

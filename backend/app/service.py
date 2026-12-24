@@ -4,19 +4,20 @@ import logging
 import re
 import sqlite3
 from contextlib import contextmanager
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 
 from langchain.chat_models import init_chat_model
 from langchain_core.language_models import BaseChatModel
-from langchain_core.tracers.langchain import LangChainTracer
+from langchain_core.tracers.langchain import LangChainTracer, wait_for_all_tracers
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.types import Command
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from . import data, notify, real_postings, run_log as rl, store as st
+from . import data, erase, notify, real_postings, run_log as rl, store as st
 from .config import Settings
 from .contracts import DRAFTING, UNREGISTERED, Deps
 from .graph import build_graph
@@ -81,6 +82,8 @@ class Service:
         self.model_light = model_light or (init_chat_model(light) if light and self.model else None)
         self.notifier = notify.send_slack  # 테스트에서 바꿔 끼운다
         self.real = real_postings.Real(self.store, self.model_light or self.model)  # 실제 공고
+        self.google = None  # 구글 연결(app/google_link.py). main이 넣고, 계정을 지울 때 연결을 끊는 데 쓴다
+        self.gone: dict[str, str] = {}  # 지운 계정의 세션 id → 계정 id. 서버를 한 대만 띄운다고 가정한다
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
             model=self.model, model_light=self.model_light, token_limit=settings.run_token_limit,
@@ -121,9 +124,18 @@ class Service:
         self.store.add_application(session_id, user_id, row["job_id"], DRAFTING)
         return real_postings.summary(row) | {"found": found}
 
-    def execute(self, run_id: str, demo: bool = False) -> dict:
-        """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 소식을 알린다(app/notify.py)."""
+    def execute(self, run_id: str, demo: bool = False) -> dict | None:
+        """demo: 팀 시연 키가 맞는 요청. 이때만 슬랙 시연 채널에 소식을 알린다(app/notify.py). 그사이 지워진 실행이면 None."""
         run = self.store.run(run_id)
+        if run is None:
+            return None
+        try:
+            return self._execute(run, demo)
+        finally:
+            self._sweep(run)
+
+    def _execute(self, run: dict, demo: bool) -> dict | None:
+        run_id = run["id"]
         event = data.event(run["event_id"])
         posting = event.get("event_type", "NEW_POSTING") == "NEW_POSTING"
         # 공고 버전 기록(중복·이전 버전 판단)은 공고 사건만 쓴다. 지원서 저장은 저장할 때마다 다시 비교한다.
@@ -223,6 +235,16 @@ class Service:
         run = self.store.run(run_id)
         if run is None or run["session_id"] != session_id:
             raise KeyError(run_id)
+        try:
+            done = self._decide(run, approved, demo, feedback, mute)
+        finally:
+            self._sweep(run)
+        if done is None:  # 결정하는 사이에 지워졌다
+            raise KeyError(run_id)
+        return done
+
+    def _decide(self, run: dict, approved: bool, demo: bool, feedback: str, mute: bool) -> dict | None:
+        session_id, run_id = run["session_id"], run["id"]
         if approved and run["status"] == st.PENDING and self.store.checking_newer(run):
             raise NewerVersionRunning
         if not self.store.transition(run_id, st.PENDING, st.DECIDING):
@@ -342,6 +364,49 @@ class Service:
         self.log.forget(run_ids)
         for run_id in run_ids:
             self.checkpointer.delete_thread(run_id)
+
+    # 계정 전체 삭제
+    def delete_account(self, session_id: str, account_id: str) -> list[str]:
+        """계정의 자료를 모두 지우고 모든 기기에서 로그아웃시킨다. 지우지 못한 것의 이름을 돌려준다("login", "traces").
+
+        우리 DB에서 실패하면 예외가 나가고 로그인이 남아 있어 다시 누를 수 있다. 자료를 다 지운 뒤에 로그인이 끝난다.
+        """
+        since = datetime.fromisoformat(self.store.session(session_id)["created_at"])
+        self.gone[session_id] = account_id
+        try:
+            for run_id in self.store.run_ids(session_id):
+                self.checkpointer.delete_thread(run_id)
+            login = self._erase(session_id, account_id)
+        except Exception:
+            del self.gone[session_id]
+            raise
+        left = ([] if login else ["login"]) + ([] if erase.traces(account_id, since) else ["traces"])
+        if left:  # 남은 것은 사람이 지운다. 계정 id는 이름·이메일이 아닌 임의의 값이다
+            log.warning("계정 삭제 뒤 남은 것 %s: %s", ", ".join(left), account_id)
+        return left
+
+    def _erase(self, session_id: str, account_id: str) -> bool:
+        if self.google:
+            self.google.disconnect(account_id)
+        return erase.rows(self.store.engine, session_id, account_id)
+
+    def sweep_session(self, session_id: str) -> None:
+        """계정을 지울 때 이미 처리 중이던 다른 요청이 뒤늦게 저장한 것을 지운다. 지운 계정이 아니면 아무것도 하지 않는다."""
+        if account_id := self.gone.get(session_id):
+            self._erase(session_id, account_id)
+
+    def _sweep(self, run: dict) -> None:
+        """실행이 도는 사이에 계정 삭제나 초기화로 지워졌으면, 그 뒤에 쌓인 진행 기록과 체크포인트도 지운다."""
+        self.sweep_session(run["session_id"])
+        if self.store.run(run["id"]) is not None:
+            return
+        self.log.forget([run["id"]])
+        self.checkpointer.delete_thread(run["id"])
+        if account_id := self.gone.get(run["session_id"]):
+            wait_for_all_tracers()  # 아직 보내는 중인 기록을 마저 보낸 뒤에 지운다
+            if masked_client.cache_info().currsize:
+                masked_client().flush()
+            erase.traces(account_id, datetime.fromisoformat(run["created_at"]), run["id"])
 
     def _masked_tracer(self, run_id: str) -> list:
         """로그인 계정이 LangSmith 기록 동의를 안 했으면 입력·출력을 가린 추적기를 붙인다(다라 12/18 결정).

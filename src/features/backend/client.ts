@@ -171,12 +171,20 @@ function goLogin() {
 
 const loginOver = () => new BackendError(401, "로그인이 끝났어요. 다시 로그인해 주세요.");
 let renewing: Promise<void> | null = null;
+let held = false;
+
+/** 계정을 지우는 동안에는 열쇠를 새로 받지 않는다. 다른 화면의 요청이 새로 로그인해 빈 계정을 다시 만들지 않게 한다. */
+export async function withoutRenewal<T>(work: () => Promise<T>): Promise<T> {
+  held = true;
+  try { return await work(); } finally { held = false; }
+}
 
 /**
  * 서버의 로그인 열쇠가 끝났을 때(24시간) Supabase 로그인이 살아 있으면 새 열쇠를 받는다. 여러 요청이 한꺼번에 불러도 한 번만 받는다.
  * Supabase 로그인도 끝났으면 로그아웃 상태로 돌린다. 잠깐 연결이 안 되는 것이면 로그인은 그대로 두고 오류만 알린다.
  */
 export function renewLogin(): Promise<void> {
+  if (held) return Promise.reject(loginOver());
   renewing ??= renew().finally(() => { renewing = null; });
   return renewing;
 }

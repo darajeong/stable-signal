@@ -244,6 +244,7 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | --- | --- |
 | `POST /sessions/account` `{"access_token"}` | Supabase 토큰을 `/auth/v1/user`로 확인하고 계정을 여는 새 열쇠를 준다 `{"session_id", "expires_at", "user_id", "email", "trace_consent"}`. `session_id`를 `Authorization: Bearer`로 쓴다. 꺼져 있으면 503, 토큰이 틀리면 401, Supabase에 잠시 닿지 못하면 502 |
 | `DELETE /sessions/account` | 로그아웃. 들고 온 열쇠를 바로 없앤다 `{"ok": true}`. 이미 끝난 열쇠여도 같다. 다른 기기의 로그인과 자료는 그대로다 |
+| `DELETE /account` | 계정 전체 삭제. 되돌릴 수 없다. 이 계정의 모든 줄·체크포인트·로그인과 구글 연결, Supabase 로그인 계정, LangSmith 기록을 지운다 `{"ok": true, "left": []}`. `left`는 지우지 못한 것: `login`(Supabase 로그인 계정. DB가 그 Supabase의 Postgres가 아니면 못 지운다), `traces`(LangSmith 기록). 게스트는 403. 우리 DB에서 실패하면 500이고 로그인이 남아 다시 부를 수 있다 |
 | `GET /account` | `{"user_id", "trace_consent"}` |
 | `POST /account/consent` `{"trace": true}` | LangSmith 기록 동의. false면 입력·출력은 가리고 단계·시간·토큰만 남긴다 |
 | `GET /careers` | 내 경력 문서 `[{"doc_id", "title", "body"}]` |
