@@ -3,10 +3,10 @@ import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function TagInput({ value, onChange, placeholder = "입력 후 Enter", suggestions = [], className, id }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string; suggestions?: string[]; className?: string; id?: string }) {
+export function TagInput({ value, onChange, placeholder = "입력 후 Enter", suggestions = [], limit = 8, className, id }: { value: string[]; onChange: (v: string[]) => void; placeholder?: string; suggestions?: string[]; /** 아래에 보여 줄 추천 수 */ limit?: number; className?: string; id?: string }) {
   const [text, setText] = React.useState("");
   const add = (t: string) => { const v = t.trim(); if (v && !value.includes(v)) onChange([...value, v]); setText(""); };
-  const rest = suggestions.filter((s) => !value.includes(s)).slice(0, 8);
+  const rest = suggestions.filter((s) => !value.includes(s)).slice(0, limit);
   return (
     <div className={className}>
       <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-[10px] border border-border bg-surface px-2 py-1.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">

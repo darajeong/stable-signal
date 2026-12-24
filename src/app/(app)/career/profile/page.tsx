@@ -20,6 +20,8 @@ import { JOBS } from "@/mocks/jobs";
 import { toast } from "sonner";
 import { CatalogTagInput } from "@/components/ui/catalog-input";
 import { CompanyPicker } from "@/components/ui/company-picker";
+import { RolePicker } from "@/components/ui/role-picker";
+import { REGIONS } from "@/mocks/job-options";
 import { LanguageInput } from "@/components/ui/language-input";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
@@ -151,7 +153,7 @@ function ProfileInner() {
     toast.success(`자료에서 ${n}개를 넣었어요.`, { description: "확인하고 [저장]을 누르면 반영돼요." });
   };
 
-  const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} id={String(name)} />} />;
+  const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} limit={REGIONS.length} id={String(name)} />} />;
   const onSubmit = (v: F) => {
     setProfile(v); reset(formValues(v));
     toast.success("프로필을 저장했어요.", { description: "알림 받을 공고 조건은 다음 새 공고·공고 변경부터 반영돼요." });
@@ -195,8 +197,8 @@ function ProfileInner() {
 
         <Section id="prefs" title="알림 받을 공고" desc="새 공고나 공고 변경이 생겼을 때, 이 조건에 맞는 공고만 알려 드려요. 맞지 않으면 조용히 넘기고 기록만 남겨요.">
           <PrefPreviewCard control={control} appliedJobIds={appliedJobIds} watchedJobIds={d.monitoredJobs} />
-          <div className="sm:col-span-2"><FieldLabel htmlFor="desiredRoles" uses="다른 직무 공고는 조용히 넘겨요">희망 직무</FieldLabel>{tags("desiredRoles", ["제휴마케팅", "플랫폼 사업개발", "AI 서비스 기획", "신사업 전략", "데이터 분석", "Product Manager"])}</div>
-          <div><FieldLabel htmlFor="locations" uses="다른 지역 공고는 조용히 넘겨요 · '서울'은 서울 전체">근무 지역</FieldLabel>{tags("locations", ["서울", "경기", "경기 성남시", "원격"])}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="desiredRoles" uses="다른 직무 공고는 조용히 넘겨요">희망 직무</FieldLabel><Controller control={control} name="desiredRoles" render={({ field }) => <RolePicker id="desiredRoles" value={field.value} onChange={field.onChange} />} /></div>
+          <div><FieldLabel htmlFor="locations" uses="다른 지역 공고는 조용히 넘겨요 · '서울'은 서울 전체">근무 지역</FieldLabel>{tags("locations", REGIONS)}</div>
           <div><FieldLabel htmlFor="workStyle" uses="다른 근무 형태는 조용히 넘겨요 · 하이브리드는 원격도 포함">근무 형태</FieldLabel>{tags("workStyle", ["출근", "하이브리드", "원격"])}</div>
           <div><FieldLabel htmlFor="companySize" uses="다른 규모는 조용히 넘겨요 · 대기업 1,000명↑, 중견 300명↑">기업 규모</FieldLabel>{tags("companySize", ["대기업", "중견", "스타트업", "유니콘", "외국계"])}</div>
           <div><FieldLabel htmlFor="desiredSalary" uses="공고 연봉 상한이 이보다 낮으면 알림 대신 '확인 필요'">희망 연봉 (만원)</FieldLabel><Input id="desiredSalary" type="number" {...register("desiredSalary")} /></div>

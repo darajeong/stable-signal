@@ -118,7 +118,10 @@ function ExperienceInner() {
     const id = sp.get("open");
     if (id) requestAnimationFrame(() => document.getElementById(`project-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   }, [sp]);
-  const [edit, setEdit] = React.useState<Project | null>(null);
+  // 처음 안내에서 '직접 입력'을 고르고 왔으면(?add=1) 입력 창을 바로 연다. 새로고침할 때 또 열리지 않게 주소에서는 뺀다
+  const adding = sp.get("add") === "1";
+  const [edit, setEdit] = React.useState<Project | null>(() => (adding ? blank(d.userId) : null));
+  React.useEffect(() => { if (adding) router.replace("/career/experience", { scroll: false }); }, [adding, router]);
   const [ask, setAsk] = React.useState("");
   const [asked, setAsked] = React.useState<{ q: string; hits: ReturnType<typeof searchProjects> } | null>(null);
 
