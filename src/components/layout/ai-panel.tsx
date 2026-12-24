@@ -6,7 +6,7 @@ import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, T
 import { callName } from "@/lib/my-workspace";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
-import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
+import { boldParts, contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
 import { askDocs } from "@/features/rag/docs";
 import { ragAsk, ragError } from "@/features/rag/client";
 import { asksList, listReply, mayBeReminder, parsedReply, parseReminder } from "@/features/backend/reminders";
@@ -116,7 +116,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             {m.role === "assistant" && <Sig size={28} mood="calm" className="mt-0.5 shrink-0" />}
             <div className={cn("max-w-[85%] rounded-[14px] px-3.5 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap", m.role === "user" ? "bg-primary text-primary-fg" : "border border-border bg-surface-2 text-fg")}>
               {m.context && m.context !== ctx.label && <p className="mb-1 text-[11px] opacity-75">{m.context}</p>}
-              {m.text}
+              {m.role === "assistant" ? boldParts(m.text).map((part, i) => (i % 2 ? <b key={i} className="font-semibold">{part}</b> : part)) : m.text}
               {m.reminder && <ReminderCard messageId={m.id} reminder={m.reminder} />}
               {m.sources?.length ? (
                 <details className="mt-2.5 rounded-[9px] bg-surface px-2.5 py-1.5 text-[12px] whitespace-normal">
