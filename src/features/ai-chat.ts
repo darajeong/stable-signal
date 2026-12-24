@@ -14,6 +14,7 @@ import { docHref } from "@/features/rag/docs";
 import { arrange, todayItems, todayLine } from "@/features/today";
 import type { RagAnswer } from "@/features/rag/client";
 import { DRAFT_TAG, missingFields } from "@/features/projects-from-docs";
+import { topRecommended } from "@/features/job-recommend";
 
 export interface ChatContext {
   kind: "home" | "company" | "job" | "document" | "workspace" | "interview" | "fortune" | "career" | "jobsearch" | "self" | "general";
@@ -70,7 +71,7 @@ export function contextFromPath(path: string, data?: UserData, query = new URLSe
 export function suggestions(ctx: ChatContext): string[] {
   switch (ctx.kind) {
     case "home": return ctx.label === "홈 브리핑"
-      ? ["오늘 해야 할 일 정리해줘", "내 경력에서 가장 큰 성과가 뭐야?", "LG전자 공고 뭐가 바뀌었어?", "내일 오후 1시에 자소서 제출 알려줘"]
+      ? ["오늘 해야 할 일 정리해줘", "내 경력에서 가장 큰 성과가 뭐야?", "내 경험과 맞는 추천 직무 뭐 있어?", "내일 오후 1시에 자소서 제출 알려줘"]
       : ["오늘 해야 할 일 정리해줘", "LG전자 공고 뭐가 바뀌었어?", "보류된 항목은 왜 보류됐어?", "내일 오후 1시에 자소서 제출 알려줘"];
     case "company": return ["이 회사는 왜 지금 채용할까?", "최근 실적을 3줄로 요약해줘", "면접에서 쓸 재무 인사이트 알려줘"];
     case "job": return ["나와의 적합도 알려줘", "이 공고 변경 요약해줘", "부족한 역량은 뭐야?", "이 공고의 예상 면접 질문 3개"];
@@ -183,6 +184,14 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData): ChatMessa
         ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n보관함에서 '적용 안 함'으로 빼도 지워지지 않고, 언제든 다시 적용할 수 있어요.`
         : "지금 적용한 프로젝트는 모두 근거나 성과가 있어요. 굳이 뺄 프로젝트는 없어 보여요.", { tone: "솔직한 전문가", evidence: toProjects });
     }
+  }
+
+  // 내 경험 › 추천 직무 탭과 같은 계산, 같은 순서로 답한다. 회사 이름을 대면 서버가 그 회사 자료를 보고 답한다
+  if (/추천\s?직무|직무.{0,6}추천|(맞는|어울리는)\s?직무/.test(t) && !COMPANIES.some((c) => t.includes(c.name))) {
+    const top = topRecommended(applied, 3, data.profile.desiredRoles[0]);
+    return top.length
+      ? msg(`내 경험과 잘 맞는 직무 ${top.length}개예요.\n\n${top.map((r, i) => `${i + 1}. ${r.title}\n   관련 경험: ${r.projects.slice(0, 2).map((p) => p.name).join(", ")}`).join("\n")}`, { tone: "커리어 선배", evidence: [{ label: "추천 직무 자세히 보기", href: "/career/experience?tab=recommend" }] })
+      : msg("아직 직무를 추천할 만한 경험이 없어요. 내 경험에 자료를 올리면 어울리는 직무를 찾아 드릴게요. 신입이라면 학교 과제, 동아리, 인턴, 아르바이트 경험도 좋아요.", { tone: "커리어 선배", evidence: toProjects });
   }
 
   if (ctx.kind === "jobsearch" || /분석 기록|관심 공고|저장한 공고/.test(t)) {

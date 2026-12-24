@@ -84,8 +84,8 @@ export function AIChat({ compact }: { compact?: boolean }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
-        <span className="shrink-0 text-[11px] text-muted">보고 있는 화면</span>
-        <Badge tone="primary" size="sm" className="max-w-[220px] truncate">{ctx.label}</Badge>
+        {readsScreen && <><span className="shrink-0 text-[11px] text-muted">보고 있는 화면</span>
+          <Badge tone="primary" size="sm" className="max-w-[220px] truncate">{ctx.label}</Badge></>}
         <SigOptions onLeave={() => closePanel(false)} />
       </div>
       <div ref={listRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 scroll-thin">
@@ -94,7 +94,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <div className="flex gap-2.5">
               <Sig size={28} mood="happy" className="mt-0.5 shrink-0" />
               <div className="max-w-[85%] rounded-[14px] border border-border bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
-                안녕하세요, {callName(user.name)}님. AI 매니저 시그예요.<br /><b className="font-semibold">내 경력, 공고, 기업, 지원 일정</b>을 어느 화면에서나 물어보세요.{readsScreen && <> 지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 내용도 함께 보고 답할게요.</>}
+                안녕하세요, {callName(user.name)}님! 무엇을 도와드릴까요?{readsScreen && <> 지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 내용도 함께 보고 답할게요.</>}
               </div>
             </div>
             <div className="mt-4 pl-[38px]">
@@ -219,7 +219,7 @@ export function AIPanel() {
             <button type="button" onClick={hello.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="안내 닫기"><X className="size-3.5" /></button>
             <button type="button" onClick={() => { hello.dismiss(); setAiPanel(true); }} className="flex items-start gap-2.5 text-left">
               <Sig size={32} mood="wink" className="shrink-0" />
-              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 안녕하세요!</b><br />내 경력과 공고, 기업에 대해 무엇이든 물어보세요.</span>
+              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 안녕하세요!</b><br />내 경험과 공고, 기업에 대해 무엇이든 물어보세요.</span>
             </button>
             <span className="absolute -bottom-1.5 right-10 size-3 rotate-45 border-r border-b border-border bg-surface" aria-hidden />
           </div>
@@ -261,7 +261,7 @@ export function AIPanel() {
             </span>
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저 시그</div>
-              <div className="mt-0.5 text-[12px] text-white/75">내 경력·공고·기업을 물어보세요 · 대화가 유지돼요</div>
+              <div className="mt-0.5 text-[12px] text-white/75">내 경험으로 답하고, 일정도 챙겨요</div>
             </div>
             <button onClick={() => setAiPanel(false)} className="rounded-[8px] p-1.5 text-white/80 hover:bg-white/15 hover:text-white" aria-label="닫기"><X className="size-4" /></button>
           </div>

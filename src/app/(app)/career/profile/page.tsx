@@ -166,7 +166,7 @@ function ProfileInner() {
         <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
           <div className="flex-1"><div className="text-[20px] font-bold">{user.name} {!mine && <Badge size="sm" tone="warning">데모용 가상 프로필</Badge>}</div><div className="text-[13px] text-muted">{user.email}</div></div>
-          {mine && <div className="w-full sm:w-[160px]"><Label htmlFor="name">이름</Label><Input id="name" autoComplete="name" {...register("name")} placeholder="예: 정다라" />{errors.name && <p className="mt-1 text-[12px] text-error">{errors.name.message}</p>}</div>}
+          {mine && <div className="w-full sm:w-[160px]"><Label htmlFor="name">이름</Label><Input id="name" autoComplete="name" {...register("name")} placeholder="예: 김시그" />{errors.name && <p className="mt-1 text-[12px] text-error">{errors.name.message}</p>}</div>}
           <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} placeholder="예: 제휴 마케팅 6년, 데이터 분석가로 이직 준비 중" />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
         </Card>
 
