@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, Check, FileCheck2, FileSearch, History, Minus, RotateCcw, ScrollText, Sparkles, TrendingUp } from "lucide-react";
+import { callName } from "@/lib/my-workspace";
 import type { ApprovalRequest, ConsistencySignal, DisclosureSignal, MarketSignal, RetrySignal } from "@/types";
 import { Badge, Callout, CompanyMark, MockBadge, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -170,7 +171,7 @@ export function MarketView({ s }: { s: MarketSignal }) {
           <div className="mt-1 text-[12px] text-muted">최근 관심 직무 공고 {s.window}건 중 {s.hits}건이 필수요건으로 요구</div>
         </div>
         <div className="rounded-[12px] border border-primary/40 bg-primary-surface/40 p-4">
-          <div className="flex items-center gap-2 text-[12px] text-primary"><Sparkles className="size-3.5" />{user.name.slice(1)}님 경력 속 숨은 강점</div>
+          <div className="flex items-center gap-2 text-[12px] text-primary"><Sparkles className="size-3.5" />{callName(user.name)}님 경력 속 숨은 강점</div>
           <div className="mt-1 text-[15px] font-semibold">{s.projectName}</div>
           <div className="mt-1.5 text-[13px] text-fg-2">{s.projectProof || "성과 수치 미기재"}</div>
           <div className="mt-2 text-[12px] text-muted">{s.resumeTitle}에서 {s.fromIndex < 0 ? "빠져 있어요" : `${s.fromIndex + 1}번째에 있어요`}</div>

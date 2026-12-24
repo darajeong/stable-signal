@@ -7,6 +7,8 @@ import { Sig } from "@/components/brand/sig";
 import { Button } from "@/components/ui/button";
 import { Card, Chip, Input, Label, Progress } from "@/components/ui/primitives";
 import { ensureSeed, useData } from "@/stores/data";
+import { isMyWorkspace } from "@/lib/my-workspace";
+import { settleWorkspace } from "@/features/backend/sign-in";
 import { COMPANIES } from "@/mocks/companies";
 import type { CareerStatus } from "@/types";
 import { cn } from "@/lib/utils";
@@ -27,12 +29,13 @@ function Onboarding() {
   const destination = workspaceDestination(useSearchParams().get("next"));
   const [mounted, setMounted] = React.useState(false);
   const hydrated = useData((s) => s.hydrated);
+  const mine = useData((s) => isMyWorkspace(s.currentUserId));
   const setProfile = useData((s) => s.setProfile);
   const update = useData((s) => s.update);
   const [step, setStep] = React.useState(0);
   const [f, setF] = React.useState({ status: "이직 준비" as CareerStatus, industries: [] as string[], roles: [] as string[], companies: [] as string[], regions: [] as string[], upload: "" as "" | "upload" | "manual" | "later", salary: "", size: [] as string[], work: [] as string[], culture: [] as string[], values: [] as string[] });
   React.useEffect(() => { setMounted(true); }, []);
-  React.useEffect(() => { if (hydrated) { if (!useData.getState().loggedIn) useData.getState().login(useData.getState().currentUserId, true); ensureSeed(); } }, [hydrated]);
+  React.useEffect(() => { if (hydrated) { settleWorkspace(); ensureSeed(); } }, [hydrated]);
   if (!mounted || !hydrated) return null;
   const tog = (k: "industries" | "roles" | "companies" | "regions" | "size" | "work" | "culture" | "values", v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
   const finish = () => {
@@ -58,7 +61,7 @@ function Onboarding() {
             <div><Label>관심 기업</Label><div className="flex flex-wrap gap-1.5">{COMPANIES.map((x) => <Chip key={x.id} active={f.companies.includes(x.id)} onClick={() => tog("companies", x.id)}>{x.name}</Chip>)}</div></div>
             <div><Label>희망 근무 지역</Label><div className="flex flex-wrap gap-1.5">{REGIONS.map((x) => <Chip key={x} active={f.regions.includes(x)} onClick={() => tog("regions", x)}>{x}</Chip>)}</div></div>
           </div>}
-          {step === 2 && <div className="grid gap-2 sm:grid-cols-2">{[["upload", FileUp, "이력서·경력기술서·포트폴리오 업로드", "PDF·텍스트는 브라우저에서 본문을 추출해요"], ["manual", Keyboard, "직접 입력", "내 경험에 경험을 하나씩 정리해요"], ["later", Clock, "나중에 등록하기", "데모 데이터로 먼저 둘러볼게요"]].map(([k, Icon, t, dsc]) => <button key={k as string} onClick={() => setF({ ...f, upload: k as typeof f.upload })} className={cn("flex gap-3 rounded-[12px] border p-4 text-left", f.upload === k ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}>{React.createElement(Icon as typeof FileUp, { className: "mt-0.5 size-5 text-primary" })}<div><div className="font-semibold">{t as string}</div><div className="mt-0.5 text-[13px] text-muted">{dsc as string}</div></div></button>)}</div>}
+          {step === 2 && <div className="grid gap-2 sm:grid-cols-2">{[["upload", FileUp, "이력서·경력기술서·포트폴리오 업로드", "PDF·텍스트는 브라우저에서 본문을 추출해요"], ["manual", Keyboard, "직접 입력", "내 경험에 경험을 하나씩 정리해요"], ["later", Clock, "나중에 등록하기", mine ? "빈 화면으로 먼저 둘러볼게요" : "데모 데이터로 먼저 둘러볼게요"]].map(([k, Icon, t, dsc]) => <button key={k as string} onClick={() => setF({ ...f, upload: k as typeof f.upload })} className={cn("flex gap-3 rounded-[12px] border p-4 text-left", f.upload === k ? "border-primary bg-primary-surface" : "border-border hover:border-border-strong")}>{React.createElement(Icon as typeof FileUp, { className: "mt-0.5 size-5 text-primary" })}<div><div className="font-semibold">{t as string}</div><div className="mt-0.5 text-[13px] text-muted">{dsc as string}</div></div></button>)}</div>}
           {step === 3 && <div className="space-y-5">
             <div><Label htmlFor="salary">희망 연봉 (만원)</Label><Input id="salary" type="number" value={f.salary} onChange={(e) => setF({ ...f, salary: e.target.value })} placeholder="예: 7200" /></div>
             <div><Label>기업 규모</Label><div className="flex flex-wrap gap-1.5">{["대기업", "중견", "유니콘", "스타트업", "외국계"].map((x) => <Chip key={x} active={f.size.includes(x)} onClick={() => tog("size", x)}>{x}</Chip>)}</div></div>

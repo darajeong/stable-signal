@@ -15,6 +15,7 @@ import { Sig } from "@/components/brand/sig";
 import { supabase } from "@/lib/supabase";
 import { enterAccount, setTraceConsent } from "@/features/backend/account";
 import { useData } from "@/stores/data";
+import { accountName, workspaceIdOf } from "@/lib/my-workspace";
 import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 
@@ -56,7 +57,8 @@ export default function AuthCallbackPage() {
       if (error) throw error;
       if (!data.session) throw new Error("로그인 정보를 받지 못했어요. 다시 로그인해 주세요.");
       const { account, traceConsent } = await enterAccount(data.session.access_token);
-      login("dara", false); // 목업 화면은 다라 화면을 그대로 쓴다. 실제 백엔드 카드는 로그인 계정으로 돈다.
+      // 데모 사용자의 예시 자료가 아니라, 이 계정의 빈 작업 공간을 연다
+      login(workspaceIdOf(account.userId), false, { name: accountName(data.session.user.user_metadata, account.email), email: account.email });
       setEmail(account.email);
       if (traceConsent === null) setStep("consent");
       else finish();

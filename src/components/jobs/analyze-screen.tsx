@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Bell, BellRing, Building2, Bookmark, BookmarkCheck, Clock, History, MapPin, PenLine, Wallet } from "lucide-react";
+import { callName } from "@/lib/my-workspace";
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
 import { recordId, upsertRecord } from "@/features/job-history";
@@ -96,7 +97,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       setSource(input.source ?? null);
       setRes(r);
       setFilename(input.filename);
-      setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: user.name.slice(1) }));
+      setRun(makeAnalysisRun({ title: `${r.companyName} · ${r.title}`, projectCount: d.projects.filter((p) => !p.archived).length, companyName: r.companyName, hasJob: !!r.job, parsedReq: r.version.required.length, userName: callName(user.name) }));
       // 실제 분석 기록이 있는 공고만 다시 실행 과정을 생략한다. 관심 공고로 저장만 한 경우에는 첫 분석 과정을 보여 준다.
       const seen = (d.jobHistory ?? []).some((h) => h.id === recordId({ jobId: r.job?.id, text: input.text }));
       setPhase(instant || seen ? "done" : "running");

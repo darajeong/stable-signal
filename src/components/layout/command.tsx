@@ -16,7 +16,7 @@ import { toast } from "sonner";
 
 export function CommandPalette() {
   const { cmdOpen, setCmd, setTheme, theme, setAiPanel } = useUI();
-  const { data } = useMe();
+  const { data, mine } = useMe();
   const resetUser = useData((s) => s.resetUser);
   const router = useRouter();
   React.useEffect(() => {
@@ -56,7 +56,7 @@ export function CommandPalette() {
                 <Command.Item className={item} onSelect={() => go("/jobs/analyze")}><Sparkles />새 채용공고 분석하기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setCmd(false); setAiPanel(true); }}><Sparkles />AI 매니저 열기</Command.Item>
                 <Command.Item className={item} onSelect={() => { setTheme(theme === "dark" ? "light" : "dark"); setCmd(false); }}><Moon />테마 전환</Command.Item>
-                <Command.Item className={item} onSelect={() => { if (!window.confirm("현재 사용자의 데모 데이터를 초기화할까요?")) return; resetUser(); setCmd(false); toast("데모 데이터를 초기화했어요."); }}><RefreshCw />현재 사용자 데모 초기화</Command.Item>
+                {!mine && <Command.Item className={item} onSelect={() => { if (!window.confirm("현재 사용자의 데모 데이터를 초기화할까요?")) return; resetUser(); setCmd(false); toast("데모 데이터를 초기화했어요."); }}><RefreshCw />현재 사용자 데모 초기화</Command.Item>}
               </Command.Group>
               <Command.Group heading="메뉴" className={group}>
                 {pages.map((p) => <Command.Item key={p.href + p.label} value={p.label} className={item} onSelect={() => go(p.href)}><LayoutGrid />{p.label}<ArrowRight className="ml-auto opacity-0" /></Command.Item>)}

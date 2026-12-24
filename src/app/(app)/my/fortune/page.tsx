@@ -45,7 +45,7 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const DEFAULT_BIRTH = "1990-01-01";
 
 export default function FortunePage() {
-  const { d, userId } = useUserData();
+  const { d, userId, mine } = useUserData();
   const update = useData((s) => s.update);
   const setProfile = useData((s) => s.setProfile);
   const today = format(new Date(), "yyyy-MM-dd");
@@ -57,8 +57,11 @@ export default function FortunePage() {
   const saved = now?.ready ? d.fortunes.find((f) => f.date === today && f.userId === userId && f.cardId === deck[now.index].id) : undefined;
   const birth = d.profile.birthDate || DEFAULT_BIRTH;
   const birthTime = d.profile.birthTime ?? "";
+  // 로그인한 사람은 정해 둔 생일로 풀이하지 않고, 자기 생일을 먼저 받는다
+  const needBirth = mine && !d.profile.birthDate;
   const pick = (i: number) => {
     if (now) return;
+    if (needBirth) { toast("먼저 위에서 생일을 저장해 주세요.", { description: "생일을 넣어야 오늘의 풀이를 만들 수 있어요." }); return; }
     setTurned({ day: today, index: i, ready: false });
     const card = deck[i];
     // 같은 날 같은 카드면 점수도 같다
@@ -94,12 +97,12 @@ export default function FortunePage() {
       <PageHeader
         eyebrow={<><Badge tone="primary"><Sparkles />재미로 보는 콘텐츠</Badge><span>합격 여부나 지원 추천에는 반영되지 않아요</span></>}
         title="오늘의 면접 운세"
-        desc={`${dateLabel} · ${saved ? "오늘의 카드를 골랐어요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
+        desc={`${dateLabel} · ${saved ? "오늘의 카드를 골랐어요." : needBirth ? "먼저 생일을 저장하고, 카드 한 장을 골라 보세요." : "마음이 가는 카드 한 장을 골라 보세요."}`}
       />
 
       {/* 내 사주 정보: 이 브라우저에 저장 */}
       <Card className="mb-4 p-5">
-        <BirthForm key={`${birth}:${birthTime}`} initialDate={birth} initialTime={birthTime} today={today}
+        <BirthForm key={`${birth}:${birthTime}`} initialDate={needBirth ? "" : birth} initialTime={birthTime} today={today} mine={mine}
           onSave={(date, time) => { setProfile({ birthDate: date, birthTime: time || undefined }); toast.success("사주 정보를 저장했어요."); }} />
       </Card>
 
@@ -205,7 +208,8 @@ export default function FortunePage() {
   );
 }
 
-function BirthForm({ initialDate, initialTime, today, onSave }: {
+function BirthForm({ initialDate, initialTime, today, mine, onSave }: {
+  mine: boolean;
   initialDate: string; initialTime: string; today: string;
   onSave: (date: string, time: string) => void;
 }) {
@@ -223,7 +227,7 @@ function BirthForm({ initialDate, initialTime, today, onSave }: {
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (date && !future) onSave(date, time); }}>
       <div className="text-[15px] font-semibold text-fg">내 사주 정보{date && <span className="ml-1.5 text-[13px] font-medium text-primary">{zodiacOf(date)}</span>}</div>
-      <p className="mt-0.5 text-[13px] text-muted">생일을 저장하면 오늘의 풀이에 반영돼요. 데모에서는 가상의 생일을 넣어 주세요.</p>
+      <p className="mt-0.5 text-[13px] text-muted">생일을 저장하면 오늘의 풀이에 반영돼요. {!mine && "데모에서는 가상의 생일을 넣어 주세요."}</p>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-[1.2fr_1fr_1fr_1.6fr] sm:gap-3">
         <div><Label htmlFor="by">년</Label>
           <NativeSelect id="by" value={year || ""} onChange={(e) => setYear(Number(e.target.value))}>

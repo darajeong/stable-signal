@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, Trash2, X } from "lucide-react";
+import { callName } from "@/lib/my-workspace";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
 import { contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
@@ -91,7 +92,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <div className="flex gap-2.5">
               <Sig size={28} mood="happy" className="mt-0.5 shrink-0" />
               <div className="max-w-[85%] rounded-[14px] border border-border bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
-                안녕하세요, {user.name.slice(1)}님. AI 매니저 시그예요.<br />지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 화면을 이해하고 도와드릴게요.
+                안녕하세요, {callName(user.name)}님. AI 매니저 시그예요.<br />지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 화면을 이해하고 도와드릴게요.
               </div>
             </div>
             <div className="mt-4 pl-[38px]">
@@ -216,7 +217,7 @@ export function AIPanel() {
             <button type="button" onClick={hello.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="안내 닫기"><X className="size-3.5" /></button>
             <button type="button" onClick={() => { hello.dismiss(); setAiPanel(true); }} className="flex items-start gap-2.5 text-left">
               <Sig size={32} mood="wink" className="shrink-0" />
-              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{user.name.slice(1)}님, 안녕하세요!</b><br />보고 있는 화면의 공고·기업·문서에 대해 무엇이든 물어보세요.</span>
+              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 안녕하세요!</b><br />보고 있는 화면의 공고·기업·문서에 대해 무엇이든 물어보세요.</span>
             </button>
             <span className="absolute -bottom-1.5 right-10 size-3 rotate-45 border-r border-b border-border bg-surface" aria-hidden />
           </div>

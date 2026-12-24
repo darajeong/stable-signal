@@ -1,5 +1,6 @@
 "use client";
 import type { TodayState } from "@/features/today";
+import { useMemo } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type {
@@ -15,6 +16,7 @@ import { OLD_DEMO_VALUE_ANSWERS } from "@/mocks/personal";
 import type { CoverLetterDocument } from "@/features/cover-letter";
 import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
+import { demoUserId, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
@@ -43,6 +45,8 @@ export interface Settings {
 }
 
 export interface UserData extends EngineState {
+  /** 로그인한 사람의 작업 공간에만 있다 (lib/my-workspace.ts) */
+  account?: MyAccount;
   workspaceId?: string;
   scheduleDay?: string;
   documents: CareerDocument[];
@@ -82,16 +86,21 @@ export interface UserData extends EngineState {
   readResults?: ReadResult[];
 }
 
-function seedUser(userId: string): UserData {
+const demoUser = (userId: string) => USERS.find((u) => u.id === userId)!;
+
+/** 데모 사용자는 예시 자료로, 로그인한 사람은 빈 작업 공간으로 시작한다 */
+function seedUser(userId: string, account?: MyAccount): UserData {
+  const mine = isMyWorkspace(userId);
   const now = new Date().toISOString();
   const day = seoulDay(now);
   const offset = seoulDaysBetween(FIXTURE_DAY, day);
   const engine = buildSeedState(userId, day, now);
-  const user = USERS.find((u) => u.id === userId)!;
+  const user = mine ? myUser(userId, account) : demoUser(userId);
   const baseHtml = buildBaseResumeHtml(engine.profile, user.name, engine.projects);
   const v0: ResumeVersion = { id: uid("ver"), label: "원본 (업로드 문서 기준)", createdAt: "2026-11-20T21:20:00+09:00", html: baseHtml, source: "원본" };
   return {
     ...engine,
+    ...(account ? { account } : {}),
     scheduleDay: day,
     workspaceId: uid("workspace"),
     documents: structuredClone(DOCUMENTS.filter((d) => d.userId === userId)),
@@ -100,7 +109,7 @@ function seedUser(userId: string): UserData {
       const date = c.kind === "마감" && app ? seoulDay(app.deadline) : shiftDemoDate(c.date, offset);
       return { ...c, date };
     }),
-    resumes: [
+    resumes: mine ? [] : [
       { id: `resume-${userId}-master`, userId, title: "마스터 경력기술서", kind: "경력기술서", html: baseHtml, updatedAt: now, versions: [v0] },
       ...(userId === "dara" ? [
         { id: `resume-${userId}-lg`, userId, title: "LG전자 TVOD 제휴마케팅 경력기술서", kind: "경력기술서" as const, jobId: "lg-tvod", applicationId: "app-dara-lg-tvod", html: baseHtml, updatedAt: now, versions: [v0] },
@@ -117,7 +126,7 @@ function seedUser(userId: string): UserData {
     offers: userId === "dara" ? OFFERS.map(offer => ({ ...offer, unknown: [...offer.unknown], startDate: offer.startDate === "-" ? "-" : shiftDemoDate(offer.startDate, offset) })) : [],
     favoriteJobs: userId === "dara" ? ["lg-tvod", "samsung-gbs"] : [],
     favoriteCompanies: userId === "dara" ? ["lg", "naver"] : [],
-    monitoredJobs: userId === "dara" ? ["lg-tvod", "naver-ai-svc", "samsung-gbs"] : userId === "jihoon" ? [] : ["lg-tvod", "samsung-gbs"],
+    monitoredJobs: userId === "dara" ? ["lg-tvod", "naver-ai-svc", "samsung-gbs"] : mine || userId === "jihoon" ? [] : ["lg-tvod", "samsung-gbs"],
     compareJobs: [],
     chat: [],
     settings: {
@@ -128,7 +137,7 @@ function seedUser(userId: string): UserData {
     },
     demoResults: {},
     personalityInput: "",
-    onboarded: true,
+    onboarded: !mine,
     checklist90: {},
     interviewChecklist: {},
     coverLetters: [],
@@ -142,7 +151,7 @@ interface DataState {
   byUser: Record<string, UserData>;
   hydrated: boolean;
   setHydrated: () => void;
-  login: (userId: string, guest?: boolean) => void;
+  login: (userId: string, guest?: boolean, account?: MyAccount) => void;
   logout: () => void;
   switchUser: (userId: string) => void;
   resetUser: (userId?: string) => void;
@@ -208,11 +217,22 @@ export const useData = create<DataState>()(
       byUser: {},
       hydrated: false,
       setHydrated: () => set({ hydrated: true }),
-      login: (userId, guest = false) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, isGuest: guest, loggedIn: true, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
-      logout: () => set({ loggedIn: false, update: scopedUpdate(set) }),
+      login: (userId, guest = false, account) => set((s) => {
+        const saved = s.byUser[userId];
+        return {
+          update: scopedUpdate(set), currentUserId: userId, isGuest: guest, loggedIn: true,
+          byUser: saved && !account ? s.byUser : { ...s.byUser, [userId]: saved ? { ...saved, account } : seedUser(userId, account) },
+        };
+      }),
+      // 내 작업 공간은 지우지 않고 남겨 두고(다시 로그인하면 이어서 쓴다), 화면은 게스트 데모로 돌린다
+      logout: () => set((s) => ({ loggedIn: false, isGuest: true, currentUserId: demoUserId(s.currentUserId), update: scopedUpdate(set) })),
       switchUser: (userId) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
-      resetUser: (userId) => set((s) => ({ update: !userId || userId === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId) } })),
-      resetAll: () => set((s) => ({ update: scopedUpdate(set), byUser: { [s.currentUserId]: seedUser(s.currentUserId) } })),
+      resetUser: (userId) => set((s) => ({ update: !userId || userId === s.currentUserId ? scopedUpdate(set) : s.update, byUser: { ...s.byUser, [userId ?? s.currentUserId]: seedUser(userId ?? s.currentUserId, s.byUser[userId ?? s.currentUserId]?.account) } })),
+      // 데모 사용자만 처음으로 되돌린다. 로그인한 사람의 작업 공간은 건드리지 않는다
+      resetAll: () => set((s) => ({
+        update: scopedUpdate(set),
+        byUser: { ...Object.fromEntries(Object.entries(s.byUser).filter(([id]) => isMyWorkspace(id))), ...(isMyWorkspace(s.currentUserId) ? {} : { [s.currentUserId]: seedUser(s.currentUserId) }) },
+      })),
       update: scopedUpdate(set),
       ingest: (e) => {
         const s = get();
@@ -353,8 +373,9 @@ if (typeof window !== "undefined") window.addEventListener("storage", syncFromOt
 export function useMe() {
   const id = useData((s) => s.currentUserId);
   const d = useData((s) => s.byUser[s.currentUserId]);
-  const user = USERS.find((u) => u.id === id)!;
-  return { user, data: d, userId: id };
+  const account = d?.account;
+  const user = useMemo(() => (isMyWorkspace(id) ? myUser(id, account) : demoUser(id)), [id, account]);
+  return { user, data: d, userId: id, /** 로그인한 내 작업 공간인지. 아니면 데모 사용자의 예시 자료다 */ mine: isMyWorkspace(id) };
 }
 
 export function ensureSeed() {
@@ -364,6 +385,6 @@ export function ensureSeed() {
 
 /** 앱 셸 내부 전용: 데이터가 보장된 현재 사용자 */
 export function useUserData() {
-  const { user, data, userId } = useMe();
-  return { user, d: data as UserData, userId };
+  const { user, data, userId, mine } = useMe();
+  return { user, d: data as UserData, userId, mine };
 }

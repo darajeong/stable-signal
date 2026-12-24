@@ -121,11 +121,10 @@ export function RecentAndFavorites({ onNavigate }: { onNavigate?: () => void }) 
 }
 
 export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?: boolean }) {
-  const { user } = useMe();
+  const { user, data, mine } = useMe();
   const router = useRouter();
   const { switchUser, resetUser, isGuest } = useData();
   const { theme, setTheme } = useUI();
-  const { data } = useMe();
   return (
     <Dropdown>
       <DropdownTrigger asChild>
@@ -149,18 +148,19 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
           <div className="truncate text-[11px] text-muted">{user.persona.split(" · ").slice(0, 2).join(" · ")}</div>
         </div>
         <DropdownSeparator />
-        <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>
-        {USERS.map((u) => (
+        {/* 데모 사용자는 게스트에게만 보인다. 로그인하면 내 작업 공간 하나만 쓴다 */}
+        {!mine && <DropdownLabel>데모 사용자 전환 (가상 프로필)</DropdownLabel>}
+        {!mine && USERS.map((u) => (
           <DropdownItem key={u.id} onSelect={() => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); }} icon={<Avatar name={u.name} color={u.avatarColor} size={18} />}>
             <span className="flex-1">{u.name}</span>
             {u.id === user.id && <span className="text-[11px] text-primary">현재</span>}
           </DropdownItem>
         ))}
-        <DropdownSeparator />
+        {!mine && <DropdownSeparator />}
         <DropdownItem icon={theme === "dark" ? <Sun /> : <Moon />} onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? "라이트 모드" : "다크 모드"}</DropdownItem>
         <DropdownItem icon={<UserRoundCog />} onSelect={() => router.push("/career/profile")}>내 프로필</DropdownItem>
         <DropdownItem icon={<Settings />} onSelect={() => router.push("/settings")}>환경설정</DropdownItem>
-        <DropdownItem icon={<RefreshCw />} onSelect={() => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>
+        {!mine && <DropdownItem icon={<RefreshCw />} onSelect={() => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); }}>데모 데이터 초기화</DropdownItem>}
         <DropdownSeparator />
         {isGuest && <DropdownItem onSelect={() => {
           const { pathname, search, hash } = window.location;

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { callName } from "@/lib/my-workspace";
 import { simulationOutbox } from "@/features/agent/inbox";
 import { useApprovalClock } from "@/components/inbox/use-approval-clock";
 import { silentActivityHref } from "@/features/agent/silent-activity";
@@ -76,7 +77,7 @@ export default function DashboardPage() {
                 <span>{fmtDate(new Date(), "yyyy년 M월 d일 EEEE")}</span>
                 <MockBadge label="시뮬레이션" />
               </div>
-              <h1 id="briefing-heading" className="mt-1 text-[25px] font-bold tracking-tight md:text-[30px]">{user.name.slice(1)}님의 커리어 브리핑</h1>
+              <h1 id="briefing-heading" className="mt-1 text-[25px] font-bold tracking-tight md:text-[30px]">{callName(user.name)}님의 커리어 브리핑</h1>
               <p className="mt-1.5 text-[14px] text-fg-2">
                 {awaitingReview.length > 0 && <>검토 대기 중인 작업이 <b>{awaitingReview.length}건</b> 있어요. </>}
                 {holds.length > 0 && <>추가로 확인할 항목이 <b>{holds.length}건</b> 있어요.</>}

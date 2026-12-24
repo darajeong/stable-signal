@@ -6,6 +6,7 @@ import { Loader2, X } from "lucide-react";
 import { toast } from "sonner";
 import { LogoMark } from "@/components/brand/logo";
 import { useData } from "@/stores/data";
+import { demoUserId, LOCAL_WORKSPACE } from "@/lib/my-workspace";
 import { supabase, type Provider } from "@/lib/supabase";
 import { currentAccount, leaveAccount } from "@/features/backend/account";
 import { cn } from "@/lib/utils";
@@ -60,9 +61,9 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
     }
     if (currentAccount()) void leaveAccount();
     setTimeout(() => {
-      const userId = id === "guest" ? useData.getState().currentUserId : "dara";
+      const userId = id === "guest" ? demoUserId(useData.getState().currentUserId) : LOCAL_WORKSPACE;
       login(userId, id === "guest");
-      toast.success(id === "guest" ? "게스트로 시작했어요." : `${OPTIONS.find((o) => o.id === id)?.label} 계정으로 계속했어요 (시뮬레이션).`, { description: id === "guest" ? undefined : "지금은 실제 계정 인증 없이 데모 계정으로 들어가요." });
+      toast.success(id === "guest" ? "게스트로 시작했어요." : `${OPTIONS.find((o) => o.id === id)?.label} 계정으로 계속했어요 (시뮬레이션).`, { description: id === "guest" ? undefined : "지금은 실제 계정 인증 없이 빈 작업 공간으로 들어가요." });
       setPending(null);
       onOpenChange(false);
       continueAfterLogin(userId, id === "guest");

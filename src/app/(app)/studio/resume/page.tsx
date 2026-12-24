@@ -12,6 +12,7 @@
  * - 어떤 문서를 보는지는 주소(?doc=)에 남긴다. 새로고침해도 같은 문서가 열리고, AI 매니저의 답이 다른 문서에 들어가지 않는다.
  */
 import * as React from "react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -28,7 +29,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from 
 import { Sig } from "@/components/brand/sig";
 import { SignalDialog } from "@/components/agents/signal-detail";
 import { DECISION_COPY } from "@/features/agent/engine";
-import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
+import { applyChanges, blocksToHtml, buildBaseResumeHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
 import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, insertProjects } from "@/features/resume-focus";
 import { ResumeTarget, type Target } from "@/components/studio/resume-target";
@@ -124,7 +125,19 @@ function Studio() {
     return () => window.removeEventListener(APPLY_EVENT, fn);
   }, [html, doc, saveResume]);
 
-  if (!doc) return <Empty icon={<Sig mood="thinking" size={56} />} title="경력기술서가 없어요." />;
+  if (!doc) {
+    // 로그인하고 처음 온 사람: 내 프로필과 내 경험에 적은 내용만으로 첫 문서를 만든다
+    const start = () => {
+      const now = new Date().toISOString();
+      const first = buildBaseResumeHtml(d.profile, user.name, d.projects);
+      update((dd) => ({ resumes: [{ id: `resume-${dd.userId}-master`, userId: dd.userId, title: "마스터 경력기술서", kind: "경력기술서", html: first, updatedAt: now, versions: [{ id: uid("ver"), label: "처음 만든 문서", createdAt: now, html: first, source: "원본" }] }, ...dd.resumes] }));
+    };
+    return (
+      <Empty icon={<Sig mood="thinking" size={56} />} title="아직 경력기술서가 없어요."
+        desc="내 프로필과 내 경험에 적은 내용으로 첫 문서를 만들어요. 적지 않은 내용은 빈칸으로 남겨요."
+        action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={start}><FileText />경력기술서 만들기</Button><Link href="/career/experience"><Button variant="secondary">자료 먼저 올리기</Button></Link></div>} />
+    );
+  }
   const job = doc.custom ? customPosting(doc.custom) : doc.jobId ? JOBS.find((j) => j.id === doc.jobId) : undefined;
   const askedJobInfo = !job && askedJob ? JOBS.find((j) => j.id === askedJob) : undefined;
   const original = doc.versions.find((v) => v.source === "원본");
