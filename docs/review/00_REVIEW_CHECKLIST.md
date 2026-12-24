@@ -32,14 +32,14 @@
 
 | ID | 검토 영역 | 검수 항목 | 검증 방법 | 예상 증적 | 중요도 | 상태 |
 | --- | --- | --- | --- | --- | --- | --- |
-| C-01 | LangGraph·Deep Agents | 이벤트 감지·트리거와 실제 자동화 범위 | 이벤트 진입·스케줄 경로 추적 | 라우트·스케줄 코드 | P1 | NOT_STARTED |
-| C-02 | LangGraph·Deep Agents | 상태 구조·노드·조건부 분기 | 그래프 정의와 상태 전이 추적 | 그래프·상태·단계 코드 | P1 | NOT_STARTED |
-| C-03 | LangGraph·Deep Agents | 체크포인트·중단·재개와 저장소별 조건 | 승인 중단 및 재개 경로 검토 | 체크포인터·서비스 코드 | P1 | NOT_STARTED |
-| C-04 | LangGraph·Deep Agents | ACTION·SILENT·HOLD 판단과 근거 | 규칙과 분기별 입력·결과 추적 | 판단 코드·시나리오 | P1 | NOT_STARTED |
-| C-05 | LangGraph·Deep Agents | 계획 생성과 서브에이전트 역할·책임 | 계획·위임 정의와 실행 경로 대조 | 에이전트 정의·기록 | P2 | NOT_STARTED |
-| C-06 | LangGraph·Deep Agents | 도구 호출·사용자 메모리·개인화 | 도구 정의와 사용자 맥락 전달 추적 | 도구·프로필·상태 코드 | P1 | NOT_STARTED |
-| C-07 | LangGraph·Deep Agents | 자율 행동 수준과 단일 호출 대비 도입 타당성 | 행동 경계와 비교 실험 평가 | 승인 흐름·단일 호출 비교 기록 | P2 | NOT_STARTED |
-| C-08 | LangGraph·Deep Agents | README의 사건별 모델·템플릿 및 자동 알림 한계 | 사건 2~8 경로와 스케줄 비교 | README 알려진 한계·이벤트 코드 | P1 | NOT_STARTED |
+| C-01 | LangGraph·Deep Agents | 이벤트 감지·트리거와 실제 자동화 범위 | 이벤트 진입·스케줄 경로 추적 | 라우트·스케줄 코드 | P1 | PARTIAL |
+| C-02 | LangGraph·Deep Agents | 상태 구조·노드·조건부 분기 | 그래프 정의와 상태 전이 추적 | 그래프·상태·단계 코드 | P1 | PASS |
+| C-03 | LangGraph·Deep Agents | 체크포인트·중단·재개와 저장소별 조건 | 승인 중단 및 재개 경로 검토 | 체크포인터·서비스 코드 | P1 | PARTIAL |
+| C-04 | LangGraph·Deep Agents | ACTION·SILENT·HOLD 판단과 근거 | 규칙과 분기별 입력·결과 추적 | 판단 코드·시나리오 | P1 | PARTIAL |
+| C-05 | LangGraph·Deep Agents | 계획 생성과 서브에이전트 역할·책임 | 계획·위임 정의와 실행 경로 대조 | 에이전트 정의·기록 | P2 | PARTIAL |
+| C-06 | LangGraph·Deep Agents | 도구 호출·사용자 메모리·개인화 | 도구 정의와 사용자 맥락 전달 추적 | 도구·프로필·상태 코드 | P1 | PARTIAL |
+| C-07 | LangGraph·Deep Agents | 자율 행동 수준과 단일 호출 대비 도입 타당성 | 행동 경계와 비교 실험 평가 | 승인 흐름·단일 호출 비교 기록 | P2 | PARTIAL |
+| C-08 | LangGraph·Deep Agents | README의 사건별 모델·템플릿 및 자동 알림 한계 | 사건 2~8 경로와 스케줄 비교 | README 알려진 한계·이벤트 코드 | P1 | PASS |
 
 ## D. Agent Harness
 
