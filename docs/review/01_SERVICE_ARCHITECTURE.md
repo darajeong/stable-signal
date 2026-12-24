@@ -197,16 +197,31 @@ flowchart LR
 
 실 사용자 효용과 경쟁 서비스 비교, 전체 화면 전수, 모델 응답·비용, 실제 배포 및 자동 스케줄, 동시성, 데이터 격리, Slack·Google 실제 외부 행동, 테스트 재실행은 `NOT_VERIFIED`다. 기존 README 평가 숫자는 문서 기록으로만 취급한다. 별도 승인 없는 LIVE·유료 검증을 진행하지 않았다.
 
-### 발표 자료 교차 검증 — BLOCKED
+### 발표 자료 교차 검증 — ChatGPT Web 전달 결과 반영
 
-교수자가 지정한 `Stable_Signal_01_설명서.pdf`는 저장소, 현재 Codex 문서 폴더, 첨부 폴더에서 파일명으로 검색했으나 찾지 못했다. PDF 본문·10페이지·발표자료의 기준 SHA 표기는 직접 확인하지 못했다. 따라서 페이지별 주장, README·코드·기존 실행 증적과의 일치, 발표자료에 명시된 한계는 모두 **BLOCKED / NOT_VERIFIED**다. 파일 제공 후 각 페이지의 주장·페이지·README·고정 SHA 소스·기존 실행 증적·판정을 연결하는 매트릭스를 완성한다. PDF 자체는 저장소에 추가하지 않는다. RAG·Harness·성능·비용 주장은 후속 영역에서 심층 검증한다.
+교수자가 제공한 교차 검수 결과에 따르면 ChatGPT Web이 `Stable_Signal_01_설명서.pdf` 10페이지를 직접 확인했다. **로컬 Codex는 PDF를 열람하지 않았으며**, 아래 발표 주장·페이지 대응은 교수자가 전달한 ChatGPT Web 검수 결과를 출처로 삼는다. 로컬에서 확인한 Git 객체·기존 문서·코드와 구분하며 PDF와 표의 일치 자체는 로컬 직접 검증이 아니다. PDF는 저장소에 추가하지 않았다. 상태 `DOCUMENTED`는 기존 기록·전달된 검수 결과의 존재를 뜻하며 독립 재실행이나 LIVE 검증을 의미하지 않는다.
 
-| 페이지 | 발표 주장 | README·소스·실행 증적 | 검증 상태 |
+발표 기준 `636cd035b95f192c61a4bcb9c2239b87e1a06398`을 **발표 버전**, 조사 기준 `487e60ea872c2317e24a8f16321056b1ad7a67d0`을 **조사 버전**으로 구분한다. 링크의 SHA는 각각 명시했다. 발표자료 페이지별 결과는 ChatGPT Web 전달 내용을 반영하며, 코드·평가 자료는 관련 근거이고 발표 화면과 개별 실행이 동일하다는 증명은 아니다.
+
+| 페이지 | 발표 주장 | 교차 검수 결과 및 기준 SHA 근거 | 상태·남은 확인 |
 | --- | --- | --- | --- |
-| 1~10 | PDF 미확보로 확인 불가 | 연결 보류 | BLOCKED / NOT_VERIFIED |
+| 1 | AI 커리어 매니저 | 서비스 목적·방향 일치: [발표 버전 README](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L17), [조사 버전 PRD](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/docs/PRD.md#L54) | DOCUMENTED; 사용자 유용성 미검증 |
+| 2 | 능동적인 공고 변화 감지 | 실제 공고와 Agent 자동 실행 연결에 한계: [조사 버전 README](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/README.md#L322), [service](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/app/service.py#L99) | DOCUMENTED, CODE_VERIFIED; 자동 실행 전체 경로 미검증 |
+| 3 | 약 90초 만에 수정안 생성 | 유사 사례 기록: [발표 버전 README R01](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L201), [실행 기록](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/data/eval/execution_records.md) | DOCUMENTED; 발표 화면의 실행 ID 동일성 미확인, 재실행 없음 |
+| 4 | 규칙 판단·AI 작성·사용자 승인 | [발표 버전 그래프](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/backend/app/graph.py#L46), [작성](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/backend/app/steps/write.py#L43), [승인](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/backend/app/steps/approval.py#L9) 구조와 일치 | DOCUMENTED, CODE_VERIFIED; 모델 경로는 설정 조건부 |
+| 5 | 상황별 판단 30/30 | [발표 버전 README 평가](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L215) 자체 기록과 일치 | DOCUMENTED; 독립 재실행 아님 |
+| 6 | 64/64, 없는 경험 생성 0건 | [발표 버전 rag_live](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/data/eval/rag_live.md#L13) 기록과 일치; [기본 검색 Hit@3](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L223)과 별도 지표 | DOCUMENTED; 검색기 자체 성능과 모델 보완 효과 후속 분석 |
+| 7 | 팀장 1명·서브에이전트 3명 | [발표 버전 역할 문서](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L134), [agent 구성](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/backend/app/steps/write.py#L355) | DOCUMENTED, CODE_VERIFIED; 역할별 권한·실제 위임 후속 검증 |
+| 8 | 개인화·승인·거절 기억 | [조사 버전 입력 결합](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/app/service.py#L133), [메모리 저장](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/app/store.py#L280), [승인](https://github.com/darajeong/stable-signal/blob/487e60ea872c2317e24a8f16321056b1ad7a67d0/backend/app/steps/approval.py#L9) 경로 존재 | DOCUMENTED, CODE_VERIFIED; 지속성·동시성 후속 검증 |
+| 9 | 품질 향상·비용 절감 | [발표 버전 agent_quality](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/data/eval/agent_quality.md#L115) 기록과 일치 | DOCUMENTED; 비용 분모·품질·측정 범위 후속 검증 |
+| 10 | 실행 기록 공개·한계 명시 | [발표 버전 README 실행 기록](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L201), [알려진 한계](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L322)와 조사 버전 범위는 위 8~9절 참조 | DOCUMENTED; 발표 SHA 표기는 전달 결과, 공개 Trace 실제 내용 미검증 |
 
-**커밋 선후와 변경 범위:** 사용자가 지정한 `636cd03`은 Git에서 `636cd035b95f192c61a4bcb9c2239b87e1a06398`로 확인되며 2026-12-22 18:58:24 +09:00, 기준 `487e60e`는 2026-12-24 10:37:10 +09:00이다. `git merge-base --is-ancestor` 결과 전자는 후자의 조상이다. 두 트리 차이는 221개 파일, 5,914행 추가·1,450행 삭제다. 예로 DART 백엔드, 실제 공고 조회 route, Vercel 깨우기 route가 이 구간에 추가되었다 ([비교](https://github.com/darajeong/stable-signal/compare/636cd035b95f192c61a4bcb9c2239b87e1a06398...487e60ea872c2317e24a8f16321056b1ad7a67d0)). 이는 **두 지정 커밋 사이의 변화**이며, 발표 PDF의 기준 표기나 해커톤 실제 제출 시점을 확인한 것은 아니다. 따라서 이를 곧바로 제출 후 개선으로 단정하지 않는다. `636cd03` 시점의 구현과 이후 변경을 구분하되 제출 당시 확정은 자료 확보 후 판정한다.
+**발표 버전 기존 평가 기록:** [agent_quality 표](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/data/eval/agent_quality.md#L115)는 품질 조건 충족 2/21→19/21, 다른 회사 모델의 블라인드 채점까지 모두 충족 18/21, 평균 토큰 141,000→106,000, 실행당 비용 $0.0176→$0.0149, 통과 결과물당 비용 $0.185→$0.016, 실행 시간 중앙값 77초→69초로 기록한다. 실행당 비용과 통과 결과물당 비용은 분모가 다르다. 이 수치들은 기존 기록이며 재실행·독립 검증 결과가 아니다.
+
+[발표 버전 README 평가](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/README.md#L219)와 [rag_live 기록](https://github.com/darajeong/stable-signal/blob/636cd035b95f192c61a4bcb9c2239b87e1a06398/data/eval/rag_live.md#L13)은 기본 검색 Hit@3 9/20, 표현 변경 질문 32개 × 2회 64/64, 잘못된 근거 0/71, 정답 문단 70/72, 행동 판단 60/60 및 행동 사례 근거 일치 16/18을 기록한다. 서로 다른 데이터와 처리 단계를 합쳐 단일 검색 지표로 취급하지 않는다. 모든 값은 `DOCUMENTED`이며 재실행하지 않았다.
+
+**커밋 선후와 변경 범위:** `git merge-base --is-ancestor`로 발표 기준 커밋이 조사 기준의 조상임을 확인했다. `git rev-list --count`는 두 커밋 사이 도달 가능한 추가 커밋 85개, `git diff --shortstat`는 221개 파일·5,914행 추가·1,450행 삭제를 표시했다 ([비교](https://github.com/darajeong/stable-signal/compare/636cd035b95f192c61a4bcb9c2239b87e1a06398...487e60ea872c2317e24a8f16321056b1ad7a67d0)). 실제 해커톤 제출 시각은 미확인으로, 발표 기준 시점의 구현과 그 후 변경을 구분하되 이를 일괄적으로 제출 후 개선으로 단정하지 않는다. 기존 STEP 03의 A-01~A-06 판정은 유지한다.
 
 ## 15. 종합 결론
 
-정적 조사에서 예제 사건 기반 그래프, 선택적 모델 작성, 승인·모의 발송함과 실제 공고 조회라는 서로 다른 경계를 확인했다. 서비스 기획은 넓은 사용자 흐름을 제시하고 분리된 그래프·승인 설계가 교육적 검토 후보가 된다. 실제 사용자 가치와 전수 구현 품질·운영 안전성은 아직 판정할 수 없다. 발표 PDF 미확보로 페이지별 교차 검증은 차단되었으며, 전체 STEP의 추가 지시까지 완료했다고 판단하지 않는다.
+정적 조사에서 예제 사건 기반 그래프, 선택적 모델 작성, 승인·모의 발송함과 실제 공고 조회라는 서로 다른 경계를 확인했다. 서비스 기획은 넓은 사용자 흐름을 제시하고 분리된 그래프·승인 설계가 교육적 검토 후보가 된다. 실제 사용자 가치와 전수 구현 품질·운영 안전성은 아직 판정할 수 없다. 발표 자료 페이지별 교차 검수 결과는 교수자 전달 내용으로 반영했으며, PDF를 로컬에서 직접 확인하거나 기존 실행을 재현하지는 않았다.
