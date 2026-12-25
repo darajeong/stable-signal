@@ -71,6 +71,7 @@ export const REASONS: Record<string, { decision: Decision; text: string }> = {
   INTERVIEW_PACKAGE_READY: { decision: "SILENT", text: "이미 만든 면접 패키지가 있어 다시 만들지 않았어요." },
   MISSING_REQUIRED_INFO: { decision: "HOLD", text: "공고에 필수 제출 서류 정보가 없어 확인이 필요해요." },
   INSUFFICIENT_EVIDENCE: { decision: "HOLD", text: "관련 경력의 근거 자료가 부족해 판단을 보류했어요." },
+  NO_CAREER: { decision: "HOLD", text: "저장된 경력이 없어 요건과 맞춰 보지 못했어요. 공고가 바뀌는지는 매일 아침 확인해요." },
   INTERVIEW_INFO_MISSING: { decision: "HOLD", text: "면접 일정이나 형식이 비어 있어 확인이 필요해요." },
 };
 

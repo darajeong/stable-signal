@@ -62,6 +62,8 @@ export interface BackendRun {
     draft?: { kind: string; made_by: string; recipient: string; subject: string; body: string; files?: Record<string, string> };
     matching?: BackendMatching;
     outcome_reason?: string;
+    /** 앞 버전과 달라진 요건·마감 (backend/app/steps/draft_check.py posting_changes) */
+    changes?: { kind: string; before: string | null; after: string | null }[];
     /** 이 결과물에 반영한 사용자의 부탁(시그의 기억) */
     wishes?: string[];
     /** 반영하지 않은 부탁. 경력에 없는 내용을 넣어 달라고 한 경우 등 */
@@ -82,6 +84,10 @@ export interface Rejection { feedback?: string; mute?: boolean }
 /** 시그에게 맡긴 실제 공고 (backend/app/real_postings.py) */
 export interface RealPosting {
   job_id: string; version: number; event_id: string; source: "real"; company: string; title: string; url: string; received_at: string; status?: string;
+  /** 회사 채용 목록에서 내려갔는지 */
+  closed?: boolean;
+  /** 마지막으로 다시 읽은 때. 로그인하면 서버가 매일 아침 스스로 읽는다 (backend/app/recheck.py) */
+  checked_at?: string | null;
 }
 
 export interface BackendState {

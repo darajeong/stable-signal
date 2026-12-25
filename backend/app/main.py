@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, real_postings, reminders, site_ai, store as st
+from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -82,6 +82,7 @@ class NewMemory(BaseModel):
 class GoogleStart(BaseModel):
     redirect_uri: str = Field(pattern=r"^https?://[^\s?#]{1,200}/settings/google$")
     state: str = Field(pattern=r"^[\w-]{16,100}$")
+    mail: bool = False  # 메일 읽기까지 허락받을지 (app/alert_mails.py)
 
 
 class GoogleFinish(BaseModel):
@@ -171,10 +172,14 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.daily.start()
         app.state.models = models.Models(app.state.service)
         app.state.service.google = google_link.Google(settings, app.state.service.store.engine)
+        app.state.mails = alert_mails.AlertMails(app.state.service)
+        app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.morning,))  # 맡긴 실제 공고와 알림 메일을 매일 아침 확인한다
+        app.state.recheck.start()
         app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google)
         app.state.reminders.start()
         yield
         app.state.daily.close()
+        app.state.recheck.close()
         app.state.reminders.close()
         app.state.service.close()
 
@@ -384,10 +389,12 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         applications = service.store.applications(session_id, user_id)
         if not applications and not access.account_id:  # 로그인 계정은 처음엔 지원 건이 없다
             raise HTTPException(404, "없는 사용자입니다.")
+        real = [row for row in applications if data.is_real(row["job_id"])]
+        checked = service.store.real_checked([row["job_id"] for row in real]) if real else {}
         return {
             "applications": [row for row in applications if not data.is_real(row["job_id"])],
-            "real_postings": [real_postings.summary(service.store.real_latest(row["job_id"])) | {"status": row["status"]}
-                              for row in applications if data.is_real(row["job_id"])],
+            "real_postings": [real_postings.summary(service.store.real_latest(row["job_id"]), checked.get(row["job_id"])) | {"status": row["status"]}
+                              for row in real],
             # 공고 사건은 등록하지 않은 공고까지 모두 보여 준다(희망 직무와 무관한 공고를 보내 볼 수 있게, 규칙 8).
             # 지원서 저장 사건은 그 사용자 것만.
             "events": [
@@ -538,25 +545,63 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return {"google": request.app.state.reminders.google.status(owner), "slack": notify.check(settings, x_demo_key)["slack"] == "ready"}
 
     @app.post("/google/start")
-    def google_start(body: GoogleStart, request: Request, _: AccessDep):
+    def google_start(body: GoogleStart, request: Request, access: AccessDep):
         google = request.app.state.reminders.google
         if not google.ready:
             raise HTTPException(503, "서버에 구글 연결 키가 아직 없어요.")
-        return {"url": google.url(body.redirect_uri, body.state)}
+        if body.mail:
+            access.account()  # 게스트의 메일은 읽지 않는다
+            if not google.mail_ready:
+                raise HTTPException(503, "메일 읽기는 아직 준비 중이에요.")
+        return {"url": google.url(body.redirect_uri, body.state, body.mail)}
 
     @app.post("/google/connect")
     def google_connect(body: GoogleFinish, request: Request, access: AccessDep):
         google = request.app.state.reminders.google
         if not google.ready:
             raise HTTPException(503, "서버에 구글 연결 키가 아직 없어요.")
+        owner = access.account_id or access.session_id
+        before = google.status(owner)
         try:
-            return google.connect(access.account_id or access.session_id, body.code, body.redirect_uri)
+            linked = google.connect(owner, body.code, body.redirect_uri, mail=bool(access.account_id))
         except google_link.GoogleError as error:
             raise HTTPException(400, str(error)) from None
+        if not linked["mail"] or linked["email"] != before["email"]:  # 메일 읽기를 껐거나 다른 메일함으로 바꿨다
+            request.app.state.mails.forget(owner)
+        return linked
 
     @app.delete("/google")
     def google_disconnect(request: Request, access: AccessDep):
-        request.app.state.reminders.google.disconnect(access.account_id or access.session_id)
+        owner = access.account_id or access.session_id
+        request.app.state.reminders.google.disconnect(owner)
+        request.app.state.mails.forget(owner)
+        return {"ok": True}
+
+    # 사람인·잡코리아 알림 메일 읽기 (app/alert_mails.py)
+    @app.get("/mails")
+    def list_mails(request: Request, access: AccessDep):
+        return request.app.state.mails.listed(access.account())
+
+    @app.post("/mails/check")
+    def check_mails(request: Request, access: AccessDep):
+        """지금 확인. 새로 온 알림 메일만 읽고, 확인한 뒤의 목록을 돌려준다."""
+        owner, mails = access.account(), request.app.state.mails
+        if not mails.google.status(owner)["mail"]:
+            raise HTTPException(409, "메일 읽기가 켜져 있지 않아요. 환경설정 › 알림에서 켜 주세요.")
+        if not ai_limit.use(access.session_id):
+            raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+        try:
+            mails.check(owner)
+        except alert_mails.TooSoon:
+            raise HTTPException(429, "방금 확인했어요. 1분 뒤에 다시 눌러 주세요.") from None
+        return mails.listed(owner)
+
+    @app.delete("/mails")
+    def stop_mails(request: Request, access: AccessDep):
+        """메일 읽기만 끈다. 읽어 둔 소식도 지운다. 메일 보내기와 캘린더는 그대로다."""
+        owner = access.account()
+        request.app.state.mails.google.stop_mail(owner)
+        request.app.state.mails.forget(owner)
         return {"ok": True}
 
     # 홈 캘린더와 구글 캘린더 잇기 (app/google_link.py). 읽은 일정은 저장하지 않고 화면으로만 넘긴다

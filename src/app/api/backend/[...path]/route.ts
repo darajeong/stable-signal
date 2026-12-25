@@ -9,7 +9,7 @@
  * - 백엔드 API.md에 있는 주소만 통과시킨다. 그 밖의 경로는 404.
  * - 실행 진행 기록(runs/{id}/stream, SSE)은 받은 만큼 바로 흘려보낸다. 백엔드가 50초 안에 닫고, 화면(EventSource)이
  *   Last-Event-ID로 이어서 다시 연결한다.
- * - 운세 생성, 내 자료 RAG, 화면의 AI 기능은 55초, 나머지는 25초까지 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
+ * - 운세 생성, 내 자료 RAG, 화면의 AI 기능, 알림 메일 확인은 55초, 나머지는 25초까지 기다린다. Render 무료 서버는 잠에서 깨는 데 1분쯤 걸려서, 그동안은 502를 돌려주고
  *   화면(src/features/backend/client.ts wakeBackend)이 '서버 깨우는 중'을 띄우고 다시 부른다.
  *
  * - 내 노션 실제 자료(private/*, R1)는 로컬 개발(next dev)에서만 통과시킨다. 배포 사이트에서는 백엔드에 닿기 전에 404.
@@ -44,6 +44,8 @@ const ALLOWED = [
   /^google\/(start|connect)$/,
   /^calendar$/, // 홈 캘린더와 구글 캘린더 (backend/app/google_link.py)
   /^calendar\/[\w-]{5,200}$/,
+  /^mails$/, // 사람인·잡코리아 알림 메일 (backend/app/alert_mails.py)
+  /^mails\/check$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
   /^reminders$/,
   /^reminders\/parse$/,
@@ -113,7 +115,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
       redirect: localOnly ? "error" : "follow",
-      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || stream ? 55_000 : 25_000),
+      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || joined === "mails/check" || stream ? 55_000 : 25_000),
     });
     if (stream && response.ok && response.body) {
       return new Response(response.body, {

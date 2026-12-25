@@ -328,6 +328,10 @@ def search(state: State, runtime: Runtime[Deps]) -> dict:
     attempt = state.get("searches", 0)
     evidence = dict(state.get("evidence", {}))
     facts = state["facts"]
+    if no_career(state):
+        evidence = {requirement: [] for requirement in facts["required"] + facts["preferred"]}
+        return {"evidence": evidence, "searches": MAX_RESEARCH + 1, "missing": facts["required"], "gaps": facts["preferred"],
+                "matching": matching(facts, evidence)}
     today = as_of(state)
 
     def look(requirement: str) -> list[Evidence]:
@@ -371,7 +375,14 @@ def mostly_met(state: State) -> bool:
     return data.is_real(state.get("job_id", "")) and len(state["missing"]) * 2 <= len(state["facts"]["required"])
 
 
+def no_career(state: State) -> bool:
+    """실제 공고를 맡긴 로그인 계정에 저장된 경력이 없는지. 12/23부터 화면이 경력을 서버에 넣지 않아 새 계정은 늘 비어 있다."""
+    return data.is_real(state.get("job_id", "")) and not data.has_career(state["user_id"])
+
+
 def hold(state: State) -> dict:
+    if no_career(state):
+        return decide("HOLD", 6, "저장된 경력이 없어 요건과 맞춰 보지 못했습니다. 공고가 바뀌는지는 매일 아침 확인합니다.", "NO_CAREER")
     short = {r: short_of_years(state["user_id"], r, as_of(state)) for r in state["missing"]}
     asked = [r for r in state["missing"] if short[r] is None]
     reason = [f"경력 자료에 근거가 없습니다. 이런 경험이 있나요? {', '.join(asked)}"] if asked else []

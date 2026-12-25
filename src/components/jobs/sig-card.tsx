@@ -9,7 +9,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DraftText } from "@/components/agents/draft-text";
 import { sendEvent, waitRun, type BackendRun } from "@/features/backend/client";
 import { DECISION_SHORT } from "@/features/backend/demo-events";
-import { readRealPosting, realPostingOf, realRunOf } from "@/features/backend/real-postings";
+import { checkedAt, readRealPosting, realPostingOf, realRunOf } from "@/features/backend/real-postings";
 import { useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { useMe } from "@/stores/data";
 
@@ -67,6 +67,12 @@ export function SigCard({ url }: { url: string }) {
           : error ? `서버에 연결하지 못했어요. (${error})`
           : "공고의 요건마다 경력에서 근거를 찾고, 지원할 만하면 경력기술서 수정안을 준비해요. 공고가 바뀌면 달라진 점만 다시 챙겨요."}
       </p>
+      {!busy && run && (
+        <p className="mt-1 text-[12px] text-muted">
+          {accountId ? "매일 아침 8시가 지나면 제가 다시 읽어요. 바뀌면 달라진 점을 챙겨 둘게요." : "로그인하고 맡기면 매일 아침 제가 다시 읽고, 바뀐 점을 챙겨 둬요."}
+          {checkedAt(posting) && ` 마지막 확인 ${checkedAt(posting)}`}
+        </p>
+      )}
       {!busy && draft && (
         <details className="mt-3">
           <summary className="cursor-pointer text-[13px] font-medium text-primary">{draft.subject} 보기</summary>

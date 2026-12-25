@@ -143,7 +143,7 @@
 | --- | --- |
 | `status` | `처리 중` → `완료`(SILENT, HOLD) 또는 `승인 대기`(ACTION) → `발송됨` / `거절` / `무효`(새 버전이나 접수가 끝난 공고가 와서 무효), 오류면 `실패` |
 | `result.decision.action` | `ACTION` / `SILENT` / `HOLD` |
-| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `USER_MUTED`(규칙 10, 사용자가 그만 알려 달라고 한 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`. 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
+| `result.decision.reason_code` | 화면 REASONS 이름: `NEW_RELEVANT_POSTING`, `MATERIAL_CHANGE`, `DUPLICATE_EVENT`, `STALE_VERSION`, `NO_ACTION_NEEDED`, `NOT_RELEVANT`(규칙 8, 희망 직무와 무관), `POSTING_CLOSED`(규칙 9, 접수가 끝난 공고), `USER_MUTED`(규칙 10, 사용자가 그만 알려 달라고 한 공고), `MISSING_REQUIRED_INFO`, `INSUFFICIENT_EVIDENCE`, `NO_CAREER`(규칙 6, 실제 공고를 맡긴 계정에 저장된 경력이 없음). 사건 6은 화면 SIGNAL_REASONS 이름: `CONSISTENCY_CONFLICT`, `CONSISTENCY_OK`, `CONSISTENCY_SOURCE_MISSING` |
 | `result.event_type` | `NEW_POSTING`(공고), `MARKET_TREND`(사건 3 숨은 강점), `STAGE_CHANGED`(사건 5 서류 합격), `INTERVIEW_EVE`(사건 8 면접 전날), `RESUME_SAVED`(사건 6 일관성 경보), `DISCLOSURE`(사건 4 새 공시), `DEADLINE_CHECK`(사건 7 마감 D-3) |
 | `result.missing` | HOLD일 때 부족한 것 (예: `["마감 안내"]`) |
 | `result.matching` | 적합도와 앞에 둘 프로젝트(검색 단계까지 간 실행만, 아니면 `null`). 모델 없이 계산해서 배포 서버에서도 나온다. `fit.score`(0~100, 필수 요건을 우대의 두 배로 침), `fit.required`·`fit.preferred`(`[근거 있는 수, 전체]`), `requirements`(요건마다 `requirement`, `kind`(`필수`/`우대`), `refs`(근거 출처, 없으면 빈 목록)), `top_projects`(최대 5개, 앞에 둘 순서: `project`(예 `U1/P-03`), `title`, `requirements`(이 프로젝트가 뒷받침하는 요건), `refs`, `points`, `score`) |
@@ -251,8 +251,12 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `PUT /careers/{doc_id}` `{"title", "body"}` | 저장(있으면 바꿈). doc_id는 영문·숫자·`_ . -` 80자, 본문 20,000자, 문서 30개까지 |
 | `DELETE /careers/{doc_id}` | 삭제 |
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
+| `GET /mails` | 사람인·잡코리아 알림 메일에서 고른 소식 `{"ready", "on", "checked_at", "error", "items"}`. `ready`는 서버가 켤 수 있는지(`GOOGLE_MAIL_READ=1`과 구글 키), `on`은 이 계정이 켰는지. `items`는 최근 2주: `kind`(`바뀜`/`마감 임박`/`새 공고`), `company`, `title`, `change`(메일에 없으면 빈 글자), `link`(공고 주소, 없으면 null), `found`(회사 채용 목록에서 찾은 같은 공고 `{"url", "title"}`, 없으면 null), `source`, `received_at`, `mail`(Gmail에서 여는 주소) |
+| `POST /mails/check` | 지금 확인하고 `GET /mails`와 같은 모양으로 돌려준다. 켜지 않았으면 409, 1분 안에 다시 부르거나 오늘 AI 횟수를 다 썼으면 429 |
+| `DELETE /mails` | 메일 읽기만 끄고 저장한 소식을 지운다 `{"ok": true}`. 메일 보내기와 캘린더는 그대로다 |
 
 열쇠는 `LOGIN_TTL_HOURS`(기본 24시간) 뒤에 끝나고 401이 온다. 화면은 Supabase 로그인이 살아 있으면 새 열쇠를 받아 이어 가고, 아니면 로그아웃 상태로 돌린다(`src/features/backend/client.ts` `renewLogin`). DB(`logins`)에는 열쇠의 지문만 있다. 계정의 자료를 묶는 번호(`sessions.id`)는 열쇠가 아니라서 그것으로는 열리지 않는다.
 
 쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
+메일 읽기는 `POST /google/start`에 `"mail": true`를 넣어 켠다(게스트 403, 서버에서 꺼져 있으면 503). `GET /connections`의 구글 상태에 `mail_ready`와 `mail`이 있다. 자세한 것은 `docs/MAIL_READING.md`.
 계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력, 시그의 기억은 남긴다.

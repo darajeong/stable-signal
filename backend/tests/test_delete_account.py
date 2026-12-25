@@ -46,6 +46,8 @@ def fill(client, head, user_id) -> list[str]:  # noqa: F811
     with service.store.engine.begin() as db:
         db.execute(st.insert(st.outbox).values(run_id=run["id"], session_id=session, user_id=user_id, recipient="나", subject=SECRET, body=SECRET, created_at=st.now()))
         db.execute(st.insert(st.meta.tables["google_links"]).values(owner=user_id, email="me@example.com", token="x", scopes="", created_at=st.now()))
+        db.execute(st.insert(st.meta.tables["mail_notes"]).values(owner=user_id, mail_id="m1", source="사람인", received_at=st.now(), items=[{"title": SECRET}]))
+        db.execute(st.insert(st.meta.tables["mail_checks"]).values(owner=user_id, checked_at=st.now()))
         db.execute(st.insert(st.meta.tables["reminders"]).values(id=f"r-{user_id[:8]}", owner=user_id, title=SECRET, at="2099-01-01T00:00:00+00:00", channels=["gmail"], results={}, status="대기", created_at=st.now()))
     return [user_id, session, run["id"]]
 

@@ -18,7 +18,7 @@ import { toast } from "sonner";
 
 const SECTIONS = [["account", "회원 정보", User], ["notify", "알림", Bell], ["interest", "공고 알림 조건", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
 /** 알림 묶음 안의 자리. 주소의 #로 바로 갈 수 있다 */
-const INSIDE: Record<string, string> = { reminders: "notify", channels: "notify" };
+const INSIDE: Record<string, string> = { reminders: "notify", channels: "notify", mails: "notify" };
 
 function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
   return <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-[14px] font-medium">{title}</div>{desc && <div className="mt-0.5 text-[12px] text-muted">{desc}</div>}</div><div className="shrink-0">{children}</div></div>;

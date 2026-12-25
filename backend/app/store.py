@@ -130,6 +130,12 @@ real_postings = Table(
     Column("content_hash", String(64), nullable=False),
     Column("received_at", String(40), nullable=False),
 )
+# 실제 공고를 마지막으로 다시 읽은 때(app/recheck.py). 바뀐 곳이 없으면 새 버전이 생기지 않아서 따로 남긴다.
+real_checks = Table(
+    "real_checks", meta,
+    Column("job_id", String(40), primary_key=True),
+    Column("checked_at", String(40), nullable=False),
+)
 
 
 def now() -> str:
@@ -282,6 +288,26 @@ class Store:
         row = rows[0]
         return {"event_id": f"{job_id}-v{version}", "source": "real", "text": row["body"],
                 **{key: row[key] for key in ("job_id", "version", "received_at", "content_hash", "title", "company", "url")}}
+
+    def mark_real_checked(self, job_id: str, at: str) -> None:
+        try:
+            with self.engine.begin() as db:
+                if not db.execute(update(real_checks).where(real_checks.c.job_id == job_id).values(checked_at=at)).rowcount:
+                    db.execute(insert(real_checks).values(job_id=job_id, checked_at=at))
+        except IntegrityError:
+            pass  # 같은 공고를 동시에 처음 읽었다. 먼저 남긴 시각이면 충분하다
+
+    def real_checked(self, job_ids: list[str]) -> dict[str, str]:
+        return {row["job_id"]: row["checked_at"] for row in self._all(select(real_checks).where(real_checks.c.job_id.in_(job_ids)))}
+
+    def kept_real_runs(self, since: str) -> list[dict]:
+        """로그인 계정이 since 뒤로 실제 공고를 판단한 기록(게스트 제외). 매일 아침 다시 볼 공고를 정한다."""
+        return self._all(
+            select(runs.c.session_id, runs.c.user_id, runs.c.job_id, runs.c.version, runs.c.status)
+            .join(sessions, sessions.c.id == runs.c.session_id)
+            .where(sessions.c.account_id.is_not(None), runs.c.job_id.startswith("R-", autoescape=True), runs.c.created_at >= since)
+            .order_by(runs.c.created_at)
+        )
 
     # 게스트 세션
     def create_session(self) -> str:

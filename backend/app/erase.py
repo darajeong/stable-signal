@@ -19,9 +19,10 @@ log = logging.getLogger(__name__)
 BY_RUN = {"run_events": "run_id", "approvals": "run_id"}
 BY_SESSION = {"logins": "session_id", "applications": "session_id", "seen": "session_id", "runs": "session_id",
               "outbox": "session_id", "memories": "session_id", "sessions": "id"}
-BY_ACCOUNT = {"careers": "user_id", "google_links": "owner", "reminders": "owner"}
+BY_ACCOUNT = {"careers": "user_id", "google_links": "owner", "reminders": "owner", "mail_notes": "owner", "mail_checks": "owner"}
 NOT_BY_ACCOUNT = {
     "real_postings": "누구나 볼 수 있는 공고 원문. 누가 넣었는지는 적지 않는다",
+    "real_checks": "그 공고를 마지막으로 읽은 때. real_postings와 같다",
     "alert_watches": "팀 시연 키가 있는 브라우저의 임의 id로만 찾는다. 화면이 계정을 지울 때 함께 지운다",
     "alerts": "alert_watches와 같다",
 }

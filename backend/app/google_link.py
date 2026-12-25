@@ -1,6 +1,7 @@
 """구글 연결 (12/22 다라): 본인 Gmail로 본인에게 메일 보내기, 본인 캘린더에 일정 넣기.
 
-- 권한은 두 가지만 받는다: 메일 보내기(gmail.send), 캘린더 일정(calendar.events). 메일을 읽는 권한은 받지 않는다.
+- 기본 권한은 두 가지다: 메일 보내기(gmail.send), 캘린더 일정(calendar.events).
+- 메일 읽기(gmail.readonly)는 로그인한 사람이 따로 켤 때만 받는다(GOOGLE_MAIL_READ=1). 무엇을 읽는지는 app/alert_mails.py.
 - 메일은 연결한 본인 주소로만 보낸다. 다른 사람에게 보내는 길은 없다.
 - 홈 캘린더에 보여 줄 일정은 제목과 시각만 읽어 화면으로 넘긴다. 저장하거나 AI에 보내지 않고, 장소·참석자·설명은 넘기지 않는다.
 - 계속 쓰는 토큰(refresh token)은 암호화해서 저장한다. 연결을 끊으면 구글 쪽 권한도 취소하고 지운다.
@@ -16,13 +17,15 @@ from urllib.parse import urlencode
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Column, String, Table, Text, delete, insert, select
+from sqlalchemy import Column, String, Table, Text, delete, insert, select, update
 
 from . import store as st
 from .config import Settings
 
 GMAIL = "https://www.googleapis.com/auth/gmail.send"
 CALENDAR = "https://www.googleapis.com/auth/calendar.events"
+READ = "https://www.googleapis.com/auth/gmail.readonly"
+MAIL_URL = "https://gmail.googleapis.com/gmail/v1/users/me"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 KST = timezone(timedelta(hours=9))
@@ -76,13 +79,17 @@ class Google:
     def ready(self) -> bool:
         return bool(self.settings.google_client_id and self.settings.google_client_secret)
 
+    @property
+    def mail_ready(self) -> bool:
+        return self.ready and self.settings.google_mail_read
+
     def _box(self) -> Fernet:
         return Fernet(base64.urlsafe_b64encode(hashlib.sha256(f"google-link:{self.settings.google_client_secret}".encode()).digest()))
 
-    def url(self, redirect_uri: str, state: str) -> str:
+    def url(self, redirect_uri: str, state: str, mail: bool = False) -> str:
         return "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode({
             "client_id": self.settings.google_client_id, "redirect_uri": redirect_uri, "response_type": "code",
-            "scope": f"openid email {GMAIL} {CALENDAR}", "access_type": "offline", "prompt": "consent", "state": state,
+            "scope": " ".join(["openid", "email", GMAIL, CALENDAR, *([READ] if mail else [])]), "access_type": "offline", "prompt": "consent", "state": state,
         })
 
     def _post_token(self, **body) -> dict:
@@ -95,12 +102,13 @@ class Google:
             raise GoogleError("구글이 연결을 받아 주지 않았어요. 다시 연결해 주세요.")
         return res.json()
 
-    def connect(self, owner: str, code: str, redirect_uri: str) -> dict:
+    def connect(self, owner: str, code: str, redirect_uri: str, mail: bool = False) -> dict:
+        """mail: 메일 읽기를 켤 수 있는 사람(로그인 계정)인지. 아니면 그 권한이 와도 적지 않고 쓰지 않는다."""
         made = self._post_token(code=code, redirect_uri=redirect_uri, grant_type="authorization_code")
-        scopes = set(made.get("scope", "").split())
+        scopes = set(made.get("scope", "").split()) - (set() if mail and self.mail_ready else {READ})
         if not made.get("refresh_token") or not made.get("id_token"):
             raise GoogleError("구글이 계속 쓸 수 있는 권한을 주지 않았어요. 다시 연결해 주세요.")
-        if not scopes & {GMAIL, CALENDAR}:
+        if not scopes & {GMAIL, CALENDAR, READ}:
             raise GoogleError("메일 보내기나 캘린더 권한에 체크하고 다시 연결해 주세요.")
         # id_token은 구글에서 직접 받은 것이라 내용만 읽는다
         part = made["id_token"].split(".")[1]
@@ -121,7 +129,19 @@ class Google:
     def status(self, owner: str) -> dict:
         row = self._row(owner) if self.ready else None
         scopes = row["scopes"].split() if row else []
-        return {"ready": self.ready, "email": row["email"] if row else None, "gmail": GMAIL in scopes, "calendar": CALENDAR in scopes}
+        return {"ready": self.ready, "email": row["email"] if row else None, "gmail": GMAIL in scopes, "calendar": CALENDAR in scopes,
+                "mail_ready": self.mail_ready, "mail": self.mail_ready and READ in scopes}
+
+    def owners(self, scope: str) -> list[str]:
+        with self.engine.connect() as db:
+            return [row.owner for row in db.execute(select(links.c.owner, links.c.scopes)) if scope in row.scopes.split()]
+
+    def stop_mail(self, owner: str) -> None:
+        """메일 읽기만 끈다. 구글에 남은 읽기 권한은 연결을 끊어야 없어지지만, 우리 쪽에서는 더 쓰지 않는다."""
+        if row := self._row(owner):
+            scopes = " ".join(scope for scope in row["scopes"].split() if scope != READ)
+            with self.engine.begin() as db:
+                db.execute(update(links).where(links.c.owner == owner).values(scopes=scopes))
 
     def disconnect(self, owner: str) -> None:
         row = self._row(owner)
@@ -133,7 +153,7 @@ class Google:
             except (httpx.HTTPError, InvalidToken):
                 pass  # 우리 쪽 토큰은 이미 지웠다
 
-    def _call(self, owner: str, scope: str, method: str, url: str, body: dict | None = None) -> dict:
+    def _access(self, owner: str, scope: str) -> str:
         row = self._row(owner)
         if not self.ready or not row or scope not in row["scopes"].split():
             raise GoogleError("구글이 연결되어 있지 않아요.")
@@ -141,7 +161,12 @@ class Google:
             refresh = self._box().decrypt(row["token"].encode()).decode()
         except InvalidToken:
             raise GoogleError("구글 연결이 만료됐어요. 다시 연결해 주세요.") from None
-        access = self._post_token(refresh_token=refresh, grant_type="refresh_token")["access_token"]
+        return self._post_token(refresh_token=refresh, grant_type="refresh_token")["access_token"]
+
+    def _call(self, owner: str, scope: str, method: str, url: str, body: dict | None = None) -> dict:
+        return self._request(self._access(owner, scope), method, url, body)
+
+    def _request(self, access: str, method: str, url: str, body: dict | None = None) -> dict:
         try:
             res = self.http.request(method, url, json=body, headers={"Authorization": f"Bearer {access}"})
         except httpx.HTTPError as error:
@@ -149,6 +174,11 @@ class Google:
         if res.status_code >= 400:
             raise GoogleError(f"구글이 거절했어요(HTTP {res.status_code}).")
         return res.json() if res.content else {}
+
+    def mailbox(self, owner: str):
+        """본인 메일함을 읽는 함수 get(길, 조건). 메일을 여러 통 읽어도 열쇠는 한 번만 받는다."""
+        access = self._access(owner, READ)
+        return lambda path, query: self._request(access, "GET", f"{MAIL_URL}/{path}?" + urlencode(query, doseq=True))
 
     def mail_me(self, owner: str, subject: str, text: str) -> None:
         """연결한 본인 주소로만 보낸다."""

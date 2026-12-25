@@ -14,6 +14,8 @@ import { Sig } from "@/components/brand/sig";
 import { TodayCard } from "@/components/dashboard/today-card";
 import { CalendarWidget } from "@/components/dashboard/calendar";
 import { NotionNotesCard } from "@/components/dashboard/notion-notes-card";
+import { WatchedPostings } from "@/components/dashboard/watched-postings";
+import { MailNewsCard } from "@/components/dashboard/mail-news";
 import { buttonVariants } from "@/components/ui/button";
 import { useSignedIn } from "@/features/backend/sign-in";
 import { entryLink } from "@/lib/entry-navigation";
@@ -30,7 +32,7 @@ const FUNNEL = [
 ];
 
 /**
- * 홈: 오늘 무엇을 할지만 본다. 브리핑 → 오늘 할 일·캘린더 → 지원 현황 → 추천 공고.
+ * 홈: 오늘 무엇을 할지만 본다. 브리핑 → (맡긴 실제 공고가 있으면) 지켜보는 공고 → 오늘 할 일·캘린더 → 지원 현황 → 추천 공고.
  * 넓은 화면(xl)에서는 할 일 | 캘린더 | 지원 현황·추천 공고 3칸이다. 추천 공고는 짧은 목록이고, 자세히 보기를 누르면 아래에 펼쳐진다.
  * 준비한 작업·지켜보는 대상·활동 기록은 시그 레이더에, 공고 직접 분석은 직무 탐색에 있다.
  */
@@ -98,6 +100,9 @@ export default function DashboardPage() {
           </div>
         </Card>
       </section>
+
+      <WatchedPostings />
+      <MailNewsCard />
 
       {/* 넓은 화면: 할 일 | 캘린더 | 지원 현황과 추천 공고. 좁은 화면: 할 일 → 캘린더 → 지원 현황 → 추천 공고 */}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
