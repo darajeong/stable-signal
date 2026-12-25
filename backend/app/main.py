@@ -577,7 +577,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         request.app.state.mails.forget(owner)
         return {"ok": True}
 
-    # 사람인·잡코리아 알림 메일 읽기 (app/alert_mails.py)
+    # 채용 사이트 알림 메일 읽기 (app/alert_mails.py)
     @app.get("/mails")
     def list_mails(request: Request, access: AccessDep):
         return request.app.state.mails.listed(access.account())

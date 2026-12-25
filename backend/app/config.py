@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     # 구글 연결(app/google_link.py): 본인에게 메일 보내기, 본인 캘린더에 일정 넣기. 둘 다 있어야 켜진다.
     google_client_id: str = ""
     google_client_secret: str = ""
-    # 사람인·잡코리아 알림 메일 읽기(app/alert_mails.py). Google Cloud 동의 화면에 gmail.readonly를 넣은 뒤에만 켠다. 켜도 사람마다 따로 허락해야 읽는다.
+    # 채용 사이트 알림 메일 읽기(app/alert_mails.py). Google Cloud 동의 화면에 gmail.readonly를 넣은 뒤에만 켠다. 켜도 사람마다 따로 허락해야 읽는다.
     google_mail_read: bool = False
     # 설정 화면에서 더 고를 수 있게 할 모델("제공사:모델", 쉼표로 여러 개). MODEL과 MODEL_LIGHT는 늘 들어간다(app/models.py).
     model_choices: str = ""
