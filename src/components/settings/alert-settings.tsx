@@ -11,6 +11,7 @@ import { Badge, Card } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
 import { BookedReminders, ChannelLines, Line, useConnections } from "./connections";
+import { MailReading } from "./mail-reading";
 
 /** 환경설정 › 알림: 저절로 오는 알림(직접 예약한 것 포함), 받을 곳, 사이트 안 알림을 한곳에서 */
 export function AlertSettings() {
@@ -73,6 +74,7 @@ export function AlertSettings() {
         <div className="py-4 text-[16px] font-semibold">받을 곳</div>
         <ChannelLines {...connections} />
       </Card>
+      <MailReading />
       <Card className="px-6 py-2">
         <div className="py-4 text-[16px] font-semibold">사이트 안 알림</div>
         <Line title="마감 임박" desc={`지원 준비 중인 공고의 마감이 ${siteDeadlineDays(choice.days)}일 안으로 다가오면 사이트에 띄워요.`} extra={site.schedule && !slackDeadline && days}><Switch checked={site.schedule} onCheckedChange={(v) => saveSite({ schedule: v })} label="사이트 마감 알림" /></Line>

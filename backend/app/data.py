@@ -145,6 +145,13 @@ def career(user_id: str) -> list[dict]:
     return rows
 
 
+def has_career(user_id: str) -> bool:
+    try:
+        return bool(career(user_id))
+    except KeyError:
+        return False
+
+
 # 로그인 계정의 경력 (다라 12/18 계획 3번)
 # 예제 사용자(U1~U4)는 data/users/ 파일을 읽고, 로그인 계정은 DB의 careers 표를 읽는다.
 # DB는 이 파일이 직접 열지 않는다(표준 라이브러리만 쓰기 때문). Service가 읽는 함수를 끼워 준다.

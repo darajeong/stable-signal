@@ -84,6 +84,11 @@ def parse_url(text: str) -> Source:
     return Source(kind, board, number)
 
 
+def source_of(row: dict) -> Source:
+    """저장한 공고를 다시 읽을 주소"""
+    return Source(row["kind"], row["board"], row["number"])
+
+
 def fetch(source: Source) -> dict:
     """공개 API에서 공고 하나. {"title", "company", "place", "url", "text"}"""
     kind, board, number = source
@@ -242,7 +247,13 @@ class Real:
         data.use_real_postings(store.real_event)
 
     def look(self, source: Source, now: datetime | None = None) -> tuple[dict, str]:
-        """지금 공고를 읽어 (가장 새 버전, 무슨 일이 있었는지)를 돌려준다. 달라진 글자가 없으면 새 버전을 만들지 않는다."""
+        """지금 공고를 읽어 (가장 새 버전, 무슨 일이 있었는지)를 돌려준다. 읽은 때도 남긴다. 읽지 못하면 남기지 않는다."""
+        found = self._look(source, now)
+        self.store.mark_real_checked(source.job_id, (now or datetime.now(KST)).astimezone(KST).isoformat(timespec="seconds"))
+        return found
+
+    def _look(self, source: Source, now: datetime | None) -> tuple[dict, str]:
+        """달라진 글자가 없으면 새 버전을 만들지 않는다."""
         before = self.store.real_latest(source.job_id)
         try:
             job = self.fetch(source)
@@ -275,7 +286,8 @@ class Real:
         return self.store.real_latest(source.job_id)
 
 
-def summary(row: dict) -> dict:
-    """화면에 보내는 실제 공고 한 줄"""
+def summary(row: dict, checked_at: str | None = None) -> dict:
+    """화면에 보내는 실제 공고 한 줄. checked_at은 마지막으로 다시 읽은 때"""
     return {"event_id": f"{row['job_id']}-v{row['version']}", "source": "real",
+            "closed": CLOSED in row["body"], "checked_at": checked_at,
             **{key: row[key] for key in ("job_id", "version", "title", "company", "url", "received_at")}}

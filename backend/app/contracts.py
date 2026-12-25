@@ -34,6 +34,7 @@ REASON_CODES = {
     "USER_MUTED": "SILENT",  # 규칙 10: 사용자가 그만 알려 달라고 한 공고(시그의 기억)
     "MISSING_REQUIRED_INFO": "HOLD",  # 규칙 5: 공고에 마감이나 필수 요건이 없음
     "INSUFFICIENT_EVIDENCE": "HOLD",  # 규칙 6: 경력 자료에 근거가 없음
+    "NO_CAREER": "HOLD",  # 규칙 6: 로그인 계정이 서버에 경력을 넣지 않아 맞춰 볼 수 없음(실제 공고). 공고가 바뀌는지는 본다
     # 사건 6 일관성 경보 (화면 src/features/agent/signals.ts의 SIGNAL_REASONS와 같은 이름)
     "CONSISTENCY_CONFLICT": "ACTION",  # 같은 프로젝트를 지원서마다 다르게 적었고 원본에서 맞는 값을 찾음
     "CONSISTENCY_OK": "SILENT",  # 같은 프로젝트의 수치가 모두 같음

@@ -100,8 +100,8 @@ class Service:
         self._context.__exit__(None, None, None)
         self.store.engine.dispose()
 
-    def start(self, session_id: str, user_id: str, event_id: str) -> dict:
-        """실행을 만든다. 실제 처리는 execute가 한다."""
+    def start(self, session_id: str, user_id: str, event_id: str, counted: bool = True) -> dict:
+        """실행을 만든다. 실제 처리는 execute가 한다. counted=False: 서버가 스스로 한 일이라 체험 횟수에서 빼지 않는다(app/recheck.py)."""
         event = data.event(event_id)
         if event.get("user_id", user_id) != user_id:
             raise KeyError(f"{event_id}는 {event['user_id']}의 지원서 사건입니다.")
@@ -111,7 +111,7 @@ class Service:
         if status is None and not data.is_posting(event_id):
             raise KeyError(f"{user_id}은 {event['job_id']}에 관심 공고로 등록하지 않았습니다.")
         status = status or UNREGISTERED
-        if not self.store.use_run(session_id, self.settings.run_limit):
+        if counted and not self.store.use_run(session_id, self.settings.run_limit):
             raise LimitReached
         return self.store.create_run(
             session_id=session_id, user_id=user_id, job_id=event["job_id"], version=event["version"],
@@ -197,8 +197,8 @@ class Service:
             elif material:
                 self.store.invalidate_pending(run, f"공고가 새 버전(v{run['version']})으로 바뀌었습니다.")
         status = st.PENDING if decision["action"] == "ACTION" else st.DONE
-        if claimed and status == st.PENDING and (changes := self._changes(run, state, history)):
-            result["changes"] = changes  # 이전 버전과 달라진 점. 슬랙의 '조건이 바뀌었어요'에 쓴다
+        if claimed and decision["action"] != "SILENT" and (changes := self._changes(run, state, history)):
+            result["changes"] = changes  # 이전 버전과 달라진 점. 슬랙의 '조건이 바뀌었어요'와 홈의 '지켜보는 공고'에 쓴다
         if demo and status == st.PENDING:
             posting_text = data.event_text(event)
             self._tell_slack(result, "slack", notify.ready_message(

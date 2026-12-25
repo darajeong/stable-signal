@@ -8,7 +8,7 @@ import { workspaceDestination } from "@/lib/entry-navigation";
 import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
-export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean }; slack: boolean }
+export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean; /** 알림 메일 읽기(mails.ts). 옛 서버에는 없을 수 있다 */ mail_ready?: boolean; mail?: boolean }; slack: boolean }
 export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; channels: ReminderChannel[]; ask: string | null }
 export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
 
@@ -42,12 +42,14 @@ export const cancelReminder = (id: string) => api<{ ok: boolean; note: string | 
 const STATE_KEY = "ss-google-state";
 const redirectUri = () => `${window.location.origin}/settings/google`;
 const BACK_KEY = "ss-google-back";
-/** back: 연결을 마치고 돌아올 화면. 없으면 환경설정 */
-export async function startGoogle(back?: string) {
+const MAIL_KEY = "ss-google-mail";
+/** back: 연결을 마치고 돌아올 화면. 없으면 환경설정. mail: 메일 읽기까지 허락받는다 */
+export async function startGoogle(back?: string, mail = false) {
   if (back) window.sessionStorage.setItem(BACK_KEY, back); else window.sessionStorage.removeItem(BACK_KEY);
   const state = crypto.randomUUID();
-  const { url } = await call<{ url: string }>("google/start", { method: "POST", body: { redirect_uri: redirectUri(), state } });
+  const { url } = await call<{ url: string }>("google/start", { method: "POST", body: { redirect_uri: redirectUri(), state, mail } });
   window.sessionStorage.setItem(STATE_KEY, state);
+  if (mail) window.sessionStorage.setItem(MAIL_KEY, "1"); else window.sessionStorage.removeItem(MAIL_KEY);
   window.location.assign(url);
 }
 /** 연결을 마치고 돌아갈 화면. 한 번 읽으면 지운다 */
@@ -55,6 +57,12 @@ export function googleBack(): string {
   const back = workspaceDestination(window.sessionStorage.getItem(BACK_KEY));
   window.sessionStorage.removeItem(BACK_KEY);
   return back ?? "/settings#channels";
+}
+/** 메일 읽기를 켜려고 다녀온 길인지. 한 번 읽으면 지운다 */
+export function askedMail(): boolean {
+  const asked = window.sessionStorage.getItem(MAIL_KEY) === "1";
+  window.sessionStorage.removeItem(MAIL_KEY);
+  return asked;
 }
 /** 구글에서 돌아온 주소의 code를 한 번만 쓴다. 우리가 시작한 연결이 아니면 받지 않는다 */
 export async function finishGoogle(search: string) {

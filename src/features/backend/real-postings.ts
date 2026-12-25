@@ -30,3 +30,29 @@ export function runTitle(state: BackendState | null, run: BackendRun): string {
   const posting = state?.real_postings?.find((p) => p.job_id === run.job_id);
   return posting ? `${posting.company} · ${posting.title}` : exampleTitle(run.event_id);
 }
+
+export interface Watched { label: string; tone: "primary" | "warning" | "neutral" | "outline"; note: string; /** 승인 대기 중인 수정안이 있는지 */ waiting?: boolean }
+
+/** 맡긴 공고의 지금 모습. 아침에 서버가 다시 읽고 판단한 결과를 짧게 말한다 */
+export function watchedOf(posting: RealPosting, run?: BackendRun, now = new Date()): Watched {
+  if (posting.closed) return { label: "마감", tone: "neutral", note: "회사 채용 목록에서 내려갔어요." };
+  if (run?.status === "처리 중") return { label: "보는 중", tone: "primary", note: "경력과 대조하고 있어요." };
+  if (!run) return { label: "맡기기 전", tone: "outline", note: "공고를 열어 시그에게 맡겨 주세요." };
+  if (run.version < posting.version || run.status === "실패")
+    return { label: "확인 필요", tone: "warning", note: posting.version > 1 ? "공고가 바뀌었는데 아직 판단하지 못했어요." : "판단하지 못했어요. 공고를 열어 다시 맡겨 주세요." };
+  const change = run.result.changes?.[0];
+  const more = (run.result.changes?.length ?? 0) - 1;
+  const waiting = run.status === "승인 대기";
+  const held = run.result.decision?.action === "HOLD";
+  // 승인할 것이 없는 소식(보류)은 일주일만 위에 둔다
+  if (change && (waiting || (held && now.getTime() - Date.parse(run.created_at) < 7 * 86_400_000)))
+    return { label: "바뀜", tone: "warning", ...(waiting && { waiting }), note: `${change.kind}: ${change.after ?? change.before ?? ""}${more > 0 ? ` 외 ${more}곳` : ""}` };
+  if (waiting) return { label: "승인 대기", tone: "primary", waiting, note: "준비한 수정안이 있어요." };
+  if (run.result.decision?.reason_code === "NO_CAREER") return { label: "그대로", tone: "outline", note: "바뀐 곳이 없어요. 바뀌면 여기에 알려 드릴게요." };
+  if (held && run.result.decision) return { label: "확인 필요", tone: "warning", note: run.result.decision.reason };
+  return { label: "그대로", tone: "outline", note: run.version > 1 && run.result.decision?.action === "SILENT" ? "글이 조금 바뀌었지만 챙길 것은 없어요." : "바뀐 곳이 없어요." };
+}
+
+const seoul = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
+/** "12월 25일 오전 8:02" */
+export const checkedAt = (posting?: Pick<RealPosting, "checked_at">) => (posting?.checked_at ? seoul.format(new Date(posting.checked_at)) : null);

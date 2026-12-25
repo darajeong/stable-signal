@@ -187,7 +187,7 @@ def test_failure_is_recorded_and_too_late_is_not_sent(case):
 
 def test_google_mail_goes_only_to_me_and_calendar_is_made_at_once(case):
     assert case.book_it("gmail").status_code == 409
-    assert case.connect().json() == {"ready": True, "email": "me@example.com", "gmail": True, "calendar": True}
+    assert case.connect().json() == {"ready": True, "email": "me@example.com", "gmail": True, "calendar": True, "mail_ready": False, "mail": False}
     assert case.book_it("gmail", "calendar").json()["results"] == {"calendar": "넣음"}
     event = json.loads(case.google.paths("/events")[0][2])
     assert event["summary"] == "LG전자 자기소개서 제출" and event["reminders"]["overrides"] == [{"method": "popup", "minutes": 0}]
@@ -225,7 +225,7 @@ def test_cancel_and_other_people(case):
     other = case.login()
     assert case.client.get("/reminders", headers=other).json() == []
     assert case.client.delete(f"/reminders/{made['id']}", headers=other).status_code == 404
-    assert case.client.get("/connections", headers=other).json() == {"google": {"ready": True, "email": None, "gmail": False, "calendar": False}, "slack": False}
+    assert case.client.get("/connections", headers=other).json() == {"google": {"ready": True, "email": None, "gmail": False, "calendar": False, "mail_ready": False, "mail": False}, "slack": False}
     assert case.client.delete(f"/reminders/{made['id']}", headers=case.head).json() == {"ok": True, "note": None}
     assert case.google.paths("/events/event1")[0][0] == "DELETE"
     case.later()

@@ -1,0 +1,337 @@
+"""사람인·잡코리아 알림 메일 읽기(app/alert_mails.py). 메일은 모두 지어낸 것이다."""
+import base64
+import json
+from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app import alert_mails, auth, google_link
+from app.alert_mails import Item, Items
+from app.main import create_app
+from tests.test_delete_account import dump
+from tests.test_login import DARA, OTHER
+from tests.test_slack import make_settings
+
+BACK = "http://localhost:3000/settings/google"
+VIEW = "https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=49000001"
+CHANGED = """<html><head><style>.x{color:red}</style><title>숨은 제목</title></head><body>
+<p>안형준님, 스크랩한 공고가 변경되었습니다.</p>
+<table><tr><td>㈜크래프톤</td><td><a href="https://click.saramin.co.kr/t?u=https%3A%2F%2Fwww.saramin.co.kr%2Fzf_user%2Fjobs%2Frelay%2Fview%3Frec_idx%3D49000001%26token%3Dprivate-token">데이터 분석가 (경력)</a></td></tr>
+<tr><td>변경 내용: 마감일 12/31 → 1/10</td></tr></table>
+<a href="https://www.saramin.co.kr/unsubscribe?mail=me@example.com">수신 거부</a> 문의 010-1234-5678</body></html>"""
+GOOD = Item(kind="바뀜", company="㈜크래프톤", title="데이터 분석가 (경력)", change="마감일 12/31 → 1/10", link=1)
+
+
+def b64(text: str, charset="utf-8") -> str:
+    return base64.urlsafe_b64encode(text.encode(charset)).decode().rstrip("=")
+
+
+class Gmail:
+    """가짜 구글: 로그인 열쇠와 메일함."""
+
+    def __init__(self):
+        self.mails, self.calls, self.fail = {}, [], None
+        self.email, self.scope = "me@example.com", f"openid {google_link.GMAIL} {google_link.CALENDAR} {google_link.READ}"
+
+    def put(self, mail_id, sender="사람인 <noreply@saramin.co.kr>", subject="[사람인] 스크랩한 공고가 변경되었습니다", html=CHANGED, at=None, plain=None):
+        part = {"mimeType": "text/plain", "body": {"data": b64(plain)}} if plain else {"mimeType": "text/html", "body": {"data": b64(html)}}
+        self.mails[mail_id] = (sender, subject, part, at or datetime.now(UTC))
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path, query = request.url.path, dict(request.url.params)
+        if path == "/token":
+            part = b64(json.dumps({"email": self.email}))
+            return httpx.Response(200, json={"access_token": "access", "refresh_token": "refresh-secret", "id_token": f"a.{part}.c", "scope": self.scope})
+        if "/messages" not in path:
+            return httpx.Response(200, json={})
+        self.calls.append((path.rsplit("/", 1)[1], query.get("format"), query))
+        if self.fail:
+            return httpx.Response(self.fail, json={"error": "secret-detail"})
+        if path.endswith("/messages"):
+            return httpx.Response(200, json={"messages": [{"id": mail_id} for mail_id in self.mails]} if self.mails else {"resultSizeEstimate": 0})
+        sender, subject, part, at = self.mails[path.rsplit("/", 1)[1]]
+        payload = {"headers": [{"name": "From", "value": sender}, {"name": "Subject", "value": subject}]}
+        if query["format"] == "full":
+            payload |= {"mimeType": "multipart/alternative", "parts": [part]}
+        return httpx.Response(200, json={"internalDate": str(int(at.timestamp() * 1000)), "payload": payload})
+
+    def opened(self):
+        return [mail_id for mail_id, shape, _ in self.calls if shape == "full"]
+
+
+class Case:
+    def __init__(self, client):
+        self.client, self.gmail, self.answers, self.seen = client, Gmail(), [GOOD], []
+        self.service, self.mails = client.app.state.service, client.app.state.mails
+        self.service.google.http = httpx.Client(transport=httpx.MockTransport(self.gmail))
+        self.service.model = MagicMock()
+        self.service.model.with_structured_output.return_value.invoke = self.answer
+        self.mails.read_board = lambda board: [
+            {"title": "[크래프톤] 데이터 분석가", "url": "https://job-boards.greenhouse.io/krafton/jobs/1"},
+            {"title": "게임 디자이너", "url": "https://job-boards.greenhouse.io/krafton/jobs/2"}]
+        self.head = self.login()
+
+    def answer(self, messages):
+        self.seen.append(messages[1][1])
+        if isinstance(self.answers, Exception):
+            raise self.answers
+        return Items(items=self.answers)
+
+    def login(self, token="dara-token"):
+        return {"Authorization": f"Bearer {self.client.post('/sessions/account', json={'access_token': token}).json()['session_id']}"}
+
+    def connect(self, head=None):
+        return self.client.post("/google/connect", json={"code": "code", "redirect_uri": BACK}, headers=head or self.head)
+
+    def check(self):
+        return self.client.post("/mails/check", headers=self.head)
+
+    def listed(self):
+        return self.client.get("/mails", headers=self.head).json()
+
+    def later(self, days=1, hour=9):
+        """days일 뒤 한국 시각 hour시"""
+        return (datetime.now(google_link.KST) + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+@pytest.fixture
+def make(tmp_path, monkeypatch):
+    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
+    monkeypatch.setattr(auth, "verify", lambda settings, token, timeout=5.0: {"id": DARA if token == "dara-token" else OTHER, "email": ""})
+    opened = []
+
+    def build(**changes):
+        client = TestClient(create_app(make_settings(tmp_path, **({"google_client_id": "id", "google_client_secret": "secret", "google_mail_read": True, "supabase_url": "https://x.supabase.co", "supabase_publishable_key": "k"} | changes))))
+        client.__enter__()
+        opened.append(client)
+        return Case(client)
+    yield build
+    for client in opened:
+        client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def case(make):
+    return make()
+
+
+def test_changed_posting_mail_becomes_one_line_of_news(case):
+    assert case.connect().json()["mail"] is True
+    case.gmail.put("m1")
+    got = case.check().json()
+    assert got["error"] is None and got["checked_at"]
+    assert [{k: item[k] for k in ("kind", "company", "title", "change", "link", "source", "mail")} for item in got["items"]] == [{
+        "kind": "바뀜", "company": "㈜크래프톤", "title": "데이터 분석가 (경력)", "change": "마감일 12/31 → 1/10", "link": VIEW,
+        "source": "사람인", "mail": "https://mail.google.com/mail/#all/m1"}]
+    assert got["items"][0]["found"] == {"url": "https://job-boards.greenhouse.io/krafton/jobs/1", "title": "[크래프톤] 데이터 분석가"}
+    asked = case.gmail.calls[0][2]["q"]
+    assert asked.startswith("from:(saramin.co.kr OR jobkorea.co.kr) after:")
+    assert case.listed()["items"] == got["items"]
+
+
+def test_only_mail_from_the_two_sites_is_opened(case):
+    case.connect()
+    case.gmail.put("bank", sender="은행 <a@bank.example>")
+    case.gmail.put("fake", sender='"noreply@saramin.co.kr" <x@evil.example>')
+    case.gmail.put("alike", sender="사람인 <x@notsaramin.co.kr>")
+    case.gmail.put("ad", subject="(광고) 이번 주 추천 공고")
+    case.gmail.put("sub", sender="잡코리아 <alarm@mail.jobkorea.co.kr>")
+    case.check()
+    assert case.gmail.opened() == ["sub"]
+    assert len(case.seen) == 1
+
+
+def test_nothing_private_is_stored_or_sent_to_the_model(case):
+    case.connect()
+    case.gmail.put("m1")
+    case.check()
+    saved = dump(case.service.store.engine)
+    for word in ("private-token", "수신 거부", "스크랩한 공고가", "010-1234", "안형준"):
+        assert word not in saved
+    assert "refresh-secret" not in saved
+    for word in ("안형준", "010-1234-5678", "me@example.com", "private-token", "숨은 제목", "color:red"):
+        assert word not in case.seen[0]
+    assert "[링크1]" in case.seen[0] and "회원님" in case.seen[0]
+
+
+def test_what_is_not_in_the_mail_is_dropped(case):
+    case.connect()
+    case.gmail.put("m1")
+    case.answers = [
+        GOOD.model_copy(update={"title": "백엔드 개발자"}),  # 메일에 없는 공고
+        GOOD.model_copy(update={"kind": "기타"}),  # 추천·광고
+        GOOD.model_copy(update={"company": "없는 회사", "change": "연봉이 올랐어요", "link": 9}),
+    ]
+    items = case.check().json()["items"]
+    assert [(i["title"], i["company"], i["change"], i["link"], i["found"]) for i in items] == [("데이터 분석가 (경력)", "", "", None, None)]
+
+
+def test_kind_needs_its_word_in_the_mail(case):
+    case.connect()
+    case.gmail.put("m1", subject="오늘의 소식", html="<p>크래프톤 데이터 분석가</p>")
+    case.answers = [Item(kind=kind, company="크래프톤", title="데이터 분석가", change="", link=0) for kind in ("바뀜", "마감 임박")]
+    assert case.check().json()["items"] == []
+
+
+def test_read_mails_are_not_opened_again(case):
+    case.connect()
+    case.gmail.put("m1")
+    now = datetime.now(UTC)
+    case.mails.check(DARA, now)
+    case.gmail.put("m2", subject="[사람인] 스크랩한 공고 마감 안내")
+    case.gmail.calls.clear()
+    case.mails.check(DARA, now + timedelta(days=1))
+    assert case.gmail.opened() == ["m2"]
+    since = int(case.gmail.calls[0][2]["q"].rsplit(":", 1)[1])
+    assert since == int((now - timedelta(hours=1)).timestamp())
+    assert len(case.listed()["items"]) == 1  # 같은 공고의 같은 소식은 하나로 보인다
+
+
+def test_too_many_mails_are_read_little_by_little(case, monkeypatch):
+    monkeypatch.setattr(alert_mails, "MAX_OPENED", 2)
+    case.connect()
+    for n in range(3):
+        case.gmail.put(f"m{n}")
+    now = datetime.now(UTC)
+    case.mails.check(DARA, now)
+    assert "아직 못 읽은" in case.listed()["error"] and len(case.gmail.opened()) == 2
+    case.mails.check(DARA, now + timedelta(minutes=5))
+    assert case.listed()["error"] is None and sorted(case.gmail.opened()) == ["m0", "m1", "m2"]
+
+
+def test_failures_are_told_without_details_and_tried_again(case):
+    case.connect()
+    case.gmail.put("m1")
+    case.gmail.fail, now = 403, datetime.now(UTC)
+    case.mails.check(DARA, now)
+    assert case.listed()["error"] == "구글이 거절했어요(HTTP 403)."
+    case.gmail.fail, case.answers = None, RuntimeError("메일 내용")
+    case.mails.check(DARA, now + timedelta(minutes=5))
+    assert case.listed()["items"] == [] and "아직 못 읽은" in case.listed()["error"]
+    case.answers = [GOOD]
+    case.mails.check(DARA, now + timedelta(minutes=10))
+    assert case.listed()["error"] is None and len(case.listed()["items"]) == 1
+
+
+def test_morning_checks_once_a_day_after_eight(case):
+    case.connect()
+    case.gmail.put("m1")
+    case.mails.morning(case.later(hour=7))
+    assert not case.gmail.calls
+    case.mails.morning(case.later(hour=8))
+    count = len(case.gmail.calls)
+    assert case.gmail.opened() == ["m1"]
+    case.mails.morning(case.later(hour=15))
+    assert len(case.gmail.calls) == count
+    case.mails.morning(case.later(days=2))
+    assert len(case.gmail.calls) == count + 1  # 목록만 다시 보고, 읽은 메일은 열지 않는다
+
+
+def test_check_button_waits_a_minute(case):
+    assert case.check().status_code == 409
+    case.connect()
+    assert case.check().status_code == 200
+    assert case.check().status_code == 429
+
+
+def test_reading_is_off_until_the_person_turns_it_on(case):
+    start = lambda head, mail: case.client.post("/google/start", json={"redirect_uri": BACK, "state": "s" * 20, "mail": mail}, headers=head)  # noqa: E731
+    assert "gmail.readonly" not in start(case.head, False).json()["url"]
+    assert "gmail.readonly" in start(case.head, True).json()["url"]
+    guest = {"Authorization": f"Bearer {case.client.post('/sessions').json()['session_id']}"}
+    assert start(guest, True).status_code == 403
+    assert case.client.get("/mails", headers=guest).status_code == case.client.post("/mails/check", headers=guest).status_code == 403
+    assert case.connect(guest).json()["mail"] is False  # 게스트에게는 권한이 와도 쓰지 않는다
+    case.gmail.scope = f"openid {google_link.GMAIL}"  # 동의 화면에서 메일 읽기를 체크하지 않았다
+    assert case.connect().json()["mail"] is False
+    assert case.listed() == {"ready": True, "on": False, "checked_at": None, "error": None, "items": []}
+
+
+def test_server_switch(make):
+    case = make(google_mail_read=False)
+    assert case.connect().json() | {"email": ""} == {"ready": True, "email": "", "gmail": True, "calendar": True, "mail_ready": False, "mail": False}
+    assert case.client.post("/google/start", json={"redirect_uri": BACK, "state": "s" * 20, "mail": True}, headers=case.head).status_code == 503
+    case.mails.morning(case.later())
+    assert case.listed()["ready"] is False and not case.gmail.calls
+
+
+def rows(case) -> int:
+    with case.service.store.engine.connect() as db:
+        return len(db.execute(select(alert_mails.notes)).all()) + len(db.execute(select(alert_mails.checks)).all())
+
+
+@pytest.mark.parametrize("how", ["stop", "disconnect", "other mailbox", "account"])
+def test_turning_off_removes_what_was_read(case, how):
+    case.connect()
+    case.gmail.put("m1")
+    case.check()
+    assert rows(case) == 2
+    if how == "stop":
+        case.client.delete("/mails", headers=case.head)
+        links = case.client.get("/connections", headers=case.head).json()["google"]
+        assert (links["mail"], links["gmail"], links["calendar"]) == (False, True, True)
+    elif how == "disconnect":
+        case.client.delete("/google", headers=case.head)
+    elif how == "other mailbox":
+        case.gmail.email = "other@example.com"
+        case.connect()
+    else:
+        case.client.delete("/account", headers=case.head)
+    assert rows(case) == 0
+
+
+def test_turning_off_while_reading_leaves_nothing(case):
+    case.connect()
+    case.gmail.put("m1")
+    answer = case.answer
+
+    def off(messages):
+        case.client.delete("/mails", headers=case.head)
+        return answer(messages)
+    case.service.model.with_structured_output.return_value.invoke = off
+    case.mails.check(DARA)
+    assert rows(case) == 0
+
+
+def test_other_people_see_only_their_own(case):
+    case.connect()
+    case.gmail.put("m1")
+    case.check()
+    other = case.login("other-token")
+    assert case.client.get("/mails", headers=other).json()["items"] == []
+
+
+@pytest.mark.parametrize(("link", "want"), [
+    ("https://www.saramin.co.kr/zf_user/jobs/relay/view?view_type=list&rec_idx=49000001&token=secret", VIEW),
+    ("http://m.saramin.co.kr/job-search/view?rec_idx=49000001", VIEW),
+    ("https://www.jobkorea.co.kr/Recruit/GI_Read/46000002?Oem_Code=C1", "https://www.jobkorea.co.kr/Recruit/GI_Read/46000002"),
+    ("https://click.jobkorea.co.kr/r?to=https%253A%252F%252Fm.jobkorea.co.kr%252FRecruit%252FGI_Read%252F46000002", "https://www.jobkorea.co.kr/Recruit/GI_Read/46000002"),
+    ("https://evil.example/?rec_idx=49000001", None), ("https://saramin.co.kr.evil.example/?rec_idx=49000001", None),
+    ("https://www.saramin.co.kr/zf_user/member", None), ("javascript:alert(1)", None), ("http://[", None),
+])
+def test_posting_url_is_rebuilt_from_the_number(link, want):
+    assert alert_mails.posting_url(link) == want
+
+
+def test_korean_encoding_and_plain_mail():
+    part = {"mimeType": "text/html", "headers": [{"name": "Content-Type", "value": 'text/html; charset="euc-kr"'}], "body": {"data": b64("<p>공고 변경</p>", "euc-kr")}}
+    assert alert_mails.read_text(part) == ("공고 변경", [])
+    assert alert_mails.read_text({"mimeType": "text/plain", "body": {"data": b64("마감  안내\n\n홍길동 회원님")}}) == ("마감 안내\n회원님", [])
+
+
+def test_without_a_model_only_clear_mails_count():
+    text, links = alert_mails.read_text({"mimeType": "text/html", "body": {"data": b64(CHANGED)}})
+    (item,) = alert_mails.choose("[사람인] 스크랩한 공고가 변경되었습니다", text, links, None, 0)
+    assert (item["kind"], item["title"], item["link"]) == ("바뀜", "데이터 분석가 (경력)", VIEW)
+    assert alert_mails.choose("이번 주 추천 공고", text, links, None, 0) == []
+
+
+def test_same_job_needs_one_clear_match():
+    jobs = [{"title": "[쿠팡] 데이터 분석가 (Ads) - 3년이상", "url": "a"}, {"title": "백엔드 개발자", "url": "b"}, {"title": "백엔드 개발자", "url": "c"}]
+    assert alert_mails.same_job("데이터 분석가 채용", jobs) == {"url": "a", "title": "[쿠팡] 데이터 분석가 (Ads) - 3년이상"}
+    assert alert_mails.same_job("백엔드 개발자", jobs) is None and alert_mails.same_job("디자이너", jobs) is None
+    assert alert_mails.board_of("(주)쿠팡")[2] == "coupang" and alert_mails.board_of("KRAFTON")[2] == "krafton" and alert_mails.board_of("") is None
