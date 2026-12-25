@@ -44,7 +44,7 @@ const ALLOWED = [
   /^google\/(start|connect)$/,
   /^calendar$/, // 홈 캘린더와 구글 캘린더 (backend/app/google_link.py)
   /^calendar\/[\w-]{5,200}$/,
-  /^mails$/, // 사람인·잡코리아 알림 메일 (backend/app/alert_mails.py)
+  /^mails$/, // 채용 사이트 알림 메일 (backend/app/alert_mails.py)
   /^mails\/check$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
   /^reminders$/,

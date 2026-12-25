@@ -1,5 +1,5 @@
 "use client";
-/** 홈: 사람인·잡코리아 알림 메일에서 찾은 공고 소식. 환경설정에서 메일 읽기를 켠 사람에게만 보인다 (backend/app/alert_mails.py) */
+/** 홈: 채용 사이트 알림 메일에서 찾은 공고 소식. 환경설정에서 메일 읽기를 켠 사람에게만 보인다 (backend/app/alert_mails.py) */
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -39,7 +39,7 @@ function News({ account }: { account: string }) {
   return (
     <Card>
       <CardHeader icon={<Mail className="size-[18px] text-primary" />} title={<>메일로 온 공고 소식 {news.length > 0 && <span className="num text-primary">{news.length}</span>}</>}
-        desc={`사람인·잡코리아 알림 메일을 매일 아침 8시가 지나면 확인해요.${last}`}
+        desc={`채용 사이트 알림 메일을 매일 아침 8시가 지나면 확인해요.${last}`}
         action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={busy}>{busy ? "확인하는 중…" : "지금 확인"}</Button>} />
       {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}</p>}
       {news.length === 0 && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{data.checked_at ? "최근 2주 동안 온 소식이 없어요." : "아직 메일을 확인하기 전이에요."}</p>}

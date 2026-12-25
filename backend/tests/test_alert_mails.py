@@ -1,7 +1,8 @@
-"""사람인·잡코리아 알림 메일 읽기(app/alert_mails.py). 메일은 모두 지어낸 것이다."""
+"""채용 사이트 알림 메일 읽기(app/alert_mails.py). 메일은 모두 지어낸 것이다."""
 import base64
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import httpx
@@ -129,20 +130,47 @@ def test_changed_posting_mail_becomes_one_line_of_news(case):
         "source": "사람인", "mail": "https://mail.google.com/mail/#all/m1"}]
     assert got["items"][0]["found"] == {"url": "https://job-boards.greenhouse.io/krafton/jobs/1", "title": "[크래프톤] 데이터 분석가"}
     asked = case.gmail.calls[0][2]["q"]
-    assert asked.startswith("from:(saramin.co.kr OR jobkorea.co.kr) after:")
+    assert asked.startswith("from:(saramin.co.kr OR jobkorea.co.kr OR wantedlab.com OR ") and " OR jobalerts-noreply@linkedin.com OR " in asked and ") after:" in asked
+    assert " linkedin.com" not in asked  # 링크드인은 채용 알림을 보내는 주소만 찾는다
     assert case.listed()["items"] == got["items"]
 
 
-def test_only_mail_from_the_two_sites_is_opened(case):
+def test_only_mail_from_the_job_sites_is_opened(case):
     case.connect()
     case.gmail.put("bank", sender="은행 <a@bank.example>")
     case.gmail.put("fake", sender='"noreply@saramin.co.kr" <x@evil.example>')
     case.gmail.put("alike", sender="사람인 <x@notsaramin.co.kr>")
     case.gmail.put("ad", subject="(광고) 이번 주 추천 공고")
     case.gmail.put("sub", sender="잡코리아 <alarm@mail.jobkorea.co.kr>")
+    case.gmail.put("dm", sender="LinkedIn <messages-noreply@linkedin.com>", subject="새 메시지가 있습니다")
+    case.gmail.put("alert", sender="LinkedIn 채용공고 알림 <jobalerts-noreply@linkedin.com>")
+    case.gmail.put("wanted", sender="원티드 <hello@wantedlab.com>")
+    case.gmail.put("alike2", sender="원티드 <hello@notwantedlab.com>")
     case.check()
-    assert case.gmail.opened() == ["sub"]
-    assert len(case.seen) == 1
+    assert sorted(case.gmail.opened()) == ["alert", "sub", "wanted"]
+    assert len(case.seen) == 3
+    assert {item["source"] for item in case.listed()["items"]} <= {"잡코리아", "링크드인", "원티드"}
+
+
+@pytest.mark.parametrize(("address", "want"), [
+    ("noreply@saramin.co.kr", "사람인"), ("a@mail.jobkorea.co.kr", "잡코리아"), ("a@wantedlab.com", "원티드"), ("a@em.wanted.co.kr", "원티드"),
+    ("a@mail.incruit.com", "인크루트"), ("a@rememberapp.co.kr", "리멤버"), ("a@dramancompany.com", "리멤버"), ("a@jobplanet.co.kr", "잡플래닛"),
+    ("JobAlerts-noreply@LinkedIn.com", "링크드인"), ("messages-noreply@linkedin.com", None), ("jobalerts-noreply@linkedin.com.evil.example", None),
+    ("a@evilincruit.com", None), ("a@gmail.com", None), ("", None),
+])
+def test_sender_is_a_known_job_site(address, want):
+    site = alert_mails.sender_of(address)
+    assert (site and site.name) == want
+
+
+def test_news_from_a_site_without_a_link_rule_opens_the_mail(case):
+    case.connect()
+    case.gmail.put("jp", sender="잡플래닛 <noreply@jobplanet.co.kr>", subject="북마크한 공고 마감 안내",
+                   html="<p>크래프톤 <a href='https://www.jobplanet.co.kr/job/search?posting_ids%5B%5D=1300001'>데이터 분석가</a> 공고가 곧 마감돼요. D-2</p>")
+    case.answers = [Item(kind="마감 임박", company="크래프톤", title="데이터 분석가", change="D-2", link=1)]
+    (item,) = case.check().json()["items"]
+    assert (item["source"], item["title"], item["link"]) == ("잡플래닛", "데이터 분석가", None)
+    assert item["mail"].endswith("/jp") and item["found"]
 
 
 def test_nothing_private_is_stored_or_sent_to_the_model(case):
@@ -248,7 +276,7 @@ def test_reading_is_off_until_the_person_turns_it_on(case):
     assert case.connect(guest).json()["mail"] is False  # 게스트에게는 권한이 와도 쓰지 않는다
     case.gmail.scope = f"openid {google_link.GMAIL}"  # 동의 화면에서 메일 읽기를 체크하지 않았다
     assert case.connect().json()["mail"] is False
-    assert case.listed() == {"ready": True, "on": False, "checked_at": None, "error": None, "items": []}
+    assert case.listed() == {"ready": True, "on": False, "sites": ["사람인", "잡코리아", "원티드", "인크루트", "리멤버", "잡플래닛", "링크드인"], "checked_at": None, "error": None, "items": []}
 
 
 def test_server_switch(make):
@@ -310,11 +338,29 @@ def test_other_people_see_only_their_own(case):
     ("http://m.saramin.co.kr/job-search/view?rec_idx=49000001", VIEW),
     ("https://www.jobkorea.co.kr/Recruit/GI_Read/46000002?Oem_Code=C1", "https://www.jobkorea.co.kr/Recruit/GI_Read/46000002"),
     ("https://click.jobkorea.co.kr/r?to=https%253A%252F%252Fm.jobkorea.co.kr%252FRecruit%252FGI_Read%252F46000002", "https://www.jobkorea.co.kr/Recruit/GI_Read/46000002"),
+    ("https://www.wanted.co.kr/wd/389001?utm_source=email", "https://www.wanted.co.kr/wd/389001"),
+    ("https://click.wantedlab.com/r?u=https%3A%2F%2Fwww.wanted.co.kr%2Fwd%2F389001%3Ftoken%3Dsecret", "https://www.wanted.co.kr/wd/389001"),
+    ("https://m.incruit.com/jobdb_info/jobpost.asp?src=mail&job=2609220009999", "https://job.incruit.com/jobdb_info/jobpost.asp?job=2609220009999"),
+    ("https://career.rememberapp.co.kr/job/posting/335001?from=mail", "https://career.rememberapp.co.kr/job/posting/335001"),
+    ("https://www.linkedin.com/comm/jobs/view/4012345678/?trackingId=secret&midToken=secret", "https://www.linkedin.com/jobs/view/4012345678"),
+    ("https://kr.linkedin.com/jobs/view/data-analyst-at-sample-4012345678", "https://www.linkedin.com/jobs/view/4012345678"),
+    ("https://www.linkedin.com/in/someone-4012345678", None), ("https://www.wanted.co.kr/company/389001", None),
+    ("https://www.jobplanet.co.kr/job/search?posting_ids%5B%5D=1300001", None), ("https://evil.example/wd/389001", None),
     ("https://evil.example/?rec_idx=49000001", None), ("https://saramin.co.kr.evil.example/?rec_idx=49000001", None),
     ("https://www.saramin.co.kr/zf_user/member", None), ("javascript:alert(1)", None), ("http://[", None),
 ])
 def test_posting_url_is_rebuilt_from_the_number(link, want):
     assert alert_mails.posting_url(link) == want
+
+
+def test_names_in_english_mails_are_hidden():
+    text = alert_mails.hide("Hi Hyeongjun,\nData Analyst\nThis email was intended for Hyeongjun Ahn (Data Analyst at Sample)\n안형준(데이터 분석가)님에게 발송된 메일입니다.")
+    assert text == "Hi 회원님,\nData Analyst\n(받는 사람)\n(받는 사람)"
+
+
+def test_privacy_page_names_every_site():
+    page = (Path(__file__).parents[2] / "src/app/(marketing)/privacy/page.tsx").read_text(encoding="utf-8")
+    assert f'MAIL_SITES = "{"·".join(site.name for site in alert_mails.SITES)}"' in page
 
 
 def test_korean_encoding_and_plain_mail():
