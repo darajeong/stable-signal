@@ -2,25 +2,30 @@
 /**
  * 홈: 채용 사이트 알림 메일에서 찾은 소식. 환경설정에서 메일 읽기를 켠 사람에게 보인다.
  * - 공고 고르기를 켰으면 메일마다 내 경력과 가장 잘 맞는 하나(backend/app/mail_pick.py)와, 조용히 넘긴 메일의 이유
- * - 지켜보던 공고가 바뀌었거나 마감이 가까운 소식(backend/app/alert_mails.py). 고르기를 끈 사람에게는 새 공고도 여기에 보인다
+ * - 고르기를 켜지 않았으면 메일마다 그 안의 공고를 모두
+ * - 지켜보던 공고가 바뀌었거나 마감이 가까운 소식(backend/app/alert_mails.py)
+ * 서버의 답을 기다리는 동안에는 지난번에 본 목록을 보여 준다. 다른 칸보다 늦게 끼어들어 화면을 밀지 않게 자리도 먼저 잡는다
  */
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Loader2, Mail, MessageSquare, Target, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
-import { Badge, Card, CardHeader } from "@/components/ui/primitives";
+import { Badge, Card, CardHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { askAgainIn, checkMails, factsOf, mailsKey, nameOf, newsNote, readMails, sendPick, slackState, sortNews, type MailNews, type MailPick, type MailPicks, type Mails } from "@/features/backend/mails";
+import { BackendError } from "@/features/backend/client";
+import { checkMails, factsOf, mailsKey, nameOf, newsNote, sendPick, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type MailPosting, type Mails } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
+import { useMails } from "@/features/backend/use-mails";
 import type { ImportedJob } from "@/features/job-import/parse";
 import { seoulDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
 const FEW = 5, FEW_PICKS = 3;
+const FEW_MAILS = 3, MORE_MAILS = 9, FEW_POSTINGS = 3; // 넓은 화면에서 한 줄에 메일 세 통
 const HIDE_KEY = "ss-mail-invite-hidden";
 const reason = (e: unknown) => ({ description: e instanceof Error && e.message ? e.message : undefined });
 
@@ -32,31 +37,37 @@ export function MailNewsCard() {
 function News({ account }: { account: string }) {
   const client = useQueryClient();
   const queryKey = mailsKey(account);
-  const { data } = useQuery({ queryKey, queryFn: readMails, retry: 1, refetchInterval: (query) => askAgainIn(query.state.data) });
+  const { data, isError, waiting, refetch } = useMails(account);
   const [busy, setBusy] = React.useState(false);
   const [all, setAll] = React.useState(false);
   const shown = !!data?.on;
   React.useEffect(() => { // 슬랙의 '이어서 준비하기'로 들어왔으면, 이 칸이 생긴 뒤에 자리로 옮긴다
     if (shown && window.location.hash === "#mail-news") document.getElementById("mail-news")?.scrollIntoView();
   }, [shown]);
-  if (!data) return null;
+  if (!data) return <Waiting failed={isError} retry={() => void refetch()} />;
   if (!data.on) return data.ready ? <Invite /> : null;
   const check = async () => {
     setBusy(true);
     try { client.setQueryData(queryKey, await checkMails()); }
-    catch (e) { toast.error("메일을 확인하지 못했어요.", reason(e)); }
+    catch (e) {
+      if (e instanceof BackendError && e.status === 429 && e.message.startsWith("방금")) toast("방금 확인했어요.", { description: "1분 뒤에 다시 확인할 수 있어요." });
+      else toast.error("메일을 확인하지 못했어요.", reason(e));
+    }
     finally { setBusy(false); }
   };
   const pick = data.pick?.on ? data.pick : null;
-  // 고르기를 켰으면 새 공고는 위에서 하나로 추려 보여 준다. 같은 공고를 두 번 늘어놓지 않는다
-  const news = sortNews(data.items).filter((item) => !pick || item.kind !== "새 공고");
-  const nothing = news.length === 0 && !pick?.picks.length && !pick?.quiet.length && !pick?.working;
+  const groups = pick ? [] : data.mails ?? [];
+  // 새 공고는 고른 결과나 메일별 목록에 있다. 같은 공고를 두 번 늘어놓지 않는다
+  const news = sortNews(data.items).filter((item) => (!pick && !data.mails) || item.kind !== "새 공고");
+  const looking = busy || waiting || !!data.checking;
+  const nothing = news.length === 0 && !groups.length && !pick?.picks.length && !pick?.quiet.length && !pick?.working;
   const last = data.checked_at ? ` 마지막 확인 ${checkedAt(data)}` : "";
   return (
     <Card id="mail-news" className="scroll-mt-24">
       <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고"
-        desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트 알림 메일에서 바뀐 공고와 마감, 새 공고를 찾아요."}${last}`}
-        action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={busy || pick?.working}>{busy ? "확인하는 중…" : "지금 확인"}</Button>} />
+        desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요."}${last}`}
+        action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
+      {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
       {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}</p>}
       {data.pick?.ready && !data.pick.on && (
         <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
@@ -66,17 +77,76 @@ function News({ account }: { account: string }) {
         </div>
       )}
       {pick && <Picks pick={pick} queryKey={queryKey} />}
-      {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{data.checked_at ? "최근 2주 동안 온 소식이 없어요." : "아직 메일을 확인하기 전이에요."}</p>}
+      {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{whyEmpty(data)} <Link href="/settings#mails" className="whitespace-nowrap font-medium text-primary hover:underline">읽는 곳 보기</Link></p>}
       {news.length > 0 && (
         <section className={cn(pick && "border-t border-border pt-3")} aria-label="공고 소식">
-          {pick && <h3 className="px-5 text-[13px] font-semibold">바뀐 공고와 마감 <span className="num text-primary">{news.length}</span></h3>}
+          {(pick || groups.length > 0) && <h3 className="px-5 text-[13px] font-semibold">바뀐 공고와 마감 <span className="num text-primary">{news.length}</span></h3>}
           <ul className="divide-y divide-border px-5 pb-3">
             {(all ? news : news.slice(0, FEW)).map((item) => <Row key={`${item.mail} ${item.kind} ${item.title}`} item={item} />)}
           </ul>
         </section>
       )}
       {news.length > FEW && <button type="button" onClick={() => setAll(!all)} className="px-5 pb-4 text-[13px] text-primary hover:underline">{all ? "접기" : `나머지 ${news.length - FEW}건 더 보기`}</button>}
+      {groups.length > 0 && <Groups groups={groups} titled={news.length > 0} />}
     </Card>
+  );
+}
+
+/** 서버의 첫 답을 기다리는 동안(이 브라우저에 지난번 목록이 없을 때) */
+function Waiting({ failed, retry }: { failed: boolean; retry: () => void }) {
+  return (
+    <Card>
+      <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고" desc={<span role="status">{failed ? "메일을 불러오지 못했어요." : "메일을 불러오고 있어요."}</span>}
+        action={failed && <Button size="xs" variant="secondary" onClick={retry}>다시 불러오기</Button>} />
+      {!failed && <div className="grid gap-3 px-5 pb-5 md:grid-cols-3" aria-hidden>{[0, 1, 2].map((n) => <Skeleton key={n} className={cn("h-[168px] rounded-[14px]", n > 0 && "hidden md:block")} />)}</div>}
+    </Card>
+  );
+}
+
+/** 메일 한 통에 한 칸. 그 메일에 든 공고를 모두 볼 수 있다 */
+function Groups({ groups, titled }: { groups: MailGroup[]; /** 위에 다른 소식이 있어서 제목으로 나눈다 */ titled: boolean }) {
+  const [count, setCount] = React.useState(FEW_MAILS);
+  return (
+    <section aria-label="메일 속 공고">
+      {titled && <h3 className="px-5 pt-1 pb-2.5 text-[13px] font-semibold">메일 속 공고 <span className="num text-primary">{groups.reduce((sum, group) => sum + group.postings.length, 0)}</span></h3>}
+      <ul className="grid items-start gap-3 px-5 pb-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))]">
+        {groups.slice(0, count).map((group) => <Group key={group.mail} group={group} />)}
+      </ul>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-4 text-[13px]">
+        {groups.length > count && <button type="button" onClick={() => setCount(count + MORE_MAILS)} className="text-primary hover:underline">{`지난 메일 ${groups.length - count}통 더 보기`}</button>}
+        <span className="text-[12px] text-muted">마음에 드는 공고는 글을 넣으면 내 경력과 자세히 비교해 드려요. <Link href="/jobs/analyze" className="whitespace-nowrap font-medium text-primary hover:underline">공고 글 넣기</Link></span>
+      </div>
+    </section>
+  );
+}
+
+function Group({ group }: { group: MailGroup }) {
+  const [all, setAll] = React.useState(false);
+  const { postings } = group;
+  return (
+    <li className="min-w-0 rounded-[14px] border border-border p-4">
+      <div className="flex items-start justify-between gap-3 text-[12px] text-muted">
+        <span><b className="font-semibold text-fg">{group.source}</b> · {checkedAt({ checked_at: group.received_at })} · 공고 {postings.length}개</span>
+        <a href={group.mail} target="_blank" rel="noreferrer" className="shrink-0 underline-offset-2 hover:text-fg hover:underline">메일 보기</a>
+      </div>
+      <ul className="mt-2.5 space-y-2.5">
+        {(all ? postings : postings.slice(0, FEW_POSTINGS)).map((posting) => <GroupRow key={`${posting.link} ${nameOf(posting)}`} posting={posting} mail={group.mail} />)}
+      </ul>
+      {postings.length > FEW_POSTINGS && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className="mt-2.5 text-[12px] text-primary hover:underline">{all ? "접기" : `공고 ${postings.length - FEW_POSTINGS}개 더 보기`}</button>}
+    </li>
+  );
+}
+
+function GroupRow({ posting, mail }: { posting: MailPosting; mail: string }) {
+  const { opening, open } = useOpenFound();
+  const over = !!posting.day && posting.day < seoulDay();
+  const facts = [posting.company, factsOf(over ? { ...posting, deadline: "마감 지남" } : posting)].filter(Boolean).join(" · ");
+  return (
+    <li>
+      <a href={posting.link ?? mail} target="_blank" rel="noreferrer" title={posting.title} className={cn("block truncate text-[14px] font-medium hover:text-primary", over && "text-muted")}>{posting.title}</a>
+      <span className="block truncate text-[12px] text-muted" title={facts}>{facts}</span>
+      {posting.found && <button type="button" disabled={opening} onClick={() => void open(posting.found!.url)} className="text-[12px] font-medium text-primary hover:underline disabled:opacity-50">{opening ? "여는 중…" : "분석하고 맡기기"}</button>}
+    </li>
   );
 }
 

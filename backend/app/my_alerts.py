@@ -14,9 +14,9 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 
 from . import data, notify
-from .alert_mails import notes
+from .alert_mails import key_of, last_day, notes
 from .daily import KST, Daily
-from .mail_pick import FRESH, key_of, last_day, name_of
+from .mail_pick import FRESH, name_of
 from .my_slack import card, mark, safe
 from .steps.deadline import company, title
 

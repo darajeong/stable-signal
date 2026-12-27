@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 BY_RUN = {"run_events": "run_id", "approvals": "run_id"}
 BY_SESSION = {"logins": "session_id", "applications": "session_id", "seen": "session_id", "runs": "session_id",
               "outbox": "session_id", "memories": "session_id", "sessions": "id"}
-BY_ACCOUNT = {"careers": "user_id", "google_links": "owner", "reminders": "owner", "mail_notes": "owner", "mail_checks": "owner",
+BY_ACCOUNT = {"careers": "user_id", "google_links": "owner", "reminders": "owner", "mail_notes": "owner", "mail_checks": "owner", "mail_readers": "owner",
               "pick_profiles": "owner", "mail_picks": "owner", "slack_links": "owner", "notion_links": "owner", "slack_alerts": "owner"}
 # 내 슬랙으로 받는 계정의 줄은 앞에 계정 표시가 붙는다(my_slack.mark). 표시가 없는 줄은 팀 시연 키가 있는 브라우저의 임의 id라서,
 # 화면이 계정을 지울 때 함께 지운다

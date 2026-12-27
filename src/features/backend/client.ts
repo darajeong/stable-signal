@@ -11,6 +11,8 @@ import { supabase } from "@/lib/supabase";
 const SESSION_KEY = "ss-backend-session";
 /** 로그인 계정 {userId, email}. 있으면 SESSION_KEY는 로그인할 때 받은 열쇠다(24시간 뒤 끝난다. src/features/backend/account.ts). */
 export const ACCOUNT_KEY = "ss-backend-account";
+/** 홈이 바로 뜨게 남겨 둔 지난번 메일 소식 (mails.ts) */
+export const LAST_MAILS_KEY = "ss-last-mails";
 /** 같은 탭에서 로그인·로그아웃했을 때 화면에 알리는 이벤트(storage 이벤트는 다른 탭에만 온다). */
 export const ACCOUNT_EVENT = "ss-account";
 export const announceAccount = () => window.dispatchEvent(new Event(ACCOUNT_EVENT));
@@ -19,6 +21,14 @@ export const announceAccount = () => window.dispatchEvent(new Event(ACCOUNT_EVEN
 export function setSessionId(sessionId: string | null) {
   if (sessionId) window.localStorage.setItem(SESSION_KEY, sessionId);
   else window.localStorage.removeItem(SESSION_KEY);
+}
+
+/** 이 브라우저에서 계정을 내려놓는다. 그 계정의 메일에서 온 것도 남기지 않는다 */
+export function dropAccount() {
+  window.localStorage.removeItem(ACCOUNT_KEY);
+  window.localStorage.removeItem(LAST_MAILS_KEY);
+  setSessionId(null); // 다음 요청에서 새 게스트 세션을 만든다
+  announceAccount();
 }
 
 /**
@@ -209,9 +219,7 @@ async function renew(): Promise<void> {
   }
   if (login && login.user_id === JSON.parse(account).userId) return setSessionId(login.session_id);
   if (login) void closeLogin(login.session_id);
-  window.localStorage.removeItem(ACCOUNT_KEY);
-  setSessionId(null);
-  announceAccount();
+  dropAccount();
   void supabase()?.auth.signOut({ scope: "local" }).catch(() => undefined); // 거절된 Supabase 로그인도 브라우저에 남기지 않는다
   toast.info("로그인이 끝났어요.", {
     description: "내 자료를 보려면 다시 로그인해 주세요.",

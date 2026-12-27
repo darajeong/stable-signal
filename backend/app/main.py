@@ -684,8 +684,15 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return request.app.state.mails.listed(owner) | {"pick": request.app.state.picks.listed(owner) | {"slack": request.app.state.slack.status(owner)["on"]}}
 
     @app.get("/mails")
-    def list_mails(request: Request, access: AccessDep):
-        return mails_shown(request, access.account())
+    def list_mails(request: Request, access: AccessDep, tasks: BackgroundTasks):
+        """읽어 둔 것을 바로 보여 준다. 마지막 확인이 10분보다 오래됐으면 새 메일을 뒤에서 읽는다(checking)."""
+        owner, mails = access.account(), request.app.state.mails
+        got = mails_shown(request, owner)
+        if got["on"] and not got["checking"] and mails.stale(owner):
+            tasks.add_task(mails.look, owner)
+            tasks.add_task(request.app.state.picks.run, owner)  # 고르기를 켜지 않은 사람이면 아무 일도 하지 않는다
+            got["checking"] = True
+        return got
 
     @app.post("/mails/check")
     def check_mails(request: Request, access: AccessDep, tasks: BackgroundTasks):
@@ -731,7 +738,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if not first and not on:
             raise HTTPException(409, "공고 고르기가 꺼져 있어요.")
         picks.save(owner, body)
-        return pick_later(request, owner, tasks, before=None if on else request.app.state.mails.read_again) if first else mails_shown(request, owner)
+        return pick_later(request, owner, tasks, before=None if on else request.app.state.mails.look) if first else mails_shown(request, owner)
 
     @app.delete("/mails/profile")
     def remove_profile(request: Request, access: AccessDep):

@@ -3,9 +3,11 @@
 채용 사이트의 페이지는 자동으로 읽지 않는다. 대신 사용자가 이미 받고 있는 알림 메일을 본인 허락을 받고 읽는다.
 1. 찾기: 매일 아침 8시(한국)가 지나면 보낸 곳이 SITES에 적은 채용 사이트인 메일만 Gmail에서 찾는다.
    공고 고르기(mail_pick.py)를 켠 사람은 낮 동안 서버가 깨어 있을 때마다 OFTEN 간격으로 더 확인한다.
+   홈이나 환경설정을 열었을 때도 마지막 확인이 OFTEN보다 오래됐으면 뒤에서 확인한다(12/28).
 2. 확인: 보낸 주소와 제목만 먼저 본다. 주소가 SITES에 없으면 본문을 열지 않는다.
 3. 읽기: AI가 메일에서 회사·공고 제목·달라진 점과 지역·경력·마감을 고른다. 메일에 그대로 있는 말인지는 코드가 확인하고, 없으면 버린다.
    추천 공고도 읽는다. '(광고)' 메일에도 진짜 추천 공고가 있어서(잡코리아 AI추천) 열어 보고, 이벤트뿐이면 남기지 않는다.
+   읽은 공고는 홈에 메일별로 모두 보여 준다(12/28). 고르기를 켠 사람에게는 고른 결과를 보여 준다.
 4. 이어 주기: 같은 공고가 회사의 공개 채용 목록(daily.BOARDS)에 있으면 그 주소를 함께 준다. 그 공고는 시그가 직접 지켜볼 수 있다.
 
 - 로그인한 사람이 '메일 읽기'를 따로 켰을 때만 한다. 서버에 GOOGLE_MAIL_READ=1이 있어야 켤 수 있다.
@@ -18,7 +20,7 @@ import logging
 import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from difflib import SequenceMatcher
 from email.utils import parseaddr
 from html.parser import HTMLParser
@@ -28,7 +30,7 @@ from urllib.parse import unquote, urlsplit
 from langchain_core.language_models import BaseChatModel
 from langsmith import tracing_context
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, Column, String, Table, Text, delete, insert, select, update
+from sqlalchemy import JSON, Column, Integer, String, Table, Text, delete, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
 from . import store as st
@@ -68,6 +70,7 @@ MAX_PEOPLE = 50  # 하루에 스스로 확인할 사람 수
 MAX_CHARS, MAX_ITEMS = 10_000, 20
 AGAIN = timedelta(minutes=1)  # '지금 확인'을 다시 누를 수 있는 간격
 OFTEN, AFTER_ERROR = timedelta(minutes=10), timedelta(hours=1)  # 공고 고르기를 켠 사람을 스스로 다시 확인할 간격
+READER = 2  # 메일 읽는 방법의 판(2: 추천 공고와 지역·경력까지). 크게 나아지면 올린다. 그러면 사람마다 최근 메일을 한 번 다시 읽는다
 NIGHT = 23  # 이 시각부터 다음 날 아침 8시까지는 스스로 확인하지 않는다. 한밤에 슬랙이 울리지 않게
 
 notes = Table(
@@ -84,6 +87,11 @@ checks = Table(
     Column("checked_at", String(40), nullable=False),  # 마지막으로 확인한 때(실패 포함)
     Column("read_until", String(40)),  # 여기까지는 빠짐없이 읽었다
     Column("error", Text),
+)
+readers = Table(
+    "mail_readers", st.meta,
+    Column("owner", String(40), primary_key=True),
+    Column("version", Integer, nullable=False),  # 이 사람의 메일을 읽은 방법의 판(READER)
 )
 
 
@@ -301,6 +309,48 @@ def same_job(title: str, jobs: list[dict]) -> dict | None:
     return {"url": near[0]["url"], "title": near[0]["title"]} if len(near) == 1 else None
 
 
+# 메일에 든 공고
+def last_day(text: str, received: date) -> date | None:
+    """메일에 적힌 마감 → 날짜. 'D-6'과 '마감 6일전'은 메일을 받은 날부터 센다. 날짜가 아니면(상시채용) None."""
+    try:
+        if left := re.search(r"D\s*-\s*(\d{1,3})(?!\d)|마감\s*(\d{1,3})\s*일\s*전", text, re.I):
+            return received + timedelta(days=int(left[1] or left[2]))
+        if re.search(r"D-?DAY|오늘", text, re.I):
+            return received
+        if full := re.search(r"(?<!\d)(?:20)?(\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?!\d)", text):
+            return date(2000 + int(full[1]), int(full[2]), int(full[3]))
+        if short := re.search(r"(?<!\d)(\d{1,2})\s*[./월]\s*(\d{1,2})(?!\d)", text):
+            day = date(received.year, int(short[1]), int(short[2]))
+            return day.replace(year=day.year + 1) if day < received - timedelta(days=60) else day
+    except ValueError:
+        pass
+    return None
+
+
+def key_of(posting: dict) -> str:
+    """같은 공고인지 보는 값."""
+    return posting.get("link") or f"{_company(posting['company'])}|{_title(posting['title'])}"
+
+
+def postings_of(mail: dict) -> list[dict]:
+    """메일 한 통에 든 새 공고와 추천 공고. 마감은 날짜로 바꾸고, 같은 공고는 한 번만."""
+    received, found = datetime.fromisoformat(mail["received_at"]).astimezone(KST).date(), {}
+    for item in mail["items"]:
+        if item["kind"] not in POSTINGS:
+            continue
+        raw = item.get("deadline") or ""
+        day = last_day(raw, received)
+        posting = {name: item.get(name) or "" for name in ("company", "title", "place", "career", "duties")} | {
+            "link": item["link"], "found": item.get("found"), "day": day.isoformat() if day else None,
+            "deadline": f"{day.month}월 {day.day}일 마감" if day else "상시채용" if raw.startswith("상시") else raw}
+        found.setdefault(key_of(posting), posting)
+    return list(found.values())
+
+
+def mail_url(mail_id: str) -> str:
+    return f"https://mail.google.com/mail/#all/{mail_id}"
+
+
 class AlertMails:
     def __init__(self, service, read_board=read_board):
         self.service, self.read_board = service, read_board
@@ -357,6 +407,8 @@ class AlertMails:
         try:
             error, until = None, last["read_until"] if last else None
             try:
+                if self._renew(owner, now):
+                    until = None
                 if self._read(owner, now, until):
                     until = now.isoformat()
                 else:
@@ -375,19 +427,31 @@ class AlertMails:
             with self.lock:
                 self.busy.discard(owner)
 
-    def read_again(self, owner: str, now: datetime | None = None) -> None:
-        """공고 고르기를 처음 켰을 때 최근 메일을 다시 읽는다. 예전에 읽은 메일에는 추천 공고와 지역·경력이 남아 있지 않다."""
-        now = now or datetime.now(UTC)
+    def look(self, owner: str, now: datetime | None = None) -> None:
+        """새 메일이 있으면 읽는다. 지금 읽고 있거나 방금 읽었으면 그대로 둔다."""
+        try:
+            self.check(owner, now)
+        except TooSoon:
+            pass
+
+    def stale(self, owner: str, now: datetime | None = None) -> bool:
+        """화면을 열었을 때 다시 확인할 만큼 오래됐는지."""
+        last = self._last(owner)
+        return not last or (now or datetime.now(UTC)) - datetime.fromisoformat(last["checked_at"]) >= OFTEN
+
+    def _renew(self, owner: str, now: datetime) -> bool:
+        """읽는 방법이 나아졌으면 최근 메일을 다시 읽게 하고 True. 예전에 읽은 메일에는 추천 공고와 지역·경력이 남아 있지 않다."""
         recent = (notes.c.owner == owner) & (notes.c.source != "") & (notes.c.received_at >= (now - timedelta(days=FIRST_DAYS)).isoformat())
         with self.engine.begin() as db:
+            if db.execute(select(readers.c.version).where(readers.c.owner == owner)).scalar() == READER:
+                return False
             rows = db.execute(select(notes.c.mail_id, notes.c["items"]).where(recent)).all()
             old = [mail_id for mail_id, items in rows if not items or any("place" not in item for item in items)]
             db.execute(delete(notes).where(notes.c.owner == owner, notes.c.mail_id.in_(old)))
             db.execute(update(checks).where(checks.c.owner == owner).values(read_until=None))
-        try:
-            self.check(owner, now)
-        except TooSoon:
-            pass  # 방금 확인했다. 지운 메일은 다음 차례에 읽는다
+            db.execute(delete(readers).where(readers.c.owner == owner))
+            db.execute(insert(readers).values(owner=owner, version=READER))
+        return True
 
     def _read(self, owner: str, now: datetime, until: str | None) -> bool:
         """찾은 메일을 모두 읽었으면 True."""
@@ -470,30 +534,38 @@ class AlertMails:
             pass  # 이미 읽은 메일
 
     def listed(self, owner: str, now: datetime | None = None) -> dict:
-        """화면에 보일 것. 같은 공고의 같은 소식이 여러 번 왔으면 마지막 것만."""
+        """화면에 보일 것.
+
+        items: 저장한 공고의 소식과 새 공고. 같은 공고의 같은 소식이 여러 번 왔으면 마지막 것만.
+        mails: 공고가 든 메일마다 그 안의 공고 모두(추천 포함). read: 읽은 채용 사이트 메일 수. email: 읽는 메일함.
+        """
         now = now or datetime.now(UTC)
-        on = self.google.status(owner)["mail"]
-        got = {"ready": self.google.mail_ready, "on": on, "sites": [site.name for site in SITES], "checked_at": None, "error": None, "items": []}
-        if not on:
+        link = self.google.status(owner)
+        got = {"ready": self.google.mail_ready, "on": link["mail"], "sites": [site.name for site in SITES], "checked_at": None, "error": None, "items": []}
+        if not link["mail"]:
             return got
         if last := self._last(owner):
             got |= {"checked_at": last["checked_at"], "error": last["error"]}
         with self.engine.connect() as db:
-            rows = db.execute(select(notes).where(notes.c.owner == owner, notes.c.received_at >= (now - timedelta(days=SHOW_DAYS)).isoformat())
+            rows = db.execute(select(notes).where(notes.c.owner == owner, notes.c.source != "", notes.c.received_at >= (now - timedelta(days=SHOW_DAYS)).isoformat())
                               .order_by(notes.c.received_at.desc())).mappings().all()
-        shown = {}
+        shown, mails = {}, []
         for row in rows:
+            where = {"source": row["source"], "received_at": row["received_at"], "mail": mail_url(row["mail_id"])}
+            if postings := postings_of(row):
+                mails.append(where | {"postings": [{name: value for name, value in posting.items() if name != "duties"} for posting in postings]})
             for item in row["items"]:
-                if item["kind"] == "추천":  # 추천 공고는 고르기를 켠 사람에게 고른 결과로만 보인다(mail_pick.py)
-                    continue
-                shown.setdefault((item["kind"], _company(item["company"]), item["link"] or _title(item["title"])),
-                                 item | {"source": row["source"], "received_at": row["received_at"], "mail": f"https://mail.google.com/mail/#all/{row['mail_id']}"})
-        return got | {"items": list(shown.values())}
+                if item["kind"] != "추천":  # 채용 사이트가 골라 준 공고는 내가 저장한 공고의 소식이 아니다
+                    shown.setdefault((item["kind"], _company(item["company"]), item["link"] or _title(item["title"])), item | where)
+        with self.lock:
+            checking = owner in self.busy
+        return got | {"items": list(shown.values()), "mails": mails, "read": len(rows), "email": link["email"], "checking": checking}
 
     def forget(self, owner: str) -> None:
         with self.engine.begin() as db:
             db.execute(delete(notes).where(notes.c.owner == owner))
             db.execute(delete(checks).where(checks.c.owner == owner))
+            db.execute(delete(readers).where(readers.c.owner == owner))
             # 내 슬랙으로 보낸 기록에서도 메일 내용을 지운다. 번호는 남겨서, 다시 켰을 때 같은 메일을 또 알리지 않는다
             db.execute(update(alerts).where(alerts.c.person == mark(owner), alerts.c.kind == "mail").values(text="", detail={}))
         if self.picks:
