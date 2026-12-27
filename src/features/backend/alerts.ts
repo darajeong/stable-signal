@@ -35,7 +35,8 @@ export interface AlertWatch {
   deadlines: AlertItem[]; interviews: AlertItem[]; past: { company: string; title: string; reason: string }[];
 }
 export interface AlertRow {
-  id: string; kind: AlertKind | "mail"; text: string; status: string; created_at: string;
+  /** mail: 메일로 온 관심 공고, pick: 메일에서 고른 공고, apply: 지원 결과·면접 메일, reminder: 예약한 알림 */
+  id: string; kind: AlertKind | "mail" | "pick" | "apply" | "reminder"; text: string; status: string; created_at: string;
   detail: { title?: string; url?: string; strategy?: { summary: string; reason: string; points: { quote: string; prepare: string }[] } };
 }
 

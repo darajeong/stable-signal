@@ -364,6 +364,20 @@ class ApplyMails:
         return mail_url(mail_id, self.service.google.status(owner)["email"])
 
     # 화면에 보일 것
+    def sent(self, owner: str, limit: int) -> list[dict]:
+        """시그 레이더 › 내 알림: 슬랙으로 보낸 메일. 지난 것도 둔다. 모양은 GET /alerts의 한 줄과 같다."""
+        with self.engine.connect() as db:
+            rows = db.execute(select(mails).where(mails.c.owner == owner, mails.c.box.is_not(None), mails.c.slack.is_not(None)).order_by(mails.c.received_at.desc()).limit(limit)).mappings().all()
+        email, got = self.service.google.status(owner)["email"] if rows else None, []
+        for row in rows:
+            try:
+                kept = shown(json.loads(self._box.decrypt(row["box"].encode())), row["received_at"])
+            except InvalidToken:
+                continue
+            text = "\n".join(part for part in (headline(kept), kept["role"], *lines(kept, date.max)) if part)  # date.max: '3일 남았어요'는 보낸 날의 말이라 뺀다
+            got.append({"id": row["id"], "kind": "apply", "text": text, "status": row["slack"], "created_at": row["received_at"], "detail": {"title": "메일 보기", "url": mail_url(row["mail_id"], email)}})
+        return got
+
     def listed(self, owner: str, now: datetime | None = None) -> dict:
         """items: 최근 2주에 온 것. 이미 지난 면접과 기한은 뺀다. 먼저 챙길 것부터."""
         now = now or datetime.now(UTC)

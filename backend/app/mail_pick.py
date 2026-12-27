@@ -332,9 +332,12 @@ GRAPH = build_graph()
 
 
 # 슬랙 글
+def headline(row: dict) -> str:
+    return f"📬 {row['source']} 메일 속 공고 {row['total']}개 중 1개를 골랐어요" if row["total"] > 1 else f"📬 {row['source']}에서 온 공고, 이 점이 맞아요"
+
+
 def message(row: dict, site: str) -> dict:
-    result, best, many = row["result"], row["result"]["best"], row["total"] > 1
-    head = f"📬 {row['source']} 메일 속 공고 {row['total']}개 중 1개를 골랐어요" if many else f"📬 {row['source']}에서 온 공고, 이 점이 맞아요"
+    result, best, many, head = row["result"], row["result"]["best"], row["total"] > 1, headline(row)
     facts = " · ".join(safe(best[name]) for name in ("place", "career", "deadline") if best.get(name))
     section = lambda title, lines: {"type": "section", "text": {"type": "mrkdwn", "text": f"*{title}*\n" + "\n".join(f"• {line}" for line in lines)[:2800]}}  # noqa: E731
     reasons = [safe(f"{reason['text']} ({reason['from']})" if reason["from"] else reason["text"]) for reason in result["reasons"]]
@@ -562,6 +565,13 @@ class Picks:
     def _show(row: dict, email: str | None) -> dict:
         return {name: row[name] for name in ("id", "source", "received_at", "total", "decision", "slack")} | row["result"] | {
             "mail": mail_url(row["mail_id"], email)}
+
+    def sent(self, owner: str, limit: int) -> list[dict]:
+        """시그 레이더 › 내 알림: 슬랙으로 보낸 공고. 모양은 GET /alerts의 한 줄과 같다."""
+        with self.engine.connect() as db:
+            rows = db.execute(select(picks).where(picks.c.owner == owner, picks.c.decision == PICK, picks.c.slack.is_not(None)).order_by(picks.c.created_at.desc()).limit(limit)).mappings().all()
+        return [{"id": row["id"], "kind": "pick", "text": f"{headline(row)}\n{name_of(row['result']['best'])}", "status": row["slack"], "created_at": row["created_at"],
+                 "detail": {"title": "고른 까닭 보기", "url": f"/jobs/mail?pick={row['id']}"}} for row in rows]
 
     def one(self, owner: str, pick_id: str) -> dict:
         return self._shown(owner, [self._row(owner, pick_id)])[0]

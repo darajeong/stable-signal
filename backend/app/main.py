@@ -9,7 +9,7 @@ import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from typing import Annotated, Literal
 
@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, apply_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_career, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, apply_mails, auth, career_rag, company_notes, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_career, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -208,6 +208,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.service = Service(settings, model)
         app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
         app.state.career = my_career.MyCareer(settings, app.state.service.store.engine)
+        app.state.companies = company_notes.CompanyNotes(app.state.service.store.engine)
         app.state.notion = my_notion.MyNotion(settings, app.state.service.store.engine)
         app.state.daily = daily.Daily(app.state.service, slack=app.state.slack)
         app.state.daily.start()
@@ -366,7 +367,6 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     # 기업 분석: 금융감독원 DART (app/dart.py). 회사는 화면의 id나 DART 고유번호로 연다. 받은 자료는 6시간 다시 쓴다
     filings = dart.Dart(settings.opendart_api_key)
     filing_notes: dict[str, dict] = {}
-    company_notes: dict[str, dict] = {}  # 고유번호 → AI가 정리한 글. 한 사람이 정리하면 모두 본다
     new_companies = career_rag.DailyLimit(NEW_COMPANIES, NEW_COMPANIES)
 
     def dart_company(company: str) -> str:
@@ -396,14 +396,14 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, str(error)) from None
 
     @app.get("/dart/{company}")
-    def dart_overview(company: str):
+    def dart_overview(company: str, request: Request):
         """기업개황, 직원 현황, 최근 공시 목록."""
         try:
             made = filings.overview(dart_company(company))
             if company in dart.CODES:
                 return made
-            read, report = company_notes.get(company), made["report"]
-            return {**made, "read": read if read and report and read["no"] == report["no"] else None}
+            report = made["report"]
+            return {**made, "read": request.app.state.companies.get(company, report["no"]) if report else None}
         except dart.DartError as error:
             raise HTTPException(502, str(error)) from None
 
@@ -437,7 +437,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "공시를 읽지 못했어요. 다시 시도해 주세요.") from None
 
     @app.post("/ai/company")
-    def read_company(body: ReadCompany, model: ChosenModel, session_id: SessionDep):
+    def read_company(body: ReadCompany, request: Request, model: ChosenModel, session_id: SessionDep):
         """처음부터 갖춰 두지 않은 회사의 사업보고서를 AI가 읽고 정리한다. 이미 정리한 회사는 그대로 돌려준다."""
         company = dart_company(body.company)
         if model is None:
@@ -446,11 +446,13 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             report = filings.overview(company)["report"]
             if report is None:
                 raise HTTPException(404, "읽을 보고서가 없는 회사예요.")
-            if company_notes.get(company, {}).get("no") != report["no"]:
+            kept = request.app.state.companies
+            if (note := kept.get(company, report["no"])) is None:
                 if not ai_limit.use(session_id):
                     raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
-                company_notes[company] = dart_ai.read_company(filings, company, model, settings.run_token_limit)
-            return {"ai": True, **company_notes[company]}
+                note = dart_ai.read_company(filings, company, model, settings.run_token_limit)
+                kept.put(company, note)
+            return {"ai": True, **note}
         except HTTPException:
             raise
         except Exception as error:  # noqa: BLE001 - 주소(키)가 섞이지 않게 종류만 남긴다
@@ -642,9 +644,14 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     @app.get("/alerts")
     def list_alerts(id: str, request: Request, owner: OwnerDep):
-        """보낸 자동 알림. id는 브라우저가 만든 id. 내 슬랙으로 받는 계정이면 어느 브라우저에서든 그 계정에 보낸 것."""
-        ready = not request.app.state.slack.status(owner)["error"] if owner else notify.slack_ready(settings)
-        return {"slack": ready, "alerts": request.app.state.daily.listed(id, owner)}
+        """슬랙으로 보낸 알림. id는 브라우저가 만든 id. 내 슬랙으로 받는 계정이면 어느 브라우저에서든 그 계정에 보낸 것 전부(고른 공고, 지원 결과·면접 메일, 예약한 알림까지)."""
+        state = request.app.state
+        ready, rows = not state.slack.status(owner)["error"] if owner else notify.slack_ready(settings), state.daily.listed(id, owner)
+        if owner:
+            for place in (state.picks, state.apply, state.reminders):
+                rows += place.sent(owner, daily.LISTED)
+            rows = sorted(rows, key=lambda row: datetime.fromisoformat(row["created_at"]), reverse=True)[:daily.LISTED]
+        return {"slack": ready, "alerts": rows}
 
     @app.post("/alerts/now")
     def tell_now(body: daily.TellNow, request: Request, owner: OwnerDep):
@@ -701,7 +708,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     @app.put("/my/career")
     def save_my_career(body: my_career.Career, request: Request, access: AccessDep, first: bool = False):
-        """first는 본인이 동의하고 켤 때만. 409: 다른 기기가 먼저 저장했다(받아서 합친 뒤 다시). 404: 꺼져 있다."""
+        """first는 알림을 보고 넘어갔거나 직접 켤 때만. 409: 다른 기기가 먼저 저장했다(받아서 합친 뒤 다시). 404: 꺼져 있다."""
         owner, career = access.account(), request.app.state.career
         if not career.ready:
             raise HTTPException(503, "계정에 저장하기는 아직 준비 중이에요.")
@@ -716,7 +723,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     @app.delete("/my/career")
     def forget_my_career(request: Request, access: AccessDep):
-        """끄기. 계정에 저장한 것을 바로 지운다. 기기에 있는 것은 그대로다."""
+        """끄기. 계정에 저장한 것을 바로 지우고, 저장하지 않기로 한 것을 기억한다. 기기에 있는 것은 그대로다."""
         request.app.state.career.stop(access.account())
         return {"ok": True}
 

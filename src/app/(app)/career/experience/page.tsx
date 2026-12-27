@@ -73,7 +73,7 @@ function ExperienceInner() {
   const [q, setQ] = React.useState("");
   const [source, setSource] = React.useState<ProjectSource | "all">("all");
   const [comp, setComp] = React.useState<CompetencyKey | "">("");
-  const [sort, setSort] = React.useState<ProjectSort>("이름순");
+  const [sort, setSort] = React.useState<ProjectSort>("프로젝트 이름순");
   const [showHidden, setShowHidden] = React.useState(false);
   // NEW를 누르면 새로 만든 프로젝트만
   const [onlyNew, setOnlyNew] = React.useState(false);

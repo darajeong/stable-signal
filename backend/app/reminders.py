@@ -262,6 +262,12 @@ class Reminders:
             rows = db.execute(select(reminders).where(reminders.c.owner == owner).order_by(reminders.c.at.desc()).limit(30)).mappings()
             return [self._shown(dict(row)) for row in rows]
 
+    def sent(self, owner: str, limit: int) -> list[dict]:
+        """시그 레이더 › 내 알림: 시각이 되어 슬랙으로 보낸 것. 모양은 GET /alerts의 한 줄과 같다."""
+        with self.engine.connect() as db:
+            rows = db.execute(select(reminders).where(reminders.c.owner == owner, reminders.c.status.in_((SENT, PART, FAILED))).order_by(reminders.c.at.desc()).limit(limit)).mappings().all()
+        return [{"id": row["id"], "kind": "reminder", "text": f"🔔 {row['title']}", "status": row["results"]["slack"], "created_at": row["at"], "detail": {}} for row in rows if row["results"].get("slack")]
+
     def cancel(self, owner: str, reminder_id: str) -> dict:
         mine = (reminders.c.id == reminder_id) & (reminders.c.owner == owner)
         with self.engine.begin() as db:

@@ -3,7 +3,7 @@
  * - src/data/dart/*.json: backend/scripts/build_dart.py가 DART에서 받아 저장한 재무·공시와, ChatGPT가 공시 원문을 읽고 쓴 글.
  * - 화면은 저장한 자료를 먼저 보여 주고, 서버에 DART 키가 있으면 지금 받은 자료로 바꾼다(use-dart.ts).
  * - DART에 없는 값은 null이다. 화면에서는 '-'로 보여 주거나 그 칸을 뺀다.
- * - 갖춰 둔 12곳 말고 다른 회사는 기업 검색에서 이름으로 찾아 DART 고유번호 8자리로 연다. 글은 단추를 눌렀을 때 AI가 보고서를 읽고 쓴다.
+ * - 갖춰 둔 회사는 예제 공고가 있는 12곳과 많이 찾는 17곳(NAMED)이다. 그 밖의 회사는 기업 검색에서 이름으로 찾아 DART 고유번호 8자리로 연다. 글은 열 때 AI가 보고서를 읽고 쓴다.
  * 지원 건·면접 준비·첫 화면·시그가 보는 12곳의 숫자도 여기 것을 쓴다. 예시 공고의 채용 배경처럼 해석한 글만 src/mocks/companies.ts 예시다.
  */
 import index from "@/data/dart/index.json";
@@ -60,12 +60,23 @@ export const loadDart = async (id: string): Promise<DartCompany & { report: Repo
 /** DART 고유번호. 갖춰 두지 않은 회사는 이 번호가 주소다 (/companies/00760971) */
 export const isCorpCode = (id: string) => /^\d{8}$/.test(id);
 export const bareName = (name: string) => name.replace(/주식회사|유한책임회사|유한회사|\(주\)|\(유\)|㈜/g, "").trim();
+/** 많이 찾아서 미리 받아 둔 회사 (backend/scripts/build_dart.py의 MORE): 사람들이 부르는 이름과 산업 */
+export const NAMED: Record<string, { name: string; industry: string }> = {
+  "00760971": { name: "크래프톤", industry: "게임" }, "00261443": { name: "엔씨(NC)", industry: "게임" }, "00904672": { name: "넷마블", industry: "게임" },
+  "00126186": { name: "삼성SDS", industry: "IT 서비스" }, "00139834": { name: "LG CNS", industry: "IT 서비스" },
+  "00159023": { name: "SK텔레콤", industry: "통신" }, "00190321": { name: "KT", industry: "통신" }, "00231363": { name: "LG유플러스", industry: "통신" },
+  "00106641": { name: "기아", industry: "모빌리티" }, "01026157": { name: "쏘카", industry: "모빌리티" }, "01153956": { name: "컬리", industry: "이커머스" }, "01381054": { name: "오늘의집", industry: "이커머스" },
+  "00583424": { name: "아모레퍼시픽", industry: "뷰티" }, "01204056": { name: "하이브", industry: "미디어·콘텐츠" }, "00907864": { name: "야놀자", industry: "여행·레저" },
+  "01515323": { name: "LG에너지솔루션", industry: "배터리" }, "01244601": { name: "카카오페이", industry: "핀테크" },
+};
+export const isSaved = (id: string) => !!dartSummary(id);
 const COLORS = ["#1F4E79", "#6D3FA0", "#0F6B63", "#9A3412", "#475569", "#9D174D"];
 /** 갖춰 두지 않은 회사를 화면이 쓰는 회사 모양으로. DART에 없는 것은 비워 둔다 */
+export const colorOf = (id: string) => COLORS[Number(id) % COLORS.length];
 export function companyFrom(id: string, profile: DartOverview["profile"]): Company {
   return {
-    id, name: bareName(profile.corpName) || "이름 없는 회사", nameEn: profile.nameEn ?? "", ticker: profile.stockCode, market: profile.market as Company["market"], industry: (profile.industry ?? "") as Company["industry"],
-    founded: Number(profile.founded.slice(0, 4)) || 0, employees: 0, hq: profile.address, ceo: profile.ceo, color: COLORS[Number(id) % COLORS.length], summary: "", businessModel: "",
+    id, name: NAMED[id]?.name ?? (bareName(profile.corpName) || "이름 없는 회사"), nameEn: profile.nameEn?.trim() ?? "", ticker: profile.stockCode, market: profile.market as Company["market"], industry: (NAMED[id]?.industry ?? profile.industry ?? "") as Company["industry"],
+    founded: Number(profile.founded.slice(0, 4)) || 0, employees: 0, hq: profile.address, ceo: profile.ceo, color: colorOf(id), summary: "", businessModel: "",
     products: [], customers: [], segments: [], markets: [], moat: [], risks: [], strategy: [], competitors: [], competitorNames: [], culture: [], hiringThemes: [], swot: { s: [], w: [], o: [], t: [] },
   };
 }
@@ -82,6 +93,12 @@ export const mainStatement = (finance: DartFinance) => {
   const last = (x: DartFinance["연결"]) => x.years.at(-1)?.year ?? 0;
   return last(finance["별도"]) > last(finance["연결"]) ? finance["별도"] : finance["연결"];
 };
+
+/** 기업 검색 목록에 남길 요약. 갖춰 두지 않은 회사를 열었을 때 만든다 */
+export const summaryFrom = (data: DartCompany): DartSummary => ({
+  id: data.id, fetchedAt: data.fetchedAt, market: data.profile.market, stockCode: data.profile.stockCode, employees: data.employees?.count ?? null, summary: data.note.summary, products: data.note.products.slice(0, 6),
+  years: mainStatement(data.finance).years.map(({ year, revenue, operatingIncome, netIncome, totalAssets, totalLiabilities, equity }) => ({ year, revenue, operatingIncome, netIncome, totalAssets, totalLiabilities, equity })),
+});
 
 /** DART 공시 원문 화면 */
 export const filingUrl = (no: string) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(no)}`;

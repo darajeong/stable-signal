@@ -13,6 +13,8 @@ interface UIState {
   /** 휴대폰에서 아래에서 올라오는 사용자 메뉴 */
   accountMenuOpen: boolean;
   notifOpen: boolean;
+  /** 기능 안내 창 (components/tour) */
+  tourOpen: boolean;
   setTheme: (t: Theme) => void;
   toggleSidebar: () => void;
   setAiPanel: (v: boolean) => void;
@@ -20,6 +22,7 @@ interface UIState {
   setMobileMenu: (v: boolean) => void;
   setAccountMenu: (v: boolean) => void;
   setNotif: (v: boolean) => void;
+  setTour: (v: boolean) => void;
   aiDraft: string | null;
   askAI: (prompt: string) => void;
   consumeDraft: () => string | null;
@@ -35,6 +38,7 @@ export const useUI = create<UIState>()(
       mobileMenuOpen: false,
       accountMenuOpen: false,
       notifOpen: false,
+      tourOpen: false,
       aiDraft: null,
       setTheme: (theme) => { set({ theme }); applyTheme(theme); },
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -43,6 +47,7 @@ export const useUI = create<UIState>()(
       setMobileMenu: (mobileMenuOpen) => set({ mobileMenuOpen }),
       setAccountMenu: (accountMenuOpen) => set({ accountMenuOpen }),
       setNotif: (notifOpen) => set({ notifOpen }),
+      setTour: (tourOpen) => set({ tourOpen }),
       askAI: (prompt) => set({ aiDraft: prompt, aiPanelOpen: true }),
       consumeDraft: () => { const d = get().aiDraft; set({ aiDraft: null }); return d; },
     }),

@@ -3,6 +3,7 @@ import type { SheetPlan } from "@/features/career-sheet";
 import type { SavedHistory } from "@/features/career-history";
 import type { TodayState } from "@/features/today";
 import type { FactKey } from "@/features/profile-facts";
+import type { FoundCompanyCard } from "@/features/dart/cards";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -69,6 +70,8 @@ export interface UserData extends EngineState {
   favoriteCompanies: string[];
   /** DART에서 찾아 별표한 회사의 이름. 고유번호 → 이름 */
   companyNames?: Record<string, string>;
+  /** 기업 검색에서 찾아서 연 회사. 다음에 목록에 카드로 보인다 (features/dart/cards.ts) */
+  foundCompanies?: Record<string, FoundCompanyCard>;
   monitoredJobs: string[];
   compareJobs: string[];
   /** 경력기술서에서 한 번이라도 차 있던 칸. 일부러 지운 칸을 다시 채우지 않는다 (features/profile-facts.ts) */

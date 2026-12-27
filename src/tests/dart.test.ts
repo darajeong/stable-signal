@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { companyFrom, DART_INDEX, isCorpCode, loadDart, mainStatement, NO_NOTE, pctText, quoteText, ratios, shortWon, type DartCompany, type DartYear } from "@/features/dart/data";
+import { companyCards, matchCompany, rememberCompany } from "@/features/dart/cards";
+import { companyFrom, DART_INDEX, isCorpCode, loadDart, mainStatement, NAMED, NO_NOTE, pctText, quoteText, ratios, shortWon, type DartCompany, type DartYear } from "@/features/dart/data";
 import { buildReport, projectFor, reportToText } from "@/features/report";
 import { COMPANIES } from "@/mocks/companies";
 import { PROJECTS } from "@/mocks/users";
@@ -9,12 +10,12 @@ const DIR = "src/data/dart";
 const near = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.001);
 
 describe("DART에서 받아 저장한 기업 자료", () => {
-  it("화면의 12개 회사가 모두 있고 목록 숫자는 상세 숫자와 같다", async () => {
-    expect(DART_INDEX.map((x) => x.id).sort()).toEqual(COMPANIES.map((c) => c.id).sort());
+  it("예제 공고가 있는 12곳과 많이 찾는 회사가 모두 있고 목록 숫자는 상세 숫자와 같다", async () => {
+    expect(DART_INDEX.map((x) => x.id).sort()).toEqual([...COMPANIES.map((c) => c.id), ...Object.keys(NAMED)].sort());
     for (const row of DART_INDEX) {
       const full = await loadDart(row.id);
       expect(full.id).toBe(row.id);
-      const years = full.finance["연결"].years;
+      const { years } = mainStatement(full.finance);
       expect(row.years.map((y) => [y.year, y.revenue, y.operatingIncome])).toEqual(years.map((y) => [y.year, y.revenue, y.operatingIncome]));
     }
   });
@@ -56,8 +57,50 @@ describe("DART에서 받아 저장한 기업 자료", () => {
     expect(Object.keys(filings).every((no) => disclosures.some((x) => x.no === no))).toBe(true);
   });
 
+  it.each(Object.entries(NAMED))("%s %o: 다른 회사와 똑같이 5년 숫자와 근거 있는 글이 있다", async (id) => {
+    const d = await loadDart(id), { years } = mainStatement(d.finance);
+    expect(years.map((y) => y.year)).toEqual([2021, 2022, 2023, 2024, 2025]);
+    expect(years.every((y) => y.revenue > 0 && near(y.totalLiabilities + y.equity, y.totalAssets))).toBe(true);
+    const points = [d.note.strengths, d.note.weaknesses, d.note.opportunities, d.note.threats, d.note.strategy, d.note.risks].flat();
+    expect(d.note.summary.length).toBeGreaterThan(10);
+    expect(points.length).toBeGreaterThan(8);
+    expect(points.every((x) => x.quote.trim().length >= 8)).toBe(true);
+    expect(d.report.no).toMatch(/^\d{14}$/);
+  });
+
   it("저장한 파일에 DART 인증키나 요청 주소가 없다", () => {
     for (const name of readdirSync(DIR)) expect(readFileSync(`${DIR}/${name}`, "utf8"), name).not.toMatch(/crtfc_key|(?<![0-9a-f])[0-9a-f]{40}(?![0-9a-f])/i);
+  });
+});
+
+describe("기업 검색 목록", () => {
+  const profile = { corpName: "가상스튜디오(주)", stockCode: "", market: "비상장", ceo: "", address: "", homepage: "", founded: "2019-01-01", fiscalMonth: 12, industry: "게임" };
+  const year = { year: 2025, revenue: 200, operatingIncome: 20, netIncome: 10, totalAssets: 100, totalLiabilities: 40, equity: 60 } as DartYear;
+  const empty = { basis: "연결" as const, years: [], quarters: [], sources: [] };
+  const opened = (id: string, note = NO_NOTE): DartCompany => ({ id, fetchedAt: "2026-12-28", profile, employees: null, disclosures: [], report: null, finance: { "연결": empty, "별도": { ...empty, basis: "별도", years: [year] } }, rnd: [], segments: null, note, filings: {} });
+  const none = { favoriteCompanies: [] as string[] };
+
+  it("갖춰 둔 회사와 찾아서 연 회사가 같은 모양의 카드로 나오고, 별표한 회사와 최근에 연 회사가 앞에 온다", () => {
+    const c = companyFrom("90000001", profile);
+    const found = rememberCompany(rememberCompany({}, c, opened("90000001"), "2026-12-27"), { ...c, id: "90000002", name: "둘째회사" }, opened("90000002"), "2026-12-28");
+    const cards = companyCards({ favoriteCompanies: ["naver", "90000009", "없는회사"], companyNames: { "90000009": "아직안연회사" }, foundCompanies: found });
+    expect(cards.slice(0, 4).map((x) => x.name)).toEqual(["네이버", "아직안연회사", "둘째회사", "가상스튜디오"]);
+    expect(cards.find((x) => x.id === "90000001")).toMatchObject({ industry: "게임", dart: { market: "비상장", years: [{ year: 2025, revenue: 200 }] } });
+    expect(cards.find((x) => x.id === "90000009")?.dart).toBeUndefined();
+    expect(new Set(cards.map((x) => x.id)).size).toBe(cards.length);
+    expect(companyCards(none).map((x) => x.name)).toEqual(expect.arrayContaining(["LG전자", "크래프톤", "삼성SDS"]));
+  });
+  it("띄어쓰기와 대소문자를 가리지 않고 이름, 영어 이름, 제품으로 찾는다", () => {
+    const cards = companyCards(none), find = (q: string) => cards.filter((c) => matchCompany(c, q)).map((c) => c.name);
+    expect([find("lg cns"), find("삼성 sds")]).toEqual([["LG CNS"], ["삼성SDS"]]);
+    expect(find("")).toHaveLength(cards.length);
+  });
+  it("같은 내용이면 다시 적지 않고, AI 글이 늦게 와도 소개를 채운다", () => {
+    const c = companyFrom("90000001", profile), first = rememberCompany({}, c, opened("90000001"), "1");
+    expect(rememberCompany(first, c, opened("90000001"), "2")).toBe(first);
+    const read = rememberCompany(first, c, opened("90000001", { ...NO_NOTE, summary: "게임을 만들어요." }), "3");
+    expect(read["90000001"].dart.summary).toBe("게임을 만들어요.");
+    expect(Object.keys(Array.from({ length: 40 }, (_, n) => String(10_000_000 + n)).reduce((all, id) => rememberCompany(all, { ...c, id }, opened(id), id), {}))).toHaveLength(24);
   });
 });
 

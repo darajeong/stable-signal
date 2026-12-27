@@ -3,7 +3,7 @@ import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Sun, UserRoundCog } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Sun, UserRoundCog } from "lucide-react";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { signOut } from "@/features/backend/sign-in";
 import { NAV } from "@/lib/nav";
@@ -84,7 +84,7 @@ export function useAccountMenu() {
   const { user, mine } = useMe();
   const router = useRouter();
   const { switchUser, resetUser, isGuest } = useData();
-  const { theme, setTheme } = useUI();
+  const { theme, setTheme, setTour } = useUI();
   const dark = theme === "dark";
   const sections: { label?: string; items: AccountItem[] }[] = [];
   // 데모 사용자는 게스트에게만 보인다. 로그인하면 내 작업 공간 하나만 쓴다
@@ -99,6 +99,7 @@ export function useAccountMenu() {
     { key: "theme", label: dark ? "라이트 모드" : "다크 모드", icon: dark ? <Sun /> : <Moon />, run: () => setTheme(dark ? "light" : "dark") },
     { key: "profile", label: "내 프로필", icon: <UserRoundCog />, page: true, run: () => router.push("/career/profile") },
     { key: "settings", label: "환경설정", icon: <Settings />, page: true, run: () => router.push("/settings") },
+    { key: "tour", label: "기능 안내", icon: <BookOpen />, run: () => setTour(true) },
     ...(mine ? [] : [{ key: "reset", label: "데모 데이터 초기화", icon: <RefreshCw />, run: () => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); } }]),
   ] });
   sections.push({ items: [

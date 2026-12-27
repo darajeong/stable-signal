@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from app import dart, dart_ai
+from app import company_notes, dart, dart_ai
 from app.config import Settings
 from app.main import create_app
 
@@ -80,6 +80,13 @@ def test_statement_falls_back_to_the_audit_report_document():
 def test_a_table_whose_totals_do_not_match_is_not_used():
     assert dart.read_statement(audit([row if row[0] != "부 채 총 계" else ("부 채 총 계", "", "21,000", "15,000") for row in TABLE])) == []
     assert dart.read_statement(audit([row if row[0] != "Ⅳ. 법인세비용" else ("Ⅳ. 법인세비용", "17", "3,000", "-") for row in TABLE])) == []
+
+
+def test_a_tax_written_in_parentheses_is_still_a_cost():
+    normal = dart.read_statement(audit())
+    assert normal[0]["tax"] == 10
+    turned = dart.read_statement(audit([row if row[0] != "Ⅳ. 법인세비용" else (*row[:2], f"({row[2]})", *row[3:]) for row in TABLE]))
+    assert turned == normal
 
 
 def test_fourth_quarter_is_the_year_minus_nine_months():
@@ -178,6 +185,9 @@ def test_only_real_companies_open_and_one_reading_serves_everyone(tmp_path, monk
         first, second = (http.post("/ai/company", json={"company": "90000003"}, headers=head).json() for _ in range(2))
         assert first == second and first["ai"] and wrote.call_count == 1
         assert http.get("/dart/90000003").json()["read"]["note"] == {"summary": "게임을 만들어요."}
+        # 서버가 다시 켜져도 남아 있고, 새 보고서가 나오면 옛 글은 쓰지 않는다
+        kept = company_notes.CompanyNotes(http.app.state.service.store.engine)
+        assert kept.get("90000003", report["rcept_no"])["note"] and kept.get("90000003", "20270301000001") is None and kept.get("90000004", "1") is None
         assert http.post("/ai/company", json={"company": "lg"}, headers=head).status_code == 422
 
 
