@@ -2,21 +2,25 @@
 /**
  * 자료 올리기 → AI가 읽기 → 프로젝트 자동 생성까지 한 번에 (내 경험 화면과 내 프로필 '다른 파일에서 불러오기'가 같이 쓴다).
  * - 같은 파일(이름·크기)을 다시 올리면 새로 만들지 않고 알려 준다
- * - 파일은 이 브라우저(IndexedDB)에만 저장하고 본문은 브라우저에서 추출한다 (PDF·TXT·MD)
+ * - 파일은 이 브라우저(IndexedDB)에만 저장하고 본문은 브라우저에서 추출한다 (PDF·Word(.docx)·TXT·MD)
  * - 뽑은 본문은 전화번호·이메일·주민등록번호를 가리고 AI에게 보내 읽게 한다. AI를 못 쓰면 규칙으로 읽는다
  */
 import * as React from "react";
 import { fixJosa } from "@/lib/josa";
-import { del as idbDel, set as idbSet } from "idb-keyval";
+import { del as idbDel, get as idbGet, set as idbSet } from "idb-keyval";
 import { toast } from "sonner";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData } from "@/stores/data";
-import { extractTextFromFile, guessKind } from "@/lib/file-extract";
+import { canRead, extractTextFromFile, guessKind } from "@/lib/file-extract";
 import { findDuplicate, readDocument } from "@/features/ingest";
 import { hidePersonal, siteAi, type ReadAi } from "@/features/site-ai/client";
 import { uid } from "@/lib/utils";
 
+const NOT_READ = "글자를 읽을 수 있는 PDF나 Word(.docx)로 저장해서 다시 올려 주세요. 스캔한 PDF와 그림, 한글(HWP) 파일은 읽지 못해요.";
+
 export function useIngest() {
+  /** 지금 분석하고 있는 자료 */
+  const [busy, setBusy] = React.useState<string[]>([]);
   const update = useData((s) => s.update);
   const current = React.useCallback(() => {
     const state = useData.getState();
@@ -31,9 +35,11 @@ export function useIngest() {
     if (!before) return null;
     let ai: ReadAi | null = null;
     if (before.doc.kind !== "자격증") {
+      setBusy((ids) => [...ids, docId]);
       const wait = toast.loading(fixJosa(`AI가 ${before.doc.name}을(를) 읽고 있어요…`));
       try { ai = await siteAi<ReadAi>("read", { name: hidePersonal(before.doc.name).slice(0, 300), kind: before.doc.kind, text: hidePersonal(before.text).slice(0, 20_000) }); } catch { /* 아래에서 규칙으로 읽는다 */ }
       toast.dismiss(wait);
+      setBusy((ids) => ids.filter((id) => id !== docId));
     }
     const now = find(); // 읽는 동안 자료를 빼거나 사용자를 바꿨으면 만들지 않는다
     if (!now || now.ud.userId !== before.ud.userId) return null;
@@ -81,11 +87,11 @@ export function useIngest() {
       };
       if (await stopIfSwitched()) break;
       try {
-        const text = /pdf|text|markdown/.test(f.type) || /\.(pdf|txt|md)$/i.test(f.name) ? await extractTextFromFile(f) : undefined;
+        const text = canRead(f.name, f.type) ? await extractTextFromFile(f) : undefined;
         if (await stopIfSwitched()) break;
         if (!text?.trim()) {
           setDoc(id, { status: "원본 보관" });
-          toast("원본을 브라우저에 저장했어요.", { description: "읽을 수 있는 텍스트가 없어 프로젝트 초안은 생성하지 않았어요." });
+          toast(`${f.name}: 보관만 했어요.`, { description: NOT_READ });
           continue;
         }
         setDoc(id, { status: "분석 완료", extractedText: text.slice(0, 20000) });
@@ -136,12 +142,24 @@ export function useIngest() {
     toast(on ? `${doc.name} 사용으로 바꿨어요` : `${doc.name} 사용 안 함 · 프로젝트 ${mine.length}개를 '적용 안 함'으로 뺐어요`, { description: on ? undefined : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
   }, [update, read, current]);
 
-  /** 다시 읽기: 이 자료에서 아직 없는 프로젝트만 더 만든다 */
-  const reread = React.useCallback(async (doc: CareerDocument) => {
+  /** 분석하기: 아직 본문을 읽지 않은 자료면 보관한 원본에서 읽는다. 이미 읽었으면 아직 없는 프로젝트만 더 만든다 */
+  const analyze = React.useCallback(async (doc: CareerDocument) => {
+    const ud = current();
+    if (!ud) return;
+    if (!doc.extractedText?.trim()) {
+      try {
+        const file = await idbGet<Blob>(`ss-file-${ud.userId}-${doc.id}`);
+        if (!file) { toast.error("이 브라우저에서 원본을 찾지 못했어요.", { description: "자료를 지우고 다시 올려 주세요." }); return; }
+        const text = canRead(doc.name, doc.mime) ? await extractTextFromFile(new File([file], doc.name, { type: doc.mime })) : "";
+        if (!text.trim()) { toast.error(`${doc.name}: 읽을 수 있는 글이 없어요.`, { description: NOT_READ }); return; }
+        if (current()?.userId !== ud.userId) return;
+        setDoc(doc.id, { status: "분석 완료", extractedText: text.slice(0, 20000) });
+      } catch { setDoc(doc.id, { status: "추출 실패" }); toast.error(`${doc.name}: 본문을 읽지 못했어요.`, { description: NOT_READ }); return; }
+    }
     const r = await read(doc.id);
     if (!r) return;
-    toast(r?.projects.length ? `새 프로젝트 ${r.projects.length}개를 더 찾았어요.` : "다시 읽었어요. 새로 찾은 프로젝트는 없어요.");
-  }, [read]);
+    toast.success("분석을 마쳤어요.", { description: r.projects.length ? `프로젝트 ${r.projects.length}개를 새로 만들었어요.` : doc.kind === "자격증" ? "자격증은 내 프로필 정보로 써요." : "새로 찾은 프로젝트는 없어요. 프로젝트나 맡은 일이 적힌 자료를 올려 주세요." });
+  }, [read, current, setDoc]);
 
-  return { uploadFiles, addLink, removeDoc, reread, toggleUse };
+  return { uploadFiles, addLink, removeDoc, analyze, toggleUse, busy };
 }
