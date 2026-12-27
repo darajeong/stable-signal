@@ -32,9 +32,9 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         // 내 경험 = 자료 올리기·올린 자료(사용 켜기/끄기) + 그 아래 내 프로젝트
         { label: "내 경험", href: "/career/experience", match: /^\/career\/(experience|notion)(\/|$)/ },
       ] },
-      { label: "직무 탐색", href: "/jobs", match: /^\/jobs(\/|$)/, icon: Compass, children: [
+      { label: "직무 탐색", href: "/jobs", match: /^\/jobs(?!\/mail(\/|$))(\/|$)/, icon: Compass, children: [
         // 공고 하나를 연 화면(/jobs/공고id)도 공고 검색에 속한다
-        { label: "공고 검색", href: "/jobs", match: /^\/jobs(\/(?!analyze|history)[^/]+)?\/?$/ },
+        { label: "공고 검색", href: "/jobs", match: /^\/jobs(\/(?!analyze|history|mail)[^/]+)?\/?$/ },
         { label: "공고 직접 분석", href: "/jobs/analyze" },
         { label: "관심 공고", href: "/jobs/history" },
       ] },
@@ -51,9 +51,10 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "AI 모의 면접", href: "/interview/practice" },
         { label: "면접 복기", href: "/interview/history" },
       ] },
-      { label: "지원 관리", href: "/applications", match: /^\/applications(\/|$)/, icon: KanbanSquare, children: [
+      { label: "지원 관리", href: "/applications", match: /^\/(applications|jobs\/mail)(\/|$)/, icon: KanbanSquare, children: [
         { label: "지원 현황", href: "/applications", match: /^\/applications\/?$/ },
-        { label: "공고별 지원 준비", href: "/applications/lg-tvod", match: /^\/applications\/(?!offers|onboarding)[^/]+/ },
+        // 시그가 고른 공고와 쓰고 있는 공고의 목록. 슬랙 단추가 여는 공고 하나의 화면(/jobs/mail?pick=)도 여기에 속한다
+        { label: "공고별 지원 준비", href: "/applications/prepare", match: /^\/(applications\/(?!offers|onboarding)[^/]+|jobs\/mail(\/|$))/ },
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
@@ -86,6 +87,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/career\/notion/, ["MY 커리어", "내 노션 자료"]],
   [/^\/jobs\/analyze/, ["직무 탐색", "공고 직접 분석"]],
   [/^\/jobs\/history/, ["직무 탐색", "관심 공고"]],
+  [/^\/jobs\/mail/, ["지원 관리", "공고별 지원 준비"]],
   [/^\/jobs/, ["직무 탐색", "공고 검색"]],
   [/^\/companies\/[^/]+\/finance/, ["기업 분석", "재무 분석"]],
   [/^\/companies\/[^/]+\/disclosures/, ["기업 분석", "공시 분석"]],

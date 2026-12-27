@@ -39,7 +39,7 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
 
 /** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다. note: 저절로 들어가는지, 빼거나 고르려면 어디를 누르는지 */
 const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
-  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?reco=1" }], note: "저절로 들어가요. 자료를 통째로 빼려면 바로 아래 ‘올린 자료’에서 스위치를 끄고, 프로젝트 하나만 빼려면 ‘내 프로젝트’에서 체크를 푸세요." },
+  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?reco=1" }], note: "저절로 들어가요. 자료를 통째로 빼려면 바로 아래 ‘올린 자료’에서 스위치를 끄고, 프로젝트 하나만 빼려면 ‘내 프로젝트’에서 체크해 숨기세요." },
   { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }], note: "경력기술서는 빈 칸에만 저절로 들어가요. 직접 고르려면 ‘자료에서 불러오기’를 눌러 맞는 것만 고르세요." },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
@@ -112,7 +112,7 @@ export function Materials() {
     if (!removing) return;
     const n = onlyHere(removing.id);
     await removeDoc(removing, withProjects);
-    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 숨겼어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '숨긴 프로젝트 보기'에서 다시 체크할 수 있어요." : undefined });
+    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 숨겼어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '숨긴 프로젝트 보기'에서 체크를 풀면 다시 나와요." : undefined });
     setRemoving(null);
   };
 

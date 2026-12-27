@@ -69,3 +69,8 @@ export function putRecord(d: Pick<UserData, "jobHistory" | "careerSheets" | "car
     ...(d.careerTarget === from && { careerTarget: to }),
   };
 }
+
+/** 지원 준비를 시작한 공고: 경력기술서나 자기소개서를 쓰기 시작한 것. 최근 것부터 */
+export function startedPostings(d: Pick<UserData, "jobHistory" | "careerSheets" | "coverLetters" | "resumes">): JobRecord[] {
+  return (d.jobHistory ?? []).filter((r) => r.kind === "custom" && !!r.text && (!!r.brief || !!d.careerSheets?.[`record:${r.id}`] || !!myPostingFor(d, r.id)?.coverLetter));
+}

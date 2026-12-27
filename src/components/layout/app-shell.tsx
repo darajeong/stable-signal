@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/primitives";
 import { Logo } from "@/components/brand/logo";
 import { Sig } from "@/components/brand/sig";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
+import { navSection } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 function MobileNav() {
@@ -37,7 +38,7 @@ function MobileNav() {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 grid grid-cols-5 border-t border-border bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="하단 메뉴">
       {items.map((it) => {
-        const active = it.href !== "#ai" && (path === it.href || path.startsWith(it.href.split("/").slice(0, 2).join("/") + "/") || (it.href === "/career/profile" && (path.startsWith("/career") || path.startsWith("/my") || path.startsWith("/settings"))));
+        const active = it.href === "/dashboard" ? path === it.href : it.href === "/career/profile" ? /^\/(career|my|settings)(\/|$)/.test(path) : navSection(path)?.href === it.href;
         if (it.href === "#ai") return (
           <button key={it.label} onClick={() => setAiPanel(!aiPanelOpen)} className="flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-primary">
             <span className="-mt-5 rounded-full border border-border bg-surface p-1 shadow-[var(--shadow-md)]"><Sig size={34} mood="happy" /></span>
@@ -62,7 +63,7 @@ function MobileDrawer() {
   const isGuest = useData((s) => s.isGuest);
   const close = () => setMobileMenu(false);
   return (
-    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenu} side="right" slide width={300} title={<Logo size={24} />}>
+    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenu} side="right" slide width={300} title={<Logo size={28} />}>
       <div className="flex h-full flex-col">
         <div className="flex-1 p-3"><Link href="/dashboard" onClick={close} className="mb-3 flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[14px] font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"><Home className="size-[18px] text-muted" />홈</Link><SidebarNav onNavigate={close} /></div>
         <div className="border-t border-border p-2">
@@ -84,13 +85,13 @@ function AlertSync() { useAlertSync(); usePickSync(); return null; }
 
 /**
  * 처음 로그인해 아직 이름을 묻지 않은 사람은 안내 화면(/onboarding)으로 보내고, 마치면 보던 화면으로 돌아온다.
- * 첫 화면에서 붙여넣은 공고를 분석하는 중이면 막지 않고, 다음 화면으로 갈 때 묻는다.
+ * 첫 화면에서 붙여넣은 공고를 분석하는 중이거나 알림의 단추로 공고를 열었으면 막지 않고, 다음 화면으로 갈 때 묻는다.
  */
 function useFirstVisit(ready: boolean) {
   const router = useRouter();
   const path = usePathname();
   const { data, mine } = useMe();
-  const first = ready && mine && !!data && data.profile.name === undefined && path !== "/jobs/analyze";
+  const first = ready && mine && !!data && data.profile.name === undefined && path !== "/jobs/analyze" && path !== "/jobs/mail";
   React.useEffect(() => { if (first) router.replace(entryLink("/onboarding", path === "/dashboard" ? null : workspaceDestination(path + window.location.search))); }, [first, path, router]);
   return first;
 }

@@ -7,7 +7,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, Check, CircleHelp, ExternalLink, LogIn, Sparkles } from "lucide-react";
+import { CalendarPlus, Check, ChevronLeft, CircleHelp, ExternalLink, LogIn, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Sig } from "@/components/brand/sig";
 import { useOpenFound } from "@/components/dashboard/mail-news";
@@ -25,7 +25,8 @@ import { seoulDay } from "@/lib/schedule";
 import { uid } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
 
-const HOME = <Link href="/dashboard" className={buttonVariants({ size: "sm", variant: "secondary" })}>홈으로</Link>;
+const LIST = "/applications/prepare";
+const HOME = <Link href={LIST} className={buttonVariants({ size: "sm", variant: "secondary" })}>고른 공고 모두 보기</Link>;
 
 export function MailPickScreen() {
   const id = useSearchParams().get("pick");
@@ -34,7 +35,7 @@ export function MailPickScreen() {
     queryKey: ["mail-pick", account, id], queryFn: () => readPick(id!), enabled: !!account && !!id && id !== SAMPLE_PICK.id,
     retry: (count, e) => count < 1 && !(e instanceof BackendError && e.status === 404),
   });
-  if (!id) return <Empty icon={<Sig mood="thinking" size={56} />} title="어떤 공고인지 알 수 없어요." desc="홈의 '메일로 온 공고'에서 다시 열어 주세요." action={HOME} />;
+  if (!id) return <Empty icon={<Sig mood="thinking" size={56} />} title="어떤 공고인지 알 수 없어요." desc="'공고별 지원 준비'에서 다시 열어 주세요." action={HOME} />;
   if (id === SAMPLE_PICK.id) return <Picked p={SAMPLE_PICK} sample />;
   if (!account) return (
     <Empty icon={<Sig mood="wink" size={56} />} title="로그인하면 고른 공고를 볼 수 있어요." desc="알림을 받은 계정으로 로그인해 주세요. 로그인하면 이 공고로 바로 돌아와요."
@@ -61,8 +62,10 @@ function Picked({ p, sample }: { p: MailPick; sample?: boolean }) {
   };
   const rest = [...(p.best && chosen !== p.best ? [p.best] : []), ...p.others.filter((x) => x !== chosen)];
   const isBest = !!p.best && chosen === p.best;
+  const away = mine && !sample && !d.projects.length; // 휴대폰의 슬랙 안에서 연 창처럼, 자료를 올린 적 없는 브라우저
   return (
     <div className="mx-auto max-w-[920px] space-y-6">
+      <Link href={LIST} className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-fg-2 hover:text-primary"><ChevronLeft className="size-4" aria-hidden />공고별 지원 준비</Link>
       <PageHeader
         eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {sample ? "예시" : checkedAt({ checked_at: p.received_at })}</span></>}
         title={p.best ? nameOf(p.best) : `맞는 공고가 없어서 알리지 않았어요`}
@@ -86,11 +89,11 @@ function Picked({ p, sample }: { p: MailPick; sample?: boolean }) {
         </Card>
       )}
 
-      <div ref={start} className="scroll-mt-24" inert={sample}>
-        {chosen && <Prepare key={`${chosen.company} ${chosen.title}`} job={{ posting: chosen, source: p.source, mail: p.mail }} reasons={isBest ? p.reasons : undefined} other={!isBest} />}
-      </div>
-      {mine && !sample && !d.projects.length && <Callout tone="info" title="이 브라우저에는 내 경험이 없어요">경험 자료는 적은 브라우저에만 저장돼요. 경험을 넣어 둔 컴퓨터에서 이 공고를 열면 자세히 비교할 수 있어요. 이 공고는 홈의 &lsquo;메일로 온 공고&rsquo;에도 있어요.</Callout>}
+      {away && <Callout tone="info" title="경력기술서는 내 경험을 넣어 둔 컴퓨터에서 이어 써 주세요">내 경험은 자료를 올린 브라우저에만 있어서, 여기서는 아직 보이지 않아요. 그 컴퓨터에서 로그인하고 지원 관리 › 공고별 지원 준비를 열면 이 공고가 있어요.</Callout>}
 
+      <div ref={start} className="scroll-mt-24" inert={sample}>
+        {chosen && <Prepare key={`${chosen.company} ${chosen.title}`} job={{ posting: chosen, source: p.source, mail: p.mail }} reasons={isBest ? p.reasons : undefined} other={!isBest} away={away} />}
+      </div>
       {rest.length > 0 && (
         <section id="others" ref={others} className="scroll-mt-24" aria-labelledby="others-heading" inert={sample}>
           <h2 id="others-heading" className="mb-3 text-[16px] font-semibold">{p.best ? "메일 속 다른 공고" : "메일 속 공고"} <span className="num text-primary">{rest.length}</span></h2>
@@ -134,7 +137,7 @@ function Facts({ posting }: { posting: MailPosting }) {
 }
 
 /** 맞았던 경험으로 경력기술서 쓰기 → 공고 글을 넣어 자세히 비교하기. 이미 분석했으면 이어서 할 단계를 바로 보여 준다 */
-function Prepare({ job, reasons, other }: { job: MailJob; reasons?: MailPick["reasons"]; other: boolean }) {
+function Prepare({ job, reasons, other, away }: { job: MailJob; reasons?: MailPick["reasons"]; other: boolean; away: boolean }) {
   const { d } = useUserData();
   const { opening, open } = useOpenFound();
   const { posting } = job, record = recordOf(d.jobHistory, posting);
@@ -150,13 +153,13 @@ function Prepare({ job, reasons, other }: { job: MailJob; reasons?: MailPick["re
     <Card className="border-primary/30 p-5 sm:p-6">
       <h2 className="text-[16px] font-semibold">지원 준비 시작하기</h2>
       {other && <div className="mt-3 flex min-w-0 items-center gap-2.5 rounded-[12px] bg-surface-2 px-4 py-3"><CompanyMark name={posting.company || posting.title} color="#71717a" size={32} /><span className="min-w-0 text-[14px] font-semibold">{nameOf(posting)}</span></div>}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+      {!away && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <p className="min-w-0 flex-1 basis-[260px] text-[14px] leading-relaxed text-fg-2">{reasons?.some((r) => r.from) ? "위에서 맞았던 내 경험을 맨 앞에 넣어 두고, 이 공고에 낼 경력기술서부터 시작해요." : "메일에 적힌 직무를 보고 맞는 내 프로젝트를 골라, 이 공고에 낼 경력기술서부터 시작해요."}</p>
         <StartSheet job={job} reasons={reasons} />
-      </div>
-      <div className="mt-5 border-t border-border pt-5">
-        <h3 className="text-[15px] font-semibold">공고 글까지 넣으면 더 정확해요</h3>
-        <p className="mt-1 mb-4 text-[13px] leading-relaxed text-fg-2">메일에는 공고의 일부만 있어요. 공고 글을 넣으면 요건 하나하나를 내 경력과 비교하고, 자기소개서와 면접 준비까지 이 공고에 맞춰 이어 가요.</p>
+      </div>}
+      <div className={away ? "mt-4" : "mt-5 border-t border-border pt-5"}>
+        <h3 className="text-[15px] font-semibold">{away ? "공고 글을 넣어 먼저 살펴볼 수 있어요" : "공고 글까지 넣으면 더 정확해요"}</h3>
+        <p className="mt-1 mb-4 text-[13px] leading-relaxed text-fg-2">메일에는 공고의 일부만 있어요. {away ? "공고 글을 넣으면 회사가 찾는 사람과 필요한 기술을 정리해 드려요." : "공고 글을 넣으면 요건 하나하나를 내 경력과 비교하고, 자기소개서와 면접 준비까지 이 공고에 맞춰 이어 가요."}</p>
         {posting.found ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={() => void open(posting.found!.url)} loading={opening}>{!opening && <Sparkles />}{opening ? "공고를 불러오는 중" : "공고 불러와서 분석하기"}</Button>

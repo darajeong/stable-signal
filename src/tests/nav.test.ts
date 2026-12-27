@@ -21,6 +21,8 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/interview/practice", "면접 준비", "AI 모의 면접"],
   ["/applications", "지원 관리", "지원 현황"],
   ["/applications/app-dara-toss-pm", "지원 관리", "공고별 지원 준비"],
+  ["/applications/prepare", "지원 관리", "공고별 지원 준비"],
+  ["/jobs/mail", "지원 관리", "공고별 지원 준비"], // 슬랙 단추가 여는 화면
   ["/applications/offers", "지원 관리", "처우 협의"],
   ["/applications/onboarding", "지원 관리", "입사 준비"],
   ["/inbox", "시그 레이더", undefined],
@@ -47,8 +49,8 @@ describe("상단 메뉴와 하위 탭", () => {
   });
   it("하위 탭은 주소마다 정확히 하나만 켜진다", () => {
     for (const [path] of CASES) {
-      const sec = navSection(path);
-      const hits = (sec?.children ?? []).filter((c) => (c.match ? c.match.test(path) : path === c.href || path.startsWith(c.href + "/")));
+      // 메뉴판은 모든 상단 메뉴를 한꺼번에 펼치니, 다른 메뉴의 탭도 같이 켜지면 안 된다
+      const hits = NAV_ITEMS.flatMap((x) => x.children ?? []).filter((c) => (c.match ? c.match.test(path) : path === c.href || path.startsWith(c.href + "/")));
       expect(hits.length).toBeLessThanOrEqual(1);
     }
   });

@@ -52,6 +52,7 @@ function Onboarding() {
   if (!mounted || !hydrated) return null;
   const tog = (k: "industries" | "regions" | "size" | "work" | "culture" | "values", v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
   const saveName = () => { if (mine) setProfile({ name: (f.name ?? known).trim() }); }; // 적지 않아도 물어본 것으로 남겨, 들어가서 또 묻지 않는다
+  const skip = () => { saveName(); update(() => ({ onboarded: true })); router.replace(destination ?? "/dashboard"); };
   const years = Math.min(45, Math.max(0, Number(f.years) || 0));
   const finish = (to: string | null) => {
     saveName();
@@ -67,7 +68,7 @@ function Onboarding() {
   const name = f.name ?? known;
   return (
     <div className="min-h-screen bg-bg">
-      <header className="flex h-16 items-center justify-between px-6"><Logo /><button onClick={() => { saveName(); update(() => ({ onboarded: true })); router.replace(destination ?? "/dashboard"); }} className="text-[13px] text-muted hover:text-fg">전체 건너뛰기</button></header>
+      <header className="flex h-16 items-center px-6"><Logo /></header>
       <div className="mx-auto max-w-[680px] px-5 pt-6 pb-20">
         <div className="mb-2 flex items-center justify-between text-[12px] text-muted"><span>STEP {step + 1} / {steps.length} · {label}</span><span>고르지 않고 넘어가도 돼요</span></div>
         <Progress value={((step + 1) / steps.length) * 100} />
@@ -107,6 +108,7 @@ function Onboarding() {
           {step > 0 && <Button variant="secondary" className="min-w-[104px]" onClick={() => setStep(step - 1)}><ArrowLeft />이전</Button>}
           {!last && <Button className="ml-auto min-w-[104px]" onClick={next}>다음<ArrowRight /></Button>}
         </div>
+        {!last && <div className="mt-8 text-center"><Button variant="ghost" size="sm" className="text-muted" onClick={skip}>전체 건너뛰기</Button></div>}
       </div>
     </div>
   );

@@ -6,16 +6,9 @@
  */
 import * as React from "react";
 import { AutumnEdge, AutumnRide, Bubble, Crystal, Drifts, Leaf, Petal, SpringEdge, SpringRide, SummerEdge, SummerRide, WinterRide } from "@/components/landing/season-art";
-import { seasonOf, type Season } from "@/lib/season";
+import type { Season } from "@/lib/season";
+import { useSeason } from "@/lib/use-season";
 import { cn } from "@/lib/utils";
-
-const never = () => () => {};
-const current = (): Season => {
-  const asked = new URLSearchParams(window.location.search).get("season");
-  return asked && asked in SEASONS ? asked as Season : seasonOf(Date.now());
-};
-/** 서버에서 미리 만든 화면에는 넣지 않고, 연 순간의 날짜로 정한다 */
-const useSeason = () => React.useSyncExternalStore<Season | null>(never, current, () => null);
 
 /** 날리는 것의 색(밝은 화면·어두운 화면)과 모양, 입력창 윗변, 시그. ride는 가면서 위아래로 움직이는 방식, behind는 시그가 윗변 장식 뒤로 지나가는지 */
 const SEASONS: Record<Season, { colors: string[]; piece: (size: number, i: number, crystal: boolean) => React.ReactNode; rise?: boolean; Edge: React.FC; Ride: React.FC; ride: string; behind?: boolean }> = {

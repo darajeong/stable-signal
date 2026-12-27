@@ -28,10 +28,11 @@ const EXAMPLES = ["SQL을 쓴 경험", "제휴 성과를 숫자로 보여 준 �
 const period = (p: Project) => periodText(p.period) || "기간 확인 필요";
 
 /** 알림 하나를 계속 바꿔 쓴다. 여러 개를 이어서 체크해도 알림이 쌓이지 않는다 */
-const TOLD = "project-shown";
-function Tick({ on, onClick, label, className, children }: { on: boolean | "mixed"; onClick: () => void; label: string; className?: string; children?: React.ReactNode }) {
+const TOLD = "project-hidden";
+/** 체크하면 숨긴다 */
+function HideTick({ on, onClick, label, className, children }: { on: boolean | "mixed"; onClick: () => void; label: string; className?: string; children?: React.ReactNode }) {
   return (
-    <button type="button" role="checkbox" aria-checked={on} aria-label={label} title={on === true ? "체크를 풀면 숨겨요" : "체크하면 다시 보여 줘요"} onClick={(e) => { e.stopPropagation(); onClick(); }} className={cn("inline-flex items-center gap-2 rounded-[8px] p-2", className)}>
+    <button type="button" role="checkbox" aria-checked={on} aria-label={label} title={on === true ? "체크를 풀면 다시 나와요" : "체크하면 숨겨요"} onClick={(e) => { e.stopPropagation(); onClick(); }} className={cn("inline-flex items-center gap-2 rounded-[8px] p-2", className)}>
       <span aria-hidden className={cn("flex size-5 shrink-0 items-center justify-center rounded-[6px] border transition", on ? "border-primary bg-primary text-white" : "border-border-strong bg-surface hover:border-primary")}>{on === "mixed" ? <Minus className="size-3.5" /> : on && <Check className="size-3.5" />}</span>
       {children}
     </button>
@@ -90,7 +91,7 @@ function ExperienceInner() {
   const [ask, setAsk] = React.useState("");
   const [asked, setAsked] = React.useState<{ q: string; hits: ReturnType<typeof searchProjects> } | null>(null);
 
-  /** 방금 체크를 푼 프로젝트. 누르자마자 사라지면 카드가 당겨져 다른 것을 잘못 누르기 쉬워서, 다시 열 때까지 흐리게 둔다 */
+  /** 방금 숨긴 프로젝트. 누르자마자 사라지면 카드가 당겨져 다른 것을 잘못 누르기 쉬워서, 다시 열 때까지 흐리게 둔다 */
   const [offNow, setOffNow] = React.useState<string[]>([]);
   const { run } = useIngest();
 
@@ -113,19 +114,15 @@ function ExperienceInner() {
   const places = inPlace(list, openIds);
 
   const setArchived = (ids: string[], archived: boolean) => update((dd) => ({ projects: dd.projects.map((p) => (ids.includes(p.id) ? { ...p, archived } : p)) }));
-  /** 만든 프로젝트는 모두 보여 주고, 빼고 싶은 것만 체크를 푼다. 지우지 않으니 언제든 다시 체크한다 */
-  const turn = (p: Project, on: boolean) => {
-    setArchived([p.id], !on);
-    setOffNow((ids) => (on ? ids.filter((id) => id !== p.id) : [...ids, p.id]));
-    toast(on ? "프로젝트를 다시 보여 줘요." : "프로젝트를 숨겼어요.", { id: TOLD, description: on ? "경력기술서, 추천 직무, 면접 질문에 다시 써요." : "경력기술서, 추천 직무, 면접 질문에 나오지 않아요. 지우지 않았어요.", action: undefined });
+  /** 만든 프로젝트는 모두 쓰고, 빼고 싶은 것만 체크해서 숨긴다. 지우지 않으니 체크를 풀면 다시 나온다 */
+  const hide = (list: Project[], hidden: boolean) => {
+    const ids = list.map((p) => p.id), what = ids.length > 1 ? `프로젝트 ${ids.length}개를` : "프로젝트를";
+    setArchived(ids, hidden);
+    setOffNow((now) => (hidden ? [...now, ...ids] : now.filter((id) => !ids.includes(id))));
+    toast(hidden ? `${what} 숨겼어요.` : `${what} 다시 보여 줘요.`, { id: TOLD, description: hidden ? "경력기술서, 자기소개서, 추천 공고, 면접 질문에 나오지 않아요. 지우지 않았어요." : "경력기술서, 자기소개서, 추천 공고, 면접 질문에 다시 써요.", action: { label: "되돌리기", onClick: () => { setArchived(ids, !hidden); toast.dismiss(TOLD); } } });
   };
-  /** 지금 목록에 보이는 것을 한꺼번에. 하나라도 체크가 풀려 있으면 모두 체크하고, 다 체크되어 있으면 모두 푼다 */
-  const tickAll = () => {
-    const on = shownCount < list.length, ids = list.filter((p) => !!p.archived === on).map((p) => p.id);
-    setArchived(ids, !on);
-    if (!on) setOffNow((now) => [...now, ...ids]);
-    toast(on ? `프로젝트 ${ids.length}개를 다시 보여 줘요.` : `프로젝트 ${ids.length}개를 숨겼어요.`, { id: TOLD, description: on ? undefined : "지우지 않았어요.", action: { label: "되돌리기", onClick: () => setArchived(ids, on) } });
-  };
+  /** 지금 목록에 보이는 것을 한꺼번에. 모두 숨겨져 있을 때만 모두 푼다 */
+  const hideAll = () => { const hidden = shownCount > 0; hide(list.filter((p) => !p.archived === hidden), hidden); };
   const toggleOpen = (p: Project) => {
     setOpenIds((ids) => (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]));
     if (p.fresh) { setSeen((ids) => [...ids, p.id]); upsert({ ...p, fresh: false }); }
@@ -148,12 +145,12 @@ function ExperienceInner() {
         <DropdownItem icon={<Copy />} onSelect={() => { upsert({ ...p, id: uid("p"), name: `${p.name} (복제)`, updatedAt: new Date().toISOString() }); toast("프로젝트를 복제했어요."); }}>복제</DropdownItem>
         <DropdownItem icon={<Star />} onSelect={() => upsert({ ...p, starred: !p.starred })}>{p.starred ? "즐겨찾기 해제" : "즐겨찾기"}</DropdownItem>
         <DropdownSeparator />
-        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 경력기술서에서만 빼려면 체크를 풀어 주세요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
+        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 경력기술서에서만 빼려면 체크해서 숨겨 주세요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );
 
-  const tick = (p: Project, className?: string) => <Tick on={!p.archived} onClick={() => turn(p, !!p.archived)} label={`${p.name} 경력기술서와 지원서에 보여 주기`} className={className} />;
+  const tick = (p: Project, className?: string) => <HideTick on={!!p.archived} onClick={() => hide([p], !p.archived)} label={`${p.name} 숨기기`} className={className} />;
 
   return (
     <div className="space-y-6">
@@ -175,7 +172,7 @@ function ExperienceInner() {
           <div className="min-w-0 flex-1 basis-[280px]">
             <h2 className="text-[20px] font-semibold tracking-tight">내 프로젝트 <span className="num text-primary">{applied.length}</span></h2>
             <p className="mt-1 text-[13px] text-fg-2" aria-live="polite">{run ? <span className="inline-flex items-center gap-1.5 text-primary"><Loader2 className="size-3.5 shrink-0 animate-spin" />자료를 읽고 있어요. 찾은 프로젝트가 여기에 하나씩 나타나요.</span>
-              : all.length ? "위에 넣은 자료를 AI가 읽고 저절로 만든 프로젝트예요. 체크한 것만 경력기술서와 지원서에 써요." : "위에 자료를 넣으면 AI가 읽고, 찾은 프로젝트를 여기에 저절로 만들어요."}</p>
+              : all.length ? "위에 넣은 자료를 AI가 읽고 저절로 만든 프로젝트예요. 경력기술서와 지원서에 저절로 들어가요." : "위에 자료를 넣으면 AI가 읽고, 찾은 프로젝트를 여기에 저절로 만들어요."}</p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
@@ -225,19 +222,22 @@ function ExperienceInner() {
         </div>
       </div>
 
-      {/* 체크한 것이 경력기술서와 지원서에 보여 줄 프로젝트. 처음에는 모두 체크되어 있다 */}
+      {/* 처음에는 아무것도 체크되어 있지 않다. 체크한 프로젝트만 숨긴다 */}
       {list.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Tick on={shownCount === list.length ? true : shownCount ? "mixed" : false} onClick={tickAll} label="보이는 프로젝트 모두 체크" className="p-0"><span className="text-[14px] font-semibold">보여 줄 프로젝트 <span className="num text-primary">{shownCount}</span></span></Tick>
-          <p className="min-w-0 flex-1 basis-[260px] text-[12px] text-muted">체크를 풀면 경력기술서, 자기소개서, 추천 공고, 면접 질문에 나오지 않아요. 지우지 않으니 언제든 다시 체크하면 돼요.</p>
-          {hiddenCount > 0 && <Button size="xs" variant="secondary" onClick={() => { setShowHidden(!faintCount); setOffNow([]); }}>{faintCount ? <EyeOff /> : <Eye />}{faintCount ? "숨긴 프로젝트 감추기" : `숨긴 프로젝트 보기 ${hiddenCount}`}</Button>}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+          <div className="min-w-0 flex-1 basis-[280px]">
+            <h3 className="text-[14px] font-semibold">체크하면 프로젝트를 숨겨요</h3>
+            <p className="mt-0.5 text-[13px] text-fg-2">숨긴 프로젝트는 경력기술서, 자기소개서, 추천 공고, 면접 질문에 나오지 않아요. 지우지 않으니 체크를 풀면 다시 나와요.</p>
+          </div>
+          {hiddenCount > 0 && <Button size="xs" variant="secondary" onClick={() => { setShowHidden(!faintCount); setOffNow([]); }}>{faintCount ? <EyeOff /> : <Eye />}{faintCount ? "숨긴 프로젝트 접기" : `숨긴 프로젝트 보기 ${hiddenCount}`}</Button>}
+          {list.length > 1 && <HideTick on={!shownCount ? true : faintCount ? "mixed" : false} onClick={hideAll} label="보이는 프로젝트 모두 숨기기" className="p-0"><span className="text-[13px] text-fg-2">모두 숨기기</span></HideTick>}
         </div>
       )}
 
       {list.length === 0 ? (
         <Card><Empty icon={<Sig mood="thinking" size={60} />}
           title={inSource.length && !q && !comp ? "프로젝트를 모두 숨겨 두었어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
-          desc={inSource.length && !q && !comp ? "숨긴 프로젝트를 열어 다시 체크하면 돼요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 텍스트가 있는 경력기술서를 등록하거나, 프로젝트를 직접 추가하세요."}
+          desc={inSource.length && !q && !comp ? "숨긴 프로젝트를 열어 체크를 풀면 다시 나와요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 텍스트가 있는 경력기술서를 등록하거나, 프로젝트를 직접 추가하세요."}
           action={!all.length ? <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button> : hiddenCount > 0 && !q && !comp ? <Button size="sm" variant="secondary" onClick={() => setShowHidden(true)}><Eye />숨긴 프로젝트 보기 {hiddenCount}</Button> : undefined} /></Card>
       ) : view === "card" ? (
         <div className="grid gap-3 md:grid-cols-2">
@@ -296,9 +296,9 @@ function ExperienceInner() {
           })}
         </div>
       ) : (
-        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["", "프로젝트", "출처", "기간", "담당 역할", "정량 성과", " "].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["숨기기", "프로젝트", "출처", "기간", "담당 역할", "정량 성과", " "].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
           <tbody>{list.map((p) => <tr key={p.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40", p.archived && "opacity-55")} onClick={() => { setView("card"); openProject(p.id); }}>
-            <td className="w-0 py-1 pl-2">{tick(p)}</td>
+            <td className="w-0 py-1 pl-4">{tick(p)}</td>
             <td className="px-4 py-3 font-medium">{p.name}{p.archived && <Badge tone="neutral" size="sm" className="ml-1.5">숨김</Badge>}{p.aiTags.includes(DRAFT_TAG) && missingFormat(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
             <td className="px-4 py-3 text-fg-2">{SOURCE_LABEL[src(p)]}</td>
             <td className="num px-4 py-3 text-muted">{period(p)}</td>

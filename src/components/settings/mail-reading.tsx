@@ -162,13 +162,13 @@ function Picking({ account, mails }: { account: string; mails: Mails }) {
   return (
     <div id="mail-pick" className={cn("scroll-mt-32", mails.apply?.ready && "border-b border-border")}>
       <Line icon={<Target />} title="내 경력과 비교해 하나만 고르기"
-        desc="메일 한 통에 공고가 여러 개면 ‘내 경험’에 저장한 프로젝트와 비교해, 가장 잘 맞는 하나만 이유와 함께 알려 줘요. 맞는 공고가 없으면 알리지 않고 홈에만 적어 둬요."
+        desc="메일 한 통에 공고가 여러 개면 ‘내 경험’에 저장한 프로젝트와 비교해, 가장 잘 맞는 하나만 이유와 함께 알려 줘요. 맞는 공고가 없으면 알리지 않아요. 결과는 ‘지원 관리 › 공고별 지원 준비’에 모아 둬요."
         extra={<div className="mt-2 space-y-1 text-[12px] text-muted">
           {!mails.on && <p>위에서 {both ? "Gmail이나 네이버 메일을" : "메일을"} 먼저 연결해 주세요.</p>}
           {pick.on && <p role="status" className="text-fg-2">
-            {pick.working ? "메일 속 공고를 비교하고 있어요." : `고른 공고 ${pick.picks.length}개 · 조용히 넘긴 메일 ${pick.quiet.length}통`} <Link href="/dashboard" className="font-medium text-primary hover:underline">홈에서 보기</Link>
+            {pick.working ? "메일 속 공고를 비교하고 있어요." : `고른 공고 ${pick.picks.length}개 · 조용히 넘긴 메일 ${pick.quiet.length}통`} <Link href="/applications/prepare" className="font-medium text-primary hover:underline">보러 가기</Link>
           </p>}
-          {pick.on && !pick.slack && <p>아직 홈에서만 볼 수 있어요. <a href="#slack" className="font-medium text-primary hover:underline">내 슬랙 연결하기</a></p>}
+          {pick.on && !pick.slack && <p>아직 사이트에서만 볼 수 있어요. <a href="#slack" className="font-medium text-primary hover:underline">내 슬랙 연결하기</a></p>}
           {stale && <p>맡긴 경력 요약이 지금 이 브라우저의 내용과 달라요. <button type="button" disabled={busy} onClick={() => void run(() => refreshPicking(account, profile), "경력 요약을 새로 고쳤어요.")} className="font-medium text-primary hover:underline disabled:opacity-50">지금 내용으로 새로 고치기</button></p>}
         </div>}>
         <Switch checked={pick.on} disabled={busy || (!pick.on && !mails.on)} onCheckedChange={change} label="내 경력과 비교해 하나만 고르기" />

@@ -74,7 +74,7 @@ export function Header() {
           바깥 relative: 상단 메뉴의 전체 메뉴판이 이 줄 바로 아래 전체 폭으로 펼쳐지는 기준 */}
       <div className="relative h-14">
         <div className="mx-auto flex h-full w-full max-w-[1440px] items-center gap-3 px-4 md:px-8">
-          <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={26} /></span><span className="hidden sm:inline"><Logo /></span></Link>
+          <Link href="/dashboard" aria-label="Stable Signal 홈" className="shrink-0"><span className="sm:hidden"><LogoMark size={32} /></span><span className="hidden sm:inline"><Logo /></span></Link>
           <TopNav className="ml-6 hidden lg:block xl:ml-10" />
           <div className="ml-auto flex shrink-0 items-center gap-1">
           <Tip content="통합 검색 (Ctrl/⌘+K)">

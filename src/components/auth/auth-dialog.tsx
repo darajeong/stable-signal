@@ -76,7 +76,7 @@ export function AuthDialog({ open, onOpenChange, pendingText }: { open: boolean;
         <D.Overlay className="fixed inset-0 z-[80] bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-fade-in" />
         <D.Content className="fixed top-1/2 left-1/2 z-[81] w-[calc(100vw-24px)] max-w-[440px] -translate-x-1/2 -translate-y-1/2 rounded-[28px] bg-surface px-8 pt-9 pb-8 shadow-pop outline-none data-[state=open]:animate-slide-up sm:px-10">
           <D.Close className="absolute top-5 right-5 rounded-full p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="닫기"><X className="size-4" /></D.Close>
-          <LogoMark size={52} className="rounded-[14px]" />
+          <LogoMark size={56} />
           <D.Title className="mt-6 text-[28px] font-[560] tracking-[-0.03em] text-fg">{mode === "signup" ? "계정 만들기" : "로그인"}</D.Title>
           <D.Description className="mt-1.5 text-[14px] text-fg-2">
             {pendingText?.trim() ? "로그인하면 붙여넣은 공고를 바로 분석해 드려요." : "로그인하면 내 경력으로 직무 적합도를 분석할 수 있어요."}
