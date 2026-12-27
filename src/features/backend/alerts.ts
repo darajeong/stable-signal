@@ -14,6 +14,7 @@ import { seoulDay } from "@/lib/schedule";
 import { acceptsNewSubmission } from "@/features/application-status";
 import { accountId, alertsOn, alertWay, noteMySlack, switchTeam, useAlertWay } from "./alert-way";
 import { api, BackendError, wakeBackend } from "./client";
+import { yearsOf } from "./mail-pick";
 import { keyHeader, readConnections } from "./reminders";
 import { useAccountId } from "./use-backend";
 
@@ -24,7 +25,7 @@ const ENDED = new Set(["최종 합격", "처우 협의", "입사 확정", "불�
 /** ref: 지원 건 id. 내 슬랙의 단추가 그 지원 화면을 연다 */
 export interface AlertItem { company: string; title: string; date: string; ref?: string }
 export interface AlertWatch {
-  name: string; roles: string[]; years: number;
+  name: string; roles: string[]; years: number | null;
   /** 공고 목록을 볼지. 새 공고와 재도전을 둘 다 끄면 false */
   jobs: boolean; new: boolean; retry: boolean;
   /** 맡긴 공고·메일 속 관심 공고가 바뀐 소식, 메일 속 관심 공고의 마감. 찾는 일은 서버가 한다 */
@@ -45,7 +46,7 @@ export function alertWatch(d: Pick<UserData, "applications" | "calendar" | "prof
   const refOf = (a?: Application) => (a && /^[\w-]{1,120}$/.test(a.id) ? { ref: a.id } : {});
   const known = d.applications.filter((a) => co(a.companyId));
   return {
-    name, roles: d.profile.desiredRoles.map((r) => r.slice(0, 100)).slice(0, 20), years: Math.min(60, Math.max(0, Math.floor(d.profile.totalYears || 0))),
+    name, roles: d.profile.desiredRoles.map((r) => r.slice(0, 100)).slice(0, 20), years: yearsOf(d.profile),
     jobs: on("new") || on("retry"), new: on("new"), retry: on("retry"), change: on("change"), due: on("deadline"), days: autoAlerts(d.settings).days,
     deadlines: !on("deadline") ? [] : known.filter((a) => a.stage === "지원 준비" && seoulDay(a.deadline) >= today)
       .map((a) => ({ company: co(a.companyId).name, title: titleOf(a), date: seoulDay(a.deadline), ...refOf(a) })).slice(0, 100),

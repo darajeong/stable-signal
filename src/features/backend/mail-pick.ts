@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { projectDoc } from "@/features/rag/docs";
 import { hidePersonal } from "@/features/site-ai/client";
 import { useMe, type UserData } from "@/stores/data";
+import type { CareerProfile } from "@/types";
 import { api, BackendError, wakeBackend } from "./client";
 import { mailsKey, type Mails } from "./mails";
 import { call } from "./reminders";
@@ -18,16 +19,19 @@ import { useAccountId } from "./use-backend";
 const KEPT_KEY = "ss-mail-pick";
 const WAIT_MS = 5_000;
 
-export interface PickProfile { roles: string[]; years: number; places: string[]; styles: string[]; skills: string[]; experiences: { title: string; text: string }[] }
+export interface PickProfile { roles: string[]; years: number | null; places: string[]; styles: string[]; skills: string[]; experiences: { title: string; text: string }[] }
 
 const short = (values: string[], count: number) => values.map((v) => v.trim().slice(0, 100)).filter(Boolean).slice(0, count);
+/** 서버에 맡길 총 경력. 적지 않았으면 0년이 아니라 모름(null)이다: 0년으로 보내면 '경력 3년 이상' 공고가 모두 빠진다 */
+export const yearsOf = (p: Pick<CareerProfile, "totalYears" | "segment">): number | null =>
+  p.totalYears > 0 ? Math.min(60, Math.floor(p.totalYears)) : p.segment === "신입" ? 0 : null;
 /** '기간·소속' 줄에는 다닌 회사 이름이 있어서 뺀다 */
 const withoutOrg = (text: string) => text.split("\n").filter((line) => !line.startsWith("기간·소속")).join("\n");
 
 export function pickProfile(d: Pick<UserData, "profile" | "projects">): PickProfile {
   const p = d.profile;
   return {
-    roles: short(p.desiredRoles, 20), years: Math.min(60, Math.max(0, Math.floor(p.totalYears || 0))),
+    roles: short(p.desiredRoles, 20), years: yearsOf(p),
     places: short(p.locations, 30), styles: short(p.workStyle, 10), skills: short(p.skills, 60),
     experiences: d.projects.filter((x) => !x.archived && x.name.trim()).slice(0, 30)
       .map((x) => ({ title: hidePersonal(x.name.trim()).slice(0, 200), text: hidePersonal(withoutOrg(projectDoc(x).text)).slice(0, 800) })),

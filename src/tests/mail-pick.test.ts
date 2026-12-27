@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canPick, forgetProfile, keptProfile, pickProfile } from "@/features/backend/mail-pick";
+import { canPick, forgetProfile, keptProfile, pickProfile, yearsOf } from "@/features/backend/mail-pick";
 import type { MailPosting } from "@/features/backend/mails";
 import { slackAppLink } from "@/features/backend/reminders";
 import type { JobRecord } from "@/features/job-history";
@@ -26,6 +26,11 @@ describe("서버에 맡기는 경력 요약", () => {
     for (const word of ["홍길동", "비밀회사", "010-1234", "me@example.com", "9999", "8888"]) expect(sent).not.toContain(word);
   });
   it("경험은 800자까지", () => expect(pickProfile({ profile, projects: [project({ process: "가".repeat(3000) })] }).experiences[0].text.length).toBeLessThanOrEqual(800));
+  it("총 경력을 적지 않았으면 0년이 아니라 모름으로 보낸다", () => {
+    const years = (more: Partial<typeof profile>) => yearsOf({ ...profile, ...more });
+    expect([years({ totalYears: 0 }), years({ totalYears: 0, segment: "경력" }), years({ totalYears: 0, segment: "신입" }), years({ totalYears: 0.5 }), years({ totalYears: 99 })]).toEqual([null, null, 0, 0, 60]);
+  });
+  it("희망 조건 없이 경험만 있어도 비교할 수 있다", () => expect(canPick(pickProfile({ profile: emptyProfile("me"), projects: [project()] }))).toBe(true));
   it("희망 직무도 경험도 없으면 비교할 수 없다", () => {
     expect(canPick(got)).toBe(true);
     expect(canPick(pickProfile({ profile: emptyProfile("me"), projects: [] }))).toBe(false);
