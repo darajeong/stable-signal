@@ -16,7 +16,7 @@ import { PostingStages } from "@/components/journey/my-posting";
 import { Badge, Callout, Card, CompanyMark, Empty, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
-import { factsOf, nameOf, readPick, type MailPick, type MailPosting } from "@/features/backend/mails";
+import { factsOf, mailLabel, nameOf, readPick, type MailPick, type MailPosting } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
 import { myPostingFor, postingLabel, recordOf } from "@/features/my-posting";
@@ -65,7 +65,7 @@ function Picked({ p }: { p: MailPick }) {
         eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {checkedAt({ checked_at: p.received_at })}</span></>}
         title={p.best ? nameOf(p.best) : `맞는 공고가 없어서 알리지 않았어요`}
         desc={p.best ? p.total > 1 ? `메일 속 공고 ${p.total}개 가운데 내 경력과 가장 잘 맞아요.` : "메일로 온 공고가 내 경력과 맞아요." : p.why}
-        actions={<a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />메일 보기</a>}
+        actions={<a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />{mailLabel(p.mail)}</a>}
       />
       {p.best && (
         <Card className="p-5 sm:p-6">

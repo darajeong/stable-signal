@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -89,6 +89,11 @@ class GoogleStart(BaseModel):
 class GoogleFinish(BaseModel):
     redirect_uri: str = Field(pattern=r"^https?://[^\s?#]{1,200}/settings/google$")
     code: str = Field(min_length=1, max_length=2000)
+
+
+class NaverLink(BaseModel):
+    name: str = Field(min_length=1, max_length=100)  # 네이버 아이디
+    password: str = Field(min_length=1, max_length=100)  # 애플리케이션 비밀번호
 
 
 class SlackLink(BaseModel):
@@ -182,6 +187,7 @@ def get_access(service: ServiceDep, session_id: SessionDep) -> Access:
 
 AccessDep = Annotated[Access, Depends(get_access)]
 
+NAVER_TRIES, NAVER_TRIES_ALL = 10, 300  # 하루에 네이버 연결을 해 볼 수 있는 횟수(계정마다, 모두). 남의 비밀번호를 맞혀 보는 데 쓰이지 않게 한다
 STREAM_SECONDS = 50  # 화면 중계(Vercel) 한 번 요청 한도 60초보다 짧게
 STREAM_POLL = 0.5
 
@@ -198,6 +204,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.daily.start()
         app.state.models = models.Models(app.state.service)
         app.state.service.google = google_link.Google(settings, app.state.service.store.engine)
+        app.state.service.naver = naver_mail.NaverMail(settings, app.state.service.store.engine)
         app.state.mails = alert_mails.AlertMails(app.state.service)
         app.state.mails.tell = partial(my_alerts.tell_mails, app.state.daily)
         app.state.picks = app.state.mails.picks = mail_pick.Picks(app.state.service, app.state.slack)
@@ -343,6 +350,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+    naver_limit = career_rag.DailyLimit(NAVER_TRIES, NAVER_TRIES_ALL)
 
     # 기업 분석: 금융감독원 DART (app/dart.py). 화면의 12개 회사만, 받은 자료는 6시간 다시 쓴다
     filings = dart.Dart(settings.opendart_api_key)
@@ -667,18 +675,26 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         except google_link.GoogleError as error:
             raise HTTPException(400, str(error)) from None
         if not linked["mail"] or linked["email"] != before["email"]:  # 메일 읽기를 껐거나 다른 메일함으로 바꿨다
-            request.app.state.mails.forget(owner)
+            request.app.state.mails.forget(owner, "gmail")
+        if linked["mail"] and not (before["mail"] and linked["email"] == before["email"]):
+            request.app.state.mails.fresh.add(owner)
         return linked
 
     @app.delete("/google")
     def google_disconnect(request: Request, access: AccessDep):
         owner = access.account_id or access.session_id
         request.app.state.reminders.google.disconnect(owner)
-        request.app.state.mails.forget(owner)
-        request.app.state.picks.stop(owner)
-        return {"ok": True}
+        return left_mailbox(request, owner, "gmail")
 
     # 채용 사이트 알림 메일 읽기 (app/alert_mails.py)
+    def left_mailbox(request: Request, owner: str, name: str) -> dict:
+        """메일함 하나를 끊은 뒤. 거기서 찾은 것을 지우고, 남은 메일함이 없으면 고르기도 끈다. on: 아직 읽는 메일함이 있는지."""
+        request.app.state.mails.forget(owner, name)
+        if on := bool(request.app.state.mails.boxes(owner)):
+            return {"ok": True, "on": on}
+        request.app.state.picks.stop(owner)
+        return {"ok": True, "on": False}
+
     def mails_shown(request: Request, owner: str) -> dict:
         """pick: 내 경력과 비교해 고른 결과(app/mail_pick.py)."""
         return request.app.state.mails.listed(owner) | {"pick": request.app.state.picks.listed(owner) | {"slack": request.app.state.slack.status(owner)["on"]}}
@@ -698,24 +714,46 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def check_mails(request: Request, access: AccessDep, tasks: BackgroundTasks):
         """지금 확인. 새로 온 알림 메일만 읽고, 확인한 뒤의 목록을 돌려준다. 공고 고르기는 뒤에서 이어서 한다(pick.working)."""
         owner, mails = access.account(), request.app.state.mails
-        if not mails.google.status(owner)["mail"]:
+        if not mails.boxes(owner):
             raise HTTPException(409, "메일 읽기가 켜져 있지 않아요. 환경설정 › 알림에서 켜 주세요.")
         if not ai_limit.use(access.session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
-            mails.check(owner)
+            mails.check(owner, by_hand=True)
         except alert_mails.TooSoon:
             raise HTTPException(429, "방금 확인했어요. 1분 뒤에 다시 눌러 주세요.") from None
         return pick_later(request, owner, tasks)
 
     @app.delete("/mails")
     def stop_mails(request: Request, access: AccessDep):
-        """메일 읽기만 끈다. 읽어 둔 소식도 지운다. 메일 보내기와 캘린더는 그대로다."""
+        """Gmail 읽기만 끈다. Gmail에서 읽어 둔 소식도 지운다. 메일 보내기와 캘린더, 네이버 메일은 그대로다."""
         owner = access.account()
         request.app.state.mails.google.stop_mail(owner)
-        request.app.state.mails.forget(owner)
-        request.app.state.picks.stop(owner)
-        return {"ok": True}
+        return left_mailbox(request, owner, "gmail")
+
+    @app.put("/mails/naver")
+    def link_naver(body: NaverLink, request: Request, access: AccessDep, tasks: BackgroundTasks):
+        """네이버가 받아 준 앱 비밀번호만 잠가서 저장한다(다시 돌려주지 않는다). 메일은 뒤에서 읽는다(checking)."""
+        owner, mails = access.account(), request.app.state.mails
+        if not naver_limit.use(owner):
+            raise HTTPException(429, "오늘은 더 시도할 수 없어요. 내일 다시 해 주세요.")
+        before = mails.naver.status(owner)["email"]
+        try:
+            linked = mails.naver.connect(owner, body.name, body.password)
+        except naver_mail.NaverError as error:
+            raise HTTPException(422, str(error)) from None
+        if before and before != linked["email"]:
+            mails.forget(owner, "naver")
+        mails.fresh.add(owner)
+        tasks.add_task(mails.first, owner)
+        tasks.add_task(request.app.state.picks.run, owner)
+        return mails_shown(request, owner) | {"checking": True}
+
+    @app.delete("/mails/naver")
+    def unlink_naver(request: Request, access: AccessDep):
+        owner = access.account()
+        request.app.state.mails.naver.disconnect(owner)
+        return left_mailbox(request, owner, "naver")
 
     # 메일 속 공고에서 내 경력과 가장 잘 맞는 하나 고르기 (app/mail_pick.py)
     def pick_later(request: Request, owner: str, tasks: BackgroundTasks, before=None) -> dict:
@@ -732,8 +770,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         owner, picks = access.account(), request.app.state.picks
         if not picks.ready:
             raise HTTPException(503, "공고 고르기는 아직 준비 중이에요.")
-        if not request.app.state.mails.google.status(owner)["mail"]:
-            raise HTTPException(409, "알림 메일 읽기를 먼저 켜 주세요.")
+        if not request.app.state.mails.boxes(owner):
+            raise HTTPException(409, "읽을 메일함을 먼저 연결해 주세요.")
         on = picks.listed(owner)["on"]
         if not first and not on:
             raise HTTPException(409, "공고 고르기가 꺼져 있어요.")

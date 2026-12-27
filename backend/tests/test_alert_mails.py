@@ -327,6 +327,7 @@ def test_reading_is_off_until_the_person_turns_it_on(case):
     case.gmail.scope = f"openid {google_link.GMAIL}"  # 동의 화면에서 메일 읽기를 체크하지 않았다
     assert case.connect().json()["mail"] is False
     assert case.listed() == {"ready": True, "on": False, "sites": ["사람인", "잡코리아", "원티드", "인크루트", "리멤버", "잡플래닛", "링크드인", "캐치"], "checked_at": None, "error": None, "items": [],
+                             "boxes": {name: {"ready": True, "on": False, "email": None, "error": None} for name in ("gmail", "naver")},
                              "pick": {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False}}
 
 
@@ -335,7 +336,7 @@ def test_server_switch(make):
     assert case.connect().json() | {"email": ""} == {"ready": True, "email": "", "gmail": True, "calendar": True, "mail_ready": False, "mail": False}
     assert case.client.post("/google/start", json={"redirect_uri": BACK, "state": "s" * 20, "mail": True}, headers=case.head).status_code == 503
     case.mails.rounds(case.later())
-    assert case.listed()["ready"] is False and not case.gmail.calls
+    assert case.listed()["boxes"]["gmail"]["ready"] is False and case.listed()["on"] is False and not case.gmail.calls
 
 
 def rows(case) -> int:

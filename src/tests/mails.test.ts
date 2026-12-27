@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAccount, LAST_MAILS_KEY } from "@/features/backend/client";
-import { askAgainIn, factsOf, keepMails, lastMails, mailsKey, nameOf, newsNote, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
+import { askAgainIn, boxesOf, factsOf, keepMails, lastMails, mailLabel, mailsKey, nameOf, naverProblem, newsNote, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
 import { askedMail } from "@/features/backend/reminders";
 
 const news = (kind: MailNews["kind"], received_at: string, more: Partial<MailNews> = {}): MailNews => ({ kind, company: "가상회사", title: "데이터 분석가", change: "", link: null, found: null, source: "사람인", received_at, mail: "https://mail.google.com/mail/#all/m1", ...more });
@@ -59,6 +59,24 @@ describe("지난번에 본 목록", () => {
     expect(whyEmpty({ ...mails, checked_at: null, checking: false })).toContain("확인하기 전");
   });
   it("새 메일을 읽는 동안에는 자주 묻는다", () => expect(askAgainIn(mails)!).toBeLessThan(askAgainIn({ ...mails, checking: false }) as number));
+});
+
+describe("네이버 메일", () => {
+  const off = { ready: true, on: false, email: null, error: null }, gmail = { ready: true, on: true, email: "me@example.com", error: null };
+  const mails: Mails = { ready: true, on: true, checked_at: "2026-12-28T04:00:00Z", error: null, items: [], read: 0, email: "me@example.com" };
+  it("평소 비밀번호나 다른 메일 주소는 보내기 전에 막는다", () => {
+    expect(naverProblem("sample_user", "ABCD1234EFGH")).toBeNull();
+    expect(naverProblem(" Sample_User@naver.com ", "ABCD 1234 EFGH")).toBeNull();
+    expect(naverProblem("sample_user@gmail.com", "ABCD1234EFGH")).toContain("네이버 아이디");
+    expect(naverProblem("sample_user", "my-Secret!23")).toContain("평소 쓰는 비밀번호 말고");
+  });
+  it("Gmail에 메일이 없으면 네이버도 연결할 수 있다고 알려 준다", () => {
+    expect(whyEmpty({ ...mails, boxes: { gmail, naver: off } })).toContain("네이버 메일도 연결해 주세요");
+    expect(whyEmpty({ ...mails, boxes: { gmail, naver: { ...gmail, email: "sample_user@naver.com" } } })).not.toContain("네이버");
+    expect(whyEmpty(mails)).not.toContain("네이버"); // 옛 서버에는 네이버가 없다
+  });
+  it("옛 서버의 답은 Gmail만 이은 것으로 본다", () => expect(boxesOf(mails)).toMatchObject({ gmail: { on: true, email: "me@example.com" }, naver: { ready: false, on: false } }));
+  it("네이버는 메일 한 통이 아니라 메일함을 연다고 적는다", () => expect([mailLabel("https://mail.naver.com/"), mailLabel("https://mail.google.com/mail/#all/m1")]).toEqual(["네이버 메일 열기", "메일 보기"]));
 });
 
 describe("고른 공고", () => {

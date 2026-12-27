@@ -82,7 +82,8 @@ export async function finishGoogle(search: string) {
   await wakeBackend();
   return api<Connections["google"]>("google/connect", { method: "POST", body: { code, redirect_uri: redirectUri() } });
 }
-export const disconnectGoogle = () => call<{ ok: boolean }>("google", { method: "DELETE" });
+/** on: 아직 읽는 다른 메일함(네이버)이 있는지 */
+export const disconnectGoogle = () => call<{ ok: boolean; on?: boolean }>("google", { method: "DELETE" });
 
 // 내 슬랙 연결 (backend/app/my_slack.py)
 /** 확인 메시지가 두 번 가지 않게, 먼저 깨우고 한 번만 부른다 */

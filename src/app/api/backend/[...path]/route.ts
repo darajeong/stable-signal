@@ -48,6 +48,7 @@ const ALLOWED = [
   /^calendar\/[\w-]{5,200}$/,
   /^mails$/, // 채용 사이트 알림 메일 (backend/app/alert_mails.py)
   /^mails\/check$/,
+  /^mails\/naver$/, // 네이버 메일 연결 (backend/app/naver_mail.py)
   /^mails\/profile$/, // 메일 속 공고에서 하나 고르기 (backend/app/mail_pick.py)
   /^mails\/picks\/[0-9a-f-]{36}(\/slack)?$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)

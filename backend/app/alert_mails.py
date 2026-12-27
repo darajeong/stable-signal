@@ -1,7 +1,8 @@
-"""채용 사이트가 보낸 관심공고 알림 메일 읽기 (12/25 형준, 12/26 사이트 늘림, 12/27 다라 추천 공고까지).
+"""채용 사이트가 보낸 관심공고 알림 메일 읽기 (12/25 형준, 12/26 사이트 늘림, 12/27 다라 추천 공고까지, 12/28 네이버 메일).
 
 채용 사이트의 페이지는 자동으로 읽지 않는다. 대신 사용자가 이미 받고 있는 알림 메일을 본인 허락을 받고 읽는다.
-1. 찾기: 매일 아침 8시(한국)가 지나면 보낸 곳이 SITES에 적은 채용 사이트인 메일만 Gmail에서 찾는다.
+1. 찾기: 매일 아침 8시(한국)가 지나면 보낸 곳이 SITES에 적은 채용 사이트인 메일만 찾는다.
+   메일함은 Gmail(google_link.py)과 네이버(naver_mail.py) 둘이고, 한 사람이 둘 다 이을 수 있다.
    공고 고르기(mail_pick.py)를 켠 사람은 낮 동안 서버가 깨어 있을 때마다 OFTEN 간격으로 더 확인한다.
    홈이나 환경설정을 열었을 때도 마지막 확인이 OFTEN보다 오래됐으면 뒤에서 확인한다(12/28).
 2. 확인: 보낸 주소와 제목만 먼저 본다. 주소가 SITES에 없으면 본문을 열지 않는다.
@@ -10,7 +11,8 @@
    읽은 공고는 홈에 메일별로 모두 보여 준다(12/28). 고르기를 켠 사람에게는 고른 결과를 보여 준다.
 4. 이어 주기: 같은 공고가 회사의 공개 채용 목록(daily.BOARDS)에 있으면 그 주소를 함께 준다. 그 공고는 시그가 직접 지켜볼 수 있다.
 
-- 로그인한 사람이 '메일 읽기'를 따로 켰을 때만 한다. 서버에 GOOGLE_MAIL_READ=1이 있어야 켤 수 있다.
+- 로그인한 사람이 '메일 읽기'를 따로 켰을 때만 한다. Gmail은 서버에 GOOGLE_MAIL_READ=1이 있어야 켤 수 있다.
+- 메일함 하나를 끊으면 거기서 찾은 것만 지우고, 남은 메일함이 없으면 모두 지운다.
 - 메일 본문과 제목은 저장하지 않는다. 골라낸 소식(회사, 공고 제목, 달라진 점, 지역·경력·마감·주요 업무, 공고 주소)과 메일 번호만 KEEP_DAYS 동안 둔다.
 - 메일 속 주소에는 사람을 알아보는 값이 섞여 있을 수 있어서, 공고 번호만 뽑아 공고 주소를 새로 만든다. 메일 속 주소를 열지 않는다.
 - AI에 보내기 전에 이메일·전화번호·'○○○님'을 가리고, 실행 기록(LangSmith)에는 남기지 않는다.
@@ -19,9 +21,11 @@ import base64
 import logging
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from difflib import SequenceMatcher
+from email import message_from_bytes
 from email.utils import parseaddr
 from html.parser import HTMLParser
 from typing import Literal, NamedTuple
@@ -30,13 +34,15 @@ from urllib.parse import unquote, urlsplit
 from langchain_core.language_models import BaseChatModel
 from langsmith import tracing_context
 from pydantic import BaseModel, Field
-from sqlalchemy import JSON, Column, Integer, String, Table, Text, delete, insert, select, update
+from sqlalchemy import JSON, Column, Integer, String, Table, Text, delete, insert, not_, select, true, update
 from sqlalchemy.exc import IntegrityError
 
+from . import naver_mail
 from . import store as st
-from .daily import BOARDS, KST, MORNING, alerts, job_name, read_board
+from .daily import BOARDS, KST, MORNING, Daily, alerts, job_name, read_board
 from .google_link import READ, GoogleError
 from .my_slack import mark
+from .naver_mail import NaverError
 from .recheck import stay_awake
 from .usage import track
 
@@ -85,7 +91,7 @@ checks = Table(
     "mail_checks", st.meta,
     Column("owner", String(40), primary_key=True),
     Column("checked_at", String(40), nullable=False),  # 마지막으로 확인한 때(실패 포함)
-    Column("read_until", String(40)),  # 여기까지는 빠짐없이 읽었다
+    Column("read_until", String(40)),  # Gmail을 여기까지는 빠짐없이 읽었다. 네이버는 naver_links에 따로 있다
     Column("error", Text),
 )
 readers = Table(
@@ -93,6 +99,10 @@ readers = Table(
     Column("owner", String(40), primary_key=True),
     Column("version", Integer, nullable=False),  # 이 사람의 메일을 읽은 방법의 판(READER)
 )
+
+
+NOT_ALL = "아직 못 읽은 메일이 있어요. 다음에 확인할 때 이어서 읽어요."
+FAILED = "메일을 읽지 못했어요. 잠시 뒤 다시 확인해 주세요."
 
 
 class TooSoon(Exception):
@@ -173,10 +183,14 @@ def hide(text: str) -> str:
 
 def _decode(part: dict) -> str:
     raw = part.get("body", {}).get("data") or ""
-    raw = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
     kind = next((h["value"] for h in part.get("headers", []) if h["name"].lower() == "content-type"), "")
     named = re.search(r"charset=\"?([\w-]+)", kind, re.I)
-    for charset in ("utf-8", named[1] if named else "cp949", "cp949"):
+    return _letters(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)), named[1] if named else None)
+
+
+def _letters(raw: bytes, named: str | None) -> str:
+    """메일에 적힌 글자 모양(named)이 틀릴 때가 있어서 차례로 맞춰 본다."""
+    for charset in ("utf-8", named or "cp949", "cp949"):
         try:
             return raw.decode(charset)
         except (UnicodeDecodeError, LookupError):
@@ -185,7 +199,7 @@ def _decode(part: dict) -> str:
 
 
 def read_text(payload: dict) -> tuple[str, list[str]]:
-    """(메일 글, 공고 주소들). 글 속 [링크1]은 주소 목록의 첫 번째다. HTML이 있으면 그것만 읽는다."""
+    """Gmail이 준 메일 한 통 → (메일 글, 공고 주소들)."""
     def parts(part):
         yield part
         for inner in part.get("parts") or []:
@@ -194,14 +208,28 @@ def read_text(payload: dict) -> tuple[str, list[str]]:
     found = {}
     for part in parts(payload):
         if part.get("mimeType") in ("text/html", "text/plain") and not part.get("filename"):
-            found.setdefault(part["mimeType"], part)
+            found.setdefault(part["mimeType"], _decode(part))
+    return _written(found)
+
+
+def read_message(raw: bytes) -> tuple[str, list[str]]:
+    """메일 서버가 준 메일 한 통 → (메일 글, 공고 주소들)."""
+    found = {}
+    for part in message_from_bytes(raw).walk():
+        if part.get_content_type() in ("text/html", "text/plain") and not part.get_filename():
+            found.setdefault(part.get_content_type(), _letters(part.get_payload(decode=True) or b"", part.get_content_charset()))
+    return _written(found)
+
+
+def _written(found: dict[str, str]) -> tuple[str, list[str]]:
+    """글 속 [링크1]은 주소 목록의 첫 번째다. HTML이 있으면 그것만 읽는다."""
     page = _Page()
     if "text/html" in found:
-        page.feed(_decode(found["text/html"]))
+        page.feed(found["text/html"])
         page.close()
     text = "".join(page.out)
-    if not text.strip() and "text/plain" in found:
-        text = _decode(found["text/plain"])
+    if not text.strip():
+        text = found.get("text/plain", "")
     lines = [" ".join(line.split()) for line in text.replace("\u200b", "").splitlines()]
     return hide("\n".join(line for line in lines if line))[:MAX_CHARS], page.links
 
@@ -348,7 +376,54 @@ def postings_of(mail: dict) -> list[dict]:
 
 
 def mail_url(mail_id: str) -> str:
-    return f"https://mail.google.com/mail/#all/{mail_id}"
+    """그 메일을 여는 주소. 네이버는 메일 한 통의 주소를 알 수 없어서 메일함을 연다."""
+    return naver_mail.HOME if mail_id.startswith(naver_mail.MARK) else f"https://mail.google.com/mail/#all/{mail_id}"
+
+
+# 메일함. find는 since 뒤에 온 메일의 번호·보낸 곳·제목·받은 때, text는 그 메일의 글과 공고 주소
+class GmailBox:
+    name = "gmail"
+
+    def __init__(self, get):
+        self.get = get
+
+    def find(self, since: datetime, seen: set[str]) -> list[dict]:
+        senders = " OR ".join(sender for site in SITES for sender in site.senders)
+        listed = self.get("messages", {"q": f"from:({senders}) after:{int(since.timestamp())}", "maxResults": MAX_LISTED})
+        fresh = [row["id"] for row in listed.get("messages", []) if row["id"] not in seen]
+        with ThreadPoolExecutor(5) as pool:
+            return list(pool.map(self._head, fresh))
+
+    def _head(self, mail_id: str) -> dict:
+        """보낸 주소와 제목만 본다. Gmail의 from: 찾기는 보낸 사람 이름도 보므로 진짜 주소를 여기서 확인한다."""
+        got = self.get(f"messages/{mail_id}", {"format": "metadata", "metadataHeaders": ["From", "Subject"]})
+        named = {h["name"].lower(): h["value"] for h in got.get("payload", {}).get("headers", [])}
+        source = sender_of(parseaddr(named.get("from", ""))[1])
+        return {"id": mail_id, "source": source.name if source else "", "subject": named.get("subject", "").strip(),
+                "received_at": datetime.fromtimestamp(int(got["internalDate"]) / 1000, UTC).isoformat()}
+
+    def text(self, head: dict) -> tuple[str, list[str]]:
+        return read_text(self.get(f"messages/{head['id']}", {"format": "full"})["payload"])
+
+    def close(self) -> None:
+        pass
+
+
+class NaverBox:
+    name = "naver"
+
+    def __init__(self, opened: naver_mail.Mailbox):
+        self.opened = opened
+
+    def find(self, since: datetime, seen: set[str]) -> list[dict]:
+        return [{"id": mail.id, "source": sender_of(mail.sender).name, "subject": mail.subject, "received_at": mail.received_at.isoformat(), "at": mail}
+                for mail in self.opened.find(since, sender_of) if mail.id not in seen]
+
+    def text(self, head: dict) -> tuple[str, list[str]]:
+        return read_message(self.opened.read(head["at"]))
+
+    def close(self) -> None:
+        self.opened.__exit__()
 
 
 class AlertMails:
@@ -357,12 +432,25 @@ class AlertMails:
         self.engine = service.store.engine
         self.lock = threading.Lock()
         self.busy: set[str] = set()
+        self.fresh: set[str] = set()  # 방금 메일함을 이은 사람. 1분을 기다리지 않고 바로 읽는다
         self.picks = None  # 공고 고르기(app/mail_pick.py). main이 넣는다
         self.tell = None  # 바뀐 공고와 마감을 내 슬랙으로 알리는 일(app/my_alerts.py). main이 넣는다
 
     @property
     def google(self):
         return self.service.google
+
+    @property
+    def naver(self):
+        return self.service.naver
+
+    @property
+    def ready(self) -> bool:
+        return self.google.mail_ready or self.naver.ready
+
+    def boxes(self, owner: str) -> list[str]:
+        """이 사람이 이어 둔 메일함."""
+        return [name for name, on in (("gmail", self.google.status(owner)["mail"]), ("naver", self.naver.status(owner)["on"])) if on]
 
     # 확인
     def rounds(self, now: datetime | None = None) -> bool:
@@ -372,7 +460,7 @@ class AlertMails:
         """
         now = now or datetime.now(UTC)
         local = now.astimezone(KST)
-        if local.hour < MORNING or not self.google.mail_ready:
+        if local.hour < MORNING or not self.ready:
             return True
         eight = local.replace(hour=MORNING, minute=0, second=0, microsecond=0)
         with self.engine.connect() as db:
@@ -385,7 +473,8 @@ class AlertMails:
             checked, failed = datetime.fromisoformat(last[owner][0]), last[owner][1]
             return checked < eight or (owner in often and now - checked >= (AFTER_ERROR if failed else OFTEN))
 
-        people = sorted(filter(due, self.google.owners(READ)), key=lambda owner: last.get(owner, ("",))[0])
+        joined = {*(self.google.owners(READ) if self.google.mail_ready else []), *self.naver.owners()}
+        people = sorted(filter(due, joined), key=lambda owner: last.get(owner, ("",))[0])
         for owner in people[:MAX_PEOPLE]:
             try:
                 self.check(owner, now)
@@ -396,36 +485,48 @@ class AlertMails:
             stay_awake()
         return True
 
-    def check(self, owner: str, now: datetime | None = None) -> None:
-        """새로 온 알림 메일을 읽는다. 실패해도 이유만 남기고 오류를 내지 않는다. 방금 확인했으면 TooSoon."""
+    def check(self, owner: str, now: datetime | None = None, by_hand: bool = False) -> None:
+        """새로 온 알림 메일을 읽는다. 실패해도 이유만 남기고 오류를 내지 않는다. 방금 확인했으면 TooSoon.
+
+        by_hand: 본인이 '지금 확인'을 눌렀다.
+        """
         now = now or datetime.now(UTC)
         last = self._last(owner)
         with self.lock:
-            if owner in self.busy or (last and now - datetime.fromisoformat(last["checked_at"]) < AGAIN):
+            if owner in self.busy or (last and owner not in self.fresh and now - datetime.fromisoformat(last["checked_at"]) < AGAIN):
                 raise TooSoon
             self.busy.add(owner)
+            self.fresh.discard(owner)
         try:
-            error, until = None, last["read_until"] if last else None
+            names, until, error = self.boxes(owner), last["read_until"] if last else None, None
             try:
                 if self._renew(owner, now):
                     until = None
-                if self._read(owner, now, until):
-                    until = now.isoformat()
-                else:
-                    error = "아직 못 읽은 메일이 있어요. 다음에 확인할 때 이어서 읽어요."
-            except GoogleError as problem:
-                error = str(problem)
+                until, error = self._read(owner, names, now, until, by_hand)
             except Exception as problem:  # noqa: BLE001 - 메일 내용이 오류 글에 섞일 수 있어 종류만 남긴다
                 log.warning("알림 메일 확인 실패: %s", type(problem).__name__)
-                error = "메일을 읽지 못했어요. 잠시 뒤 다시 확인해 주세요."
+                error = FAILED
             self._mark(owner, now, until, error)
-            if not self.google.status(owner)["mail"]:  # 읽는 사이에 연결을 끊었거나 계정을 지웠다
+            left = self.boxes(owner)
+            for name in set(names) - set(left):  # 읽는 사이에 연결을 끊었거나 계정을 지웠다
+                self.forget(owner, name)
+            if not left:
                 self.forget(owner)
             elif self.tell:
                 self.tell(owner, now)
         finally:
             with self.lock:
                 self.busy.discard(owner)
+
+    def first(self, owner: str) -> None:
+        """방금 이은 메일함을 바로 읽는다. 다른 메일함을 읽고 있었으면 끝나기를 기다린다."""
+        for _ in range(60):
+            if owner not in self.fresh:  # 그 사이에 다른 확인이 함께 읽었다
+                return
+            try:
+                self.check(owner)
+            except TooSoon:
+                time.sleep(2)
 
     def look(self, owner: str, now: datetime | None = None) -> None:
         """새 메일이 있으면 읽는다. 지금 읽고 있거나 방금 읽었으면 그대로 둔다."""
@@ -437,7 +538,7 @@ class AlertMails:
     def stale(self, owner: str, now: datetime | None = None) -> bool:
         """화면을 열었을 때 다시 확인할 만큼 오래됐는지."""
         last = self._last(owner)
-        return not last or (now or datetime.now(UTC)) - datetime.fromisoformat(last["checked_at"]) >= OFTEN
+        return not last or owner in self.fresh or (now or datetime.now(UTC)) - datetime.fromisoformat(last["checked_at"]) >= OFTEN
 
     def _renew(self, owner: str, now: datetime) -> bool:
         """읽는 방법이 나아졌으면 최근 메일을 다시 읽게 하고 True. 예전에 읽은 메일에는 추천 공고와 지역·경력이 남아 있지 않다."""
@@ -449,59 +550,61 @@ class AlertMails:
             old = [mail_id for mail_id, items in rows if not items or any("place" not in item for item in items)]
             db.execute(delete(notes).where(notes.c.owner == owner, notes.c.mail_id.in_(old)))
             db.execute(update(checks).where(checks.c.owner == owner).values(read_until=None))
+            db.execute(update(naver_mail.links).where(naver_mail.links.c.owner == owner).values(read_until=None))
             db.execute(delete(readers).where(readers.c.owner == owner))
             db.execute(insert(readers).values(owner=owner, version=READER))
         return True
 
-    def _read(self, owner: str, now: datetime, until: str | None) -> bool:
-        """찾은 메일을 모두 읽었으면 True."""
-        since = datetime.fromisoformat(until) - timedelta(hours=1) if until else now - timedelta(days=FIRST_DAYS)
-        box = self.google.mailbox(owner)
-        senders = " OR ".join(sender for site in SITES for sender in site.senders)
-        listed = box("messages", {"q": f"from:({senders}) after:{int(since.timestamp())}", "maxResults": MAX_LISTED})
-        ids = [row["id"] for row in listed.get("messages", [])]
+    def _box(self, owner: str, name: str, by_hand: bool, now: datetime):
+        return GmailBox(self.google.mailbox(owner)) if name == "gmail" else NaverBox(self.naver.mailbox(owner, by_hand, now))
+
+    def _read(self, owner: str, names: list[str], now: datetime, until: str | None, by_hand: bool) -> tuple[str | None, str | None]:
+        """메일함마다 새 메일을 찾아 한꺼번에 읽는다. (Gmail을 빠짐없이 읽은 때, 못 읽은 이유). 한 메일함이 안 열려도 다른 메일함은 읽는다."""
         with self.engine.begin() as db:
             db.execute(delete(notes).where(notes.c.owner == owner, notes.c.received_at < (now - timedelta(days=KEEP_DAYS)).isoformat()))
             seen = set(db.execute(select(notes.c.mail_id).where(notes.c.owner == owner)).scalars())
-        fresh = [mail_id for mail_id in ids if mail_id not in seen]
-        if not fresh:
-            return True
-        with ThreadPoolExecutor(5) as pool:
-            heads = list(pool.map(lambda mail_id: self._head(box, mail_id), fresh))
-            opened = [head for head in heads if head["open"]]
-            for head in heads:
-                if not head["open"]:
+        opened, found, errors = [], [], {}
+        try:
+            for name in names:
+                last = until if name == "gmail" else self.naver.read_until(owner)
+                since = datetime.fromisoformat(last) - timedelta(hours=1) if last else now - timedelta(days=FIRST_DAYS)
+                try:
+                    opened.append(box := self._box(owner, name, by_hand, now))
+                    found += [(box, head) for head in box.find(since, seen)]
+                except (GoogleError, NaverError) as problem:
+                    errors[name] = str(problem)
+                except Exception as problem:  # noqa: BLE001 - 메일 내용이 오류 글에 섞일 수 있어 종류만 남긴다
+                    log.warning("메일함을 읽지 못함 %s: %s", name, type(problem).__name__)
+                    errors[name] = FAILED
+            for _, head in found:
+                if not head["source"]:
                     self._keep(owner, head, [])
-            done = list(pool.map(lambda head: self._open(box, head), opened[:MAX_OPENED]))
+            ours = sorted((row for row in found if row[1]["source"]), key=lambda row: row[1]["received_at"], reverse=True)
+            with ThreadPoolExecutor(5) as pool:
+                done = list(pool.map(lambda row: self._open(*row, errors), ours[:MAX_OPENED]))
+        finally:
+            for box in opened:
+                box.close()
         boards: dict[str, list[dict]] = {}
-        for head, items in zip(opened, done, strict=False):
+        for (_, head), items in zip(ours, done, strict=False):
             if items is not None:
                 self._keep(owner, head, [item | {"found": self._find(item, boards)} for item in items])
-        return len(opened) <= MAX_OPENED and None not in done
+        for box, _ in [row for row, items in zip(ours, done, strict=False) if items is None] + ours[MAX_OPENED:]:
+            errors.setdefault(box.name, NOT_ALL)
+        if "naver" in names and "naver" not in errors:
+            self.naver.mark(owner, read_until=now.isoformat())
+        return now.isoformat() if "gmail" in names and "gmail" not in errors else until, " ".join(dict.fromkeys(errors.values())) or None
 
-    @staticmethod
-    def _head(box, mail_id: str) -> dict:
-        """보낸 주소와 제목만 본다. Gmail의 from: 찾기는 보낸 사람 이름도 보므로 진짜 주소를 여기서 확인한다."""
-        got = box(f"messages/{mail_id}", {"format": "metadata", "metadataHeaders": ["From", "Subject"]})
-        named = {h["name"].lower(): h["value"] for h in got.get("payload", {}).get("headers", [])}
-        address = parseaddr(named.get("from", ""))[1]
-        source, subject = sender_of(address), named.get("subject", "").strip()
-        return {
-            "id": mail_id, "source": source.name if source else "", "subject": subject,
-            "received_at": datetime.fromtimestamp(int(got["internalDate"]) / 1000, UTC).isoformat(),
-            "open": bool(source),
-        }
-
-    def _open(self, box, head: dict) -> list[dict] | None:
+    def _open(self, box, head: dict, errors: dict[str, str]) -> list[dict] | None:
         """본문을 열어 소식을 고른다. 실패하면 None(다음에 다시 연다)."""
         try:
-            text, links = read_text(box(f"messages/{head['id']}", {"format": "full"})["payload"])
+            text, links = box.text(head)
             return choose(head["subject"], text, links, self.service.model_light or self.service.model, self.service.settings.run_token_limit)
-        except GoogleError:
-            raise
+        except (GoogleError, NaverError) as error:
+            errors[box.name] = str(error)
         except Exception as error:  # noqa: BLE001 - 메일 한 통 때문에 나머지를 못 읽지 않게
             log.warning("알림 메일 한 통을 읽지 못함: %s", type(error).__name__)
-            return None
+        return None
 
     def _find(self, item: dict, boards: dict[str, list[dict]]) -> dict | None:
         if not (board := board_of(item["company"])):
@@ -537,12 +640,15 @@ class AlertMails:
         """화면에 보일 것.
 
         items: 저장한 공고의 소식과 새 공고. 같은 공고의 같은 소식이 여러 번 왔으면 마지막 것만.
-        mails: 공고가 든 메일마다 그 안의 공고 모두(추천 포함). read: 읽은 채용 사이트 메일 수. email: 읽는 메일함.
+        mails: 공고가 든 메일마다 그 안의 공고 모두(추천 포함). read: 읽은 채용 사이트 메일 수.
+        boxes: 메일함마다 이을 수 있는지, 이었는지, 주소, 다시 이어야 하는 이유. email: 읽는 주소를 이어 쓴 글.
         """
         now = now or datetime.now(UTC)
-        link = self.google.status(owner)
-        got = {"ready": self.google.mail_ready, "on": link["mail"], "sites": [site.name for site in SITES], "checked_at": None, "error": None, "items": []}
-        if not link["mail"]:
+        google, naver = self.google.status(owner), self.naver.status(owner)
+        boxes = {"gmail": {"ready": self.google.mail_ready, "on": google["mail"], "email": google["email"] if google["mail"] else None, "error": None}, "naver": naver}
+        got = {"ready": self.ready, "on": google["mail"] or naver["on"], "sites": [site.name for site in SITES], "boxes": boxes,
+               "checked_at": None, "error": None, "items": []}
+        if not got["on"]:
             return got
         if last := self._last(owner):
             got |= {"checked_at": last["checked_at"], "error": last["error"]}
@@ -559,14 +665,25 @@ class AlertMails:
                     shown.setdefault((item["kind"], _company(item["company"]), item["link"] or _title(item["title"])), item | where)
         with self.lock:
             checking = owner in self.busy
-        return got | {"items": list(shown.values()), "mails": mails, "read": len(rows), "email": link["email"], "checking": checking}
+        return got | {"items": list(shown.values()), "mails": mails, "read": len(rows),
+                      "email": ", ".join(box["email"] for box in boxes.values() if box["on"]), "checking": checking}
 
-    def forget(self, owner: str) -> None:
+    def forget(self, owner: str, name: str | None = None) -> None:
+        """메일함 하나(name)를 끊었으면 거기서 찾은 것만 지운다. 이어 둔 메일함이 없으면 모두 지운다."""
+        left = self.boxes(owner) if name else []
+        whole, only = not left, not set(left) - {name}  # only: 이 메일함뿐이다(다른 주소로 바꿨다)
+        from_naver = notes.c.mail_id.startswith(naver_mail.MARK)
+        mine = (notes.c.owner == owner) & (true() if whole else from_naver if name == "naver" else not_(from_naver))
         with self.engine.begin() as db:
-            db.execute(delete(notes).where(notes.c.owner == owner))
-            db.execute(delete(checks).where(checks.c.owner == owner))
-            db.execute(delete(readers).where(readers.c.owner == owner))
+            told = [Daily.key(mark(owner), "mail", mail_id) for mail_id in db.execute(select(notes.c.mail_id).where(mine)).scalars()]
+            db.execute(delete(notes).where(mine))
             # 내 슬랙으로 보낸 기록에서도 메일 내용을 지운다. 번호는 남겨서, 다시 켰을 때 같은 메일을 또 알리지 않는다
-            db.execute(update(alerts).where(alerts.c.person == mark(owner), alerts.c.kind == "mail").values(text="", detail={}))
+            db.execute(update(alerts).where(alerts.c.person == mark(owner), alerts.c.kind == "mail", true() if whole else alerts.c.id.in_(told)).values(text="", detail={}))
+            if whole:
+                db.execute(delete(readers).where(readers.c.owner == owner))
+            if only:
+                db.execute(delete(checks).where(checks.c.owner == owner))
+            else:  # 끊은 메일함의 오류를 계속 보여 주지 않는다. Gmail은 다시 이으면 처음처럼 최근 7일부터 읽는다
+                db.execute(update(checks).where(checks.c.owner == owner).values(error=None, **({"read_until": None} if name == "gmail" else {})))
         if self.picks:
-            self.picks.forget(owner)
+            self.picks.forget(owner, None if whole else name)

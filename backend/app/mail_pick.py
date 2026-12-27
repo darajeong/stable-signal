@@ -29,13 +29,14 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langsmith import tracing_context
 from pydantic import BaseModel, Field, field_validator, model_validator
-from sqlalchemy import JSON, Column, Integer, String, Table, Text, UniqueConstraint, delete, func, insert, select, update
+from sqlalchemy import JSON, Column, Integer, String, Table, Text, UniqueConstraint, delete, func, insert, not_, select, true, update
 from sqlalchemy.exc import IntegrityError
 
 from . import store as st
 from .alert_mails import FIRST_DAYS, KEEP_DAYS, KST, POSTINGS, SHOW_DAYS, hide, key_of, mail_url, notes, postings_of
 from .career_rag import unknown_numbers
 from .my_slack import MySlack, box, safe
+from .naver_mail import MARK
 from .usage import track
 
 log = logging.getLogger(__name__)
@@ -367,7 +368,7 @@ class Picks:
 
     @property
     def ready(self) -> bool:
-        return bool(self.service.model) and self.service.google.mail_ready
+        return bool(self.service.model) and (self.service.google.mail_ready or self.service.naver.ready)
 
     # 경력 요약
     def _profile(self, owner: str) -> tuple[Profile, dict] | None:
@@ -394,10 +395,11 @@ class Picks:
             db.execute(delete(profiles).where(profiles.c.owner == owner))
         self.forget(owner)
 
-    def forget(self, owner: str) -> None:
-        """고른 기록만 지운다(메일함을 바꾸거나 메일 읽기를 껐을 때)."""
+    def forget(self, owner: str, name: str | None = None) -> None:
+        """고른 기록만 지운다(메일함을 바꾸거나 메일 읽기를 껐을 때). name: 이 메일함(gmail, naver)에서 고른 것만."""
+        from_naver = picks.c.mail_id.startswith(MARK)
         with self.engine.begin() as db:
-            db.execute(delete(picks).where(picks.c.owner == owner))
+            db.execute(delete(picks).where(picks.c.owner == owner, true() if not name else from_naver if name == "naver" else not_(from_naver)))
 
     def owners(self) -> set[str]:
         with self.engine.connect() as db:

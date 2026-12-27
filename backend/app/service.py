@@ -83,6 +83,7 @@ class Service:
         self.notifier = notify.send_slack  # 테스트에서 바꿔 끼운다
         self.real = real_postings.Real(self.store, self.model_light or self.model)  # 실제 공고
         self.google = None  # 구글 연결(app/google_link.py). main이 넣고, 계정을 지울 때 연결을 끊는 데 쓴다
+        self.naver = None  # 네이버 메일 연결(app/naver_mail.py). main이 넣는다
         self.gone: dict[str, str] = {}  # 지운 계정의 세션 id → 계정 id. 서버를 한 대만 띄운다고 가정한다
         self.deps = Deps(
             search=search_career, invalid_reason=self.store.invalid_reason, send=self._send,
