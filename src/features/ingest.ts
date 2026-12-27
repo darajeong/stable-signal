@@ -3,7 +3,7 @@
  * 파일 하나를 읽으면 결과가 세 군데로 퍼진다: 프로젝트(자동으로 만듦), 내 프로필(넣을 만한 정보), 추천 직무(바뀌었는지).
  * 그 결과를 ReadResult 한 장으로 모아 'AI가 방금 읽었어요' 카드에 보여 준다.
  * - 이미 있는 경험이면 또 만들지 않고 보탠다. 내가 고친 칸은 바꾸지 않는다 (다시 읽어도 안전)
- * - 자격증 파일은 프로젝트를 만들지 않고 내 프로필 정보로만 본다
+ * - 자격증 파일과, 내가 '교육 자료'라고 고른 자료는 프로젝트를 만들지 않고 내 프로필 정보(자격증, 배운 내용)로만 본다
  */
 import type { CareerDocument, CareerProfile, Project } from "@/types";
 import type { ReadAi } from "@/features/site-ai/client";
@@ -67,7 +67,7 @@ const ONE_READ = 5_000;
 const HEADING = /^(#{1,6})\s+(.+)/;
 const DATED = /기간\s*[:：·|]|(?:19|20)\d{2}\s?[.\-/년]\s?\d{0,2}[^\n]{0,12}(?:~|–|—|-)/;
 /** 긴 자료를 경험 하나가 둘로 갈리지 않게 나눈다. 소제목이나 기간이 적힌 제목 앞, 없으면 빈 줄에서 나눈다. 뒷부분에는 위에 있던 큰 제목을 붙여 어디에 속한 글인지 알린다 */
-export function splitText(text: string, size = ONE_READ, most = 14): string[] {
+export function splitText(text: string, size = ONE_READ, most = 20): string[] {
   const lines = text.trim().split("\n"), out: string[] = [];
   const near = (i: number) => lines.slice(i + 1, i + 5).filter((l) => l.trim()).slice(0, 2);
   const strength = (i: number) => {
@@ -96,12 +96,15 @@ export function splitText(text: string, size = ONE_READ, most = 14): string[] {
 /** 나눠 읽은 결과를 하나로 */
 export function joinAi(parts: ReadAi[]): ReadAi {
   const all = (key: "skills" | "certificates" | "languages" | "awards") => [...new Set(parts.flatMap((p) => p.profile[key]))];
-  const kinds = parts.map((p) => p.kind).filter((k) => !!k);
+  /** 새 서버만 주는 칸. 아무 답에도 없으면 '못 찾음'이 아니라 '아직 모름'이라 비워 둔다 */
+  const later = (key: "education" | "learned") => { const found = parts.flatMap((p) => p.profile[key] ? [p.profile[key]] : []); return found.length ? { [key]: [...new Set(found.flat())] } : {}; };
+  const kinds = parts.map((p) => p.kind).filter((k) => !!k), sure = kinds.filter((k) => k !== "기타");
+  const count = (k: (typeof kinds)[number]) => sure.filter((x) => x === k).length;
   return {
-    kind: kinds.find((k) => k !== "기타") ?? kinds[0], projects: parts.flatMap((p) => p.projects),
+    kind: [...sure].sort((a, b) => count(b) - count(a))[0] ?? kinds[0], projects: parts.flatMap((p) => p.projects),
     profile: {
       totalYears: Math.max(0, ...parts.map((p) => p.profile.totalYears)), currentCompany: parts.find((p) => p.profile.currentCompany)?.profile.currentCompany ?? "",
-      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"),
+      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"), ...later("education"), ...later("learned"),
     },
   };
 }
@@ -169,6 +172,9 @@ export function mergeProject(old: Project, made: Project, more: boolean, now = n
   return { ...next, ai: Object.fromEntries(FIELDS.map((f) => [f, free.has(f) || blank(f) ? markOf(next, f) : 0])) };
 }
 
+/** 프로젝트를 만들지 않는 자료인지. '교육 자료'는 내가 직접 고른 때만 그렇다. 수업에서 한 팀 프로젝트가 있을 수 있어서다 */
+export const noProjects = (doc: Pick<CareerDocument, "kind" | "kindByMe">) => doc.kind === "자격증" || doc.kind === "교육 자료" && !!doc.kindByMe;
+
 /** 읽은 결과를 내 프로젝트에 더한다. projects는 새로 생긴 것, merged는 이미 있어서 보탠 것 */
 export function readDocument(
   d: { userId: string; projects: Project[]; profile: CareerProfile; readResults?: ReadResult[] },
@@ -177,7 +183,7 @@ export function readDocument(
   ai: ReadAi | null = null,
   /** 전에 읽은 자료인데 글이 바뀌었으면 true */ changed = false,
 ): { projects: Project[]; merged: Project[]; result: ReadResult } {
-  const found = doc.kind === "자격증" || !doc.inUse || !doc.extractedText?.trim() ? [] : ai ? projectsFromAi(ai, doc, d.userId, now) : draftProjects([doc], d.userId);
+  const found = noProjects(doc) || !doc.inUse || !doc.extractedText?.trim() ? [] : ai ? projectsFromAi(ai, doc, d.userId, now) : draftProjects([doc], d.userId);
   const made: Project[] = [], merged = new Map<string, Project>(), reads = (d.readResults ?? []).map((r) => r.at);
   found.forEach((p, i) => {
     const sameId = ai?.projects[i]?.sameId;
@@ -200,8 +206,8 @@ export function readDocument(
   };
 }
 
-/** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지) */
-export const READ_FORMAT = 2;
+/** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지. 3: 학력과 배운 내용도 찾고, 노션은 하위 페이지를 끝까지) */
+export const READ_FORMAT = 3;
 export const partMark = (text: string) => hashString(text);
 const HOUR = 3_600_000;
 

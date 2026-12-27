@@ -578,14 +578,16 @@ class ReadProfile(BaseModel):
     certificates: list[str]
     languages: list[str] = Field(description="어학 시험과 점수·등급")
     awards: list[str] = Field(description="수상, 교육 수료")
+    education: list[str] = Field(description="학력. 학교 하나에 한 줄. '학교 전공 학위 (입학 ~ 졸업)' 순서로 자료에 적힌 것만. 60자 이내. 예: '가나대학교 경영학과 학사 (2012.03 ~ 2016.02)'. 학위가 적혀 있지 않으면 '졸업'처럼 적힌 말을 그대로 쓴다. 학교가 아닌 곳의 교육 과정은 넣지 않는다")
+    learned: list[str] = Field(description="수업, 강의, 교육 과정, 책에서 배운 내용. 과정이나 과목 하나에 한 줄로 '과정 이름: 배운 주제와 도구'. 배운 주제가 적혀 있을 때만 쓰고 중요한 것부터 8개까지. 120자 이내. 예: '데이터 분석 입문 과정: 가설 검정, 회귀 분석, SQL 집계'")
 
 
 DocKind = Literal["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료", "기타"]
 
 
 class ReadResult(BaseModel):
-    kind: DocKind = Field(description="이 자료가 무엇인지. 파일 이름보다 내용을 보고 고른다. 회사 경력과 학력을 함께 적은 것은 이력서, 프로젝트나 한 일을 자세히 적은 것은 경력기술서. 확실하지 않으면 기타")
-    projects: list[ReadProject] = Field(description="서로 다른 프로젝트 8개까지. 학력, 자격증, 어학, 수상, 자기소개만 있는 자료면 빈 목록")
+    kind: DocKind = Field(description="이 자료가 무엇인지. 파일 이름보다 내용을 보고 고른다. 회사 경력이나 학력·자격증·어학을 모아 적은 것은 이력서, 프로젝트나 한 일을 자세히 적은 것은 경력기술서, 수업이나 강의에서 배운 것을 정리한 것은 교육 자료. 확실하지 않으면 기타")
+    projects: list[ReadProject] = Field(description="서로 다른 프로젝트 8개까지. 학력, 자격증, 어학, 수상, 자기소개, 배운 내용만 있는 자료면 빈 목록")
     profile: ReadProfile
 
 
@@ -619,6 +621,7 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
 - 자료에 적힌 것만 옮긴다. 없는 칸은 빈 글이나 빈 목록으로 둔다. 짐작해서 채우지 않는다.
 - 프로젝트는 '목표를 두고 직접 무언가를 해서 끝낸 일'이다. 학교에서 한 과제나 공모전도 한 일이 적혀 있으면 프로젝트다.
 - 학력, 전공, 수강 과목, 자격증, 어학, 수상 이력, 재직 기간만 적힌 줄, 회사 소개, 인사말, 채용공고, 면접 질문은 프로젝트가 아니다. 프로필에 해당하는 것만 profile에 옮긴다.
+- 배운 것은 프로젝트가 아니다. 강의 정리, 수업 필기, 개념 설명, 책 요약, 과목 소개, 예제를 따라 한 실습은 projects에 넣지 않고 무엇을 배웠는지만 profile.learned에 옮긴다. 수업에서 한 일은 스스로 문제를 정해 결과물을 만들었고 본인이 한 일이 적혀 있을 때만 프로젝트다.
 - 하나의 프로젝트가 여러 문단에 걸쳐 있으면 하나로 합친다.
 - roles와 outcomes는 요약하지 않는다. 자료에 여러 줄로 자세히 적혀 있으면 그만큼 자세히 옮기고, 자료에 짧게 적혀 있으면 짧게 둔다. 없는 내용을 붙여 늘리지 않는다.
 - '담당 역할', '한 일'에 적힌 것은 roles에, '핵심 성과', '결과'에 적힌 것은 outcomes에 넣는다. 배경이나 문제는 problem에 넣는다.
@@ -631,6 +634,13 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
 
     def written(value: str) -> bool:  # 자료에 그대로 적혀 있는지(띄어쓰기와 대소문자는 보지 않는다)
         return bool(value.strip()) and re.sub(r"\s+", "", value).casefold() in flat
+
+    def backed(value: str) -> bool:  # 자료의 낱말을 모아 한 줄로 쓴 것. 숫자는 모두, 낱말은 열에 여덟이 자료에 있어야 한다
+        words = re.findall(r"[^\W\d_]{2,}", value)
+        return bool(words) and not unknown_numbers(value, body.text) and sum(w.casefold() in flat for w in words) >= 0.8 * len(words)
+
+    def school(value: str) -> str:  # 자료에 없는 학위 이름은 지운다. '졸업'만 적힌 학교를 '학사'로 바꿔 쓰지 않는다
+        return " ".join(w for w in value.split() if w not in ("학사", "석사", "박사", "전문학사") or w in flat)[:100]
 
     def month(value: str) -> str:
         if value.strip() == "현재":
@@ -650,7 +660,9 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
     years = f.totalYears if 0 < f.totalYears <= 60 and re.search(rf"(?<![\d.]){f.totalYears:g}\s*년", body.text) else 0
     return {"kind": result.kind, "projects": projects, "profile": {
         "totalYears": years, "currentCompany": f.currentCompany if written(f.currentCompany) else "", "currentRole": f.currentRole if written(f.currentRole) else "",
-        **{key: [v for v in getattr(f, key) if written(v)][:15] for key in ("skills", "certificates", "languages", "awards")}}}
+        "skills": [v for v in f.skills if written(v)][:15],
+        **{key: [v for v in getattr(f, key) if written(v) or backed(v)][:15] for key in ("certificates", "languages", "awards")},  # 'ADsP (2023.06)'처럼 괄호를 붙여 적어도 받는다
+        "education": [v for v in map(school, f.education) if backed(v)][:6], "learned": [v.strip()[:160] for v in f.learned if backed(v)][:8]}}
 
 
 # 6-1. 경력기술서: 직무 KPI 찾기, 프로젝트마다 한 장 쓰기 ---------------------------

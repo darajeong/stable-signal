@@ -5,6 +5,7 @@
  * - 그 밖의 사이트: 대부분 밖에서 읽지 못하게 막아 두어서 받지 않는다. PDF로 올리게 안내한다.
  */
 import { api, wakeBackend } from "@/features/backend/client";
+import type { CareerDocument } from "@/types";
 
 export type LinkKind = "notion" | "github";
 export const linkKind = (url: string): LinkKind | null => {
@@ -12,16 +13,20 @@ export const linkKind = (url: string): LinkKind | null => {
   return /(^|\.)notion\.(so|site|com)$/.test(host) ? "notion" : host === "github.com" || host === "www.github.com" ? "github" : null;
 };
 const hostOf = (url: string) => { try { return new URL(url).hostname.toLowerCase(); } catch { return ""; } };
+/** 자료가 노션이나 깃허브에서 왔는지. 자료 종류(kind)는 내용에 따라 바뀌므로 주소로 본다 */
+export const docSource = (doc: Pick<CareerDocument, "url" | "kind">): LinkKind | null => linkKind(doc.url ?? "") ?? (doc.kind === "GitHub 링크" ? "github" : doc.kind === "Notion 링크" ? "notion" : null);
 /** 화면에 보일 짧은 이름. 노션 주소는 길어서 이름을 알기 전에는 '노션 페이지'라고만 쓴다 */
 export const linkName = (url: string) => (linkKind(url) === "notion" ? "노션 페이지" : url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""));
 
 export type NotionCode = "off" | "token" | "closed" | "url" | "failed";
 export type LinkText =
-  | { ok: true; text: string; /** 화면에 보일 이름 */ title?: string; /** 따로 나눠 읽을 글(깃허브는 저장소마다 하나). 없으면 text를 나눈다 */ parts?: string[]; /** 다음에 바뀐 저장소만 읽으려고 남기는 표시 */ stamp?: string }
+  | { ok: true; text: string; /** 화면에 보일 이름 */ title?: string; /** 따로 나눠 읽을 글(깃허브는 저장소마다 하나). 없으면 text를 나눈다 */ parts?: string[]; /** 다음에 바뀐 저장소만 읽으려고 남기는 표시 */ stamp?: string; /** 노션에서 읽은 페이지 수 */ pages?: number; /** 못 읽고 남은 페이지가 있는지 */ more?: boolean }
   /** 지난번에 읽은 뒤 바뀐 것이 없다 */ | { ok: true; same: true }
   | { ok: false; reason: string; code?: NotionCode };
 
-export const MAX_TEXT = 50_000;
+export const MAX_TEXT = 70_000;
+/** 노션이 페이지를 열어 주지 않을 때. 화면은 이 글을 보고 허락하는 방법을 같이 보여 준다 */
+export const NOT_SHARED = "노션에서 이 페이지를 아직 허락하지 않았어요.";
 const no = (reason: string, code?: NotionCode): LinkText => ({ ok: false, reason, ...(code && { code }) });
 
 /* ── 깃허브 ── */
@@ -164,9 +169,9 @@ type NotionReply = { ok: true; title: string; pages: { title: string; text: stri
 export async function readNotion(url: string): Promise<LinkText> {
   await wakeBackend();
   const got = await api<NotionReply>("notion/read", { method: "POST", body: { url } });
-  if (!got.ok) return no(got.reason, got.code);
+  if (!got.ok) return no(got.code === "closed" ? NOT_SHARED : got.reason, got.code);
   const text = got.pages.map((p) => `# ${p.title}\n${p.text}`).join("\n\n").trim();
-  return text ? { ok: true, text: text.slice(0, MAX_TEXT), title: got.title } : no("이 노션 페이지에는 읽을 글이 없어요.");
+  return text ? { ok: true, text: text.slice(0, MAX_TEXT), title: got.title, pages: got.pages.length, more: got.more || text.length > MAX_TEXT } : no("이 노션 페이지에는 읽을 글이 없어요.");
 }
 
 export async function readLink(url: string, before?: string, me?: string): Promise<LinkText> {

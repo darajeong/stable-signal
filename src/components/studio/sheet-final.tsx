@@ -1,6 +1,7 @@
 "use client";
 /** 최종 경력기술서: 넣을 프로젝트와 순서를 정하고 복사·PDF·Word로 가져간다 */
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -13,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
 import { STATUS_TONE } from "@/components/studio/sheet-card";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
-import { finalBlocks, plainText, sheetText, sortProjects, statusOf, type SheetSort, type SheetTarget } from "@/features/career-sheet";
+import { factSections, finalBlocks, plainText, sheetText, sortProjects, statusOf, type SheetSort, type SheetTarget } from "@/features/career-sheet";
 import { sheetLines } from "@/features/project-format";
 import { blocksToHtml, buildBaseResumeHtml, type Block } from "@/features/resume";
 import { exportDocx, exportPdf } from "@/lib/export";
@@ -31,7 +32,8 @@ export function SheetFinal({ projects, sheet, target }: { projects: Project[]; s
   const [saving, setSaving] = React.useState("");
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const sorted = sortProjects(projects, plan), shown = sorted.filter((p) => !plan.excluded.includes(p.id));
-  const blocks = finalBlocks({ name: user.name, target, totalYears: d.profile.totalYears, projects: shown, items: plan.items });
+  const blocks = finalBlocks({ name: user.name, target, totalYears: d.profile.totalYears, projects: shown, items: plan.items, facts: plan.facts === false ? undefined : d.profile });
+  const facts = factSections(d.profile);
   const html = blocksToHtml(blocks.map((b, i): Block => ({ ...b, id: `f${i}`, section: "" })));
   const title = [user.name, target?.label, "경력기술서"].filter(Boolean).join("_").replace(/[\\/:*?"<>|·\s]+/g, "_");
   const unread = shown.filter((p) => statusOf(p, plan.items[p.id]) !== "작성 완료").length;
@@ -50,7 +52,7 @@ export function SheetFinal({ projects, sheet, target }: { projects: Project[]; s
   /** 문서 보관함의 경력기술서로 저장한다. 같은 직무로 저장한 문서가 있으면 지금 내용을 버전에 남기고 바꾼다 */
   const toDocument = () => {
     const custom = target?.custom ?? (target?.role ? { companyName: "희망 직무", jobTitle: target.role } : undefined);
-    const body = buildBaseResumeHtml(d.profile, user.name, [], shown.map((p) => sheetLines(sheetText(p, plan.items[p.id]))));
+    const body = buildBaseResumeHtml(plan.facts === false ? { ...d.profile, education: [], learned: [], certificates: [], languages: [], awards: [] } : d.profile, user.name, [], shown.map((p) => sheetLines(sheetText(p, plan.items[p.id]))));
     const list = d.resumes.filter((r) => r.kind === "경력기술서");
     const same = target ? list.find((r) => (target.jobId ? r.jobId === target.jobId : r.custom && r.custom.companyName === custom?.companyName && r.custom.jobTitle === custom.jobTitle)) : list.find((r) => !r.jobId && !r.custom);
     let id = same?.id;
@@ -80,6 +82,10 @@ export function SheetFinal({ projects, sheet, target }: { projects: Project[]; s
           </SortableContext>
         </DndContext>
         <p className="mt-3 text-[12px] text-muted">왼쪽 점을 잡고 끌면 순서가 바뀌고, 스위치를 끄면 문서에서 빠져요.</p>
+        <div className="mt-4 flex items-center gap-3 border-t border-border pt-3.5">
+          <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">학력·자격증 넣기</div><p className="mt-0.5 text-[12px] text-muted">{facts.length ? `내 프로필의 ${facts.map((x) => x.title).join(", ")}` : <>아직 내 프로필이 비어 있어요. <Link href="/career/profile?import=1" className="font-medium text-primary hover:underline">자료에서 불러오기</Link></>}</p></div>
+          {facts.length > 0 && <Switch checked={plan.facts !== false} onCheckedChange={(on) => setPlan(() => ({ facts: on }))} label="학력·자격증 넣기" />}
+        </div>
       </Card>
       <div className="min-w-0 space-y-3">
         <div className="flex flex-wrap gap-2">

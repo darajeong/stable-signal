@@ -171,6 +171,16 @@ describe("자료를 나중에 더 넣으면", () => {
     expect(cut.map((part) => part.match(/## 프로젝트 \d/g))).toEqual([["## 프로젝트 1"], ["## 프로젝트 2"], ["## 프로젝트 3"]]);
     expect(cut[1].startsWith("(앞 제목: 가상회사)\n## 프로젝트 2")).toBe(true);
     expect(joinAi([{ kind: "기타", projects: [], profile: EMPTY }, { kind: "이력서", projects: [], profile: EMPTY }]).kind).toBe("이력서");
+    const part = (kind: ReadAi["kind"], learned?: string[]): ReadAi => ({ kind, projects: [], profile: { ...EMPTY, ...(learned && { education: [], learned }) } });
+    expect(joinAi([part("이력서"), part("교육 자료"), part("교육 자료")]).kind).toBe("교육 자료");
+    expect(joinAi([part("교육 자료", ["통계: 가설 검정"]), part("교육 자료", ["SQL: 집계"])]).profile).toMatchObject({ education: [], learned: ["통계: 가설 검정", "SQL: 집계"] });
+    expect("learned" in joinAi([part("교육 자료")]).profile).toBe(false); // 예전 서버의 답은 못 찾은 것이 아니라 아직 모르는 것
+  });
+
+  it("교육 자료라고 직접 고른 자료는 프로젝트를 만들지 않는다. AI가 고른 것이면 팀 프로젝트를 살린다", () => {
+    const course = txt("데이터 과정.txt", "팀 프로젝트로 해지율 12% → 8%", "교육 자료"), team = { ...ai(found({})), kind: "교육 자료" as const }, none = { ...dara, projects: [] };
+    expect(readDocument(none, course, NOW, team).projects).toHaveLength(1);
+    expect(readDocument(none, { ...course, kindByMe: true }, NOW, team).projects).toHaveLength(0);
     const joined = joinAi([{ projects: [found()], profile: { ...EMPTY, skills: ["SQL"] } }, { projects: [], profile: { ...EMPTY, totalYears: 5, skills: ["SQL", "Figma"] } }]);
     expect([joined.projects.length, joined.profile.totalYears, joined.profile.skills]).toEqual([1, 5, ["SQL", "Figma"]]);
   });

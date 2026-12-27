@@ -7,7 +7,7 @@ from tests.test_alert_mails import case, make  # noqa: F401 - pytest가 쓰는 �
 from tests.test_delete_account import dump
 
 TOKEN = "ntn_testonly" + "a" * 40
-PAGE, BASE, SOURCE, ROW, CHILD, SHUT = ("%032x" % n for n in range(1, 7))
+PAGE, BASE, SOURCE, ROW, CHILD, SHUT, DEEP = ("%032x" % n for n in range(1, 8))
 
 
 def titled(name, **cells):
@@ -33,7 +33,8 @@ class Fake:
             f"/pages/{PAGE}": titled("포트폴리오"),
             f"/pages/{PAGE}/markdown": {"markdown": f'# 소개\n<page url="https://www.notion.so/{CHILD}">해지 방어</page>\n<page url="https://www.notion.so/{SHUT}">비밀</page>\n![그림](https://files.example/x?key=1)'},
             f"/pages/{CHILD}": titled("해지 방어"),
-            f"/pages/{CHILD}/markdown": {"markdown": "<table><tr><td>성과</td><td>해지율 12% → 8%</td></tr></table>"},
+            f"/pages/{CHILD}/markdown": {"markdown": f'<table><tr><td>성과</td><td>해지율 12% → 8%</td></tr></table>\n<page url="https://www.notion.so/{DEEP}" icon="x">고객 분류 기준</page>\n<page url="https://www.notion.so/{PAGE}">처음으로</page>'},
+            f"/pages/{DEEP}/markdown": {"markdown": f'세 무리로 나눔\n<database url="https://www.notion.so/{BASE}">프로젝트 모음</database>'},
             f"/databases/{BASE}": {"title": [{"plain_text": "프로젝트 모음"}], "data_sources": [{"id": SOURCE}]},
             f"/data_sources/{SOURCE}/query": {"results": [{**titled("정산 자동화", 기간={"type": "date", "date": {"start": "2023-03", "end": "2023-08"}}, 담당={"type": "people", "people": [{"name": "홍길동"}]}), "id": ROW}], "has_more": True},
             f"/pages/{ROW}/markdown": {"markdown": "정산 시간 70% 단축"},
@@ -62,12 +63,12 @@ def test_token_is_locked_and_never_shown(notion):
     assert notion.call("GET", "/notion/link").json()["on"] is False
 
 
-def test_page_comes_with_the_pages_right_below(notion):
+def test_page_comes_with_every_page_below(notion):
     notion.call("PUT", "/notion/link", json={"token": TOKEN})
     notion.busy = 1  # 바쁘다고 하면 기다렸다가 다시 부른다
     got = notion.read(f"https://app.notion.com/p/My-page-{PAGE}?v={SHUT}")
-    assert (got["title"], [p["title"] for p in got["pages"]], got["more"]) == ("포트폴리오", ["포트폴리오", "해지 방어"], False)
-    assert got["pages"][1]["text"] == "성과 | 해지율 12% → 8%"
+    assert (got["title"], [p["title"] for p in got["pages"]], got["more"]) == ("포트폴리오", ["포트폴리오", "해지 방어", "고객 분류 기준", "정산 자동화"], True)  # 데이터베이스에 줄이 더 있다
+    assert got["pages"][1]["text"].splitlines()[0] == "성과 | 해지율 12% → 8%"
     assert "files.example" not in str(got) and {host for host, *_ in notion.calls} == {"api.notion.com"}
 
 
@@ -76,6 +77,17 @@ def test_database_rows_become_pages_without_people(notion):
     got = notion.read(f"https://app.notion.com/p/{BASE}?v={SHUT}")
     assert got["title"] == "프로젝트 모음" and got["more"] is True
     assert got["pages"] == [{"title": "정산 자동화", "text": "기간: 2023-03 ~ 2023-08\n정산 시간 70% 단축"}]
+
+
+def test_reading_stops_at_the_limit_and_says_so(notion, monkeypatch):
+    notion.call("PUT", "/notion/link", json={"token": TOKEN})
+    monkeypatch.setattr(my_notion, "MAX_PAGES", 2)
+    got = notion.read(f"https://www.notion.so/{PAGE}")
+    assert ([p["title"] for p in got["pages"]], got["more"]) == (["포트폴리오", "해지 방어"], True)
+    monkeypatch.setattr(my_notion, "MAX_PAGES", 60)
+    monkeypatch.setattr(my_notion, "MAX_DEPTH", 1)
+    got = notion.read(f"https://www.notion.so/{PAGE}")
+    assert ([p["title"] for p in got["pages"]], got["more"]) == (["포트폴리오", "해지 방어"], True)
 
 
 def test_closed_page_and_ended_token_say_what_to_do(notion):

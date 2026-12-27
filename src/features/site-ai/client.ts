@@ -33,7 +33,7 @@ export interface CoverAi { answer: string; unverified: string[]; unsupported: st
 export interface ReadAi {
   /** 내용을 보고 고른 자료 종류. 12/27에 생겼다 */ kind?: DocKind;
   projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string; /** 12/27에 생겼다. 서버가 아직 옛 버전이면 없다 */ roles?: RoleLine[]; knowledge?: string[]; /** 보낸 이름 목록에서 같은 경험의 순서(0부터), 없으면 -1 */ same?: number; /** same이 가리키는 내 프로젝트 */ sameId?: string })[];
-  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
+  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned">;
 }
 export interface QuestionAi {
   question: string; type: InterviewType; interviewer: Interviewer; intent: string; about: "공고" | "기업" | "자기소개서" | "경력" | "프로필"; basis: string;

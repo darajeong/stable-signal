@@ -7,6 +7,7 @@
  */
 import type { CareerDocument, CompetencyKey, Project } from "@/types";
 import { extractCompetencies } from "@/mocks/competencies";
+import { docSource } from "@/features/read-link";
 import { uid } from "@/lib/utils";
 
 export const DRAFT_TAG = "AI 초안";
@@ -22,8 +23,8 @@ const ARROW = /\d[\d,.]*\s?%?\s?(?:→|->|에서)\s?\d[\d,.]*\s?%?/g;
 /** 프로젝트가 어디서 왔는지: 근거 자료의 종류로 판단 */
 export function projectSource(p: Project, docs: CareerDocument[]): ProjectSource {
   const ev = p.evidence.map((id) => docs.find((d) => d.id === id)).filter(Boolean) as CareerDocument[];
-  if (ev.some((d) => d.kind === "GitHub 링크") || /github\.com/i.test(p.link ?? "")) return "github";
-  if (ev.some((d) => d.kind === "Notion 링크") || /notion\.(so|site)/i.test(p.link ?? "")) return "notion";
+  if (ev.some((d) => docSource(d) === "github") || /github\.com/i.test(p.link ?? "")) return "github";
+  if (ev.some((d) => docSource(d) === "notion") || /notion\.(so|site)/i.test(p.link ?? "")) return "notion";
   if (ev.some((d) => !d.url)) return "file";
   if (ev.length || p.link) return "link";
   return "manual";
@@ -40,7 +41,7 @@ const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd(
 const baseName = (doc: CareerDocument) => {
   if (doc.url) {
     const tail = doc.name.replace(/^https?:\/\//, "").split(/[/?#]/).filter(Boolean).pop() ?? doc.name;
-    return doc.kind === "GitHub 링크" ? `GitHub 저장소 · ${tail}` : doc.name.replace(/^https?:\/\//, "");
+    return docSource(doc) === "github" ? `GitHub 저장소 · ${tail}` : doc.name.replace(/^https?:\/\//, "");
   }
   return doc.name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[_]+/g, " ");
 };

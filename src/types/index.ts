@@ -43,6 +43,10 @@ export interface CareerProfile {
   certificates: string[];
   languages: string[];
   awards: string[];
+  /** 학력. 한 줄에 하나: '가나대학교 경영학과 학사 (2012.03 ~ 2016.02)' */
+  education?: string[];
+  /** 수업·교육 과정에서 배운 내용. 한 줄에 하나: '과정 이름: 배운 주제' */
+  learned?: string[];
   culture: string[];
   values: string[];
   birthYear?: number;
@@ -117,10 +121,12 @@ export interface CareerDocument {
   inUse: boolean;
   extractedText?: string;
   /** AI가 본문에서 찾은 내 프로필 정보 (본문에 적힌 값만) */
-  aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
+  aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned">;
   simulated: boolean;
   url?: string;
+  /** 노션에서 읽은 페이지 수(하위 페이지 포함)와, 다 읽지 못하고 남은 페이지가 있는지 */
   pages?: number;
+  more?: boolean;
   /** 링크의 글을 읽고 분석한 때. 파일은 status가 '분석 완료'가 된다 */
   readAt?: string;
   /** 링크에서 읽은 이름 (예: 노션 페이지 제목) */

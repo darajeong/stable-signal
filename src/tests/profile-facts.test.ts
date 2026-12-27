@@ -38,6 +38,18 @@ describe("자료 → 내 정보", () => {
     expect(f.skills.map((c) => c.value)).toEqual(expect.arrayContaining(["SQL", "Braze"]));
   });
 
+  it("AI가 찾은 학력과 배운 내용은 긴 줄도 그대로 두고, 같은 과정은 한 번만 넣는다", () => {
+    const aiFacts = { totalYears: 0, currentCompany: "", currentRole: "", skills: [], certificates: [], languages: [], awards: [], education: ["가나대학교 경영학과 졸업 (2012.03 ~ 2016.02)"], learned: ["가나과학원 데이터 과정: 중심극한정리, 가설 검정과 p-value, 선형 회귀, SQL 윈도우 함수"] };
+    const f = findProfileFacts([{ ...textDoc("학력"), title: "학력사항", aiFacts }], [], NOW);
+    expect(f.education).toEqual([{ value: aiFacts.education[0], sources: ["학력사항"] }]);
+    const once = findProfileFacts([{ ...textDoc("교육 가나과학원 과정 수료 2025.08\nSQL"), name: "https://www.notion.so/abc", title: "학력사항", aiFacts: { ...aiFacts, awards: ["가나과학원 과정 수료 (2025.08)"] } }], [], NOW);
+    expect([once.awards.map((x) => x.value), once.skills]).toEqual([["가나과학원 과정 수료 (2025.08)"], [{ value: "SQL", sources: ["학력사항"] }]]);
+    const learned = (mine: string[]) => checkFacts({ ...PROFILES.dara, education: undefined, learned: mine }, f).find((c) => c.key === "learned")!;
+    expect(learned([]).state).toBe("found");
+    expect(learned(["가나과학원 데이터 과정: SQL"]).state).toBe("same");
+    expect(learned(["다른 과정: 디자인"]).extra).toHaveLength(1);
+  });
+
   it("dara 프로필과 비교하면 회사·자격증은 '같음', 프로젝트에만 있는 도구는 새 값으로 보여 준다", () => {
     const checks = checkFacts(PROFILES.dara, findProfileFacts(daraDocs, daraProjects, NOW));
     const by = Object.fromEntries(checks.map((c) => [c.key, c]));

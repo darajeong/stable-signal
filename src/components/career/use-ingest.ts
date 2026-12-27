@@ -14,7 +14,7 @@ import { create } from "zustand";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData } from "@/stores/data";
 import { canRead, extractTextFromFile, guessKind } from "@/lib/file-extract";
-import { findDuplicate, isRead, joinAi, partMark, READ_FORMAT, readDocument, splitText } from "@/features/ingest";
+import { findDuplicate, isRead, joinAi, noProjects, partMark, READ_FORMAT, readDocument, splitText } from "@/features/ingest";
 import { joinRepos, linkKind, MAX_TEXT, readLink, type LinkKind, type LinkText } from "@/features/read-link";
 import { hidePersonal, siteAi, siteAiError, type ReadAi } from "@/features/site-ai/client";
 import { uid } from "@/lib/utils";
@@ -54,7 +54,7 @@ async function work() {
   working = null;
   useWork.setState({ busy: [], run: null });
   const found = [sum.made && `새 프로젝트 ${sum.made}개`, sum.merged && `이미 있던 프로젝트 ${sum.merged}개에 내용 추가`].filter(Boolean).join(", ");
-  if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found || "프로젝트로 만들 내용은 없었어요. 학력·자격증 같은 정보는 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
+  if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found && `${found}.` || "프로젝트로 만들 내용은 없었어요. 학력·자격증 같은 정보는 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
   else if (sum.failed) toast.error(`자료 ${sum.failed}개를 읽지 못했어요.`, { description: "올린 자료 목록에서 이유를 확인해 주세요." });
 }
 
@@ -119,9 +119,12 @@ export function useIngest() {
     if (!got.ok) return fail(got.reason);
     if ("same" in got) { setDoc(docId, { failed: undefined, ...checked() }); return null; }
 
+    // 노션이 바빠서 이번에는 덜 읽혔으면, 지난번에 더 많이 읽은 것을 그대로 둔다
+    if (again && got.more && (first.pages ?? 0) > (got.pages ?? 0)) { setDoc(docId, checked()); return null; }
+
     const parts = (got.parts ?? splitText(hidePersonal(got.text))).map((text) => hidePersonal(text)), fresh = parts.filter((text) => !marks.includes(partMark(text)));
     const text = again && got.parts ? joinRepos(got.parts, first.extractedText) : got.text;
-    const body = { extractedText: text, failed: undefined, ...(got.title && { title: got.title }), ...(got.stamp && { stamp: got.stamp }), ...checked() };
+    const body = { extractedText: text, failed: undefined, ...(got.title && { title: got.title }), ...(got.stamp && { stamp: got.stamp }), ...(got.pages && { pages: got.pages, more: got.more }), ...checked() };
     if (!fresh.length) { setDoc(docId, body); return null; }
     progress(0.05);
 
@@ -130,7 +133,7 @@ export function useIngest() {
     if (!certificate) {
       const known = read.now.projects.slice(0, 60);
       // 파일 이름으로 짐작한 종류는 보내지 않는다. AI가 내용만 보고 고르게 한다
-      const ask = { name: hidePersonal(got.title ?? first.name).slice(0, 300), kind: first.url || first.kindByMe ? first.kind : "", known: known.map((p) => hidePersonal(p.name).slice(0, 200)) };
+      const ask = { name: hidePersonal(got.title ?? first.name).slice(0, 300), kind: linkKind(first.url ?? "") === "github" ? KIND.github : first.kindByMe ? first.kind : "", known: known.map((p) => hidePersonal(p.name).slice(0, 200)) };
       const answers = await pool(fresh, (part) => siteAi<ReadAi>("read", { ...ask, text: part }), (count) => progress(0.05 + 0.95 * count / fresh.length));
       const ok = answers.flatMap((x, i) => (x.ok && x.value ? [{ text: fresh[i], ai: x.value }] : [])), wrong = answers.find((x) => !x.ok);
       if (wrong && !wrong.ok && !ok.length) return fail(`${siteAiError(wrong.error)} 한 시간쯤 뒤에 저절로 다시 읽을게요.`);
@@ -147,12 +150,13 @@ export function useIngest() {
     // 바뀐 부분만 읽었으면 전에 찾아 둔 프로필 정보도 남긴다
     const facts = ai && (done.length > fresh.length && end.doc.aiFacts ? joinAi([ai, { projects: [], profile: end.doc.aiFacts }]).profile : ai.profile);
     const guess = ai?.kind === "자격증" && ai.projects.length ? "기타" : ai?.kind;
-    const kind = guess && !first.url && !end.doc.kindByMe ? guess : end.doc.kind;
+    // 바뀐 부분만 읽었을 때는 그 부분만 보고 종류를 바꾸지 않는다
+    const kind = guess && !end.doc.kindByMe && (!again || end.doc.kind === KIND.notion || end.doc.kind === KIND.github) ? guess : end.doc.kind;
     const doc = { ...end.doc, ...body, kind, ...(facts && { aiFacts: facts }) }, at = new Date();
     const r = readDocument(end.now, doc, at, ai, again);
     const merged = new Map(r.merged.map((p) => [p.id, p]));
     // 다 읽지 못했으면 깃허브 표시를 남기지 않는다. 그래야 다음에 못 읽은 저장소까지 다시 본다
-    setDoc(docId, { ...body, kind, failed, ...(failed && { stamp: undefined }), ...(facts && { aiFacts: facts }), ...(ai && { format: READ_FORMAT, marks: done.map(partMark) }), ...(doc.url ? { readAt: at.toISOString() } : { status: "분석 완료" as const }) });
+    setDoc(docId, { ...body, kind, failed, ...(failed && { stamp: undefined }), ...(facts && { aiFacts: facts }), ...(ai && { format: ai.profile.education ? READ_FORMAT : READ_FORMAT - 1, marks: done.map(partMark) }), ...(doc.url ? { readAt: at.toISOString() } : { status: "분석 완료" as const }) });
     update((dd) => ({ projects: [...r.projects, ...dd.projects.map((p) => merged.get(p.id) ?? p)], readResults: [r.result, ...(dd.readResults ?? []).filter((x) => x.docId !== docId)].slice(0, 20) }));
     return { made: r.projects.length, merged: r.merged.length };
   }, [update, current, setDoc, textOf]);
@@ -266,5 +270,19 @@ export function useIngest() {
     toast(on ? `${doc.title ?? doc.name} 사용으로 바꿨어요` : `${doc.title ?? doc.name} 사용 안 함 · 프로젝트 ${n}개를 '적용 안 함'으로 뺐어요`, { description: on ? undefined : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
   }, [update, current, onlyFrom]);
 
-  return { uploadFiles, addLink, removeDoc, analyze, toggleUse, onlyFrom, busy, run };
+  /** 자료 종류를 직접 고른다. 자격증이나 교육 자료로 바꾸면 이 자료에서만 온 프로젝트를 '적용 안 함'으로 빼고, 다른 종류로 되돌리면 다시 넣는다 */
+  const setKind = React.useCallback((doc: CareerDocument, kind: DocKind) => {
+    const only = onlyFrom(doc.id), was = noProjects(doc), now = noProjects({ kind, kindByMe: true }), mine = (current()?.projects ?? []).filter((p) => p.evidence.includes(doc.id));
+    const moved = new Set(now && !was ? mine.filter((p) => !p.archived && only(p.evidence)).map((p) => p.id) : was && !now ? mine.filter((p) => p.archived).map((p) => p.id) : []);
+    // 프로젝트를 찾지 않고 넘어간 자료였으면 처음부터 다시 읽는다
+    const again = was && !now && !mine.length ? { format: undefined, marks: undefined, stamp: undefined, checkedAt: undefined } : {};
+    update((dd) => ({
+      documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, kind, kindByMe: true, ...again } : x)),
+      projects: moved.size ? dd.projects.map((p) => (moved.has(p.id) ? { ...p, archived: now } : p)) : dd.projects,
+    }));
+    if (now && moved.size) toast(`이 자료의 프로젝트 ${moved.size}개를 '적용 안 함'으로 뺐어요.`, { description: "종류를 다시 바꾸면 그대로 돌아와요." });
+    else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 적용했어요.`);
+  }, [update, current, onlyFrom]);
+
+  return { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run };
 }

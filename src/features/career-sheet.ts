@@ -7,7 +7,7 @@ import { careerPosting, type PostingSource } from "@/features/career-target";
 import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, type SheetText } from "@/features/project-format";
 import type { Block } from "@/features/resume";
 import { hidePersonal, type AiPosting, type SheetAi } from "@/features/site-ai/client";
-import type { Project, ProjectNote, Resume } from "@/types";
+import type { CareerProfile, Project, ProjectNote, Resume } from "@/types";
 import { hashString } from "@/lib/utils";
 
 export type SheetSort = "recent" | "fit" | "custom";
@@ -17,7 +17,7 @@ export interface SheetItem extends SheetAi {
   /** 내가 고친 글인지 */ edited?: boolean;
   /** 쓸 때 본 내 경험. 달라졌으면 다시 쓰라고 알린다 */ from: string;
 }
-export interface SheetPlan { items: Record<string, SheetItem>; sort: SheetSort; order: string[]; excluded: string[] }
+export interface SheetPlan { items: Record<string, SheetItem>; sort: SheetSort; order: string[]; excluded: string[]; /** 학력·자격증 같은 내 프로필 정보를 뒤에 넣을지. 정하지 않았으면 넣는다 */ facts?: boolean }
 export const EMPTY_PLAN: SheetPlan = { items: {}, sort: "recent", order: [], excluded: [] };
 
 /* ── 지원 직무 ── */
@@ -115,11 +115,16 @@ export function checks(projects: Project[], plan: Pick<SheetPlan, "items">, tota
 /* ── 최종 문서 ── */
 export const yearsText = (years: number) => { const m = Math.round(years * 12); return [m >= 12 && `${Math.floor(m / 12)}년`, m % 12 > 0 && `${m % 12}개월`].filter(Boolean).join(" "); };
 type Plain = Omit<Block, "id" | "section">;
-export function finalBlocks(o: { name: string; target?: SheetTarget; totalYears: number; projects: Project[]; items: SheetPlan["items"] }): Plain[] {
+type Facts = Partial<Pick<CareerProfile, "education" | "learned" | "certificates" | "languages" | "awards">>;
+/** 프로젝트 뒤에 붙는 내 프로필 정보. 비어 있는 것은 넣지 않는다 */
+export const factSections = (p: Facts) => ([["학력", p.education], ["배운 내용", p.learned], ["자격증·어학·수상", [...(p.certificates ?? []), ...(p.languages ?? []), ...(p.awards ?? [])]]] as const)
+  .flatMap(([title, lines]) => (lines?.length ? [{ title, lines: [...lines] }] : []));
+export function finalBlocks(o: { name: string; target?: SheetTarget; totalYears: number; projects: Project[]; items: SheetPlan["items"]; facts?: Facts }): Plain[] {
   const head = [o.target && `지원 직무: ${o.target.label}`, o.totalYears > 0 && `총 경력: ${yearsText(o.totalYears)}`].filter(Boolean).join(" · ");
   return [
     { tag: "h1", text: `${o.name} · 경력기술서` }, ...(head ? [{ tag: "p" as const, text: head }] : []), { tag: "h2", text: "프로젝트 경험" },
     ...o.projects.flatMap((p) => sheetLines(sheetText(p, o.items[p.id]))),
+    ...factSections(o.facts ?? {}).flatMap((s): Plain[] => [{ tag: "h2", text: s.title }, ...s.lines.map((text) => ({ tag: "li" as const, text }))]),
   ];
 }
 /** 붙여 넣기 좋은 글 */
