@@ -1,74 +1,61 @@
 "use client";
-/** 경력기술서의 프로젝트 한 장: 정해 둔 형식의 글 + 모자란 것 묻기 + AI 쓰기·직접 수정·확인 */
+/** 문서에서 누른 프로젝트 바로 아래에 펼쳐지는 고치기: AI로 쓰기, AI에게 부탁하기, 직접 고치기, 모자란 것 답하기, 보탤 점. 여기 나오는 말은 문서에 들어가지 않는다 */
 import * as React from "react";
 import { Check, PenLine, Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { Project, RoleLine } from "@/types";
-import { Badge, Card, Input, Label } from "@/components/ui/primitives";
+import { Input, Label } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { TagInput } from "@/components/ui/tag-input";
 import { OutcomeInput, PeriodInputs, RoleRows } from "@/components/career/project-form";
-import { ProjectSheet } from "@/components/career/project-sheet";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
-import { missingOf, questionsOf, sheetText, sourceOf, statusOf, type SheetItem, type SheetStatus } from "@/features/career-sheet";
+import { checksOf, missingOf, questionsOf, setOn, sheetText, sourceOf, type SheetItem } from "@/features/career-sheet";
 import { cleanRoles, linesOf } from "@/features/project-format";
 import { fixJosa } from "@/lib/josa";
 
-export const STATUS_TONE: Record<SheetStatus, "neutral" | "warning" | "info" | "success"> = { "작성 전": "neutral", "추가 정보 필요": "warning", "확인 전": "info", "작성 완료": "success" };
-const FIT_TONE = { 높음: "primary", 보통: "neutral", 낮음: "outline" } as const;
+const ASKS = ["더 짧게 줄여 줘", "담당 역할을 더 자세히 써 줘", "성과가 먼저 보이게 써 줘", "쉬운 말로 바꿔 줘"];
 
-export function SheetCard({ project: p, sheet, hasTarget }: { project: Project; sheet: CareerSheet; hasTarget: boolean }) {
-  const item = sheet.plan.items[p.id];
+export function ProjectTools({ project: p, sheet, hasPosting }: { project: Project; sheet: CareerSheet; hasPosting: boolean }) {
+  const written = sheet.plan.items[p.id], item = sheet.items[p.id];
   const [edit, setEdit] = React.useState(false);
-  const text = sheetText(p, item), missing = missingOf(p, text), status = statusOf(p, item), busy = sheet.isBusy(p.id), failed = sheet.failedOf(p.id);
+  const [ask, setAsk] = React.useState("");
+  const missing = missingOf(p, sheetText(p, item)), busy = sheet.isBusy(p.id), stop = busy || !!sheet.run, failed = sheet.failedOf(p.id);
   const stale = !!item?.madeAt && !item.edited && item.from !== sourceOf(p);
-  const check = () => {
-    if (!item) return;
-    sheet.setItem(p.id, { ...item, checkedAt: item.checkedAt ? undefined : new Date().toISOString() });
-  };
+  const why = sheet.plan.match?.picks.find((x) => x.id === p.id)?.why;
+  const tips = [...(item?.tips.map((t) => t.text) ?? []), ...checksOf(p, item)];
+  const send = (text: string, mine: boolean) => { if (!text.trim() || stop) return; setAsk(""); void sheet.write([p.id], { text: text.trim(), mine }); };
   return (
-    <Card id={`sheet-${p.id}`} className="scroll-mt-24 p-5">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-[260px]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={STATUS_TONE[status]} size="sm">{status}</Badge>
-            {hasTarget && item?.madeAt && <Badge tone={FIT_TONE[item.fit]} size="sm" title={item.fit_note || undefined}>직무 관련성 {item.fit}</Badge>}
-            {item?.kpi && <Badge tone="outline" size="sm">KPI · {item.kpi}</Badge>}
-          </div>
-          <h3 className="mt-2 text-[17px] leading-snug font-semibold">{text.name}</h3>
-          <p className="mt-0.5 text-[12px] text-muted">{[p.org, text.name !== p.name && `내 경험의 이름: ${p.name}`].filter(Boolean).join(" · ")}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant={item ? "secondary" : "primary"} loading={busy} disabled={busy || !!sheet.run} onClick={() => void sheet.write([p.id])}>{!busy && <Sparkles />}{busy ? "쓰는 중" : item?.madeAt ? "AI 재작성" : "AI 작성"}</Button>
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEdit(true)}><PenLine />직접 수정</Button>
-        </div>
+    <div className="mt-3 space-y-4 border-t border-border pt-4 text-[13.5px]">
+      {hasPosting && why && <p className="text-fg-2"><b className="font-semibold text-fg">이 공고에 맞는 까닭</b> {why}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant={written ? "secondary" : "primary"} loading={busy} disabled={stop} onClick={() => void sheet.write([p.id])}>{!busy && <Sparkles />}{busy ? "쓰는 중" : written?.madeAt ? "AI로 다시 쓰기" : hasPosting ? "이 공고에 맞춰 쓰기" : "AI로 다듬기"}</Button>
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => setEdit(true)}><PenLine />직접 고치기</Button>
+        {item && <Button size="sm" variant={item.checkedAt ? "ghost" : "secondary"} disabled={busy || missing.length > 0} title={missing.length ? fixJosa(`${missing.join(", ")}을(를) 채우면 확인할 수 있어요.`) : undefined} onClick={() => sheet.setItem(p.id, { ...item, checkedAt: item.checkedAt ? undefined : new Date().toISOString() })}>{!item.checkedAt && <Check />}{item.checkedAt ? "확인 취소" : "읽어 봤고 맞아요"}</Button>}
+        <Button size="sm" variant="ghost" className="sm:ml-auto" disabled={busy} onClick={() => sheet.setPlan((plan) => setOn(plan, [p.id], false))}>문서에서 빼기</Button>
       </div>
+      {!!item?.doubt.length && <p className="flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 고쳐 주세요.</span></p>}
+      {failed && !busy && <p role="alert" className="text-[13px] text-error">{failed}</p>}
+      {stale && !busy && <p className="text-[13px] text-fg-2">이 글을 쓴 뒤 내 경험의 내용이 바뀌었어요. ‘AI로 다시 쓰기’를 누르면 새 내용으로 써요.</p>}
 
-      <ProjectSheet className="mt-4" sheet={text} result={item?.result} empty="입력이 필요해요" kinds={false} />
+      <form onSubmit={(e) => { e.preventDefault(); send(ask, true); }}>
+        <Label htmlFor={`ask-${p.id}`}>AI에게 부탁하기</Label>
+        <div className="flex gap-2"><Input id={`ask-${p.id}`} className="h-10" value={ask} maxLength={300} disabled={busy} onChange={(e) => setAsk(e.target.value)} placeholder="예: 디자이너와 같이 한 일을 앞에 써 줘" autoComplete="off" /><Button type="submit" size="sm" className="h-10" disabled={stop || !ask.trim()}>부탁하기</Button></div>
+        <div className="mt-2 flex flex-wrap gap-1.5">{ASKS.map((x) => <button key={x} type="button" disabled={stop} onClick={() => send(x, false)} className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-fg-2 hover:border-primary hover:text-primary disabled:opacity-50">{x}</button>)}</div>
+      </form>
 
-      {!!item?.doubt.length && <p className="mt-4 flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 고쳐 주세요.</span></p>}
-      {failed && !busy && <p role="alert" className="mt-4 text-[13px] text-error">{failed}</p>}
-      {stale && !busy && <p className="mt-4 text-[13px] text-fg-2">이 글을 쓴 뒤 내 경험의 내용이 바뀌었어요. ‘AI 재작성’을 누르면 새 내용으로 다시 써요.</p>}
-
-      <Ask key={`${questionsOf(p, item).map((q) => q.question).join()}${p.period.start}${p.period.end}`} project={p} item={item} sheet={sheet} busy={busy} />
-
-      {item && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="text-[12.5px] text-muted">{item.checkedAt ? (item.edited ? "직접 고친 글이에요." : "직접 확인한 글이에요.") : "AI가 쓴 초안이에요. 사실과 맞는지 읽어 보세요."}{missing.length > 0 && fixJosa(` ${missing.join(", ")}을(를) 채우면 완료할 수 있어요.`)}</p>
-          <Button size="sm" variant={item.checkedAt ? "ghost" : "primary"} disabled={busy || missing.length > 0} onClick={check}>{!item.checkedAt && <Check />}{item.checkedAt ? "확인 취소" : "확인했어요"}</Button>
-        </div>
-      )}
+      <Ask key={`${questionsOf(p, item).map((q) => q.question).join()}${p.period.start}${p.period.end}`} project={p} item={item} sheet={sheet} busy={stop} />
+      {tips.length > 0 && <div><div className="font-semibold">보태면 좋은 점</div><ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] text-fg-2">{tips.map((t) => <li key={t}>{t}</li>)}</ul></div>}
 
       <Dialog open={edit} onOpenChange={setEdit}>
-        <DialogContent size="lg" title="직접 수정" desc="지금 고른 지원 직무의 경력기술서에만 적용돼요. 기간은 내 경험에도 저장돼요.">
+        <DialogContent size="lg" title="직접 고치기" desc={hasPosting ? "이 공고의 경력기술서에만 적용돼요. 기간은 내 경험에도 저장돼요." : "경력기술서에만 적용돼요. 기간은 내 경험에도 저장돼요."}>
           {edit && <EditForm project={p} item={item} onCancel={() => setEdit(false)} onSave={(next, period) => {
             if (period.start !== p.period.start || period.end !== p.period.end) sheet.setProject(p.id, { period });
             sheet.setItem(p.id, next); setEdit(false); toast.success("고친 글을 저장했어요.");
           }} />}
         </DialogContent>
       </Dialog>
-    </Card>
+    </div>
   );
 }
 
@@ -86,7 +73,7 @@ function Ask({ project: p, item, sheet, busy }: { project: Project; item?: Sheet
     else toast.success("기간을 저장했어요.");
   };
   return (
-    <form className="mt-4 rounded-[12px] border border-border bg-surface-2/50 p-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <form className="rounded-[12px] bg-surface-2 p-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
       <div className="text-[13.5px] font-semibold">이것만 더 알려 주세요</div>
       <p className="mt-0.5 text-[12px] text-muted">아는 것만 답하면 돼요. 답은 내 경험에 저장해서 다시 묻지 않아요.</p>
       <div className="mt-3 space-y-3">
@@ -95,7 +82,7 @@ function Ask({ project: p, item, sheet, busy }: { project: Project; item?: Sheet
           <div key={q.about}><Label htmlFor={`${id}-${q.about}`}>{q.question}</Label><Input id={`${id}-${q.about}`} value={answers[q.about] ?? ""} onChange={(e) => setAnswers((a) => ({ ...a, [q.about]: e.target.value }))} maxLength={1500} disabled={busy} autoComplete="off" /></div>
         ))}
       </div>
-      <Button type="submit" size="sm" className="mt-3" disabled={busy || !!sheet.run || (!typed.length && !changed)}>{typed.length ? "답을 넣고 다시 쓰기" : "저장"}</Button>
+      <Button type="submit" size="sm" className="mt-3" disabled={busy || (!typed.length && !changed)}>{typed.length ? "답을 넣고 다시 쓰기" : "저장"}</Button>
     </form>
   );
 }

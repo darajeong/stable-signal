@@ -2,17 +2,17 @@
  * 경력기술서에서 프로젝트가 아닌 부분 (12/27 다라가 준 형식).
  *   맨 위: Personal Information / Education / Professional Development / Strengths / Experience
  *   맨 뒤: Certificates & Languages / Awards
- * 경력기술서 쓰기에서 고치고(components/studio/intro-edit.tsx), 자격증·어학·수상만 내 프로필에서 고친다. 비어 있는 부분은 넣지 않는다.
+ * 경력기술서 화면에서 고친다(components/studio/intro-edit.tsx). 비어 있는 부분은 넣지 않는다.
  */
 import type { CareerProfile } from "@/types";
 
 export const INTRO_PARTS = [
-  { key: "personal", label: "인적 사항", empty: "생년월일, 성별" },
-  { key: "education", label: "학력", empty: "학교, 전공, 학점" },
-  { key: "learned", label: "교육 과정", empty: "없으면 비워 두세요" },
-  { key: "strengths", label: "강점", empty: "내세울 역량 3~5개" },
-  { key: "work", label: "회사 경력", empty: "회사와 재직 기간" },
-  { key: "extra", label: "자격증·어학·수상", empty: "자격증, 어학 점수" },
+  { key: "personal", label: "인적 사항", title: "Personal Information", empty: "생년월일, 성별" },
+  { key: "education", label: "학력", title: "Education", empty: "학교, 전공, 학점" },
+  { key: "learned", label: "교육 과정", title: "Professional Development", empty: "없으면 비워 두세요" },
+  { key: "strengths", label: "강점", title: "Strengths", empty: "내세울 역량 3~5개" },
+  { key: "work", label: "회사 경력", title: "Experience", empty: "회사와 재직 기간" },
+  { key: "extra", label: "자격증·어학·수상", title: "Certificates, Awards", empty: "자격증, 어학 점수" },
 ] as const;
 export type IntroPart = (typeof INTRO_PARTS)[number]["key"];
 export const PERSONAL = "Personal Information";
@@ -31,7 +31,7 @@ const entry = (line: string): Line[] => {
 const course = (line: string): Line[] => { const m = line.match(/^([^:：]+)[:：]\s+(.+)$/); return m ? [{ tag: "h3", text: m[1].trim() }, { tag: "p", text: m[2].trim() }] : entry(line); };
 const li = (text: string): Line => ({ tag: "li", text });
 /** 수상 칸에 적어 둔 교육 수료. 교육 과정으로 옮겨 보여 준다 */
-const isCourse = (text: string) => /과정|수료|교육|부트캠프|연수/.test(text) && !/수상|상(?![가-힣])/.test(text);
+export const isCourse = (text: string) => /과정|수료|교육|부트캠프|연수/.test(text) && !/수상|상(?![가-힣])/.test(text);
 
 /** 부분마다 문서에 넣을 줄. 비어 있으면 빈 목록 */
 export function introLines(p: IntroFacts): Record<IntroPart, Line[]> {

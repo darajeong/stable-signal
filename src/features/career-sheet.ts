@@ -1,13 +1,13 @@
 /**
- * 경력기술서 쓰기(/studio/resume/write)의 계산 부분.
- * - 지원 직무(희망 직무나 내 공고)마다 글을 따로 둔다. 기간과 추가 질문의 답은 사실이라 내 경험(Project)에 저장한다
+ * 경력기술서(/studio/resume/write)의 계산 부분.
+ * - 공고마다 글을 따로 둔다. 공고에서 아직 쓰지 않은 프로젝트는 공고 없이 쓴 기본 글을 보여 준다. 기간과 추가 질문의 답은 사실이라 내 경험(Project)에 저장한다
  * - AI가 쓴 글은 내가 확인하거나 고치기 전까지 '확인 전'이다. 질문과 제안은 문서에 넣지 않는다
  */
 import { INTRO_PARTS, introLines, type IntroFacts, type IntroPart } from "@/features/career-intro";
 import { careerPosting, type PostingSource } from "@/features/career-target";
 import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, type SheetText } from "@/features/project-format";
 import type { Block } from "@/features/resume";
-import { hidePersonal, type AiPosting, type SheetAi } from "@/features/site-ai/client";
+import { hidePersonal, type AiPosting, type MatchAi, type SheetAi } from "@/features/site-ai/client";
 import type { Project, ProjectNote, Resume } from "@/types";
 import { hashString } from "@/lib/utils";
 
@@ -17,8 +17,12 @@ export interface SheetItem extends SheetAi {
   /** 내가 확인했거나 고친 시각 */ checkedAt?: string;
   /** 내가 고친 글인지 */ edited?: boolean;
   /** 쓸 때 본 내 경험. 달라졌으면 다시 쓰라고 알린다 */ from: string;
+  /** 직접 고친 글을 AI가 다시 썼을 때, 고쳤던 글. 다음에 다시 써도 거기 적은 사실을 잃지 않는다 */ own?: Pick<SheetAi, "name" | "outcome" | "roles" | "tools" | "knowledge">;
+  /** 부탁하면서 직접 적은 말 */ said?: string[];
 }
-export interface SheetPlan { items: Record<string, SheetItem>; sort: SheetSort; order: string[]; excluded: string[]; /** 문서에서 뺄 소개 부분(학력, 강점 등). 정하지 않았으면 있는 것을 모두 넣는다 */ hide?: IntroPart[]; /** 예전 스위치. false면 소개를 모두 뺀 것 */ facts?: boolean }
+/** 공고를 읽고 고른 것. seen은 그때 있던 프로젝트. 나중에 생긴 프로젝트는 직접 켜기 전까지 넣지 않는다 */
+export interface SheetMatch extends MatchAi { seen: string[]; at: string }
+export interface SheetPlan { match?: SheetMatch; items: Record<string, SheetItem>; sort: SheetSort; order: string[]; excluded: string[]; /** 문서에서 뺄 소개 부분(학력, 강점 등). 정하지 않았으면 있는 것을 모두 넣는다 */ hide?: IntroPart[]; /** 예전 스위치. false면 소개를 모두 뺀 것 */ facts?: boolean }
 export const EMPTY_PLAN: SheetPlan = { items: {}, sort: "recent", order: [], excluded: [] };
 
 /* ── 지원 직무 ── */
@@ -26,11 +30,56 @@ export interface SheetTarget { key: string; label: string; group: "희망 직무
 export const NO_TARGET = "none";
 export const roleTarget = (role: string): SheetTarget => ({ key: `role:${role}`, label: role, group: "희망 직무", role });
 
-/** 고를 수 있는 지원 직무. asked는 주소로 들어온 공고나 지금 고른 직무라 목록에 없어도 넣는다 */
-export function sheetTargets(d: PostingSource & { profile: { desiredRoles: string[] } }, asked = ""): SheetTarget[] {
-  const keys = [...(asked.startsWith("job:") || asked.startsWith("record:") ? [asked] : []), ...d.applications.map((a) => `job:${a.jobId}`), ...(d.jobHistory ?? []).map((r) => (r.jobId ? `job:${r.jobId}` : `record:${r.id}`))];
-  const roles = [...d.profile.desiredRoles, ...(asked.startsWith("role:") ? [asked.slice(5)] : [])].map((r) => r.trim()).filter(Boolean);
-  return [...[...new Set(roles)].map(roleTarget), ...[...new Set(keys)].flatMap((key) => { const p = careerPosting(d, key); return p ? [{ key, group: "내 공고" as const, ...p }] : []; })];
+/** 고를 수 있는 공고. asked는 주소로 들어온 공고나 지금 고른 것이라 목록에 없어도 넣는다. 희망 직무는 전에 그 직무로 써 둔 글이 있을 때만 남긴다 */
+export function sheetTargets(d: PostingSource & { careerSheets?: Record<string, SheetPlan> }, asked = ""): SheetTarget[] {
+  const keys = [...(asked.startsWith("job:") || asked.startsWith("record:") ? [asked] : []), ...(d.jobHistory ?? []).map((r) => (r.jobId ? `job:${r.jobId}` : `record:${r.id}`)), ...d.applications.map((a) => `job:${a.jobId}`)];
+  const roles = Object.entries(d.careerSheets ?? {}).filter(([key, plan]) => key.startsWith("role:") && Object.keys(plan.items).length > 0).map(([key]) => key.slice(5));
+  return [...[...new Set(keys)].flatMap((key) => { const p = careerPosting(d, key); return p ? [{ key, group: "내 공고" as const, ...p }] : []; }), ...roles.map(roleTarget)];
+}
+
+/**
+ * 전에는 희망 직무마다 글을 따로 썼다. 기본 경력기술서가 비어 있으면 보고 있던 직무의 글을 그대로 기본으로 옮긴다.
+ * 다른 직무로 써 둔 글은 목록에 남긴다. 옮길 것이 없으면 null
+ */
+export function adoptRolePlan(d: { careerTarget?: string; careerSheets?: Record<string, SheetPlan> }): { careerTarget: string; careerSheets: Record<string, SheetPlan> } | null {
+  const plans = d.careerSheets ?? {}, size = (key: string) => Object.keys(plans[key]?.items ?? {}).length;
+  const roles = Object.keys(plans).filter((key) => key.startsWith("role:") && size(key)).sort((a, b) => size(b) - size(a));
+  if (size(NO_TARGET) || !roles.length) return null;
+  const from = roles.find((key) => key === d.careerTarget) ?? roles[0], { [from]: plan, ...rest } = plans;
+  return { careerTarget: !d.careerTarget || d.careerTarget === from ? NO_TARGET : d.careerTarget, careerSheets: { ...rest, [NO_TARGET]: { ...plans[NO_TARGET], ...plan } } };
+}
+
+/* ── 공고에 맞는 프로젝트 고르기 ── */
+/** 문서에 넣을 프로젝트인지 */
+export const isOn = (plan: Pick<SheetPlan, "excluded" | "match" | "items">, id: string) => !plan.excluded.includes(id) && (!plan.match || plan.match.seen.includes(id) || !!plan.items[id]);
+/** 프로젝트 여럿을 문서에 넣거나 뺀다 */
+export const setOn = (plan: SheetPlan, ids: string[], on: boolean): Partial<SheetPlan> => ({
+  excluded: on ? plan.excluded.filter((id) => !ids.includes(id)) : [...new Set([...plan.excluded, ...ids])],
+  ...(on && plan.match && { match: { ...plan.match, seen: [...new Set([...plan.match.seen, ...ids])] } }),
+});
+export function matchBody(projects: Project[], posting: AiPosting, items: SheetPlan["items"]) {
+  const list = projects.slice(0, 150), most = Math.min(1500, Math.floor(76_000 / Math.max(list.length, 1)));
+  return {
+    posting,
+    projects: list.map((p) => {
+      const s = sheetProject(p, items[p.id]);
+      const text = [s.outcome || s.quantitative.join(", "), s.roles.join("\n") || s.role, [...s.tools, ...s.knowledge].join(", "), s.process, s.problem, s.purpose].filter(Boolean).join("\n");
+      return { id: p.id, name: s.name, org: s.org, period: s.period, text: text.slice(0, most) };
+    }),
+  };
+}
+/** 고른 결과를 문서에 옮긴다. choose면 맞는 프로젝트만 남기고, 맞는 순서로 늘어놓는다 */
+export function applyMatch(plan: SheetPlan, ai: MatchAi, ids: string[], at: string, choose: boolean): Partial<SheetPlan> {
+  const picks = ai.picks.filter((p) => ids.includes(p.id)), chosen = picks.map((p) => p.id);
+  const match: SheetMatch = { points: ai.points, kpis: ai.kpis, picks, seen: ids, at };
+  if (!choose || !chosen.length) return { match };
+  const rest = ids.filter((id) => !chosen.includes(id));
+  return { match, excluded: rest, sort: "custom", order: [...chosen, ...rest] };
+}
+/** 이 프로젝트를 쓸 때 앞세울, 공고가 찾는 것. 고를 때 이어진 것이 없으면 모두 보낸다 */
+export function wantsOf(match: SheetMatch | undefined, id: string): string[] {
+  const all = match?.points ?? [], mine = all.filter((p) => p.projects.includes(id));
+  return (mine.length ? mine : all).map((p) => [p.label, p.quote].filter(Boolean).join(": ").slice(0, 300)).slice(0, 8);
 }
 
 /* ── 프로젝트 하나 ── */
@@ -67,8 +116,9 @@ export function statusOf(p: Project, item?: SheetItem): SheetStatus {
 
 const cut = (text: string, max: number) => hidePersonal(text).slice(0, max);
 /** 서버에 보내는 프로젝트. 직접 고친 글이 있으면 그 글을 사실로 보낸다 */
+const ownText = (item?: SheetItem): SheetItem["own"] => (item?.edited ? { name: item.name, outcome: item.outcome, roles: item.roles, tools: item.tools, knowledge: item.knowledge } : item?.own);
 export function sheetProject(p: Project, item?: SheetItem) {
-  const mine = item?.edited ? item : undefined;
+  const mine = ownText(item);
   const list = (items: string[], max: number, count: number) => items.map((x) => cut(x, max)).filter(Boolean).slice(0, count);
   return {
     name: cut(mine?.name ?? p.name, 200), org: cut(p.org, 200), period: periodText(p.period).slice(0, 40), purpose: cut(p.purpose, 3000), problem: cut(p.problem, 3000), process: cut(p.process, 3000), role: cut(p.role, 1000),
@@ -76,13 +126,19 @@ export function sheetProject(p: Project, item?: SheetItem) {
     quantitative: list(p.quantitative, 300, 20), qualitative: list(p.qualitative, 300, 20), tools: list(mine?.tools ?? p.tools, 100, 30), knowledge: list(mine?.knowledge ?? p.knowledge ?? [], 100, 20),
   };
 }
-export const sheetBody = (p: Project, target: SheetTarget | undefined, kpis: string[], item?: SheetItem) => ({
+/** ask: 지금 글을 이렇게 고쳐 달라는 부탁. now: 지금 보이는 글. wants: 공고가 찾는 것 */
+export const sheetBody = (p: Project, target: SheetTarget | undefined, kpis: string[], item?: SheetItem, more: { wants?: string[]; ask?: string; now?: string } = {}) => ({
   project: sheetProject(p, item), target: (target?.label ?? "").slice(0, 300), kpis: kpis.map((k) => k.slice(0, 40)).slice(0, 8),
   notes: (p.notes ?? []).slice(-16).map((n) => ({ about: n.about, question: n.question.slice(0, 300), answer: cut(n.answer, 1500) })),
+  wants: more.wants ?? [], ask: cut(more.ask ?? "", 300), now: more.ask ? cut(more.now ?? "", 6000) : "", said: (item?.said ?? []).map((x) => cut(x, 300)),
 });
 /** 내 경험이 바뀌었는지 보는 표시 */
 export const sourceOf = (p: Project) => hashString(JSON.stringify([sheetProject(p), p.notes ?? []])).toString(36);
-export const itemOf = (p: Project, ai: SheetAi, at: string): SheetItem => ({ ...ai, roles: ai.roles.slice(0, MAX_ROLES), madeAt: at, from: sourceOf(p) });
+/** before: 다시 쓰기 전 글. 거기에 직접 적은 사실은 이어 간다 */
+export function itemOf(p: Project, ai: SheetAi, at: string, before?: SheetItem, said?: string): SheetItem {
+  const own = ownText(before), all = [...(before?.said ?? []), ...(said ? [said] : [])].slice(-5);
+  return { ...ai, roles: ai.roles.slice(0, MAX_ROLES), madeAt: at, from: sourceOf(p), ...(own && { own }), ...(all.length && { said: all }) };
+}
 
 /* ── 순서와 점검 ── */
 const endOf = (p: Project) => (p.period.end === "현재" ? "9999" : p.period.end || p.period.start);
@@ -101,16 +157,13 @@ export function emptyYears(projects: Project[], totalYears: number, now = new Da
   return Array.from({ length: count }, (_, i) => last - count + 1 + i).filter((y) => !spans.some(([a, b]) => a <= y && y <= b));
 }
 
-/** 규칙으로 보는 작성 기준. AI 제안과 따로 보여 준다 */
-export function checks(projects: Project[], plan: Pick<SheetPlan, "items">, totalYears: number, now = new Date()): { id: string; text: string; projects: Project[] }[] {
-  const text = (p: Project) => sheetText(p, plan.items[p.id]);
-  const years = emptyYears(projects, totalYears, now);
+/** 규칙으로 보는 작성 기준. AI 제안과 같이 프로젝트 아래에 보여 주고, 문서에는 넣지 않는다 */
+export function checksOf(p: Project, item?: SheetItem): string[] {
+  const s = sheetText(p, item);
   return [
-    { id: "number", text: "핵심성과에 숫자가 없어요. 비율, 건수, 시간 가운데 아는 것이 있으면 넣어 주세요.", projects: projects.filter((p) => text(p).outcome && !/\d/.test(text(p).outcome)) },
-    { id: "roles", text: "담당 역할이 3개보다 적어요. 3~5개가 알맞지만, 없는 일을 만들어 채우지는 마세요.", projects: projects.filter((p) => { const n = text(p).roles.length; return n > 0 && n < 3; }) },
-    { id: "fit", text: "지원 직무와 거리가 있어요. 최종 경력기술서에서 빼도 괜찮아요.", projects: projects.filter((p) => plan.items[p.id]?.fit === "낮음") },
-    ...(years.length ? [{ id: "years", text: `${years.join(", ")}년에 한 프로젝트가 없어요. 한 해에 하나쯤 있으면 좋지만 꼭 채우지 않아도 돼요.`, projects: [] }] : []),
-  ].filter((c) => c.projects.length || c.id === "years");
+    s.outcome && !/\d/.test(s.outcome) && "핵심성과에 숫자가 없어요. 비율, 건수, 시간 가운데 아는 것이 있으면 넣어 주세요.",
+    s.roles.length > 0 && s.roles.length < 3 && "담당 역할이 3개보다 적어요. 3~5개가 알맞지만, 없는 일을 만들어 채우지는 마세요.",
+  ].filter((x): x is string => !!x);
 }
 
 /* ── 최종 문서 ── */
@@ -118,16 +171,20 @@ export const yearsText = (years: number) => { const m = Math.round(years * 12); 
 type Plain = Omit<Block, "id" | "section">;
 /** 문서에서 뺀 소개 부분 */
 export const hiddenParts = (plan: Pick<SheetPlan, "hide" | "facts">): IntroPart[] => plan.hide ?? (plan.facts === false ? INTRO_PARTS.map((x) => x.key) : []);
-/** 이름과 소개(인적 사항·학력·교육·강점·회사)가 먼저, 그다음 프로젝트, 마지막에 자격증·어학·수상 */
-export function finalBlocks(o: { name: string; target?: SheetTarget; totalYears: number; projects: Project[]; items: SheetPlan["items"]; facts?: IntroFacts; hide?: IntroPart[] }): Plain[] {
-  const head = [o.target && `지원 직무: ${o.target.label}`, o.totalYears > 0 && `총 경력: ${yearsText(o.totalYears)}`].filter(Boolean).join(" · ");
-  const parts = introLines(o.facts ?? {}), show = (key: IntroPart) => (o.hide?.includes(key) ? [] : parts[key]);
+export interface FinalPart { key: "head" | "projects" | IntroPart | `project:${string}`; lines: Plain[] }
+interface FinalInput { name: string; target?: SheetTarget; totalYears: number; projects: Project[]; items: SheetPlan["items"]; facts?: IntroFacts; hide?: IntroPart[] }
+/** 문서를 부분으로 나눈 것. 이름과 소개(인적 사항·학력·교육·강점·회사)가 먼저, 그다음 프로젝트, 마지막에 자격증·어학·수상 */
+export function finalParts(o: FinalInput): FinalPart[] {
+  const head = [o.target && `${o.target.posting ? "지원 공고" : "지원 직무"}: ${o.target.label}`, o.totalYears > 0 && `총 경력: ${yearsText(o.totalYears)}`].filter(Boolean).join(" · ");
+  const parts = introLines(o.facts ?? {}), show = (key: IntroPart): FinalPart[] => (o.hide?.includes(key) || !parts[key].length ? [] : [{ key, lines: parts[key] }]);
   return [
-    { tag: "h1", text: `${o.name} · 경력기술서` }, ...(head ? [{ tag: "p" as const, text: head }] : []),
+    { key: "head", lines: [{ tag: "h1", text: `${o.name} · 경력기술서` }, ...(head ? [{ tag: "p" as const, text: head }] : [])] },
     ...INTRO_PARTS.filter((x) => x.key !== "extra").flatMap((x) => show(x.key)),
-    { tag: "h2", text: "Project Experience" }, ...o.projects.flatMap((p) => sheetLines(sheetText(p, o.items[p.id]))),
+    { key: "projects", lines: [{ tag: "h2", text: "Project Experience" }] },
+    ...o.projects.map((p): FinalPart => ({ key: `project:${p.id}`, lines: sheetLines(sheetText(p, o.items[p.id])) })),
     ...show("extra"),
   ];
 }
+export const finalBlocks = (o: FinalInput): Plain[] => finalParts(o).flatMap((part) => part.lines);
 /** 붙여 넣기 좋은 글 */
 export const plainText = (blocks: Plain[]) => blocks.map((b, i) => `${b.tag === "h3" || (b.tag === "h2" && i) ? "\n" : ""}${b.tag === "li" ? "- " : ""}${b.text}`).join("\n");

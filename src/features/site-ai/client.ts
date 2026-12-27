@@ -44,6 +44,8 @@ export interface AnswerAi { s20: string; s30: string; m1: string; m2: string; st
 export interface FeedbackAi { score: number; feedback: string[]; followUp: string }
 /** 직무가 보는 지표. posted면 공고에서 바로 나온 것 */
 export interface KpiAi { kpis: { name: string; why: string; posted: boolean }[] }
+/** 공고가 찾는 것과, 거기에 맞는 내 프로젝트. projects와 picks의 id는 보낸 프로젝트의 id */
+export interface MatchAi { points: { label: string; quote: string; projects: string[] }[]; kpis: string[]; picks: { id: string; why: string }[] }
 /** 경력기술서의 프로젝트 하나. questions와 tips는 문서에 넣지 않는다 */
 export interface SheetAi {
   name: string; /** 한 줄에 하나씩 */ outcome: string; /** outcome의 줄마다 결과에 해당하는 부분 */ result: string; roles: RoleLine[]; tools: string[]; knowledge: string[];
@@ -63,7 +65,7 @@ export interface OcrAi { text: string }
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune" | "kpi" | "sheet" | "history";
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune" | "kpi" | "match" | "sheet" | "history";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */

@@ -1,4 +1,6 @@
 """내 노션 읽기(app/my_notion.py). 페이지 내용은 모두 지어낸 것이고 진짜 노션은 부르지 않는다."""
+import json
+
 import httpx
 import pytest
 
@@ -108,3 +110,43 @@ def test_guest_cannot_connect(notion):
     (f"https://www.notion.so/{BASE}?v={SHUT}&p={ROW}&pm=s", ROW), (f"http://www.notion.so/{PAGE}", None), (f"https://notion.so.evil.com/{PAGE}", None), ("https://www.notion.so/", None)])
 def test_page_id(url, found):
     assert my_notion.page_id(url) == found
+
+
+def test_career_document_becomes_a_new_page(notion):
+    sent = []
+
+    def answer(request):
+        path, body = request.url.path.removeprefix("/v1"), json.loads(request.content or b"{}")
+        sent.append((request.method, path, body))
+        if path == "/search":
+            return httpx.Response(200, json={"results": [
+                {**titled("커리어"), "id": f"{PAGE[:8]}-{PAGE[8:]}", "parent": {"type": "workspace"}},
+                {**titled("줄"), "id": ROW, "parent": {"type": "data_source_id"}}, {**titled("지운 글"), "id": SHUT, "parent": {"type": "workspace"}, "in_trash": True}]})
+        if path == "/pages":
+            return httpx.Response(200, json={"id": CHILD, "url": "https://www.notion.so/new"})
+        return httpx.Response(notion.append, json={"bot": {"workspace_name": "가상 노션"}})
+
+    write = lambda lines: notion.call("POST", "/notion/write", json={"parent": PAGE, "title": "경력기술서", "lines": lines}).json()  # noqa: E731
+    lines = [{"tag": "h2", "text": "Education"}, {"tag": "p", "text": " "}, *[{"tag": "li", "text": "가" * 2500}] * 120]
+    assert write(lines)["code"] == "off"
+    notion.append = 200
+    notion.call("PUT", "/notion/link", json={"token": TOKEN})
+    notion.case.client.app.state.notion.http = httpx.Client(transport=httpx.MockTransport(answer))
+    assert notion.call("GET", "/notion/pages").json() == {"ok": True, "pages": [{"id": PAGE, "title": "커리어"}]}
+    sent.clear()
+    assert write(lines) == {"ok": True, "url": "https://www.notion.so/new", "more": False}
+    assert [(method, path, len(body["children"])) for method, path, body in sent] == [("POST", "/pages", 100), ("PATCH", f"/blocks/{CHILD}/children", 21)]  # 빈 줄은 뺀다
+    first = sent[0][2]
+    assert first["parent"]["page_id"] == PAGE and first["children"][0]["type"] == "heading_2"
+    assert [len(part["text"]["content"]) for part in first["children"][1]["bulleted_list_item"]["rich_text"]] == [2000, 500]
+    notion.append = 404
+    assert write(lines) == {"ok": True, "url": "https://www.notion.so/new", "more": True}  # 만든 페이지를 알려 준다
+
+
+@pytest.mark.parametrize("status, code", [(403, "write"), (404, "closed"), (400, "failed"), (401, "token")])
+def test_writing_says_what_is_missing(notion, status, code):
+    notion.call("PUT", "/notion/link", json={"token": TOKEN})
+    notion.case.client.app.state.notion.http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(status, json={})))
+    made = notion.call("POST", "/notion/write", json={"parent": PAGE, "title": "경력기술서", "lines": [{"tag": "p", "text": "글"}]}).json()
+    assert (made["ok"], made["code"]) == (False, code)
+    assert notion.call("POST", "/notion/write", json={"parent": "../users", "title": "경력기술서", "lines": [{"tag": "p", "text": "글"}]}).status_code == 422

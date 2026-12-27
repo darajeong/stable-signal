@@ -103,6 +103,17 @@ class NotionPage(BaseModel):
     url: str = Field(min_length=1, max_length=1000)
 
 
+class NotionLine(BaseModel):
+    tag: Literal["h1", "h2", "h3", "p", "li"]
+    text: str = Field(max_length=6000)
+
+
+class NotionNew(BaseModel):
+    parent: str = Field(pattern=r"^[0-9a-f]{32}$")
+    title: str = Field(min_length=1, max_length=200)
+    lines: list[NotionLine] = Field(min_length=1, max_length=2000)
+
+
 class AskNotes(BaseModel):
     question: str = Field(min_length=1, max_length=300)
     kinds: list[Literal["resume", "interview", "project"]] = []
@@ -591,7 +602,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         request.app.state.daily.forget(access.account())
         return {"ok": True}
 
-    # 내 노션 읽기 (app/my_notion.py)
+    # 내 노션 읽기와 쓰기 (app/my_notion.py)
     @app.get("/notion/link")
     def notion_status(request: Request, access: AccessDep):
         return request.app.state.notion.status(access.account())
@@ -614,6 +625,22 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         """허락한 노션 페이지의 글. 저장하지 않는다. 못 읽으면 200과 이유를 돌려주고 화면이 무엇을 할지 알려 준다."""
         try:
             return {"ok": True, **request.app.state.notion.read(access.account(), body.url)}
+        except my_notion.NotionError as error:
+            return {"ok": False, "code": error.code, "reason": str(error)}
+
+    @app.get("/notion/pages")
+    def notion_pages(request: Request, access: AccessDep):
+        """경력기술서를 넣을 수 있는, 허락한 페이지 목록."""
+        try:
+            return {"ok": True, "pages": request.app.state.notion.places(access.account())}
+        except my_notion.NotionError as error:
+            return {"ok": False, "code": error.code, "reason": str(error)}
+
+    @app.post("/notion/write")
+    def write_notion(body: NotionNew, request: Request, access: AccessDep):
+        """고른 페이지 아래에 새 페이지로 넣는다. 화면에서 단추를 눌렀을 때만 부른다."""
+        try:
+            return {"ok": True, **request.app.state.notion.write(access.account(), body.parent, body.title, [line.model_dump() for line in body.lines])}
         except my_notion.NotionError as error:
             return {"ok": False, "code": error.code, "reason": str(error)}
 

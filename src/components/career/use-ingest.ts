@@ -55,7 +55,7 @@ async function work() {
   working = null;
   useWork.setState({ busy: [], run: null });
   const found = [sum.made && `새 프로젝트 ${sum.made}개`, sum.merged && `이미 있던 프로젝트 ${sum.merged}개에 내용 추가`].filter(Boolean).join(", ");
-  if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found && `${found}.` || "프로젝트로 만들 내용은 없었어요. 학력과 강점은 경력기술서 쓰기에서, 자격증은 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
+  if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found && `${found}.` || "프로젝트로 만들 내용은 없었어요. 학력과 강점은 경력기술서에서, 자격증은 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
   else if (sum.failed) toast.error(`자료 ${sum.failed}개를 읽지 못했어요.`, { description: "올린 자료 목록에서 이유를 확인해 주세요." });
 }
 

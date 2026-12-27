@@ -1,6 +1,6 @@
 "use client";
 /**
- * 지원서 작성 · 경력기술서
+ * 문서 보관함에 저장한 경력기술서 하나를 열어 고치는 화면. 경력기술서를 쓰는 곳은 /studio/resume/write 이고, 저장한 문서가 없으면 그리로 보낸다.
  * - 위: 어느 공고에 낼지(기업명·직무·JD 직접 넣기)와 '내 자료에서 불러오기'. 공고마다 문서가 하나씩 있고,
  *   처음 고르는 공고면 기본(마스터) 경력기술서를 복사해 만든다.
  * - 그 아래 '이 공고의 핵심': 공고가 중점으로 보는 역량과 지금 문서의 근거(있음·약함·없음).
@@ -13,26 +13,25 @@
  */
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import { DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy, arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { AlertTriangle, ArrowRight, ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileSearch, FileText, GripVertical, History, MessageSquareText, SplitSquareHorizontal, NotebookPen, PenLine, Quote, RotateCcw, Save, Search, Sparkles, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ArrowUp, Check, CheckCheck, ChevronDown, ClipboardCopy, Download, FileDown, FileSearch, FileText, GripVertical, History, MessageSquareText, SplitSquareHorizontal, NotebookPen, PenLine, Quote, RotateCcw, Save, Search, Sparkles, Wand2, X } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { RichEditor } from "@/components/editor/rich-editor";
-import { NotionExport } from "@/components/editor/notion-export";
+import { NotionSend } from "@/components/career/notion-send";
 import { APPLY_EVENT } from "@/components/layout/ai-panel";
-import { Badge, Card, Empty, PageHeader, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, PageHeader, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger, Sheet } from "@/components/ui/overlay";
 import { Sig } from "@/components/brand/sig";
 import { SignalDialog } from "@/components/agents/signal-detail";
 import { DECISION_COPY } from "@/features/agent/engine";
-import { applyChanges, blocksToHtml, buildBaseResumeHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
+import { applyChanges, blocksToHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
 import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, insertProjects } from "@/features/resume-focus";
-import { SheetTabs } from "@/components/studio/sheet-tabs";
 import { PERSONAL } from "@/features/career-intro";
 import { ResumeTarget, type Target } from "@/components/studio/resume-target";
 import { ResumeImport } from "@/components/studio/resume-import";
@@ -67,10 +66,15 @@ export default function ResumeStudioPage() {
   return <React.Suspense><StudioRoute /></React.Suspense>;
 }
 
-/** 데모 사용자를 바꾸면 앞 사람의 편집 상태가 남지 않게 처음부터 다시 연다 */
+/** 저장한 문서를 콕 집어 왔을 때만 연다. 데모 사용자를 바꾸면 앞 사람의 편집 상태가 남지 않게 처음부터 다시 연다 */
 function StudioRoute() {
   const { d } = useUserData();
-  return <Studio key={d.userId} />;
+  const sp = useSearchParams(), router = useRouter(), my = useMyPosting();
+  const job = sp.get("job"), record = sp.get("record");
+  const saved = d.resumes.some((r) => r.kind === "경력기술서" && (r.id === sp.get("doc") || r.id === my?.resume?.id || (!!job && r.jobId === job)));
+  const write = `/studio/resume/write${record ? `?record=${encodeURIComponent(record)}` : job ? `?job=${encodeURIComponent(job)}` : ""}`;
+  React.useEffect(() => { if (!saved) router.replace(write); }, [saved, router, write]);
+  return saved ? <Studio key={d.userId} /> : null;
 }
 
 const jobLabel = (j: Job) => `${companyNameOf(j)} · ${j.title}`;
@@ -133,24 +137,7 @@ function Studio() {
     return () => window.removeEventListener(APPLY_EVENT, fn);
   }, [html, doc, saveResume]);
 
-  // 프로젝트별로 쓰기로 옮길 때 지금 보는 공고를 이어 준다
-  const sheetQuery = my ? `record=${encodeURIComponent(my.record.id)}` : doc?.jobId ?? askedJob ? `job=${encodeURIComponent((doc?.jobId ?? askedJob)!)}` : undefined;
-  if (!doc) {
-    // 로그인하고 처음 온 사람: 내 프로필과 내 경험에 적은 내용만으로 첫 문서를 만든다
-    const start = () => {
-      const now = new Date().toISOString();
-      const first = buildBaseResumeHtml(d.profile, user.name, d.projects);
-      update((dd) => ({ resumes: [{ id: `resume-${dd.userId}-master`, userId: dd.userId, title: "마스터 경력기술서", kind: "경력기술서", html: first, updatedAt: now, versions: [{ id: uid("ver"), label: "처음 만든 문서", createdAt: now, html: first, source: "원본" }] }, ...dd.resumes] }));
-    };
-    return (
-      <>
-        <SheetTabs current="edit" query={sheetQuery} />
-        <Empty icon={<Sig mood="thinking" size={56} />} title="아직 경력기술서가 없어요."
-          desc="프로젝트마다 핵심성과와 담당 역할을 먼저 쓰면 문서로 만들어 드려요. 내 경험에 적은 그대로 바로 만들 수도 있어요."
-          action={<div className="flex flex-wrap justify-center gap-2"><Link href="/studio/resume/write"><Button><Sparkles />프로젝트별로 쓰기</Button></Link><Button variant="secondary" onClick={start}><FileText />적은 그대로 만들기</Button></div>} />
-      </>
-    );
-  }
+  if (!doc) return null; // 저장한 문서가 없으면 경력기술서 화면으로 간다 (StudioRoute)
   const job = doc.custom ? customPosting(doc.custom) : doc.jobId ? JOBS.find((j) => j.id === doc.jobId) : undefined;
   const askedJobInfo = !job && askedJob ? JOBS.find((j) => j.id === askedJob) : undefined;
   const original = doc.versions.find((v) => v.source === "원본");
@@ -241,11 +228,11 @@ function Studio() {
 
   return (
     <div className="-mx-4 md:-mx-8">
-      <div className="px-4 md:px-8"><SheetTabs current="edit" query={sheetQuery} /><JourneyTop /></div>
+      <div className="px-4 md:px-8"><Link href="/studio/resume/write" className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"><ArrowLeft className="size-4" />경력기술서로 돌아가기</Link><JourneyTop /></div>
       {/* 상단: 이 문서가 어느 공고용인지 + 저장·내보내기 */}
       <div className="px-4 md:px-8">
         <PageHeader
-          title="경력기술서 작성"
+          title="저장한 경력기술서"
           desc="공고를 고르면 내 경력기술서에서 어디를 고치면 좋을지 알려 드려요. 쓴 내용은 바로 저장돼요."
           actions={<>
             <span className={cn("mr-1 text-[12px]", dirty ? "text-warning" : "text-success")}>{dirty ? "저장 중…" : `자동 저장됨 ${savedAt ? fmtDateTime(savedAt).slice(11) : ""}`}</span>
@@ -264,7 +251,7 @@ function Studio() {
                 <DropdownItem icon={<FileText />} onSelect={exp.docx}>Word (.docx) 다운로드</DropdownItem>
                 <DropdownItem icon={<FileText />} onSelect={exp.md}>Markdown 다운로드</DropdownItem>
                 <DropdownItem icon={<ClipboardCopy />} onSelect={exp.copy}>클립보드 복사</DropdownItem>
-                <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>Notion 내보내기 (모의)</DropdownItem>
+                <DropdownItem icon={<NotebookPen />} onSelect={() => setNotion(true)}>노션에 넣기</DropdownItem>
               </DropdownContent>
             </Dropdown>
           </>}
@@ -339,7 +326,7 @@ function Studio() {
           ))}
         </div>
       </Sheet>
-      <NotionExport open={notion} onOpenChange={setNotion} title={title} preview={blocksToMarkdown(blocks)} />
+      <NotionSend open={notion} onOpenChange={setNotion} title={title.replaceAll("_", " ")} lines={blocks[0]?.tag === "h1" ? blocks.slice(1) : blocks} />
       <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden><div ref={printRef} className="force-light ss-prose w-[794px] bg-white p-12" dangerouslySetInnerHTML={{ __html: blocksToHtml(blocks) }} /></div>
     </div>
   );

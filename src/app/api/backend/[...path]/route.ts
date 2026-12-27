@@ -37,7 +37,7 @@ const ALLOWED = [
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
   /^slack\/link$/, // 내 슬랙 연결 (backend/app/my_slack.py)
-  /^notion\/(link|read)$/, // 내 노션 연결과 읽기 (backend/app/my_notion.py)
+  /^notion\/(link|read|pages|write)$/, // 내 노션 연결, 읽기, 새 페이지 넣기 (backend/app/my_notion.py)
   /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
   /^alerts\/(watch|now)$/,
   /^alerts\/watch\/[\w-]{8,64}$/,
@@ -119,7 +119,7 @@ async function forward(request: NextRequest, path: string[]): Promise<Response> 
       body: request.method === "GET" || request.method === "DELETE" ? undefined : await request.text(),
       cache: "no-store",
       redirect: localOnly ? "error" : "follow",
-      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "reminders/parse" || joined === "mails/check" || stream ? 55_000 : 25_000),
+      signal: AbortSignal.timeout(joined === "fortune" || joined.startsWith("rag/") || joined.startsWith("ai/") || joined === "notion/read" || joined === "notion/write" || joined === "reminders/parse" || joined === "mails/check" || stream ? 55_000 : 25_000),
     });
     if (stream && response.ok && response.body) {
       return new Response(response.body, {

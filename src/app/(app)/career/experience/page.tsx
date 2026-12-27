@@ -290,7 +290,7 @@ function ExperienceInner() {
                       <div><div className="text-[12px] font-semibold text-muted">근거 자료</div>
                         <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><Link href={`/career/experience?open=${encodeURIComponent(p.id)}&doc=${encodeURIComponent(doc.id)}#career-materials`} className="min-w-0 truncate text-primary hover:underline">{doc.title ?? doc.name}</Link><span className="ml-auto shrink-0 text-muted">{doc.status === "링크" && !doc.readAt ? "링크 주소" : doc.simulated ? "예시 자료" : doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
                       </div>
-                      <div className="rounded-[10px] border border-border p-3"><p className="text-[13px] leading-relaxed text-fg-2">지원할 직무를 고르면 이 경험을 그 직무에 맞는 말로 다시 써요.</p><Link href="/studio/resume/write" className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"><PenLine className="size-3.5" />경력기술서 쓰기</Link></div>
+                      <div className="rounded-[10px] border border-border p-3"><p className="text-[13px] leading-relaxed text-fg-2">지원할 공고를 넣으면 이 경험을 그 공고에 맞는 말로 다시 써요.</p><Link href="/studio/resume/write" className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"><PenLine className="size-3.5" />경력기술서로 가기</Link></div>
                     </div>
                   </div>
                 )}

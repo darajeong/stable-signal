@@ -67,7 +67,7 @@ function JdBody({ initial, onClose, onApply }: { initial: string; onClose: () =>
           <div className="rounded-[10px] bg-surface-2 p-3 text-[13px]">
             <div className="font-semibold">이렇게 알아들었어요</div>
             <div className="mt-1 grid gap-0.5 text-fg-2">
-              <span>회사: {pj.companyName ?? <span className="text-muted">찾지 못함 (기업명 칸에 직접 입력)</span>}</span>
+              <span>회사: {pj.companyName ?? <span className="text-muted">찾지 못함 (직접 적어 주세요)</span>}</span>
               <span>직무: {pj.title !== "직접 입력한 채용공고" ? pj.title : <span className="text-muted">찾지 못함</span>} · {ROLES[pj.roleKey].name}</span>
               <span>필수 요건 {pj.required.length}개 · 우대 {pj.preferred.length}개{pj.detected.length ? ` · ${pj.detected.slice(0, 3).map((c) => compLabel(c.key)).join(", ")}` : ""}</span>
             </div>

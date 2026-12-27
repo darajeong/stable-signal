@@ -263,6 +263,8 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `PUT /notion/link` `{"token"}` | 사용자가 만든 노션 연결의 토큰을 넣는다. 노션이 받아 준 토큰만 잠가서 저장한다. 틀리면 422 |
 | `DELETE /notion/link` | 저장한 토큰을 지운다 `{"ok": true}` |
 | `POST /notion/read` `{"url"}` | 허락받은 노션 페이지와 바로 아래 페이지, 데이터베이스의 글을 읽는다(25쪽, 50,000자까지). 읽은 글은 저장하지 않는다. 못 읽으면 200으로 `{"ok": false, "code", "reason"}` |
+| `GET /notion/pages` | 새 페이지를 넣을 수 있는, 허락한 페이지 목록 `{"ok", "pages": [{"id", "title"}]}`. 못 가져오면 200으로 `{"ok": false, "code", "reason"}` |
+| `POST /notion/write` `{"parent", "title", "lines": [{"tag", "text"}]}` | 고른 페이지 아래에 새 페이지로 넣는다. 있던 글은 고치지 않는다. 노션 연결의 Insert content가 꺼져 있으면 `code`가 `write`. `more`가 true면 앞부분만 들어간 것 |
 | `POST /mails/check` | 지금 확인하고 `GET /mails`와 같은 모양으로 돌려준다. 켜지 않았으면 409, 1분 안에 다시 부르거나 오늘 AI 횟수를 다 썼으면 429 |
 | `DELETE /mails` | 메일 읽기만 끄고 저장한 소식을 지운다 `{"ok": true}`. 메일 보내기와 캘린더는 그대로다 |
 

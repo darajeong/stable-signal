@@ -32,7 +32,7 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/demo", "시그 레이더", undefined],
 ];
 
-it("경력기술서를 누르면 최종 경력기술서가 있는 화면으로 간다", () => {
+it("경력기술서를 누르면 한 화면짜리 경력기술서가 바로 나온다", () => {
   expect(NAV_ITEMS.flatMap((x) => x.children ?? []).find((x) => x.label === "경력기술서")?.href).toBe("/studio/resume/write");
 });
 

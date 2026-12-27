@@ -2,7 +2,7 @@
 /**
  * MY 커리어 › 내 프로필
  * - 나에 대한 정보: 직접 적는다. 기술·자격증은 자동완성, 어학은 시험·등급 고르기. [자료에서 불러오기] 모달로 자료에서 골라 넣을 수 있다.
- *   이름·학력·회사·강점처럼 경력기술서에만 쓰는 것은 경력기술서 쓰기(components/studio/intro-edit.tsx)에서 고친다.
+ *   이름·학력·회사·강점처럼 경력기술서에만 쓰는 것은 경력기술서 화면(components/studio/intro-edit.tsx)에서 고친다.
  * - 알림 받을 공고: AI 알림(새 공고·공고 변경)이 공고를 알릴지, 조용히 넘길지 거르는 조건. 저장 전 값으로 미리보기를 바로 계산한다.
  * - 이직 계획: 알림과 상관없이 다른 화면에서 쓰는 값 (마감 카드, 처우 협의, 모의 면접).
  */
@@ -209,7 +209,7 @@ function ProfileInner() {
           <div className="sm:col-span-2"><FieldLabel htmlFor="awards" uses="받은 상만 적어요">수상</FieldLabel>{tags("awards")}</div>
         </Section>
 
-        <p className="rounded-[12px] bg-surface-2 px-4 py-3 text-[13px] text-fg-2">이름, 학력, 다닌 회사, 강점은 <Link href="/studio/resume/write" className="font-medium text-primary hover:underline">경력기술서 쓰기</Link>에서 고쳐요.</p>
+        <p className="rounded-[12px] bg-surface-2 px-4 py-3 text-[13px] text-fg-2">이름, 학력, 다닌 회사, 강점은 <Link href="/studio/resume/write" className="font-medium text-primary hover:underline">경력기술서</Link>에서 고쳐요.</p>
 
         <Section id="prefs" title="알림 받을 공고" desc="새 공고나 공고 변경이 생겼을 때, 이 조건에 맞는 공고만 알려 드려요. 맞지 않으면 조용히 넘기고 기록만 남겨요.">
           <PrefPreviewCard control={control} appliedJobIds={appliedJobIds} watchedJobIds={d.monitoredJobs} />

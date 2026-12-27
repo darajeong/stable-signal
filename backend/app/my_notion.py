@@ -1,9 +1,10 @@
-"""각자 자기 노션 페이지를 읽어 오기 (12/27 다라).
+"""각자 자기 노션 페이지를 읽어 오고, 경력기술서를 새 페이지로 넣기 (12/27 다라).
 
 노션은 주인이 허락한 페이지만 열어 준다. 로그인한 사람이 자기 노션에서 만든 연결의 토큰을 붙여넣으면, 그 연결에 허락한 페이지만 읽는다.
 - 토큰은 비밀번호처럼 다룬다: 잠가서 저장하고(my_slack.box), 화면·로그·실행 기록에 남기지 않는다.
 - 노션 주소에서 페이지 번호만 꺼내 노션 공식 주소(api.notion.com)만 부른다. 붙여넣은 주소를 그대로 열지 않는다.
-- 읽은 글은 저장하지 않고 화면에 돌려주기만 한다.
+- 읽은 글과 넣는 글은 저장하지 않는다.
+- 쓰기는 고른 페이지 아래에 새 페이지를 만드는 것뿐이다. 이미 있는 노션 글을 고치거나 지우지 않는다. 노션 연결의 Insert content가 켜져 있어야 한다.
 """
 import logging
 import re
@@ -27,6 +28,7 @@ VERSION = "2026-03-11"  # 이 판은 데이터베이스 줄의 칸을 모두 돌
 TOKEN = re.compile(r"[A-Za-z0-9_-]{30,200}")
 MAX_PAGES, MAX_PAGE, MAX_TEXT = 60, 8_000, 70_000
 MAX_DEPTH = 6  # 하위 페이지를 몇 단계까지 따라가는지
+KINDS = {"h1": "heading_1", "h2": "heading_2", "h3": "heading_3", "p": "paragraph", "li": "bulleted_list_item"}  # 화면의 줄 종류 → 노션 블록
 TOGETHER = 3  # 한 번에 같이 여는 페이지 수. 노션은 1초에 3번쯤 받는다
 SECONDS = 38  # 화면 중계가 55초에 끊는다. 다 못 읽었으면 읽은 데까지 돌려준다
 
@@ -122,7 +124,16 @@ class MyNotion:
         row = self._row(owner)
         return {"ready": self.ready, "on": bool(row), "name": row["name"] if row else None}
 
-    def _call(self, token: str, method: str, path: str, ends: float = 0, **kwargs) -> dict:
+    def _token(self, owner: str) -> str:
+        row = self._row(owner)
+        if not row:
+            raise NotionError("노션이 연결되어 있지 않아요.", "off")
+        try:
+            return box(self.settings, "notion-link").decrypt(row["box"].encode()).decode()
+        except InvalidToken:
+            raise NotionError("노션 연결이 끝났어요. 토큰을 새로 만들어 다시 연결해 주세요.", "token") from None
+
+    def _call(self, token: str, method: str, path: str, ends: float = 0, writing: bool = False, **kwargs) -> dict:
         """노션은 1분에 180번쯤 받는다. 넘으면 기다렸다가 다시 부른다. 오류 글에는 토큰도 주소도 넣지 않는다."""
         for attempt in range(5):
             try:
@@ -137,9 +148,11 @@ class MyNotion:
             return res.json()
         if res.status_code == 401:
             raise NotionError("노션 연결이 끝났어요. 토큰을 새로 만들어 다시 연결해 주세요.", "token")
-        if res.status_code in (400, 403, 404):
+        if res.status_code == 403 and writing:
+            raise NotionError("노션 연결에 글을 넣는 허락이 아직 없어요.", "write")
+        if res.status_code in (400, 403, 404) and not (writing and res.status_code == 400):
             raise NotionError("노션에서 이 페이지를 아직 허락하지 않았어요.", "closed")
-        raise NotionError("노션이 바빠서 읽지 못했어요. 잠시 뒤 다시 해 주세요.")
+        raise NotionError(f"노션이 바빠서 {'넣지' if writing else '읽지'} 못했어요. 잠시 뒤 다시 해 주세요.")
 
     def connect(self, owner: str, token: str) -> dict:
         if not self.ready:
@@ -176,16 +189,10 @@ class MyNotion:
 
     def read(self, owner: str, url: str) -> dict:
         """페이지면 그 글과 하위 페이지를 위에서부터 차례로, 데이터베이스면 줄마다 한 페이지씩 읽는다. more: 다 읽지 못하고 남은 페이지가 있는지"""
-        row = self._row(owner)
-        if not row:
-            raise NotionError("노션이 연결되어 있지 않아요.", "off")
+        token = self._token(owner)
         target = page_id(url)
         if not target:
             raise NotionError("노션 페이지 주소가 아니에요. 노션에서 '링크 복사'로 가져온 주소를 넣어 주세요.", "url")
-        try:
-            token = box(self.settings, "notion-link").decrypt(row["box"].encode()).decode()
-        except InvalidToken:
-            raise NotionError("노션 연결이 끝났어요. 토큰을 새로 만들어 다시 연결해 주세요.", "token") from None
         ends = time.monotonic() + SECONDS
         pages: list[dict] = []
         todo: deque[dict] = deque()
@@ -260,6 +267,29 @@ class MyNotion:
                         keep(got[0], "\n".join([*item["cells"], tidy(got[1])]))
                         below(got[1], item["depth"])
         return {"title": title, "pages": pages, "more": more or bool(todo)}
+
+    def places(self, owner: str) -> list[dict]:
+        """경력기술서를 넣을 수 있는 페이지. 허락한 페이지 가운데 최근에 고친 순서로. 데이터베이스의 줄은 뺀다."""
+        found = self._call(self._token(owner), "POST", "/search", time.monotonic() + SECONDS, json={
+            "filter": {"property": "object", "value": "page"}, "sort": {"timestamp": "last_edited_time", "direction": "descending"}, "page_size": 100})
+        return [{"id": page["id"].replace("-", ""), "title": title_of(page)[:200] or "제목 없는 페이지"} for page in found.get("results", [])
+                if page.get("object") == "page" and not page.get("in_trash") and (page.get("parent") or {}).get("type") not in ("database_id", "data_source_id")][:50]
+
+    def write(self, owner: str, parent: str, title: str, lines: list[dict]) -> dict:
+        """고른 페이지 아래에 새 페이지를 만들고 글을 위에서부터 100줄씩 넣는다. more: 노션이 중간에 멈춰서 앞부분만 들어갔는지"""
+        token, ends = self._token(owner), time.monotonic() + SECONDS
+        blocks = [{"object": "block", "type": (kind := KINDS[line["tag"]]), kind: {"rich_text": [
+            {"type": "text", "text": {"content": line["text"][at:at + 2000]}} for at in range(0, len(line["text"]), 2000)]}} for line in lines if line["text"].strip()]
+        made = self._call(token, "POST", "/pages", ends, writing=True, json={
+            "parent": {"type": "page_id", "page_id": parent}, "properties": {"title": {"title": [{"type": "text", "text": {"content": title}}]}}, "children": blocks[:100]})
+        more = False
+        for at in range(100, len(blocks), 100):
+            try:
+                self._call(token, "PATCH", f"/blocks/{made['id']}/children", ends, writing=True, json={"children": blocks[at:at + 100]})
+            except NotionError:  # 다시 하면 페이지가 하나 더 생기니, 만든 페이지를 알려 주고 멈춘다
+                more = True
+                break
+        return {"url": made.get("url", ""), "more": more}
 
     def close(self) -> None:
         self.http.close()
