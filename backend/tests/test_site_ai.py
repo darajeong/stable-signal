@@ -53,12 +53,13 @@ def test_read_keeps_only_what_is_written():
     empty = {"org": "", "start": "", "end": "", "purpose": "", "problem": "", "process": "", "role": ""}
     project = {**empty, "name": "해지 방어", "org": "없는회사", "start": "2024-03", "end": "2031-01", "outcomes": ["50% 감소", "SQL 분석을 통해  해지율 감소.", "해지율 12% → 8%"], "quantitative": ["12% → 8%", "90% 증가"], "tools": ["SQL", "Tableau"], "same": 2,
                "roles": [{"kind": "문제 해결", "text": "해지 고객을 SQL로 분석."}, {"kind": "생산성 향상", "text": "작업 시간 90% 단축"}], "knowledge": ["데이터 분석", "데이터 분석"]}
-    profile = {"totalYears": 9, "currentCompany": "", "currentRole": "마케터", "skills": ["SQL"], "certificates": ["PMP"], "languages": [], "awards": []}
-    made = run("read", {"name": "이력서", "text": "직무: 마케터\n경력 4년\n해지 방어 2024.03\nSQL로 분석. 해지율 12% → 8%", "known": ["챗봇", "해지 막기"]}, {"kind": "이력서", "projects": [project], "profile": profile})
+    profile = {"totalYears": 9, "currentCompany": "", "currentRole": "마케터", "skills": ["SQL"], "certificates": ["PMP"], "languages": [], "awards": [],
+               "education": ["가나대학교 경영학과 학사 (2016.02)", "없는대학교 물리학 석사 (2019.02)"], "learned": ["데이터 분석 수업: 가설 검정, SQL", "디자인 과정: 색채 이론, 타이포그래피"]}
+    made = run("read", {"name": "이력서", "text": "직무: 마케터\n경력 4년\n해지 방어 2024.03\nSQL로 분석. 해지율 12% → 8%\n가나대학교 경영학과 학사 2016.02 졸업\n데이터 분석 수업에서 가설 검정을 배움", "known": ["챗봇", "해지 막기"]}, {"kind": "이력서", "projects": [project], "profile": profile})
     p = made["projects"][0]
     assert (p["org"], p["start"], p["end"], p["outcome"], p["quantitative"], p["tools"]) == ("", "2024-03", "", "SQL 분석을 통해 해지율 감소\n해지율 12% → 8%", ["12% → 8%"], ["SQL"])
     assert (p["same"], p["roles"], p["knowledge"]) == (1, [{"kind": "문제 해결", "text": "해지 고객을 SQL로 분석"}], ["데이터 분석"])
-    assert made["kind"] == "이력서" and made["profile"] == {**profile, "totalYears": 0, "certificates": []}
+    assert made["kind"] == "이력서" and made["profile"] == {**profile, "totalYears": 0, "certificates": [], "education": profile["education"][:1], "learned": profile["learned"][:1]}
 
 
 SHEET = {"name": "해지 방어 캠페인", "outcomes": [{"how": "고객 분류와 혜택 발송을 통해", "result": "해지율 12%에서 8%로 감소"}, {"how": "SQL 분류로", "result": "매출 45% 증가"}],
@@ -89,6 +90,15 @@ def test_sheet_keeps_every_result_apart():
     two = {**SHEET, "outcomes": [{"how": "혜택 발송으로", "result": "해지율 12%에서 8%로 감소"}, {"how": "고객 분류로", "result": "상담 시간 단축"}]}
     made = run("sheet", {"project": {**OWN, "outcome": "해지율 12% → 8%\n상담 시간 단축"}}, one, fine, two, fine)
     assert made["outcome"].splitlines() == ["혜택 발송으로 해지율 12%에서 8%로 감소", "고객 분류로 상담 시간 단축"]
+
+
+def test_read_keeps_certificates_and_schools_written_another_way():
+    profile = {"totalYears": 0, "currentCompany": "", "currentRole": "", "skills": [], "certificates": ["ADsP (2023.06)", "PMP (2023.06)"], "languages": ["OPIc IH (2024.01)", "OPIc AL (2020.01)"],
+               "awards": ["데이터 과정 수료 (2025.08)"], "education": ["가나대학교 경영학과 학사 (2012.03 ~ 2016.02)"], "learned": []}
+    text = "가나대학교 경영학과 졸업 2012.03 - 2016.02\nADsP 2023.06\nOPIc IH 2024.01\n데이터 과정 수료 2025.08"
+    made = run("read", {"name": "학력", "text": text}, {"kind": "이력서", "projects": [], "profile": profile})["profile"]
+    assert (made["certificates"], made["languages"], made["awards"]) == (["ADsP (2023.06)"], ["OPIc IH (2024.01)"], ["데이터 과정 수료 (2025.08)"])
+    assert made["education"] == ["가나대학교 경영학과 (2012.03 ~ 2016.02)"]
 
 
 def test_kpi_needs_a_job():

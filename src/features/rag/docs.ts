@@ -48,6 +48,8 @@ export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로�
   line("자격증", p.certificates.length ? p.certificates : "등록한 자격증 없음"),
   line("어학", p.languages.length ? p.languages : "등록한 어학 성적 없음"),
   line("수상·교육", p.awards),
+  line("학력", p.education),
+  line("배운 내용", p.learned),
 ]);
 
 /** 적용한 프로젝트 + 프로필 */

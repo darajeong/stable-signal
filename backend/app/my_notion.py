@@ -8,6 +8,8 @@
 import logging
 import re
 import time
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit
 
 import httpx
@@ -23,7 +25,9 @@ log = logging.getLogger(__name__)
 API = "https://api.notion.com/v1"
 VERSION = "2026-03-11"  # 이 판은 데이터베이스 줄의 칸을 모두 돌려준다. 다음 판(2026-12-01)은 제목만 준다
 TOKEN = re.compile(r"[A-Za-z0-9_-]{30,200}")
-MAX_PAGES, MAX_PAGE, MAX_TEXT = 25, 8_000, 50_000
+MAX_PAGES, MAX_PAGE, MAX_TEXT = 60, 8_000, 70_000
+MAX_DEPTH = 6  # 하위 페이지를 몇 단계까지 따라가는지
+TOGETHER = 3  # 한 번에 같이 여는 페이지 수. 노션은 1초에 3번쯤 받는다
 SECONDS = 38  # 화면 중계가 55초에 끊는다. 다 못 읽었으면 읽은 데까지 돌려준다
 
 links = Table(
@@ -84,7 +88,7 @@ def title_of(page: dict) -> str:
     return next((plain(p["title"]) for p in page.get("properties", {}).values() if p.get("type") == "title"), "")
 
 
-INSIDE = re.compile(r"<(page|database) url=\"([^\"]+)\"")
+INSIDE = re.compile(r"<(page|database) url=\"([^\"]+)\"(?:[^>]*>([^<]*)</\1>)?")
 
 
 def tidy(markdown: str) -> str:
@@ -118,15 +122,15 @@ class MyNotion:
         row = self._row(owner)
         return {"ready": self.ready, "on": bool(row), "name": row["name"] if row else None}
 
-    def _call(self, token: str, method: str, path: str, **kwargs) -> dict:
+    def _call(self, token: str, method: str, path: str, ends: float = 0, **kwargs) -> dict:
         """노션은 1분에 180번쯤 받는다. 넘으면 기다렸다가 다시 부른다. 오류 글에는 토큰도 주소도 넣지 않는다."""
-        for attempt in range(3):
+        for attempt in range(5):
             try:
                 res = self.http.request(method, API + path, headers={"Authorization": f"Bearer {token}", "Notion-Version": VERSION}, **kwargs)
             except httpx.HTTPError as error:
                 log.warning("노션 읽기 실패: %s", type(error).__name__)
                 raise NotionError("노션에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.") from None
-            if res.status_code not in (429, 529) or attempt == 2:
+            if res.status_code not in (429, 529) or attempt == 4 or (ends and time.monotonic() > ends):
                 break
             self.sleep(min(float(res.headers.get("Retry-After") or 1), 5))
         if res.status_code == 200:
@@ -159,19 +163,19 @@ class MyNotion:
         with self.engine.begin() as db:
             db.execute(delete(links).where(links.c.owner == owner))
 
-    def _rows(self, token: str, database: str) -> tuple[str, list[dict], bool]:
+    def _rows(self, token: str, database: str, ends: float) -> tuple[str, list[dict], bool]:
         """(데이터베이스 이름, 최근에 고친 줄, 더 있는지)"""
-        found = self._call(token, "GET", f"/databases/{database}")
+        found = self._call(token, "GET", f"/databases/{database}", ends)
         rows, more = [], False
         for source in found.get("data_sources", [])[:3]:
-            got = self._call(token, "POST", f"/data_sources/{source['id']}/query",
+            got = self._call(token, "POST", f"/data_sources/{source['id']}/query", ends,
                              json={"page_size": MAX_PAGES, "sorts": [{"timestamp": "last_edited_time", "direction": "descending"}]})
             rows += [row for row in got.get("results", []) if row.get("object") == "page"]
             more = more or bool(got.get("has_more"))
         return plain(found.get("title")) or "데이터베이스", rows, more
 
     def read(self, owner: str, url: str) -> dict:
-        """페이지면 그 글과 바로 아래 페이지를, 데이터베이스면 줄마다 한 페이지씩 읽는다."""
+        """페이지면 그 글과 하위 페이지를 위에서부터 차례로, 데이터베이스면 줄마다 한 페이지씩 읽는다. more: 다 읽지 못하고 남은 페이지가 있는지"""
         row = self._row(owner)
         if not row:
             raise NotionError("노션이 연결되어 있지 않아요.", "off")
@@ -184,58 +188,78 @@ class MyNotion:
             raise NotionError("노션 연결이 끝났어요. 토큰을 새로 만들어 다시 연결해 주세요.", "token") from None
         ends = time.monotonic() + SECONDS
         pages: list[dict] = []
-        size, more = 0, False
+        todo: deque[dict] = deque()
+        seen, size, more = {target}, 0, False
 
         def body(page: str) -> str:
-            return self._call(token, "GET", f"/pages/{page}/markdown", params={"markdown_version": "v2"}).get("markdown", "")
+            return self._call(token, "GET", f"/pages/{page}/markdown", ends, params={"markdown_version": "v2"}).get("markdown", "")
 
         def keep(title: str, text: str) -> None:
-            nonlocal size
-            text = text[:min(MAX_PAGE if pages else MAX_TEXT, MAX_TEXT - size)]
-            if text.strip():
-                pages.append({"title": title[:200], "text": text})
-                size += len(text)
+            nonlocal size, more
+            most = min(MAX_PAGE if pages else MAX_TEXT, MAX_TEXT - size)
+            more = more or len(text) > most
+            if text[:most].strip():
+                pages.append({"title": title[:200], "text": text[:most]})
+                size += len(text[:most])
 
-        def full() -> bool:
-            return time.monotonic() > ends or size >= MAX_TEXT or len(pages) >= MAX_PAGES
-
-        def keep_rows(database: str) -> str:
+        def below(text: str, depth: int) -> None:
+            """이 글 안에 있는 페이지와 데이터베이스를 읽을 줄에 세운다. 같은 페이지는 한 번만 읽는다."""
             nonlocal more
-            name, rows, rest = self._rows(token, database)
-            more = more or rest
-            for item in rows:
-                if full():
-                    more = True
-                    break
-                cells = [f"{key}: {value}" for key, prop in item.get("properties", {}).items() if (value := cell(prop))]
-                keep(title_of(item), "\n".join([*cells, tidy(body(item["id"]))]))
-            return name
+            for kind, link, title in INSIDE.findall(text):
+                inner = page_id(link)
+                if inner and inner not in seen:
+                    seen.add(inner)
+                    if depth < MAX_DEPTH:
+                        todo.append({"kind": kind, "id": inner, "title": title.strip(), "cells": [], "depth": depth + 1})
+                    else:
+                        more = True
+
+        def rows_of(database: str, depth: int) -> tuple[str, list[dict], bool]:
+            name, rows, rest = self._rows(token, database, ends)
+            return name, [{"kind": "page", "id": row["id"], "title": title_of(row), "depth": depth + 1,
+                           "cells": [f"{key}: {value}" for key, prop in row.get("properties", {}).items() if (value := cell(prop))]} for row in rows], rest
+
+        def fetch(item: dict):
+            """페이지면 (이름, 글), 데이터베이스면 (이름, 줄, 더 있는지). 허락하지 않은 것은 None, 노션이 바빠서 못 읽은 것은 False"""
+            try:
+                if item["kind"] == "database":
+                    return rows_of(item["id"], item["depth"])
+                title = item["title"] or title_of(self._call(token, "GET", f"/pages/{item['id']}", ends))
+                return title, body(item["id"])
+            except NotionError as error:
+                if error.code == "token":
+                    raise
+                return None if error.code == "closed" else False
+
+        def queue_rows(rows: list[dict]) -> None:
+            fresh = [row for row in rows if row["id"].replace("-", "") not in seen]
+            seen.update(row["id"].replace("-", "") for row in fresh)
+            todo.extend(fresh)
 
         try:
-            page = self._call(token, "GET", f"/pages/{target}")
+            page = self._call(token, "GET", f"/pages/{target}", ends)
         except NotionError as error:
             if error.code != "closed":
                 raise
-            return {"title": keep_rows(target), "pages": pages, "more": more}  # 페이지가 아니면 데이터베이스다. 그것도 아니면 허락하지 않은 것
-        title, text = title_of(page) or "노션 페이지", body(target)
-        keep(title, tidy(text))
-        for kind, link in INSIDE.findall(text):  # 바로 아래 페이지까지만 따라간다
-            if full():
-                more = True
-                break
-            inner = page_id(link)
-            if not inner or inner == target:
-                continue
-            try:
-                if kind == "database":
-                    keep_rows(inner)
-                else:
-                    below = self._call(token, "GET", f"/pages/{inner}")
-                    keep(title_of(below), tidy(body(inner)))
-            except NotionError as error:
-                if error.code != "closed":
-                    raise
-        return {"title": title, "pages": pages, "more": more}
+            title, rows, more = rows_of(target, 0)  # 페이지가 아니면 데이터베이스다. 그것도 아니면 허락하지 않은 것
+            queue_rows(rows)
+        else:
+            title, text = title_of(page) or "노션 페이지", body(target)
+            keep(title, tidy(text))
+            below(text, 0)
+        with ThreadPoolExecutor(TOGETHER) as pool:
+            while todo and time.monotonic() < ends and size < MAX_TEXT and len(pages) < MAX_PAGES:
+                batch = [todo.popleft() for _ in range(min(TOGETHER, len(todo), MAX_PAGES - len(pages)))]
+                for item, got in zip(batch, pool.map(fetch, batch)):
+                    if got is False:
+                        more = True
+                    elif got and item["kind"] == "database":
+                        queue_rows(got[1])
+                        more = more or got[2]
+                    elif got:
+                        keep(got[0], "\n".join([*item["cells"], tidy(got[1])]))
+                        below(got[1], item["depth"])
+        return {"title": title, "pages": pages, "more": more or bool(todo)}
 
     def close(self) -> None:
         self.http.close()

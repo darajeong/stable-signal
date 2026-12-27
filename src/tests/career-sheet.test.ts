@@ -64,6 +64,9 @@ describe("경력기술서 쓰기", () => {
     const blocks = finalBlocks({ name: "가상인", target: roleTarget("CRM 마케터"), totalYears: 5, projects: [p], items: { a: written } });
     expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "프로젝트 경험", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
     expect(plainText(blocks)).toContain("\n\n해지 위험 고객 분석\n1. 기간: 2024.01");
+    // 내 프로필의 학력·배운 내용·자격증은 프로젝트 뒤에, 있는 것만
+    const more = finalBlocks({ name: "가상인", totalYears: 0, projects: [p], items: { a: written }, facts: { education: ["가나대학교 경영학과"], learned: [], certificates: ["ADsP"], languages: ["OPIc IH"] } });
+    expect(more.slice(-5).map((b) => `${b.tag} ${b.text}`)).toEqual(["h2 학력", "li 가나대학교 경영학과", "h2 자격증·어학·수상", "li ADsP", "li OPIc IH"]);
   });
 
   it("문서로 저장해도 어느 프로젝트인지 알아본다", () => {

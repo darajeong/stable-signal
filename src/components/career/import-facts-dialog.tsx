@@ -13,7 +13,7 @@ import { useUserData } from "@/stores/data";
 import { useIngest } from "@/components/career/use-ingest";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Button } from "@/components/ui/button";
-import { checkFacts, FACT_LABEL, findProfileFacts, sameTag, TAG_FACTS, type FactKey, type TagFact } from "@/features/profile-facts";
+import { checkFacts, FACT_LABEL, findProfileFacts, sameFact, TAG_FACTS, type FactKey, type TagFact } from "@/features/profile-facts";
 import { canonical, certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
         const cur = current[k] ?? [];
         const seen = new Set<string>();
         const fresh = (c.extra ?? []).map((x) => ({ value: tidy(k, x.value), sources: x.sources }))
-          .filter((x) => !cur.some((v) => sameTag(v, x.value)) && !seen.has(x.value) && seen.add(x.value));
+          .filter((x) => !cur.some((v) => sameFact(k, v, x.value)) && !seen.has(x.value) && seen.add(x.value));
         return { key: c.key, tag: true as const, fresh, already: Object.keys(c.confirmed ?? {}).length };
       }
       return { key: c.key, tag: false as const, state: c.state, found: c.found };
@@ -111,10 +111,10 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
                           {r.fresh.map((x) => {
                             const k = `${r.key}:${x.value}`;
                             return (
-                              <label key={k} title={`출처: ${x.sources.join(", ")}`} className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12.5px] transition", picked[k] ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2")}>
+                              <label key={k} title={`출처: ${x.sources.join(", ")}`} className={cn("inline-flex cursor-pointer items-center gap-1.5 border px-2.5 py-1 text-[12.5px] transition", x.value.length > 30 ? "rounded-[10px]" : "rounded-full", picked[k] ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2")}>
                                 <input type="checkbox" className="sr-only" checked={!!picked[k]} onChange={(e) => setPicked((p) => ({ ...p, [k]: e.target.checked }))} />
-                                <span className={cn("flex size-3.5 items-center justify-center rounded-[4px] border", picked[k] ? "border-primary bg-primary text-white" : "border-border-strong")}>{picked[k] && <Check className="size-2.5" />}</span>
-                                {x.value}<span className={cn("text-[11px]", picked[k] ? "text-primary/70" : "text-muted")}>· {srcLabel(x.sources)}</span>
+                                <span className={cn("flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border", picked[k] ? "border-primary bg-primary text-white" : "border-border-strong")}>{picked[k] && <Check className="size-2.5" />}</span>
+                                <span className="min-w-0">{x.value}</span><span className={cn("shrink-0 text-[11px]", picked[k] ? "text-primary/70" : "text-muted")}>· {srcLabel(x.sources)}</span>
                               </label>
                             );
                           })}

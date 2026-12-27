@@ -183,7 +183,7 @@ function yearsRequired(text: string) {
 const CREDENTIAL = /면허|자격증|기사\s*(자격|소지)|학위|학사|석사|박사|전공|TOEIC|토익|OPIc|JLPT|HSK|SQLD|ADsP/i;
 
 function credentialRow(req: Reqish, profile: CareerProfile): MatchResult["required"][number] {
-  const owned = [...profile.certificates, ...profile.languages, ...profile.awards];
+  const owned = [...profile.certificates, ...profile.languages, ...profile.awards, ...(profile.education ?? [])];
   const text = req.text.toLowerCase();
   const hit = owned.find((x) => (x.toLowerCase().match(/[a-z]{3,}|[가-힣]{3,}/g) ?? []).some((w) => text.includes(w)));
   return { req, status: hit ? "충족" : "확인 필요", evidence: hit ? [{ projectId: "profile", why: `내 프로필 — ${hit}` }] : [] };
