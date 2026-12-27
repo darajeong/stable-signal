@@ -56,7 +56,7 @@ export function useCareerSheet(target: SheetTarget | undefined, kpis: string[]) 
         const made = await siteAi<SheetAi>("sheet", sheetBody(project, target, now?.match?.kpis ?? kpis, before, {
           wants: wantsOf(now?.match, id), ask: ask?.text, now: ask && sheetLines(sheetText(project, before)).map((x) => (x.tag === "li" ? `- ${x.text}` : x.text)).join("\n"),
         }));
-        if (!made) reason = "지금은 AI가 쉬고 있어요. ‘직접 고치기’로 쓸 수 있어요.";
+        if (!made) reason = "지금은 AI가 쉬고 있어요. 위의 글을 눌러 직접 고칠 수 있어요.";
         else if (current()?.projects.some((p) => p.id === id)) {
           setItem(id, itemOf(project, made, new Date().toISOString(), before, ask?.mine ? ask.text : undefined));
           done++;

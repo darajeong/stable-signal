@@ -41,7 +41,7 @@ def numbers() -> dict[str, int]:
 
 def run(**seen):
     model = Mock()
-    model.with_structured_output.return_value.invoke.return_value = {"schools": [], "companies": [], "courses": [], **seen}
+    model.with_structured_output.return_value.invoke.return_value = {"schools": [], "companies": [], "courses": [], "certificates": [], "activities": [], "skills": [], **seen}
     return site_ai.run("history", ch.HistoryBody(documents=DOCS), model, 0), model
 
 
@@ -94,7 +94,8 @@ def test_same_school_and_company_in_two_documents_become_one():
     assert high["name"] == "" and "고등학교" in high["check"]
     assert [(c["name"], c["team"], c["differs"][0]["values"]) for c in made["companies"]] == [("Mirae Retail Korea", "Senior Manager", ["2023.11", "2021.10"])]
     assert [(c["name"], c["status"]) for c in made["courses"]] == [("가나과학원 데이터 과정", "수강 중")]
-    assert "(자리: Project Experience > 라마바 코리아 캠페인 분석)" in model.with_structured_output.return_value.invoke.call_args.args[0][1][1]
+    shown = [call.args[0][1][1] for call in model.with_structured_output.return_value.invoke.call_args_list]
+    assert any("(자리: Project Experience > 라마바 코리아 캠페인 분석)" in text for text in shown)
 
 
 def test_what_is_not_written_in_the_cited_part_is_dropped():
@@ -120,3 +121,71 @@ def test_months_are_read_however_they_are_written():
 def test_too_much_text_is_refused():
     with pytest.raises(ValidationError):
         ch.HistoryBody(documents=[{"id": f"d{n}", "title": "글", "text": "가" * 80_000} for n in range(4)])
+
+
+TAIL = """Certificates
+* 가나데이터 개발자 – 가나데이터진흥원 (2021.05.14)
+* 다라분석 2급 – 다라협회 (2020.11)
+* 다라분석 1급 – 다라협회 (2021.05.29)
+Activities
+* Campus Tour Guide (2011.03 – 2011.12)
+* 라마 지역 서포터즈 (2012.09 – 2013.02)
+Skills
+Data Analysis
+* SQL
+* Python
+Office
+* Word"""
+LIST = "자격증\n가나데이터 개발자 / 2021년 05월 15일\n보유 기술\nSQL, Python, 포토샵"
+
+
+def tail(**seen):
+    documents = [{"id": "cv", "title": "경력기술서", "kind": "경력기술서", "text": TAIL}, {"id": "info", "title": "이력서", "text": LIST}]
+    at = {f"{row['doc_id']}:{row['where']}": n for n, row in enumerate(ch.find(ch.HistoryBody(documents=documents), queries=ch.TAIL_QUERIES), start=101)}
+    model = Mock()
+    model.with_structured_output.return_value.invoke.return_value = {"schools": [], "companies": [], "courses": [], "certificates": [], "activities": [], "skills": [], **{k: v(at) for k, v in seen.items()}}
+    return ch.history(ch.HistoryBody(documents=documents), model)
+
+
+def cert(ref, same, name, issuer="", date=""):
+    return {"refs": [ref], "same": same, "name": name, "issuer": issuer, "date": date}
+
+
+def test_certificates_keep_issuer_and_day_and_similar_names_stay_apart():
+    made = tail(certificates=lambda at: [
+        cert(at["cv:Certificates"], 1, "가나데이터 개발자", "가나데이터진흥원", "2021-05-14"), cert(at["cv:Certificates"], 1, "다라분석 2급", "다라협회", "2020-11-30"),
+        cert(at["cv:Certificates"], 1, "다라분석 1급", "없는 협회", "2021-05-29"), cert(at["info:자격증"], 1, "가나데이터 개발자", "", "2021-05-15"), cert(at["info:자격증"], 9, "없는 자격증")])
+    assert [(c["name"], c["issuer"], c["date"]) for c in made["certificates"]] == [
+        ("가나데이터 개발자", "가나데이터진흥원", "2021-05-14"), ("다라분석 2급", "다라협회", "2020-11"), ("다라분석 1급", "", "2021-05-29")]  # 적히지 않은 날과 기관은 비운다
+    assert made["certificates"][0]["differs"] == [{"field": "취득일", "values": ["2021.05.14", "2021.05.15"]}]
+
+
+def test_activities_keep_their_order_and_skills_are_listed_once():
+    made = tail(
+        activities=lambda at: [{"refs": [at["cv:Activities"]], "same": 1, "name": "Campus Tour Guide", "start": "2011-03", "end": "2011-12"},
+                               {"refs": [at["cv:Activities"]], "same": 2, "name": "라마 지역 서포터즈", "start": "2012-09", "end": "2013-02"}],
+        skills=lambda at: [{"refs": [at["cv:Skills"]], "name": "Data Analysis", "items": ["SQL", "Python", "Tableau"]}, {"refs": [at["cv:Skills"]], "name": "Office", "items": ["Word"]},
+                           {"refs": [at["info:보유 기술"]], "name": "", "items": ["SQL", "Python", "포토샵"]}])
+    assert [(a["name"], a["start"], a["end"]) for a in made["activities"]] == [("Campus Tour Guide", "2011-03", "2011-12"), ("라마 지역 서포터즈", "2012-09", "2013-02")]
+    assert [(s["name"], s["items"]) for s in made["skills"]] == [("Data Analysis", ["SQL", "Python"]), ("Office", ["Word"]), ("", ["포토샵"])]
+
+
+def test_schools_survive_when_the_second_reading_fails():
+    model = Mock()
+    model.with_structured_output.side_effect = lambda schema: Mock(invoke=Mock(return_value={"schools": [], "companies": [], "courses": []})) if schema is ch.Seen else Mock(invoke=Mock(side_effect=RuntimeError))
+    made = ch.history(ch.HistoryBody(documents=DOCS), model)
+    assert made["schools"] == [] and made["certificates"] is None
+
+
+def test_days_are_read_however_they_are_written():
+    assert [ch._day("2021-05-14", text) for text in ("2021.05.14", "2021년 5월 14일", "21-05-14", "20210514", "2021.05", "2021년", "2020.05.14")] == ["2021-05-14"] * 4 + ["2021-05", "2021", ""]
+
+
+def test_nothing_is_traced_while_two_parts_are_read_together():
+    from langsmith.run_helpers import get_tracing_context
+    seen = []
+    model = Mock()
+    reply = {"schools": [], "companies": [], "courses": [], "certificates": [], "activities": [], "skills": []}
+    model.with_structured_output.return_value.invoke.side_effect = lambda _: seen.append(get_tracing_context()["enabled"]) or reply
+    site_ai.run("history", ch.HistoryBody(documents=DOCS), model, 0)
+    assert seen == [False, False]

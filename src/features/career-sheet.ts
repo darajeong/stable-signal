@@ -3,7 +3,7 @@
  * - 공고마다 글을 따로 둔다. 공고에서 아직 쓰지 않은 프로젝트는 공고 없이 쓴 기본 글을 보여 준다. 기간과 추가 질문의 답은 사실이라 내 경험(Project)에 저장한다
  * - AI가 쓴 글은 내가 확인하거나 고치기 전까지 '확인 전'이다. 질문과 제안은 문서에 넣지 않는다
  */
-import { INTRO_PARTS, introLines, type IntroFacts, type IntroPart } from "@/features/career-intro";
+import { INTRO_PARTS, introLines, TAIL_PARTS, type IntroFacts, type IntroPart } from "@/features/career-intro";
 import { careerPosting, type PostingSource } from "@/features/career-target";
 import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, type SheetText } from "@/features/project-format";
 import type { Block } from "@/features/resume";
@@ -140,6 +140,14 @@ export function itemOf(p: Project, ai: SheetAi, at: string, before?: SheetItem, 
   return { ...ai, roles: ai.roles.slice(0, MAX_ROLES), madeAt: at, from: sourceOf(p), ...(own && { own }), ...(all.length && { said: all }) };
 }
 
+/** 직접 고친 글을 저장할 모양으로. 확인하지 못한 말이 글에 남아 있으면 아직 확인한 것으로 보지 않는다 */
+export function editItem(p: Project, item: SheetItem | undefined, patch: Partial<Pick<SheetItem, "name" | "outcome" | "roles" | "tools" | "knowledge">>, at: string): SheetItem {
+  const { name, outcome, roles, tools, knowledge } = { ...sheetText(p, item), ...patch };
+  const next: SheetItem = { kpi: "", fit: "보통", fit_note: "", questions: [], tips: [], result: "", doubt: [], from: sourceOf(p), ...item, name, outcome, roles: roles.map((r) => ({ kind: r.kind ?? "", text: r.text })), tools, knowledge, edited: true };
+  const all = JSON.stringify([name, outcome, roles, tools, knowledge]), doubt = next.doubt.filter((x) => all.includes(x));
+  return { ...next, doubt, checkedAt: doubt.length ? item?.checkedAt : at };
+}
+
 /* ── 순서와 점검 ── */
 const endOf = (p: Project) => (p.period.end === "현재" ? "9999" : p.period.end || p.period.start);
 const FIT = { 높음: 0, 보통: 1, 낮음: 2 };
@@ -170,19 +178,28 @@ export function checksOf(p: Project, item?: SheetItem): string[] {
 export const yearsText = (years: number) => { const m = Math.round(years * 12); return [m >= 12 && `${Math.floor(m / 12)}년`, m % 12 > 0 && `${m % 12}개월`].filter(Boolean).join(" "); };
 type Plain = Omit<Block, "id" | "section">;
 /** 문서에서 뺀 소개 부분 */
-export const hiddenParts = (plan: Pick<SheetPlan, "hide" | "facts">): IntroPart[] => plan.hide ?? (plan.facts === false ? INTRO_PARTS.map((x) => x.key) : []);
+export const hiddenParts = (plan: { hide?: string[]; facts?: boolean }): IntroPart[] => {
+  // 'extra'는 자격증·어학·수상을 한 칸으로 켜고 끄던 때의 이름
+  const off = plan.hide?.flatMap((x) => (x === "extra" ? ["certificates", "activities"] : [x])) ?? [];
+  return INTRO_PARTS.map((x) => x.key).filter((key) => (plan.hide ? off.includes(key) : plan.facts === false));
+};
 export interface FinalPart { key: "head" | "projects" | IntroPart | `project:${string}`; lines: Plain[] }
+/** 이름 아래 한 줄: '지원 공고: … · '과 '총 경력: …' */
+export function headText(target: SheetTarget | undefined, totalYears: number): { before: string; years: string } {
+  const years = totalYears > 0 ? `총 경력: ${yearsText(totalYears)}` : "", goal = target ? `${target.posting ? "지원 공고" : "지원 직무"}: ${target.label}` : "";
+  return { before: goal && years ? `${goal} · ` : goal, years };
+}
 interface FinalInput { name: string; target?: SheetTarget; totalYears: number; projects: Project[]; items: SheetPlan["items"]; facts?: IntroFacts; hide?: IntroPart[] }
-/** 문서를 부분으로 나눈 것. 이름과 소개(인적 사항·학력·교육·강점·회사)가 먼저, 그다음 프로젝트, 마지막에 자격증·어학·수상 */
+/** 문서를 부분으로 나눈 것. 이름과 소개(인적 사항·학력·교육·강점·회사)가 먼저, 그다음 프로젝트, 마지막에 자격증·활동·기술 */
 export function finalParts(o: FinalInput): FinalPart[] {
-  const head = [o.target && `${o.target.posting ? "지원 공고" : "지원 직무"}: ${o.target.label}`, o.totalYears > 0 && `총 경력: ${yearsText(o.totalYears)}`].filter(Boolean).join(" · ");
+  const { before, years } = headText(o.target, o.totalYears), head = `${before}${years}`;
   const parts = introLines(o.facts ?? {}), show = (key: IntroPart): FinalPart[] => (o.hide?.includes(key) || !parts[key].length ? [] : [{ key, lines: parts[key] }]);
   return [
     { key: "head", lines: [{ tag: "h1", text: `${o.name} · 경력기술서` }, ...(head ? [{ tag: "p" as const, text: head }] : [])] },
-    ...INTRO_PARTS.filter((x) => x.key !== "extra").flatMap((x) => show(x.key)),
+    ...INTRO_PARTS.filter((x) => !TAIL_PARTS.includes(x.key)).flatMap((x) => show(x.key)),
     { key: "projects", lines: [{ tag: "h2", text: "Project Experience" }] },
     ...o.projects.map((p): FinalPart => ({ key: `project:${p.id}`, lines: sheetLines(sheetText(p, o.items[p.id])) })),
-    ...show("extra"),
+    ...TAIL_PARTS.flatMap(show),
   ];
 }
 export const finalBlocks = (o: FinalInput): Plain[] => finalParts(o).flatMap((part) => part.lines);
