@@ -16,6 +16,7 @@ from langchain_core.language_models import BaseChatModel
 from langsmith import tracing_context
 from pydantic import BaseModel, Field, model_validator
 
+from .career_history import HistoryBody, history
 from .career_rag import CHECK_PROMPT, LABEL, Checked, Doc, _check, _show, chunks, unknown_numbers
 from .usage import track
 
@@ -585,20 +586,15 @@ class ReadProject(BaseModel):
 
 
 class ReadProfile(BaseModel):
+    """학력, 다닌 회사, 교육 과정은 자료 하나만 봐서는 고객사나 수업 주제와 섞여서 career_history.py가 따로 찾는다."""
     totalYears: float = Field(description="자료에 총 경력이 적혀 있으면 그 햇수, 없으면 0")
     currentCompany: str = Field(description="지금 다니는 회사. 퇴사한 때가 적혀 있으면 빈 글")
     currentRole: str = Field(description="지금 회사에서 맡은 직무. 지금 다니는 회사가 없으면 빈 글")
     skills: list[str] = Field(description=f"보유 기술. {TOOLS}")
     certificates: list[str] = Field(description="본인이 딴 자격증. 준비하거나 공부 중인 것은 넣지 않는다")
     languages: list[str] = Field(description="어학 시험과 점수·등급")
-    awards: list[str] = Field(description="본인이 받은 상과 장학금, 우등 표창. 상 이름이 적혀 있을 때만. 교육 수료는 learned에 넣는다")
-    education: list[str] = Field(description="학력. 학교와 학위 하나에 한 줄. '학교 (입학 ~ 졸업) | 학위와 전공 (학점)' 모양으로 자료에 적힌 것만, 적힌 언어 그대로 쓴다. 120자 이내. 예: '가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)'. "
-                                             "학위가 적혀 있지 않으면 '졸업'처럼 적힌 말을 그대로 쓴다. 학교가 아닌 곳의 교육 과정은 넣지 않는다")
-    learned: list[str] = Field(description="학교 밖 교육 과정, 수업, 강의, 책에서 배운 것. '교육', '교육 이수', 'Professional Development' 제목 아래에 적힌 과정은 배운 주제가 적혀 있지 않거나 아직 듣는 중이어도 하나도 빠뜨리지 않는다. 과정이나 과목 하나에 한 줄로 '과정 이름 (기간, 수료 여부): 배운 주제와 도구'. 기간이나 배운 주제가 적혀 있지 않으면 그 부분을 뺀다. 과정 이름에 있는 말을 배운 주제로 되풀이하지 않는다. 과정 이름 앞에 기관 이름을 붙인다. 중요한 것부터 8개까지. 150자 이내. "
-                                           "예: '가나과학원 데이터 분석 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, 회귀 분석, SQL 집계'")
+    awards: list[str] = Field(description="본인이 받은 상과 장학금, 우등 표창. 상 이름이 적혀 있을 때만. 교육 수료는 상이 아니다")
     strengths: list[str] = Field(description="본인의 강점, 핵심 역량으로 적어 둔 글. 'Strengths', '강점', '핵심 역량' 같은 제목 아래에 적힌 것만 한 항목에 한 줄로, 줄이거나 바꾸지 않고 그대로 옮긴다. 6개까지. 그런 글이 없으면 빈 목록. 지어내지 않는다")
-    work: list[str] = Field(description="다닌 회사. 회사 하나에 한 줄. '회사 (입사 ~ 퇴사) | 부서와 직책' 모양으로 자료에 적힌 것만. 다니는 중이면 끝을 '현재'로 쓴다. 부서와 직책이 없으면 회사와 기간만 쓴다. 프로젝트 기간이나 교육 기간은 재직 기간이 아니다. 10개까지. "
-                                        "예: '가나미디어 (2018.04 ~ 2024.06) | 광고 분석팀 매니저'")
 
 
 DocKind = Literal["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료", "기타"]
@@ -642,8 +638,8 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
 - 자료에 적힌 것만 옮긴다. 없는 칸은 빈 글이나 빈 목록으로 둔다. 짐작해서 채우지 않는다.
 - 프로젝트는 '목표를 두고 직접 무언가를 해서 끝낸 일'이다. 학교에서 한 과제나 공모전도 한 일이 적혀 있으면 프로젝트다.
 - 학력, 전공, 수강 과목, 자격증, 어학, 수상 이력, 재직 기간만 적힌 줄, 회사 소개, 인사말, 채용공고, 면접 질문은 프로젝트가 아니다. 프로필에 해당하는 것만 profile에 옮긴다.
-- 배운 것은 프로젝트가 아니다. 강의 정리, 수업 필기, 개념 설명, 책 요약, 과목 소개, 예제를 따라 한 실습은 projects에 넣지 않고 무엇을 배웠는지만 profile.learned에 옮긴다. 수업에서 한 일은 스스로 문제를 정해 결과물을 만들었고 본인이 한 일이 적혀 있을 때만 프로젝트다.
-- 이력서나 경력기술서이면 학력, 교육 과정, 강점, 다닌 회사, 자격증, 어학, 수상이 적혀 있는지 하나씩 살펴 적힌 것을 모두 profile에 옮긴다.
+- 배운 것은 프로젝트가 아니다. 강의 정리, 수업 필기, 개념 설명, 책 요약, 과목 소개, 예제를 따라 한 실습은 어디에도 옮기지 않는다. 수업에서 한 일은 스스로 문제를 정해 결과물을 만들었고 본인이 한 일이 적혀 있을 때만 프로젝트다.
+- 이력서나 경력기술서이면 강점, 자격증, 어학, 수상이 적혀 있는지 하나씩 살펴 적힌 것을 모두 profile에 옮긴다.
 - 하나의 프로젝트가 여러 문단에 걸쳐 있으면 하나로 합친다.
 - roles와 outcomes는 요약하지 않는다. 자료에 여러 줄로 자세히 적혀 있으면 그만큼 자세히 옮기고, 자료에 짧게 적혀 있으면 짧게 둔다. 없는 내용을 붙여 늘리지 않는다.
 - '담당 역할', '한 일'에 적힌 것은 roles에, '핵심 성과', '결과'에 적힌 것은 outcomes에 넣는다. 배경이나 문제는 problem에 넣는다.
@@ -661,17 +657,6 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
     def backed(value: str) -> bool:  # 자료의 낱말을 모아 한 줄로 쓴 것. 숫자는 모두, 낱말은 열에 여덟이 자료에 있어야 한다
         words = re.findall(r"[^\W\d_]{2,}", value)
         return bool(words) and not unknown_numbers(value, body.text) and sum(w.casefold() in flat for w in words) >= 0.8 * len(words)
-
-    def school(value: str) -> str:  # 자료에 없는 학위 이름은 지운다. '졸업'만 적힌 학교를 '학사'로 바꿔 쓰지 않는다
-        return " ".join(w for w in value.split() if w not in ("학사", "석사", "박사", "전문학사") or w in flat).rstrip("| ")[:200]
-
-    def span(value: str) -> str:  # '2018.04 – 2024.06'를 '2018.04 ~ 2024.06'로
-        return re.sub(r"(?<=\d)\s*[–—-]\s*(?=(?:19|20)\d{2}|현재)", " ~ ", value).strip()
-
-    def course(value: str) -> str:  # '… AI 트랙: AI'처럼 과정 이름을 되풀이한 주제는 뺀다
-        head, _, topics = span(value).partition(": ")
-        fresh = [w for w in re.findall(r"\w+", topics) if w.casefold() not in head.casefold() and w.casefold() not in ("track", "과정")]
-        return (f"{head}: {topics}" if fresh else head).rstrip(": ")[:200]
 
     def month(value: str) -> str:
         if value.strip() == "현재":
@@ -693,8 +678,7 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
         "totalYears": years, "currentCompany": f.currentCompany if written(f.currentCompany) else "", "currentRole": f.currentRole if written(f.currentRole) else "",
         "skills": _tools(f.skills, body.text, 15),
         **{key: [v for v in getattr(f, key) if written(v) or backed(v)][:15] for key in ("certificates", "languages", "awards")},  # 'ADsP (2023.06)'처럼 괄호를 붙여 적어도 받는다
-        "education": [span(v) for v in map(school, f.education) if backed(v)][:6], "learned": [course(v) for v in f.learned if backed(v)][:8],
-        "strengths": [" ".join(v.split())[:400] for v in f.strengths if backed(v)][:6], "work": [span(v).rstrip("| ")[:160] for v in f.work if backed(v)][:10]}}
+        "strengths": [" ".join(v.split())[:400] for v in f.strengths if backed(v)][:6]}}
 
 
 # 6-1. 경력기술서: 직무 KPI 찾기, 프로젝트마다 한 장 쓰기 ---------------------------
@@ -1079,14 +1063,14 @@ def ocr(body: OcrBody, model: BaseChatModel) -> dict:
 
 TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "posting": (PostingBody, posting), "preview": (PreviewBody, preview), "strategy": (StrategyBody, strategy),
-    "resume": (ResumeBody, resume), "picks": (PicksBody, picks), "cover": (CoverBody, cover), "read": (ReadBody, read),
+    "resume": (ResumeBody, resume), "picks": (PicksBody, picks), "cover": (CoverBody, cover), "read": (ReadBody, read), "history": (HistoryBody, history),
     "kpi": (KpiBody, kpi), "sheet": (SheetBody, sheet),
     "questions": (QuestionsBody, questions), "answer": (AnswerBody, answer), "feedback": (FeedbackBody, feedback),
     "today": (TodayBody, today), "ocr": (OcrBody, ocr),
 }
 
 # 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초. 12/27 경력기술서 18초 → 10초)
-QUICK = {"posting", "ocr", "kpi", "read"}
+QUICK = {"posting", "ocr", "kpi", "read", "history"}
 
 
 def run(task: str, body: BaseModel, model: BaseChatModel | None, limit: int) -> dict:

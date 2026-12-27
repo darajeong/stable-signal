@@ -127,7 +127,7 @@ export interface CareerDocument {
   status: "대기" | "분석 중" | "분석 완료" | "추출 실패" | "링크" | "원본 보관";
   inUse: boolean;
   extractedText?: string;
-  /** AI가 본문에서 찾은 내 프로필 정보 (본문에 적힌 값만) */
+  /** AI가 본문에서 찾은 내 프로필 정보 (본문에 적힌 값만). education·learned·work는 예전에 자료마다 따로 찾던 것이고 이제 채우지 않는다 */
   aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work">;
   simulated: boolean;
   url?: string;
@@ -142,6 +142,8 @@ export interface CareerDocument {
   failed?: string;
   /** 마지막으로 읽어 본 때. 링크는 한 시간이 지나면 바뀐 것이 있는지 다시 본다 */
   checkedAt?: string;
+  /** AI가 막혀서 다 읽지 못한 횟수. 처음 몇 번은 5분 뒤에 다시 읽는다 */
+  tries?: number;
   /** 어느 방식으로 읽었는지(features/ingest.ts READ_FORMAT). 읽는 방식이 나아지면 한 번 다시 읽는다 */
   format?: number;
   /** 이미 AI가 읽은 부분의 표시. 같은 글은 두 번 읽지 않는다 */

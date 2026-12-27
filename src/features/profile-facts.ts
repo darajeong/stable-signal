@@ -1,9 +1,12 @@
 /**
  * 등록한 자료 → 내 프로필 '나에 대한 정보' 자동 채우기.
- * 근거는 두 가지뿐이다: 자료 본문(텍스트를 뽑은 파일)과 자료에서 만든 프로젝트(기간·소속·도구), 자격증 파일 이름.
+ * 근거는 세 가지뿐이다: 자료 본문(텍스트를 뽑은 파일)과 자료에서 만든 프로젝트(기간·소속·도구), 자격증 파일 이름.
+ * 학력·다닌 회사·교육 과정은 여러 자료를 한꺼번에 보고 정리한 이력(features/career-history.ts)에서만 온다. 자료마다 따로 찾으면 겹치고 섞인다.
  * 찾은 값마다 출처(자료 이름 또는 '프로젝트 n개')를 함께 돌려준다. 못 찾은 칸은 비워 둔다 (지어내지 않는다).
  */
 import type { CareerDocument, CareerProfile, Project } from "@/types";
+import type { HistoryAi } from "@/features/site-ai/client";
+import { historyLines, sameRow } from "@/features/career-rows";
 import { isAward, realTool } from "@/features/skill-noise";
 
 export type FactKey = "segment" | "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work" | "resumeBirth" | "gender";
@@ -13,8 +16,14 @@ export const FACT_LABEL: Record<FactKey, string> = {
 };
 export const TAG_FACTS = ["education", "learned", "strengths", "work", "skills", "certificates", "languages", "awards"] as const;
 export type TagFact = (typeof TAG_FACTS)[number];
+/** 자료를 하나씩 읽을 때 AI가 찾는 칸 */
+const READ_TAGS = ["strengths", "skills", "certificates", "languages", "awards"] as const;
+/** 내 프로필에서 채우는 칸과, 경력기술서에서 채우는 칸 */
+export const PROFILE_FACTS: FactKey[] = ["segment", "totalYears", "currentCompany", "currentRole", "skills", "certificates", "languages", "awards"];
+export const RESUME_FACTS: FactKey[] = ["resumeBirth", "gender", "education", "learned", "strengths", "work"];
 
-export interface Found<T> { value: T; sources: string[]; note?: string }
+/** note: 넣기 전에 볼 말. ask면 처음에는 고르지 않는다 */
+export interface Found<T> { value: T; sources: string[]; note?: string; ask?: boolean }
 export interface ProfileFinds {
   segment?: Found<"신입" | "경력">;
   /** 프로젝트 기간으로 계산하면 '최소' 경력이다 (note에 표시) */
@@ -43,24 +52,21 @@ const LANG_RE = /(OPIc\s?(?:AL|IH|IM\d?|IL|NH)|TOEIC\s?Speaking\s?(?:AL|IH|IM\d?
 const BIRTH_RE = /(?:DOB|Date of Birth|생년월일)\s*[:：]?\s*((?:19|20)\d{2})\s?[.\-/년]\s?(\d{1,2})\s?[.\-/월]\s?(\d{1,2})/i;
 const GENDER_RE = /(?:Gender|성별)\s*[:：]\s*(Female|Male|여|남)/i;
 /** 칸마다 받는 글자 수 */
-const LONGEST: Partial<Record<TagFact, number>> = { education: 200, learned: 200, strengths: 400, work: 160 };
+const LONGEST: Partial<Record<TagFact, number>> = { strengths: 400 };
 
 /** 비교용: 괄호·공백을 빼고 소문자로 */
 export const norm = (s: string) => s.replace(/\(.*?\)/g, "").replace(/\s+/g, "").toLowerCase();
 /** 'SQL(BigQuery)'와 'SQL', 'Python 기초'와 'Python'처럼 앞부분이 같으면 같은 것으로 본다 */
 export const sameTag = (a: string, b: string) => { const x = norm(a), y = norm(b); return !!x && !!y && (x.startsWith(y) || y.startsWith(x)); };
 
-/** 같은 정보인지. '이름: 설명'이나 '이름 | 설명'으로 적는 칸은 이름이 같으면 같은 것으로 본다. 학력은 같은 학교의 다른 학위가 있을 수 있어서, 한쪽에만 학위가 따로 적혔을 때만 학교 이름으로 견준다 */
-export const sameFact = (key: TagFact, a: string, b: string) => { const one = key === "education" && a.includes("|") !== b.includes("|"), name = (s: string) => (key === "learned" || key === "strengths" ? s.split(/[:：]/)[0] : key === "work" || one ? s.split("|")[0] : s); return sameTag(name(a), name(b)); };
+/** 같은 정보인지. 강점은 '이름: 설명'에서 이름이 같으면 같은 것으로 본다 */
+export const sameFact = (key: TagFact, a: string, b: string) => {
+  if (key === "education" || key === "work" || key === "learned") return sameRow(key, a, b);
+  const name = (s: string) => (key === "strengths" ? s.split(/[:：]/)[0] : s);
+  return sameTag(name(a), name(b));
+};
 
 const ym = (s: string) => { const m = s.match(/^(\d{4})-(\d{2})/); return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null; };
-
-/** 같은 과정을 적은 두 줄을 하나로. 한쪽에만 있는 기간과 배운 주제를 살린다 */
-function joinCourse(a: string, b: string) {
-  const cut = (s: string) => { const [head, ...rest] = s.split(/[:：]\s*/); return { head, topics: rest.join(": ") }; };
-  const x = cut(a), y = cut(b), head = !x.head.includes("(") && y.head.includes("(") ? y.head : x.head, topics = x.topics || y.topics;
-  return topics ? `${head}: ${topics}` : head;
-}
 
 /** 회사마다 적은 재직 기간을 더한 햇수. 겹치는 달은 한 번만 센다 */
 export function workYears(lines: string[], now = new Date()): number {
@@ -77,13 +83,12 @@ function addTag(list: Found<string>[], value: string, source: string, key: TagFa
   const v = value.trim();
   if (!v || v.length > (LONGEST[key] ?? 40)) return;
   const hit = list.find((f) => sameFact(key, f.value, v));
-  if (hit && key === "learned") hit.value = joinCourse(hit.value, v);
   if (hit) { if (!hit.sources.includes(source)) hit.sources.push(source); return; }
   list.push({ value: v, sources: [source] });
 }
 
-export function findProfileFacts(docs: CareerDocument[], projects: Project[], now = new Date()): ProfileFinds {
-  const out: ProfileFinds = { skills: [], certificates: [], languages: [], awards: [], education: [], learned: [], strengths: [], work: [], scanned: { docs: docs.length, withText: 0, projects: 0 } };
+export function findProfileFacts(docs: CareerDocument[], projects: Project[], now = new Date(), history?: HistoryAi): ProfileFinds {
+  const out: ProfileFinds = { skills: [], certificates: [], languages: [], awards: [], strengths: [], ...(history ? historyLines(history) : { education: [], learned: [], work: [] }), scanned: { docs: docs.length, withText: 0, projects: 0 } };
   const usable = projects.filter((p) => !p.archived);
   out.scanned.projects = usable.length;
 
@@ -105,7 +110,7 @@ export function findProfileFacts(docs: CareerDocument[], projects: Project[], no
       if (ai.totalYears && !out.totalYears) out.totalYears = { value: ai.totalYears, sources: [from] };
       if (ai.currentCompany && !out.currentCompany) out.currentCompany = { value: ai.currentCompany, sources: [from] };
       if (ai.currentRole && !out.currentRole) out.currentRole = { value: ai.currentRole, sources: [from] };
-      for (const key of TAG_FACTS) for (const value of ai[key] ?? []) if (key !== "skills" || realTool(value)) addTag(out[key], value, from, key);
+      for (const key of READ_TAGS) for (const value of ai[key] ?? []) if (key !== "skills" || realTool(value)) addTag(out[key], value, from, key);
       continue;
     }
     const years = t.match(/(?:총\s*)?경력\s*[:：]?\s*(\d+(?:\.\d)?)\s*년/) ?? t.match(/(\d+(?:\.\d)?)\s*년\s*차/);
@@ -127,8 +132,8 @@ export function findProfileFacts(docs: CareerDocument[], projects: Project[], no
   for (const [tool, n] of [...toolCount.entries()].sort((a, b) => b[1] - a[1])) addTag(out.skills, tool, pSrc(n));
 
   // 다닌 회사를 적어 둔 자료가 있으면 그 기간으로 총 경력을 센다. 프로젝트 기간보다 정확하다
-  const years = workYears(out.work.map((x) => x.value), now), present = out.work.find((x) => /현재|재직/.test(x.value));
-  if (!out.totalYears && years > 0) out.totalYears = { value: years, sources: [...new Set(out.work.flatMap((x) => x.sources))], note: "회사 재직 기간으로 계산한 경력" };
+  const jobs = out.work.filter((x) => !x.ask), years = workYears(jobs.map((x) => x.value), now), present = jobs.find((x) => /현재|재직/.test(x.value));
+  if (!out.totalYears && years > 0) out.totalYears = { value: years, sources: [...new Set(jobs.flatMap((x) => x.sources))], note: "회사 재직 기간으로 계산한 경력" };
   if (!out.currentCompany && present) out.currentCompany = { value: present.value.split(/\s*[(|]/)[0], sources: present.sources };
   const work = out.work.length ? [] : usable.filter((p) => p.org && !NOT_WORK.test(p.org) && ym(p.period.start) !== null);
   if (work.length) {

@@ -5,7 +5,7 @@ import { applyChanges, type Block } from "@/features/resume";
 import { readDocument } from "@/features/ingest";
 import { findProfileFacts } from "@/features/profile-facts";
 import { aiSec } from "@/components/jobs/sections";
-import type { CareerDocument, CareerProfile, Project } from "@/types";
+import type { CareerDocument, Project } from "@/types";
 
 const ref = (doc_id: string, text: string) => ({ ref: `${doc_id}#1`, doc_id, kind: "경력" as const, title: doc_id, text });
 const blocks: Block[] = [
@@ -51,13 +51,11 @@ describe("올린 자료를 AI가 읽기", () => {
 
   it("프로젝트를 만들고, 다시 읽어도 같은 경험을 또 만들지 않는다", () => {
     const doc = { id: "d1", userId: "u", name: "이력서.txt", kind: "이력서", inUse: true, extractedText: "본문" } as CareerDocument;
-    const profile = { desiredRoles: [], skills: [], certificates: [], languages: [], awards: [], totalYears: 0, currentCompany: "", currentRole: "" } as unknown as CareerProfile;
     const one = { name: "해지 방어 캠페인", org: "", start: "2024-03", end: "", purpose: "", problem: "", process: "SQL 분석", role: "", outcome: "", quantitative: ["12% → 8%"], tools: ["SQL"] };
     const ai: ReadAi = { projects: [one], profile: { totalYears: 4, currentCompany: "가나", currentRole: "", skills: ["Braze"], certificates: [], languages: [], awards: [] } };
-    const first = readDocument({ userId: "u", projects: [], profile }, { ...doc, aiFacts: ai.profile }, new Date(), ai);
-    expect(first.result.ai).toBe(true);
+    const first = readDocument({ userId: "u", projects: [] }, { ...doc, aiFacts: ai.profile }, new Date(), ai);
     expect(first.projects[0]).toMatchObject({ name: "해지 방어 캠페인", evidence: ["d1"], period: { start: "2024-03", end: "" } });
-    const again = readDocument({ userId: "u", projects: first.projects, profile }, doc, new Date(), { ...ai, projects: [{ ...one, name: "구독 해지 방어" }] });
+    const again = readDocument({ userId: "u", projects: first.projects }, doc, new Date(), { ...ai, projects: [{ ...one, name: "구독 해지 방어" }] });
     expect(again.projects).toEqual([]);
     expect(findProfileFacts([{ ...doc, aiFacts: ai.profile }], []).totalYears?.value).toBe(4);
   });

@@ -1,40 +1,22 @@
 /**
  * 내 경험 · 자료를 넣으면 AI가 저절로 읽는다. 이미 읽은 글은 다시 읽지 않고, 링크는 바뀐 부분만 읽는다.
- * 파일 하나를 읽으면 결과가 세 군데로 퍼진다: 프로젝트(자동으로 만듦), 내 프로필(넣을 만한 정보), 추천 직무(바뀌었는지).
- * 그 결과를 ReadResult 한 장으로 모아 'AI가 방금 읽었어요' 카드에 보여 준다.
+ * 읽으면 프로젝트를 저절로 만든다(NEW 표시). 기술·자격증·강점은 자료에 적어 두었다가(aiFacts) 내가 고른 것만 프로필에 넣는다.
  * - 이미 있는 경험이면 또 만들지 않고 보탠다. 내가 고친 칸은 바꾸지 않는다 (다시 읽어도 안전)
- * - 자격증 파일과, 내가 '교육 자료'라고 고른 자료는 프로젝트를 만들지 않고 내 프로필 정보(자격증, 배운 내용)로만 본다
+ * - 자격증 파일과, 내가 '교육 자료'라고 고른 자료는 프로젝트를 만들지 않는다
  */
-import type { CareerDocument, CareerProfile, Project } from "@/types";
+import type { CareerDocument, Project } from "@/types";
 import type { ReadAi } from "@/features/site-ai/client";
 import { extractCompetencies } from "@/mocks/competencies";
 import { hashString, uid } from "@/lib/utils";
 import { cleanRoles, linesOf, MAX_OUTCOMES, MAX_ROLES } from "@/features/project-format";
 import { DRAFT_TAG, draftProjects } from "@/features/projects-from-docs";
-import { checkFacts, findProfileFacts, norm, sameTag } from "@/features/profile-facts";
+import { norm, sameTag } from "@/features/profile-facts";
 import { realTool } from "@/features/skill-noise";
 import { canRead } from "@/lib/file-extract";
 import { linkKind } from "@/features/read-link";
-import { topRecommended } from "@/features/job-recommend";
 
-export interface ReadResult {
-  /** AI가 읽었는지. 없으면 규칙으로 읽은 것 */
-  ai?: boolean;
-  id: string;
-  docId: string;
-  docName: string;
-  at: string;
-  /** 이번에 새로 만든 프로젝트 */
-  projectIds: string[];
-  /** 이미 있어서 내용을 보탠 프로젝트 */
-  mergedIds?: string[];
-  /** 내 프로필에 넣을 만한 정보 수 (빈 칸·다른 값·새 기술 등) */
-  profileCount: number;
-  recoBefore: string[];
-  recoAfter: string[];
-  /** 사용자가 카드에서 '확인했어요'를 눌렀는지 */
-  seen: boolean;
-}
+/** 자료를 읽은 때. 그 뒤에 내가 고친 프로젝트인지 가릴 때 쓴다(untouched) */
+export interface ReadResult { docId: string; at: string }
 
 /** 같은 이름·크기의 파일을 이미 올렸는지 (링크는 주소가 같으면) */
 export function findDuplicate(docs: CareerDocument[], name: string, size: number) {
@@ -98,14 +80,14 @@ export function splitText(text: string, size = ONE_READ, most = 20): string[] {
 export function joinAi(parts: ReadAi[]): ReadAi {
   const all = (key: "skills" | "certificates" | "languages" | "awards") => [...new Set(parts.flatMap((p) => p.profile[key]))];
   /** 새 서버만 주는 칸. 아무 답에도 없으면 '못 찾음'이 아니라 '아직 모름'이라 비워 둔다 */
-  const later = (key: "education" | "learned" | "strengths" | "work") => { const found = parts.flatMap((p) => p.profile[key] ? [p.profile[key]] : []); return found.length ? { [key]: [...new Set(found.flat())] } : {}; };
+  const strengths = parts.flatMap((p) => p.profile.strengths ? [p.profile.strengths] : []);
   const kinds = parts.map((p) => p.kind).filter((k) => !!k), sure = kinds.filter((k) => k !== "기타");
   const count = (k: (typeof kinds)[number]) => sure.filter((x) => x === k).length;
   return {
     kind: [...sure].sort((a, b) => count(b) - count(a))[0] ?? kinds[0], projects: parts.flatMap((p) => p.projects),
     profile: {
       totalYears: Math.max(0, ...parts.map((p) => p.profile.totalYears)), currentCompany: parts.find((p) => p.profile.currentCompany)?.profile.currentCompany ?? "",
-      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"), ...later("education"), ...later("learned"), ...later("strengths"), ...later("work"),
+      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"), ...(strengths.length ? { strengths: [...new Set(strengths.flat())] } : {}),
     },
   };
 }
@@ -178,7 +160,7 @@ export const noProjects = (doc: Pick<CareerDocument, "kind" | "kindByMe">) => do
 
 /** 읽은 결과를 내 프로젝트에 더한다. projects는 새로 생긴 것, merged는 이미 있어서 보탠 것 */
 export function readDocument(
-  d: { userId: string; projects: Project[]; profile: CareerProfile; readResults?: ReadResult[] },
+  d: { userId: string; projects: Project[]; readResults?: ReadResult[] },
   doc: CareerDocument,
   now = new Date(),
   ai: ReadAi | null = null,
@@ -197,20 +179,14 @@ export function readDocument(
     if (twin >= 0) made[twin] = mergeProject(made[twin], p, true, now, [], true);
     else made.push({ ...p, fresh: true });
   });
-  const before = topRecommended(d.projects, 3, d.profile.desiredRoles[0]).map((r) => r.title);
-  const after = topRecommended([...made, ...d.projects.map((x) => merged.get(x.id) ?? x)], 3, d.profile.desiredRoles[0]).map((r) => r.title);
-  const checks = checkFacts(d.profile, findProfileFacts([doc], made, now));
-  const profileCount = checks.reduce((n, c) => n + (c.found ? (c.state === "found" || c.state === "differs" ? 1 : 0) : (c.extra?.length ?? 0)), 0);
-  return {
-    projects: made, merged: [...merged.values()],
-    result: { ai: !!ai, id: `read-${doc.id}-${now.getTime()}`, docId: doc.id, docName: doc.title ?? doc.name, at: now.toISOString(), projectIds: made.map((p) => p.id), mergedIds: [...merged.keys()], profileCount, recoBefore: before, recoAfter: after, seen: false },
-  };
+  return { projects: made, merged: [...merged.values()], result: { docId: doc.id, at: now.toISOString() } };
 }
 
 /** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지. 3: 학력과 배운 내용도 찾고, 노션은 하위 페이지를 끝까지. 4: 강점과 다닌 회사도 찾고, 기획서의 글을 내 이력으로 잘못 읽지 않게) */
 export const READ_FORMAT = 4;
 export const partMark = (text: string) => hashString(text);
 const HOUR = 3_600_000;
+const SOON = HOUR / 12;
 
 /** 분석을 마친 자료인지 */
 export const isRead = (doc: CareerDocument) => doc.status === "분석 완료" || !!doc.readAt;
@@ -220,17 +196,14 @@ export const canAnalyze = (doc: CareerDocument) => (!!doc.url && !doc.simulated)
  * 지금 읽을 자료인지. 단추 없이 저절로 읽으므로 여기서 정한다.
  * - 새 자료와, 예전 방식으로 읽은 자료: 바로
  * - 다 읽은 파일: 글이 바뀌지 않으니 다시 읽지 않는다
- * - 링크: 한 시간에 한 번 바뀐 것이 있는지만 본다. 읽지 못한 자료도 한 시간 뒤에 다시 해 본다
+ * - 링크: 한 시간에 한 번 바뀐 것이 있는지만 본다. 열지 못한 링크도 한 시간 뒤에 다시 해 본다
+ * - AI가 막혀서 다 읽지 못한 자료: 읽을 때 이미 여러 번 다시 해 봤으니, 5분 뒤에 이어서 읽는다. 세 번 안 되면 한 시간에 한 번만 해 본다
  * - 올리다가 화면을 닫아 '분석 중'에 멈춘 자료는 5분 뒤에 이어서 읽는다
  */
 export function isDue(doc: CareerDocument, now = Date.now()): boolean {
-  if (!doc.inUse || doc.simulated || !canAnalyze(doc) || doc.status === "분석 중" && now - Date.parse(doc.uploadedAt) < HOUR / 12) return false;
+  if (!doc.inUse || doc.simulated || !canAnalyze(doc) || doc.status === "분석 중" && now - Date.parse(doc.uploadedAt) < SOON) return false;
   if (doc.url && !linkKind(doc.url)) return !isRead(doc) && !doc.failed; // 예전에 받던 포트폴리오 사이트. 못 읽으니 한 번만 알려 준다
-  const rested = !doc.checkedAt || now - Date.parse(doc.checkedAt) > HOUR;
+  const rested = !doc.checkedAt || now - Date.parse(doc.checkedAt) > (doc.failed && doc.tries && doc.tries < 3 ? SOON : HOUR);
   if (doc.failed) return rested && (!!doc.url || !!doc.extractedText?.trim());
   return !isRead(doc) || rested && (!!doc.url || doc.format !== READ_FORMAT);
 }
-
-/** 추천 직무가 바뀌었는지 (순서 무시, 상위 목록 구성이 다르면) */
-export const recoChanged = (r: Pick<ReadResult, "recoBefore" | "recoAfter">) =>
-  r.recoBefore.length !== r.recoAfter.length || r.recoAfter.some((x) => !r.recoBefore.includes(x));

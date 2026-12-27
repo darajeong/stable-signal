@@ -1,12 +1,12 @@
 "use client";
-/** 최종 경력기술서: 맨 위에 넣을 소개(학력·강점 등), 넣을 프로젝트와 순서를 정하고 복사·PDF·Word로 가져간다 */
+/** 최종 경력기술서: 맨 위에 넣을 소개(학력·강점 등)를 고치고, 넣을 프로젝트와 순서를 정하고 복사·PDF·Word로 가져간다 */
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, ClipboardCopy, FileDown, FileText, GripVertical, PenLine } from "lucide-react";
+import { ChevronDown, ClipboardCopy, Download, FileDown, FileText, GripVertical, Loader2, PenLine } from "lucide-react";
 import { toast } from "sonner";
 import type { Project, Resume } from "@/types";
 import { Badge, Callout, Card, Segmented } from "@/components/ui/primitives";
@@ -14,6 +14,12 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
 import { STATUS_TONE } from "@/components/studio/sheet-card";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
+import { IntroEditDialog, type EditPart } from "@/components/studio/intro-edit";
+import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
+import { useHistory } from "@/components/career/use-history";
+import { differing } from "@/features/career-history";
+import { recentFirst, type RowKey } from "@/features/career-rows";
+import { RESUME_FACTS } from "@/features/profile-facts";
 import { INTRO_PARTS, introLines } from "@/features/career-intro";
 import { finalBlocks, hiddenParts, plainText, sheetText, sortProjects, statusOf, type SheetSort, type SheetTarget } from "@/features/career-sheet";
 import { blocksToHtml, type Block } from "@/features/resume";
@@ -32,6 +38,19 @@ export function SheetFinal({ projects, sheet, target, onOpen }: { projects: Proj
   const paper = React.useRef<HTMLDivElement>(null);
   const [saving, setSaving] = React.useState("");
   const [setup, setSetup] = React.useState(false);
+  const [editing, setEditing] = React.useState<EditPart | null>(null);
+  const [importing, setImporting] = React.useState(false);
+  // 이 화면을 열면 자료에서 학력과 회사를 미리 찾아 둔다. 불러오기 창을 열었을 때 기다리지 않게 한다
+  const { looking } = useHistory();
+  const setProfile = useData((s) => s.setProfile);
+  /** 자료마다 값이 달라서 사용자가 봐야 할 줄 수. 고치기를 눌러 저장하면 사라진다 */
+  const toCheck = (key: string) => { const k = (["education", "work", "learned"] as const).find((x) => x === key); return k && !d.history?.checked?.includes(k) ? differing(k, d.profile[k] ?? [], d.history).length : 0; };
+  const takeFacts = (patch: FactsPatch, count: number) => {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, d.profile[k as keyof FactsPatch]])) as FactsPatch;
+    const rows = Object.fromEntries((["education", "work", "learned"] as RowKey[]).flatMap((k) => (patch[k] ? [[k, recentFirst(k, patch[k])]] : [])));
+    setProfile({ ...patch, ...rows });
+    toast.success(`자료에서 ${count}개를 넣었어요.`, { action: { label: "되돌리기", onClick: () => setProfile(before) } });
+  };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const sorted = sortProjects(projects, plan), shown = sorted.filter((p) => !plan.excluded.includes(p.id));
   const hidden = hiddenParts(plan);
@@ -76,12 +95,14 @@ export function SheetFinal({ projects, sheet, target, onOpen }: { projects: Proj
       {/* 휴대폰에서는 문서가 먼저 보이게 접어 둔다 */}
       <Button size="sm" variant="secondary" className="lg:hidden" aria-expanded={setup} onClick={() => setSetup((v) => !v)}>넣을 내용과 순서 정하기<ChevronDown className={cn("transition", setup && "rotate-180")} /></Button>
       <Card className={cn("p-4", !setup && "max-lg:hidden")}>
-        <div className="flex items-baseline justify-between gap-2"><div className="text-[14px] font-semibold">프로젝트 앞뒤에 넣을 내용</div><Link href="/career/profile#intro" className="shrink-0 text-[12.5px] font-medium text-primary hover:underline">내 프로필에서 고치기</Link></div>
+        <div className="text-[14px] font-semibold">프로젝트 앞뒤에 넣을 내용</div>
+        <Button size="sm" variant="secondary" className="mt-2.5 w-full" onClick={() => setImporting(true)}>{looking ? <Loader2 className="animate-spin" /> : <Download />}자료에서 불러오기</Button>
         <ul className="mt-2 divide-y divide-border">
           {INTRO_PARTS.map((x) => { const filled = intro[x.key].length > 0; return (
             <li key={x.key} className="flex min-h-10 items-center gap-3 py-1.5">
-              <span className={cn("min-w-0 flex-1 text-[13px]", !filled && "text-muted")}>{x.label}{!filled && <span className="text-[12px]"> · {x.empty}</span>}</span>
-              {filled ? <Switch checked={!hidden.includes(x.key)} onCheckedChange={(on) => setPlan((now) => ({ hide: on ? hiddenParts(now).filter((k) => k !== x.key) : [...hiddenParts(now), x.key] }))} label={`${x.label} 넣기`} /> : <Link href={x.key === "extra" ? "/career/profile#facts" : "/career/profile#intro"} className="shrink-0 text-[12.5px] font-medium text-primary hover:underline">적기</Link>}
+              <span className={cn("min-w-0 flex-1 text-[13px]", !filled && "text-muted")}>{x.label}{toCheck(x.key) > 0 && <Badge size="sm" tone="warning" className="ml-1.5">확인할 것 {toCheck(x.key)}</Badge>}{!filled && <span className="text-[12px]"> · {x.empty}</span>}</span>
+              {x.key === "extra" ? <Link href="/career/profile#facts" className="shrink-0 text-[12.5px] font-medium text-primary hover:underline">{filled ? "고치기" : "적기"}</Link> : <button type="button" onClick={() => setEditing(x.key)} aria-label={`${x.label} ${filled ? "고치기" : "적기"}`} className="shrink-0 text-[12.5px] font-medium text-primary hover:underline">{filled ? "고치기" : "적기"}</button>}
+              {filled && <Switch checked={!hidden.includes(x.key)} onCheckedChange={(on) => setPlan((now) => ({ hide: on ? hiddenParts(now).filter((k) => k !== x.key) : [...hiddenParts(now), x.key] }))} label={`${x.label} 넣기`} />}
             </li>
           ); })}
         </ul>
@@ -109,6 +130,8 @@ export function SheetFinal({ projects, sheet, target, onOpen }: { projects: Proj
           {shown.length ? <div className="ss-prose px-5 py-6 break-words sm:px-10" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="px-5 py-12 text-center text-[13px] text-muted">넣을 프로젝트를 켜 주세요.</p>}
         </div>
       </div>
+      <IntroEditDialog part={editing} onClose={() => setEditing(null)} />
+      <ImportFactsDialog key={importing ? "open" : "closed"} open={importing} onOpenChange={setImporting} keys={RESUME_FACTS} current={d.profile} onApply={takeFacts} desc="내 경험에 올린 자료를 모두 견줘 보고 찾았어요. 경력기술서에 넣을 것만 골라 주세요." />
       <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden><div ref={paper} className="force-light ss-prose w-[794px] bg-white p-12" dangerouslySetInnerHTML={{ __html: html }} /></div>
     </div>
   );

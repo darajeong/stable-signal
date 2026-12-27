@@ -68,7 +68,7 @@ function Write() {
   return (
     <div>
       <SheetTabs current="write" query={query} />
-      <PageHeader title="경력기술서 쓰기" desc="학력과 강점은 내 프로필에서, 프로젝트는 내 경험에서 가져와요. 있는 사실만 쓰고, 모자란 것은 물어봐요." />
+      <PageHeader title="경력기술서 쓰기" desc="내 경험에 넣은 자료로 써요. 있는 사실만 쓰고, 모자란 것은 물어봐요." />
       {!projects.length ? (
         <Card><Empty icon={<Sig mood="thinking" size={56} />} title="아직 등록된 프로젝트가 없어요." desc="내 경험에 자료를 넣고 분석하면 프로젝트가 만들어져요." action={<Link href="/career/experience" className={buttonVariants({})}><FolderPlus />자료 넣으러 가기</Link>} /></Card>
       ) : (
