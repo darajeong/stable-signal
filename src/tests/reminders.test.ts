@@ -28,6 +28,11 @@ describe("말로 예약하는 알림", () => {
     expect(parsedReply({ wants: true, action: "new", targets: [], title: "제출", at: "2026-12-23T13:00:00+09:00", channels: [], ask: null }).reminder?.state).toBe("확인");
     expect(parsedReply({ wants: true, action: "new", targets: [], title: "제출", at: null, channels: [], ask: "언제 알려 드릴까요?" })).toMatchObject({ asksTime: true, text: "언제 알려 드릴까요?" });
   });
+  it("두 시간 앞당겼으면 그렇다고 말한다", () => {
+    const parsed = { wants: true, action: "new" as const, targets: [], title: "면접 준비", at: "2026-12-23T13:00:00+09:00", channels: [], ask: null };
+    expect(parsedReply({ ...parsed, early: true }).text).toContain("2시간 전");
+    expect(parsedReply(parsed).text).toBe("이렇게 예약할까요?");
+  });
   it("앞으로 올 알림만 목록에 넣는다", () => {
     const now = Date.parse("2026-12-22T00:00:00Z");
     const text = listReply([{ id: "a", title: "지난 것", at: "2026-12-21T00:00:00Z" }, { id: "b", title: "올 것", at: "2026-12-23T04:00:00Z" }], now).text;

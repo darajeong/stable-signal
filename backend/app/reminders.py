@@ -82,18 +82,24 @@ class NewReminder(BaseModel):
 
 
 # 말에서 할 일과 시각 읽기
+LEAD = timedelta(hours=2)  # "면접 3시니까 준비하라고 알려 줘"처럼 할 일의 때만 말하면 이만큼 먼저 알린다 (12/27 다라)
+
+
 class Asked(BaseModel):
     action: Literal["new", "change", "cancel", "none"] = Field(description="new: 정해진 때에 알려 달라거나 캘린더·일정에 넣거나 슬랙·메일로 보내 달라는 부탁. change: 예약한 알림의 시각·할 일·알릴 곳을 바꿔 달라는 말. cancel: 예약한 알림을 취소해 달라는 말. none: 알림 기능에 대한 질문, 일정을 묻는 말, 다른 이야기")
     targets: list[int] = Field(description="change·cancel일 때 예약한 알림의 번호. '그거', '그 알림'이라고 하거나 어느 알림인지 말하지 않으면 가장 최근인 [1]이다. 말한 할 일이 목록에 없을 때만 빈 목록")
     title: str = Field(description="알림에 적을 할 일. 짧은 명사형. 예: LG전자 자기소개서 제출. 모르면 빈 글")
     day: str = Field(description="알릴 날짜 YYYY-MM-DD. 날짜를 알 수 없으면 빈 글")
     time: str = Field(description="알릴 시각 24시간 HH:MM. 시각을 말하지 않았으면 빈 글")
+    prepare: bool = Field(description="day와 time이 알릴 때가 아니라 할 일이 시작하는 때이고, 그 전에 준비하게 알려 달라는 말이면 true. 나머지는 모두 false")
     channels: list[Channel] = Field(description="사용자가 직접 말한 곳만. 캘린더는 calendar, 이메일·지메일은 gmail, 슬랙은 slack. 말하지 않았으면 빈 목록")
 
 
 PROMPT = """사용자의 말에서 예약할 알림을 읽는다.
 - day와 time은 할 일의 때가 아니라 알림이 울릴 때다. '내일 면접이야. 오늘 저녁 8시에 알려 줘'는 오늘 20:00이다.
 - '내일 제출해야 해. 오후 1시에 알려 줘'처럼 알릴 날을 따로 말하지 않으면 할 일의 날짜를 쓴다. 날짜 이야기가 전혀 없으면 오늘, 그 시각이 이미 지났으면 내일이다.
+- 다만 '내일 면접 3시니까 준비하라고 알려 줘', '모레 10시에 발표가 있으니 미리 준비하게 알려 줘'처럼 할 일이 시작하는 때만 말하고 그 전에 준비하게 알려 달라고 하면 prepare를 true로 하고, day와 time에는 할 일이 시작하는 때를 그대로 쓴다. 얼마나 먼저 알릴지는 프로그램이 계산하므로 시각을 직접 빼지 않는다.
+- 알릴 때를 말했으면 prepare는 false다. '내일 3시에 면접 준비하라고 알려 줘'는 3시에, '내일 면접 3시니까 1시에 준비하라고 알려 줘'는 1시에, '면접 3시인데 1시간 전에 알려 줘'는 2시에 알린다. 언제 알릴지 되물은 말에 답한 시각도 알릴 때다. change와 cancel에서도 false다.
 - '30분 뒤', '다음 주 화요일' 같은 말은 지금 시각을 기준으로 계산한다. '지금 보내 줘'는 2분 뒤다.
 - 오전·오후를 말하지 않은 1시~7시는 오후로 본다. 정오는 12:00이다.
 - 시각을 말하지 않았으면 지어내지 말고 time을 비운다.
@@ -131,6 +137,12 @@ def read_day(text: str, today: date) -> date | None:
     return today + timedelta(days=2) if "모레" in text else today + timedelta(days=1) if "내일" in text else today if "오늘" in text else None
 
 
+def only_start(text: str) -> bool:
+    """'내일 면접 3시니까 준비하라고 알려 줘'처럼 할 일이 시작하는 때만 말하고 준비하게 알려 달라는 말인지."""
+    clocks = re.findall(r"\d{1,2}\s*시(?!간)", text)
+    return len(clocks) == 1 and "시간 전" not in text and bool(re.search(r"\d{1,2}\s*시(?!간).{0,16}?(니까|으니|라서|인데|있어|이야|이에요|예요).{0,12}준비(하|할)", text))
+
+
 def by_rule(text: str, now: datetime, booked: list[Booked]) -> Asked:
     """모델이 없을 때. 오늘·내일·모레·N월 N일과 N시만 읽는다."""
     local = now.astimezone(KST)
@@ -139,25 +151,29 @@ def by_rule(text: str, now: datetime, booked: list[Booked]) -> Asked:
     channels = [key for key, word in words.items() if word in text]
     if re.search(r"취소|삭제|지워|없애", text):
         everything = re.search(r"모두|전부|다 ", text)
-        return Asked(action="cancel", targets=list(range(1, len(booked) + 1)) if everything else [1], title="", day="", time="", channels=[])
+        return Asked(action="cancel", targets=list(range(1, len(booked) + 1)) if everything else [1], title="", day="", time="", prepare=False, channels=[])
     if re.search(r"바꿔|변경|옮겨|미뤄|당겨", text) or (booked and channels and not clock):
         if not booked:
-            return Asked(action="change", targets=[], title="", day="", time="", channels=[])
+            return Asked(action="change", targets=[], title="", day="", time="", prepare=False, channels=[])
         old = booked[0]
         at = old.at.astimezone(KST)
-        return Asked(action="change", targets=[1], title=old.title, day=(day or at.date()).isoformat(), time=clock or f"{at:%H:%M}", channels=channels or old.channels)
+        return Asked(action="change", targets=[1], title=old.title, day=(day or at.date()).isoformat(), time=clock or f"{at:%H:%M}", prepare=False, channels=channels or old.channels)
     if not (clock and re.search(r"알림|알람|알려|캘린더|일정|슬랙|메일", text)):
         asks = re.search(r"(알림|알람).{0,12}(설정|예약|맞춰|보내)\S*\s?(줘|주세요)", text)
-        return Asked(action="new" if asks else "none", targets=[], title="", day="", time="", channels=[])
+        return Asked(action="new" if asks else "none", targets=[], title="", day="", time="", prepare=False, channels=[])
     if not day:
         day = local.date() + timedelta(days=1 if clock <= f"{local:%H:%M}" else 0)
     title = re.sub(r"오늘|내일|모레|해야\s*(해|돼|함|합니다|해요|돼요)|(오전|오후|아침|저녁|밤)?\s*\d{1,2}\s*시(\s*반|\s*\d{1,2}\s*분)?(에|까지)?|\d{1,2}\s*월\s*\d{1,2}\s*일(에|까지)?", "", re.split(r"[.!?\n]", text)[0])
     title = re.sub(r"(알림|알람|알려|슬랙|구글|캘린더|지?메일).*$", "", title)
-    return Asked(action="new", targets=[], title=" ".join(title.split())[:100], day=day.isoformat(), time=clock, channels=channels)
+    prepare = only_start(text)
+    if prepare:  # "면접 니까 준비하라고" → "면접 준비"
+        title = re.sub(r"\s*(이|가)?\s*(이?니까|있으니까?|이?라서|인데|있어서?|이야|이에요|예요).*$", "", title) + " 준비"
+    return Asked(action="new", targets=[], title=" ".join(title.split())[:100], day=day.isoformat(), time=clock, prepare=prepare, channels=channels)
 
 
 def parse(body: ParseBody, model: BaseChatModel | None, limit: int, now: datetime | None = None) -> dict:
-    """{"wants", "action", "targets", "title", "at", "channels", "ask"}. targets는 body.booked의 순서(0부터).
+    """{"wants", "action", "targets", "title", "at", "early", "channels", "ask"}. targets는 body.booked의 순서(0부터).
+    early: 할 일의 때만 말해서 at을 LEAD만큼 앞당겼다.
     시각이 없거나 지났거나 어느 알림인지 모르면 ask에 되물을 말이 있다."""
     now = now or datetime.now(UTC)
     if model is None:
@@ -170,7 +186,7 @@ def parse(body: ParseBody, model: BaseChatModel | None, limit: int, now: datetim
         with tracing_context(enabled=False), track(limit):
             asked = Asked.model_validate(model.with_structured_output(Asked).invoke([("system", PROMPT), ("human", human)]))
     targets = [n - 1 for n in dict.fromkeys(asked.targets) if 1 <= n <= len(body.booked)] if asked.action in ("change", "cancel") else []
-    got = {"wants": asked.action != "none", "action": asked.action, "targets": targets, "title": "", "at": None, "channels": [], "ask": None}
+    got = {"wants": asked.action != "none", "action": asked.action, "targets": targets, "title": "", "at": None, "early": False, "channels": [], "ask": None}
     if asked.action == "none":
         return got
     if asked.action in ("change", "cancel") and (not targets or (asked.action == "change" and len(targets) > 1)):
@@ -178,17 +194,21 @@ def parse(body: ParseBody, model: BaseChatModel | None, limit: int, now: datetim
         return got | {"ask": f"어떤 알림을 {verb}? 할 일 이름으로 말해 주세요." if body.booked else "예약한 알림이 없어요. 언제 무엇을 알려 드릴까요?"}
     if asked.action == "cancel":
         return got
-    at, ask = None, None
+    at, ask, early = None, None, asked.action == "new" and asked.prepare
     try:
         at = datetime.fromisoformat(f"{asked.day}T{asked.time}").replace(tzinfo=KST)
     except ValueError:
         ask = "언제 알려 드릴까요? '내일 오후 1시'처럼 날짜와 시각을 말해 주세요."
     if at and at <= now:
         at, ask = None, "이미 지난 시각이에요. 언제 알려 드릴까요?"
+    elif at and early:
+        at -= LEAD
+        if at <= now:
+            at, ask = None, "시작까지 두 시간이 남지 않았어요. 언제 알려 드릴까요?"
     old = body.booked[targets[0]] if targets else None
     title = " ".join(asked.title.split())[:100] or (old.title if old else "챙길 일")
     channels = list(dict.fromkeys(asked.channels or (old.channels if old else [])))
-    return got | {"title": title, "at": at.isoformat() if at else None, "channels": channels, "ask": ask}
+    return got | {"title": title, "at": at.isoformat() if at else None, "early": early and at is not None, "channels": channels, "ask": ask}
 
 
 def clock_text(at: datetime) -> str:
