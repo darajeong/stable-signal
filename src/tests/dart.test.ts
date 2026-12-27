@@ -114,6 +114,10 @@ describe("기업 검색에서 찾은 다른 회사", () => {
   it("연결 재무제표가 없는 회사는 별도 재무제표로 리포트를 만든다", async () => {
     const dart = await outside({});
     expect(mainStatement(dart.finance).basis).toBe("별도");
+    // 연결을 더 만들지 않는 회사는 더 새것인 별도를 먼저 보여 준다
+    const old = { ...dart.finance["별도"], basis: "연결" as const, years: dart.finance["별도"].years.slice(0, -2) };
+    expect(mainStatement({ 연결: old, 별도: dart.finance["별도"] }).basis).toBe("별도");
+    expect(mainStatement({ 연결: { ...dart.finance["별도"], basis: "연결" as const }, 별도: dart.finance["별도"] }).basis).toBe("연결");
     const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, PROJECTS), text = reportToText(c, pages);
     expect(text).toContain("별도 기준");
     expect(pages.some((p) => p.id === "s11" || p.id === "x4" || p.id === "s7")).toBe(false); // 예시 공고와 비교 회사가 없다

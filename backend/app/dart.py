@@ -344,12 +344,14 @@ class Dart:
 
     @staticmethod
     def _annual(rows: list[dict]) -> dict | None:
-        """한 해를 정리한 가장 최근 보고서. 사업보고서가 없는 회사는 감사보고서."""
-        for name in ("사업보고서 (", "연결감사보고서 (", "감사보고서 ("):
-            for row in rows:
-                if name in row["title"] and row["kind"] in ("정기보고서", "감사보고서"):
-                    return {key: row[key] for key in ("no", "title", "date")}
-        return None
+        """한 해를 정리한 가장 최근 보고서. 같은 해면 사업보고서, 연결감사보고서, 감사보고서 순서다."""
+        found = []
+        for row in rows:
+            made = re.search(r"(사업보고서|연결감사보고서|감사보고서) \((\d{4}\.\d{2})\)", row["title"])
+            if made and row["kind"] in ("정기보고서", "감사보고서"):
+                found.append((made[2], ("감사보고서", "연결감사보고서", "사업보고서").index(made[1]), row))
+        best = max(found, key=lambda x: x[:2], default=None)  # 같으면 먼저 나온 것(나중에 고쳐 낸 것)
+        return {key: best[2][key] for key in ("no", "title", "date")} if best else None
 
     @staticmethod
     def _filing(row: dict, kind: str) -> dict:

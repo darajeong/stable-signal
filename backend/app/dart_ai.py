@@ -207,7 +207,7 @@ def read_company(api: Dart, company: str, model: BaseChatModel, limit: int = 0) 
     report = overview["report"]
     if report is None:
         return None
-    revenue = {year["year"]: year["revenue"] for year in (finance["연결"]["years"] or finance["별도"]["years"])}
+    revenue = {year["year"]: year["revenue"] for basis in ("별도", "연결") for year in finance[basis]["years"]}  # 연결이 없는 해만 별도
     xml = api.document(report["no"])
     with ThreadPoolExecutor(2) as pool:
         note = pool.submit(company_note, overview["profile"]["corpName"], report["title"], business_text(xml), [], model, limit)

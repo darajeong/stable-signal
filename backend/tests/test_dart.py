@@ -195,3 +195,15 @@ def test_endpoints_need_a_key_and_a_known_company(tmp_path, monkeypatch):
         head = {"Authorization": f"Bearer {http.post('/sessions').json()['session_id']}"}
         assert http.post("/ai/filing", json={"company": "lg", "name": "LG전자", "no": "20260101000001"}, headers=head).json() == {"ai": False}
         assert http.post("/ai/filing", json={"company": "lg", "name": "LG전자", "no": "../x"}, headers=head).status_code == 422
+
+
+def test_the_newest_yearly_report_is_read():
+    """연결감사보고서를 더 내지 않는 회사는 그 뒤에 나온 감사보고서를 읽는다. 같은 해면 사업보고서와 연결을 먼저 본다."""
+    def row(title, kind="감사보고서"):
+        return {"no": title, "title": title, "kind": kind, "date": "2026-04-14"}
+    old = [row("연결감사보고서 (2023.12)"), row("감사보고서 (2023.12)")]
+    assert dart.Dart._annual([row("감사보고서 (2025.12)"), *old])["title"] == "감사보고서 (2025.12)"
+    assert dart.Dart._annual(old)["title"] == "연결감사보고서 (2023.12)"
+    yearly = [row("분기보고서 (2026.09)", "정기보고서"), row("[기재정정]사업보고서 (2025.12)", "정기보고서"), row("사업보고서 (2025.12)", "정기보고서")]
+    assert dart.Dart._annual(yearly)["title"] == "[기재정정]사업보고서 (2025.12)"
+    assert dart.Dart._annual([row("분기보고서 (2026.09)", "정기보고서")]) is None

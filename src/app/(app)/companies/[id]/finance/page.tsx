@@ -3,7 +3,7 @@ import * as React from "react";
 import { useParams } from "next/navigation";
 import { Download } from "lucide-react";
 import { filingUrl, pctText, ratios, sourceLine, type Basis, type DartStatement, type DartYear, type Ratios as RatioSet } from "@/features/dart/data";
-import { useCompany } from "@/features/dart/use-dart";
+import { statementOf, useCompany } from "@/features/dart/use-dart";
 import { CompanyWait } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor } from "@/components/journey/journey";
@@ -26,20 +26,20 @@ export default function FinancePage() {
   const { id } = useParams<{ id: string }>();
   const state = useCompany(id);
   const { c, data: dart, live } = state;
-  const [chosen, setBasis] = React.useState<Basis>("연결");
+  const [chosen, setBasis] = React.useState<Basis | null>(null);
   const [picked, setPeriod] = React.useState<Period>("annual");
   const [unit, setUnit] = React.useState<Unit>("억원");
   const [years, setYears] = React.useState(5);
   if (!c || !dart) return <CompanyWait state={state} />;
   const bases = (["연결", "별도"] as const).filter((x) => dart.finance[x].years.length); // 자회사가 없는 회사는 별도만 있다
-  const basis = bases.includes(chosen) ? chosen : bases[0] ?? "연결";
+  const main = statementOf(dart).basis, basis = chosen && bases.includes(chosen) ? chosen : main;
   const fs = dart.finance[basis];
   const hasQuarters = fs.quarters.length > 0;
   const period: Period = hasQuarters ? picked : "annual";
   const src = sourceLine(fs) + (period === "quarter" ? ", 분기·반기보고서" : "");
   // 사업부와 연구개발비는 사업보고서에 연결 기준으로(연결이 없으면 별도로) 적혀 있다
-  const segments = basis === bases[0] ? dart.segments : null;
-  const rnd = basis === bases[0] ? dart.rnd : [];
+  const segments = basis === main ? dart.segments : null;
+  const rnd = basis === main ? dart.rnd : [];
   const report = `자료 출처 · 금융감독원 DART ${dart.report?.title ?? ""}`;
   return (
     <div>
