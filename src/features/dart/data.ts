@@ -77,8 +77,11 @@ export const NO_YEAR: DartYear = {
   year: 0, revenue: 0, operatingIncome: 0, totalAssets: 0, totalLiabilities: 0, equity: 0, cogs: null, grossProfit: null, sga: null, opex: null, pretaxIncome: null, tax: null, netIncome: null,
   currentAssets: null, cash: null, currentLiabilities: null, cfo: null, cfi: null, cff: null, capex: null,
 };
-/** 자회사가 없어 연결 재무제표를 만들지 않는 회사는 별도 재무제표를 본다 */
-export const mainStatement = (finance: DartFinance) => (finance["연결"].years.length ? finance["연결"] : finance["별도"]);
+/** 처음 보여 줄 재무제표. 연결을 먼저 보되, 연결이 없거나 연결을 더 만들지 않아 별도가 더 새것이면 별도를 본다 */
+export const mainStatement = (finance: DartFinance) => {
+  const last = (x: DartFinance["연결"]) => x.years.at(-1)?.year ?? 0;
+  return last(finance["별도"]) > last(finance["연결"]) ? finance["별도"] : finance["연결"];
+};
 
 /** DART 공시 원문 화면 */
 export const filingUrl = (no: string) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(no)}`;
