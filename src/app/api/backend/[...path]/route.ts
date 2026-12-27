@@ -32,7 +32,7 @@ const ALLOWED = [
   /^fortune$/,
   /^rag\/(match|ask)$/, // 나와의 적합도 · AI 매니저 (backend/app/career_rag.py)
   /^ai\/[a-z]{1,20}$/, // 화면의 AI 기능 (backend/app/site_ai.py)
-  /^dart\/[a-z]{1,20}(\/finance)?$/, // 기업 분석: 금융감독원 DART (backend/app/dart.py)
+  /^dart\/([a-z]{1,20}|\d{8})(\/finance)?$/, // 기업 분석: 금융감독원 DART (backend/app/dart.py). dart/search는 회사 찾기
   /^state$/,
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)

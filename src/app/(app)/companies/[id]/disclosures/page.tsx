@@ -2,17 +2,16 @@
 import * as React from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { ExternalLink, Sparkles } from "lucide-react";
-import { COMPANIES } from "@/mocks/companies";
-import { filingUrl, quoteText, type DartCompany, type DartFiling, type FilingKind, type FilingNote } from "@/features/dart/data";
-import { useDart } from "@/features/dart/use-dart";
+import { filingUrl, isCorpCode, quoteText, type DartCompany, type DartFiling, type FilingKind, type FilingNote } from "@/features/dart/data";
+import { useCompany } from "@/features/dart/use-dart";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
 import { AiStatus } from "@/components/ai/ai-status";
 import { DemoDisclosures } from "@/components/companies/demo-disclosures";
+import { CompanyWait } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor } from "@/components/journey/journey";
-import { Badge, Card, Chip, Empty, InferBadge, Skeleton, SourceBadge } from "@/components/ui/primitives";
+import { Badge, Card, Chip, Empty, InferBadge, SourceBadge } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Sig } from "@/components/brand/sig";
 import { cn, fmtDate } from "@/lib/utils";
 
 type Filter = FilingKind | "정정";
@@ -25,20 +24,20 @@ export default function DisclosuresPage() {
 function Inner() {
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
-  const c = COMPANIES.find((x) => x.id === id);
-  const { data: dart, failed, live, retry } = useDart(id, !!c);
+  const state = useCompany(id);
+  const { c, data: dart, live } = state;
   const [kind, setKind] = React.useState<Filter | null>(null);
   const [count, setCount] = React.useState(20);
   const [selection, setSelection] = React.useState<{ entry: string | null; no: string }>();
   const entry = sp.get("id");
   const demoEntry = entry?.startsWith("dis-") ? entry : null; // 알림·승인 화면에서 넘어온 예시 공시
-  if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
-  const all = dart?.disclosures ?? [];
+  if (!c || !dart) return <CompanyWait state={state} />;
+  const all = dart.disclosures;
   const list = all.filter((x) => matches(x, kind));
   const sel = selection?.entry === entry ? selection.no : entry;
   // 처음에는 ChatGPT가 정리해 둔 공시를 보여 준다
-  const cur = list.find((x) => x.no === sel) ?? list.find((x) => dart?.filings[x.no]) ?? list[0];
-  const demo = (
+  const cur = list.find((x) => x.no === sel) ?? list.find((x) => dart.filings[x.no]) ?? list[0];
+  const demo = !isCorpCode(id) && (
     <details key="demo" className="mt-6 rounded-[14px] border border-dashed border-border px-5 py-4" open={!!demoEntry}>
       <summary className="cursor-pointer text-sm font-medium text-fg-2">시연용 · 예시 공시로 시그의 알림 흐름 보기 <span className="font-normal text-muted">(실제 공시가 아니에요)</span></summary>
       <div className="mt-4"><DemoDisclosures id={id} entry={demoEntry} /></div>
@@ -46,25 +45,21 @@ function Inner() {
   );
   return (
     <div>
-      <CompanyHeader c={c} at={dart?.fetchedAt} live={live} />
+      <CompanyHeader c={c} at={dart.fetchedAt} live={live} />
       {demoEntry && <div className="mb-6">{demo}</div>}
-      {failed ? <Empty title="공시를 불러오지 못했어요." action={<Button size="sm" onClick={retry}>다시 시도</Button>} /> : (
-        <>
-          <div className="mb-4 flex flex-wrap gap-1.5"><Chip active={!kind} onClick={() => setKind(null)}>전체{dart && ` ${all.length}`}</Chip>{KINDS.filter((k) => all.some((x) => matches(x, k))).map((k) => <Chip key={k} active={kind === k} onClick={() => { setKind(k); setCount(20); }}>{k}</Chip>)}</div>
+          <div className="mb-4 flex flex-wrap gap-1.5"><Chip active={!kind} onClick={() => setKind(null)}>전체 {all.length}</Chip>{KINDS.filter((k) => all.some((x) => matches(x, k))).map((k) => <Chip key={k} active={kind === k} onClick={() => { setKind(k); setCount(20); }}>{k}</Chip>)}</div>
           <div className="grid gap-4 lg:grid-cols-[380px_1fr]">
             <Card className="h-fit overflow-hidden">
-              {!dart ? <div className="space-y-3 p-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div> : list.length === 0 ? <Empty title="최근 2년 안에 올라온 공시가 없어요." /> : (
+              {list.length === 0 ? <Empty title="최근 2년 안에 올라온 공시가 없어요." /> : (
                 <ul className="max-h-[720px] divide-y divide-border overflow-y-auto scroll-thin">{list.slice(0, count).map((x) => (
                   <li key={x.no}><button onClick={() => setSelection({ entry, no: x.no })} aria-current={cur?.no === x.no || undefined} className={cn("w-full px-4 py-3 text-left transition hover:bg-surface-2/60", cur?.no === x.no && "bg-primary-surface/50")}><div className="flex items-center gap-2"><Badge size="sm" tone={x.fixed ? "warning" : "neutral"}>{x.kind}</Badge>{dart.filings[x.no] && <Badge size="sm" tone="primary"><Sparkles />AI 정리</Badge>}<span className="num text-[12px] text-muted">{fmtDate(x.date)}</span></div><div className="mt-1 text-[14px] font-medium">{x.title}</div></button></li>
                 ))}{list.length > count && <li><button onClick={() => setCount(count + 30)} className="w-full px-4 py-3 text-[13px] text-primary hover:bg-surface-2/60">더 보기 ({list.length - count}건)</button></li>}</ul>
               )}
             </Card>
-            {dart && cur && <Filing key={cur.no} dart={dart} name={c.name} filing={cur} live={live} />}
+            {cur && <Filing key={cur.no} dart={dart} name={c.name.slice(0, 40)} filing={cur} live={live} />}
           </div>
-        </>
-      )}
       {!demoEntry && demo}
-      <CompanyNextStepFor companyId={c.id} />
+      <CompanyNextStepFor companyId={c.id} name={c.name} />
     </div>
   );
 }

@@ -24,7 +24,7 @@ import { co, job as getJob } from "@/lib/lookup";
 import { latestVersion } from "@/features/agent/engine";
 import { analyzeVersion, matchJob } from "@/features/analysis";
 import { buildBaseResumeHtml } from "@/features/resume";
-import { FINANCIALS, ratios } from "@/mocks/companies";
+import { dartSummary, pctText, ratios, shortWon } from "@/features/dart/data";
 import { journeyFor, tailoredQuestions } from "@/features/job-journey";
 import { cn, fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
 import { toast } from "sonner";
@@ -66,7 +66,7 @@ function Inner() {
   const disclosureApprovals = d.approvals.filter((x) => x.signal?.type === "disclosure" && x.applicationId === app.id && x.status !== "승인");
   const runs = d.runs.filter((r) => r.jobId === app.jobId);
   const resume = d.resumes.find((r) => r.applicationId === app.id);
-  const fs = FINANCIALS[c.id]; const y = fs.years[4]; const r = ratios(y, fs.years[3]);
+  const fs = dartSummary(c.id)!; const y = fs.years.at(-1)!; const r = ratios(y, fs.years.at(-2));
   const journey = journeyFor(d, job.id);
   const qs = journey ? tailoredQuestions(journey) : [];
 
@@ -174,10 +174,10 @@ function Inner() {
 
           <TabsContent value="job"><div className="space-y-8"><DayTimeline a={a} /><div><div className="mb-3 text-[16px] font-semibold">팀장의 시선</div><LeaderView a={a} companyName={c.name} title={v.title} /></div></div></TabsContent>
           <TabsContent value="company">
-            <div className="grid gap-4 md:grid-cols-4">{[["매출액(2025)", `${(y.revenue / 10000).toFixed(1)}조`, r.growth], ["영업이익률", `${r.opMargin.toFixed(1)}%`, undefined], ["부채비율", `${r.debtRatio.toFixed(0)}%`, undefined], ["ROE", `${r.roe.toFixed(1)}%`, undefined]].map(([l, val, t]) => <Card key={l as string} className="p-5"><Stat label={l as string} value={val as string} trend={t as number | undefined} sub={t !== undefined ? "YoY" : undefined} /></Card>)}</div>
+            <div className="grid gap-4 md:grid-cols-4">{[[`매출액(${y.year})`, shortWon(y.revenue), r.growth ?? undefined], ["영업이익률", pctText(r.opMargin), undefined], ["부채비율", pctText(r.debtRatio, 0), undefined], ["ROE", pctText(r.roe), undefined]].map(([l, val, t]) => <Card key={l as string} className="p-5"><Stat label={l as string} value={val as string} trend={t as number | undefined} sub={t !== undefined ? "전년 대비" : undefined} /></Card>)}</div>
             <InsightsCard appId={app.id} pendingCount={disclosureApprovals.filter((x) => x.status === "대기" || x.status === "나중에").length} companyId={c.id} />
             <Card className="mt-4 overflow-hidden"><CardHeader title="이 회사는 왜 지금 채용할까?" action={<Link href={`/companies/${c.id}?tab=recruit`} className="text-[13px] text-primary">기업 분석 전체</Link>} /><table className="w-full text-[14px]"><tbody>{c.hiringThemes.map((h) => <tr key={h.change} className="border-t border-border"><td className="px-5 py-3 font-medium">{h.change}</td><td className="px-3 py-3">{h.need}</td><td className="px-5 py-3 text-fg-2">{h.strategy}</td></tr>)}</tbody></table></Card>
-            <p className="mt-2 text-[11px] text-muted">가상 재무 데이터 · 기준일 {fs.asOf}</p>
+            <p className="mt-2 text-[11px] text-muted">재무 숫자는 금융감독원 DART {y.year}년 연결 재무제표예요. 채용 배경은 예시 공고에 맞춰 쓴 예시 글이에요.</p>
           </TabsContent>
           <TabsContent value="match"><MatchPanel m={m} jobId={job.id} companyId={c.id} applicationHref={`/studio/resume?job=${job.id}&mode=compare`} /></TabsContent>
           <TabsContent value="resume">

@@ -30,4 +30,7 @@ it("최근 항목은 마지막 탭을 남기고 두 공고의 즐겨찾기 주�
   expect(workspaceFavorites(data).map((item) => item.href)).toEqual(expect.arrayContaining([
     "/jobs/lg-tvod?instant=1", "/jobs/samsung-gbs?instant=1",
   ]));
+  // DART에서 찾아 별표한 회사는 저장해 둔 이름으로 보인다
+  const starred = workspaceFavorites({ ...data, favoriteCompanies: ["lg", "90000001", "90000002"], companyNames: { "90000001": "가상게임즈" } });
+  expect(starred.filter((item) => item.href.startsWith("/companies/"))).toEqual([{ href: "/companies/lg", label: "LG전자" }, { href: "/companies/90000001", label: "가상게임즈" }]);
 });

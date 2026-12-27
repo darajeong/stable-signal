@@ -8,7 +8,7 @@ import { Badge, CompanyMark, SourceBadge } from "@/components/ui/primitives";
 import { FavoriteStar } from "@/components/companies/favorite-star";
 import { JOBS } from "@/mocks/jobs";
 import { withJob } from "@/features/job-journey";
-import { dartSummary } from "@/features/dart/data";
+import { dartSummary, isCorpCode } from "@/features/dart/data";
 import { cn, fmtDate } from "@/lib/utils";
 import { CompanyJobNote, JourneyBar, useJourney } from "@/components/journey/journey";
 
@@ -37,15 +37,16 @@ function Tabs({ c }: { c: Company }) {
 export function CompanyHeader({ c, at, live = false }: { c: Company; at?: string; live?: boolean }) {
   const dart = dartSummary(c.id);
   const day = at ?? dart?.fetchedAt;
+  const stock = dart ? [dart.market, dart.stockCode] : [c.market, c.ticker];
   return (
     <div className="mb-6">
       <React.Suspense fallback={null}><JourneyTop c={c} /></React.Suspense>
       <Link href="/companies" className="mb-3 inline-flex items-center gap-1 text-[13px] text-muted hover:text-fg"><ArrowLeft className="size-3.5" />기업 검색</Link>
-      <div className="mb-4 rounded-[10px] border border-border bg-surface-2/60 px-4 py-2 text-[12px] text-fg-2"><b>재무 숫자와 공시는 금융감독원 DART 자료</b>이고, 분석 글은 ChatGPT가 공시 원문을 읽고 썼어요. 채용공고는 예제예요. 투자 판단에는 쓰지 마세요.</div>
+      <div className="mb-4 rounded-[10px] border border-border bg-surface-2/60 px-4 py-2 text-[12px] text-fg-2"><b>재무 숫자와 공시는 금융감독원 DART 자료</b>이고, 분석 글은 ChatGPT가 공시 원문을 읽고 써요. {!isCorpCode(c.id) && "채용공고는 예제예요. "}투자 판단에는 쓰지 마세요.</div>
       <div className="flex flex-col gap-4 md:flex-row md:items-center">
         <CompanyMark name={c.name} color={c.color} size={56} className="rounded-[14px]" />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><span>{c.nameEn}</span>{dart && <span className="num">· {dart.market}{dart.stockCode && ` ${dart.stockCode}`}</span>}<Badge size="sm">{c.industry}</Badge>{day && <SourceBadge label={live ? `DART 실시간 · ${fmtDate(day)}` : `DART · ${fmtDate(day)} 기준`} />}</div>
+          <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted"><span className="num">{[c.nameEn, stock.filter(Boolean).join(" ")].filter(Boolean).join(" · ")}</span>{c.industry && <Badge size="sm">{c.industry}</Badge>}{day && <SourceBadge label={live ? `DART 실시간 · ${fmtDate(day)}` : `DART · ${fmtDate(day)} 기준`} />}</div>
           <div className="mt-1 flex items-center gap-1"><h1 className="text-[28px] font-bold tracking-[-0.03em]">{c.name}</h1><FavoriteStar id={c.id} name={c.name} size="lg" /></div>
           <React.Suspense fallback={null}><JobNote c={c} /></React.Suspense>
         </div>

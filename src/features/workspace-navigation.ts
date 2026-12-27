@@ -38,8 +38,8 @@ export function workspaceFavorites(data: UserData): WorkspaceLocation[] {
       return posting && company ? [{ href: `/jobs/${id}?instant=1`, label: `${company.name} · ${posting.title}` }] : [];
     }),
     ...data.favoriteCompanies.flatMap((id) => {
-      const company = COMPANIES.find((item) => item.id === id);
-      return company ? [{ href: `/companies/${id}`, label: company.name }] : [];
+      const name = COMPANIES.find((item) => item.id === id)?.name ?? data.companyNames?.[id];
+      return name ? [{ href: `/companies/${id}`, label: name }] : [];
     }),
     ...data.applications.filter((item) => item.starred).map((app) => {
       const posting = JOBS.find((job) => job.id === app.jobId);

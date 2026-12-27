@@ -2,16 +2,15 @@
 import * as React from "react";
 import { useParams } from "next/navigation";
 import { Download } from "lucide-react";
-import { COMPANIES } from "@/mocks/companies";
 import { filingUrl, pctText, ratios, sourceLine, type Basis, type DartStatement, type DartYear, type Ratios as RatioSet } from "@/features/dart/data";
-import { useDart } from "@/features/dart/use-dart";
+import { useCompany } from "@/features/dart/use-dart";
+import { CompanyWait } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor } from "@/components/journey/journey";
 import { BalanceChart, CashFlowChart, MarginLine, MetricBar, RevenueOpCombo, RndBar, SegmentGrowth, SegmentStack, type Period, type Unit } from "@/components/companies/fin-charts";
-import { Badge, Card, Empty, NativeSelect, Segmented, Skeleton } from "@/components/ui/primitives";
+import { Badge, Card, Empty, NativeSelect, Segmented } from "@/components/ui/primitives";
 import { JumpBar, Sec, SrcBadge, type SecDef } from "@/components/jobs/sections";
 import { Button } from "@/components/ui/button";
-import { Sig } from "@/components/brand/sig";
 import { cn, downloadText, fmtPct, toCsv } from "@/lib/utils";
 
 const badge = <SrcBadge label="DART 자료" title="금융감독원 DART에 올라온 자료를 그대로 정리했어요" />;
@@ -25,37 +24,37 @@ const SECTIONS: SecDef[] = [
 
 export default function FinancePage() {
   const { id } = useParams<{ id: string }>();
-  const c = COMPANIES.find((x) => x.id === id);
-  const [basis, setBasis] = React.useState<Basis>("연결");
+  const state = useCompany(id);
+  const { c, data: dart, live } = state;
+  const [chosen, setBasis] = React.useState<Basis>("연결");
   const [picked, setPeriod] = React.useState<Period>("annual");
   const [unit, setUnit] = React.useState<Unit>("억원");
   const [years, setYears] = React.useState(5);
-  const { data: dart, failed, live, retry } = useDart(id, !!c);
-  if (!c) return <Empty icon={<Sig mood="concerned" size={56} />} title="기업을 찾을 수 없어요." />;
-  const fs = dart?.finance[basis];
-  const hasQuarters = !!fs?.quarters.length;
+  if (!c || !dart) return <CompanyWait state={state} />;
+  const bases = (["연결", "별도"] as const).filter((x) => dart.finance[x].years.length); // 자회사가 없는 회사는 별도만 있다
+  const basis = bases.includes(chosen) ? chosen : bases[0] ?? "연결";
+  const fs = dart.finance[basis];
+  const hasQuarters = fs.quarters.length > 0;
   const period: Period = hasQuarters ? picked : "annual";
-  const src = fs ? sourceLine(fs) + (period === "quarter" ? ", 분기·반기보고서" : "") : "";
-  // 사업부와 연구개발비는 사업보고서에 연결 기준으로 적혀 있다
-  const segments = basis === "연결" ? dart?.segments : null;
-  const rnd = basis === "연결" ? dart?.rnd ?? [] : [];
-  const report = dart ? `자료 출처 · 금융감독원 DART ${dart.report.title}` : "";
+  const src = sourceLine(fs) + (period === "quarter" ? ", 분기·반기보고서" : "");
+  // 사업부와 연구개발비는 사업보고서에 연결 기준으로(연결이 없으면 별도로) 적혀 있다
+  const segments = basis === bases[0] ? dart.segments : null;
+  const rnd = basis === bases[0] ? dart.rnd : [];
+  const report = `자료 출처 · 금융감독원 DART ${dart.report?.title ?? ""}`;
   return (
     <div>
-      <CompanyHeader c={c} at={dart?.fetchedAt} live={live} />
-      {fs && <JumpBar items={SECTIONS} className="-mt-4 mb-5" />}
+      <CompanyHeader c={c} at={dart.fetchedAt} live={live} />
+      {bases.length > 0 && <JumpBar items={SECTIONS} className="-mt-4 mb-5" />}
       <div className="mb-5 flex flex-wrap items-center gap-2">
-        <Segmented value={basis} onChange={setBasis} options={[{ value: "연결", label: "연결" }, { value: "별도", label: "별도" }]} />
+        {bases.length > 1 && <Segmented value={basis} onChange={setBasis} options={bases.map((x) => ({ value: x, label: x }))} />}
         {hasQuarters && <Segmented value={period} onChange={setPeriod} options={[{ value: "annual", label: "연간" }, { value: "quarter", label: "분기" }]} />}
         <Segmented value={unit} onChange={setUnit} options={[{ value: "억원", label: "억원" }, { value: "조원", label: "조원" }]} />
         <NativeSelect value={years} onChange={(e) => setYears(Number(e.target.value))} className="h-9 w-[120px]" aria-label="기간"><option value={3}>최근 3년</option><option value={5}>최근 5년</option></NativeSelect>
-        <div className="ml-auto flex items-center gap-2 text-[12px] text-muted">{dart && <><Badge size="sm">{basis}</Badge><Badge size="sm">KRW</Badge><Badge size="sm">{dart.profile.fiscalMonth}월 결산</Badge></>}</div>
+        <div className="ml-auto flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">{basis}</Badge><Badge size="sm">KRW</Badge><Badge size="sm">{dart.profile.fiscalMonth}월 결산</Badge></div>
       </div>
-      {fs && <p className="mb-4 text-sm text-muted">{src}</p>}
-      {failed ? (
-        <Empty title="재무 데이터를 불러오지 못했어요." action={<Button size="sm" onClick={retry}>다시 시도</Button>} />
-      ) : !dart || !fs ? (
-        <div className="grid gap-4 lg:grid-cols-2">{[0, 1, 2, 3].map((i) => <Card key={i} className="p-5"><Skeleton className="mb-4 w-40" /><Skeleton className="h-[240px]" /></Card>)}</div>
+      {bases.length > 0 && <p className="mb-4 text-sm text-muted">{src}</p>}
+      {!bases.length ? (
+        <Empty title="DART에서 이 회사의 재무제표 숫자를 읽지 못했어요." desc="숫자를 짐작해서 채우지 않고 비워 두었어요. 공시 분석에서 보고서 원문을 볼 수 있어요." />
       ) : (
         <div className="space-y-12">
           <Sec s={SECTIONS[0]}>
@@ -78,7 +77,7 @@ export default function FinancePage() {
           <Sec s={SECTIONS[4]}><Ratios fs={fs} /></Sec>
         </div>
       )}
-      <CompanyNextStepFor companyId={c.id} />
+      <CompanyNextStepFor companyId={c.id} name={c.name} />
     </div>
   );
 }

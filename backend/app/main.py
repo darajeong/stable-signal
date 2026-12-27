@@ -5,6 +5,7 @@
 import json
 import logging
 import os
+import re
 import time
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
@@ -12,7 +13,7 @@ from datetime import date, timedelta
 from functools import partial
 from typing import Annotated, Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -59,6 +60,10 @@ class ReadFiling(BaseModel):
     company: str = Field(max_length=20)
     name: str = Field(max_length=40)
     no: str = Field(pattern=r"^\d{14}$")  # DART 접수번호
+
+
+class ReadCompany(BaseModel):
+    company: str = Field(pattern=r"^\d{8}$")  # DART 고유번호
 
 
 MAX_CAREER_DOCS = 30
@@ -190,6 +195,7 @@ AccessDep = Annotated[Access, Depends(get_access)]
 
 NAVER_TRIES, NAVER_TRIES_ALL = 10, 300  # 하루에 네이버 연결을 해 볼 수 있는 횟수(계정마다, 모두). 남의 비밀번호를 맞혀 보는 데 쓰이지 않게 한다
 SLACK_TESTS, SLACK_TESTS_ALL = 10, 300  # 하루에 보낼 수 있는 시험 알림(계정마다, 모두)
+NEW_COMPANIES = 400  # 하루에 DART에서 새로 받을 횟수(모두, 회사 하나에 두 번). 회사 하나에 DART를 30번쯤 부르고, DART의 하루 한도는 2만 번이다
 STREAM_SECONDS = 50  # 화면 중계(Vercel) 한 번 요청 한도 60초보다 짧게
 STREAM_POLL = 0.5
 
@@ -356,22 +362,47 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     naver_limit = career_rag.DailyLimit(NAVER_TRIES, NAVER_TRIES_ALL)
     slack_test_limit = career_rag.DailyLimit(SLACK_TESTS, SLACK_TESTS_ALL)
 
-    # 기업 분석: 금융감독원 DART (app/dart.py). 화면의 12개 회사만, 받은 자료는 6시간 다시 쓴다
+    # 기업 분석: 금융감독원 DART (app/dart.py). 회사는 화면의 id나 DART 고유번호로 연다. 받은 자료는 6시간 다시 쓴다
     filings = dart.Dart(settings.opendart_api_key)
     filing_notes: dict[str, dict] = {}
+    company_notes: dict[str, dict] = {}  # 고유번호 → AI가 정리한 글. 한 사람이 정리하면 모두 본다
+    new_companies = career_rag.DailyLimit(NEW_COMPANIES, NEW_COMPANIES)
 
     def dart_company(company: str) -> str:
-        if company not in dart.CODES:
+        if not re.fullmatch(r"[a-z]{1,20}|\d{8}", company) or company.isalpha() and company not in dart.CODES:
             raise HTTPException(404, "없는 회사입니다.")
         if not filings.ready:
             raise HTTPException(503, "DART 키가 설정되지 않았어요.")
+        if company in dart.CODES or filings.has(company):
+            return company
+        try:
+            if not filings.known(company):
+                raise HTTPException(404, "없는 회사입니다.")
+        except dart.DartError as error:
+            raise HTTPException(502, str(error)) from None
+        if not new_companies.use("all"):
+            raise HTTPException(429, "오늘은 새 회사를 더 불러올 수 없어요. 내일 다시 찾아 주세요.")
         return company
+
+    @app.get("/dart/search")
+    def dart_search(q: Annotated[str, Query(max_length=40)] = ""):
+        """회사 이름으로 찾기. DART에 자료를 낸 모든 회사에서 찾는다."""
+        if not filings.ready:
+            raise HTTPException(503, "DART 키가 설정되지 않았어요.")
+        try:
+            return {"companies": filings.search(q)}
+        except dart.DartError as error:
+            raise HTTPException(502, str(error)) from None
 
     @app.get("/dart/{company}")
     def dart_overview(company: str):
         """기업개황, 직원 현황, 최근 공시 목록."""
         try:
-            return filings.overview(dart_company(company))
+            made = filings.overview(dart_company(company))
+            if company in dart.CODES:
+                return made
+            read, report = company_notes.get(company), made["report"]
+            return {**made, "read": read if read and report and read["no"] == report["no"] else None}
         except dart.DartError as error:
             raise HTTPException(502, str(error)) from None
 
@@ -403,6 +434,27 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         except Exception as error:  # noqa: BLE001 - 주소(키)가 섞이지 않게 종류만 남긴다
             log.warning("공시 읽기 실패: %s", type(error).__name__)
             raise HTTPException(502, "공시를 읽지 못했어요. 다시 시도해 주세요.") from None
+
+    @app.post("/ai/company")
+    def read_company(body: ReadCompany, model: ChosenModel, session_id: SessionDep):
+        """처음부터 갖춰 두지 않은 회사의 사업보고서를 AI가 읽고 정리한다. 이미 정리한 회사는 그대로 돌려준다."""
+        company = dart_company(body.company)
+        if model is None:
+            return {"ai": False}
+        try:
+            report = filings.overview(company)["report"]
+            if report is None:
+                raise HTTPException(404, "읽을 보고서가 없는 회사예요.")
+            if company_notes.get(company, {}).get("no") != report["no"]:
+                if not ai_limit.use(session_id):
+                    raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
+                company_notes[company] = dart_ai.read_company(filings, company, model, settings.run_token_limit)
+            return {"ai": True, **company_notes[company]}
+        except HTTPException:
+            raise
+        except Exception as error:  # noqa: BLE001 - 주소(키)가 섞이지 않게 종류만 남긴다
+            log.warning("보고서 읽기 실패: %s", type(error).__name__)
+            raise HTTPException(502, "보고서를 읽지 못했어요. 다시 시도해 주세요.") from None
 
     @app.post("/ai/{task}")
     def run_site_ai(task: str, body: dict, model: ChosenModel, session_id: SessionDep, x_style: Annotated[str | None, Header()] = None, x_effort: Annotated[str | None, Header()] = None):

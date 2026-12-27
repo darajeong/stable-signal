@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, BookOpenCheck, Building2, CalendarClock, ListChecks, MessageCircleQuestion, Mic, Newspaper } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
-import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
+import { COMPANIES } from "@/mocks/companies";
+import { dartSummary, pctText, ratios, shortWon } from "@/features/dart/data";
 import { journeyFor, tailoredQuestions, withJob } from "@/features/job-journey";
 import { scheduledInterviews } from "@/features/agent/preparation";
 import { JOBS } from "@/mocks/jobs";
@@ -44,7 +45,7 @@ function Inner() {
   const briefHref = withJob(`/companies/${cid}/report?mode=brief${event ? `&event=${encodeURIComponent(event.id)}` : ""}`, job.id);
   const rt = ROLES[job.roleKey];
   const qs = tailoredQuestions(journey);
-  const fs = FINANCIALS[cid]; const r = ratios(fs.years[4], fs.years[3]);
+  const fs = dartSummary(cid)!; const y = fs.years.at(-1)!; const r = ratios(y, fs.years.at(-2));
   const dis = DISCLOSURES.filter((x) => x.companyId === cid).slice(0, 2);
   const checklist = ["회사 최근 공시 1건 요약", "대표 프로젝트 수치 3개 암기", "1분 자기소개 3회 연습", "역질문 2개 준비", "면접 장소·시간 재확인", "지원한 공고 버전의 JD 다시 읽기"];
   const done = (k: string) => d.interviewChecklist[`${job.id}:${k}`] ?? (JOBS.find((item) => item.companyId === cid)?.id === job.id && !!d.interviewChecklist[`${cid}:${k}`]);
@@ -61,7 +62,7 @@ function Inner() {
         <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><CalendarClock className="size-4 text-primary" />다가오는 면접</div><ul className="mt-2 space-y-1.5 text-[13px]">{upcoming.slice(0, 3).map((u) => <li key={u.id} className="flex justify-between"><Link href={withJob(`/companies/${cid}/report?mode=brief&event=${encodeURIComponent(u.id)}`, job.id)} className="hover:text-primary">{u.title}</Link><span className="num text-muted">{u.date.slice(5)} {u.time} · {dday(u.date)}</span></li>)}{!upcoming.length && <li className="text-muted">이 공고에 연결된 예정 면접이 없어요.</li>}</ul></Card>
       </div>
       <div className={cn("grid gap-4", COLUMNS)}>
-        <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Building2 className="size-4" />기업 요약 · 예시</div><p className="mt-2 text-[13px] leading-relaxed text-fg-2">{c.summary}</p><div className="mt-3 grid grid-cols-3 gap-2 text-center text-[12px]"><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{(fs.years[4].revenue / 10000).toFixed(1)}조</div><div className="text-muted">매출(가상)</div></div><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{r.opMargin.toFixed(1)}%</div><div className="text-muted">영업이익률</div></div><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{r.growth.toFixed(1)}%</div><div className="text-muted">성장률</div></div></div></Card>
+        <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Building2 className="size-4" />기업 요약 <span className="text-[12px] font-normal text-muted">DART {y.year}년</span></div><p className="mt-2 text-[13px] leading-relaxed text-fg-2">{fs.summary}</p><div className="mt-3 grid grid-cols-3 gap-2 text-center text-[12px]"><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{shortWon(y.revenue)}</div><div className="text-muted">매출</div></div><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{pctText(r.opMargin)}</div><div className="text-muted">영업이익률</div></div><div className="rounded-[8px] bg-surface-2 py-2"><div className="num font-bold">{pctText(r.growth, 1, true)}</div><div className="text-muted">성장률</div></div></div></Card>
         <Card className="p-5"><div className="text-[14px] font-semibold">직무 핵심 분석</div><ul className="mt-2 space-y-1.5 text-[13px]">{rt.kpis.slice(0, 4).map((k) => <li key={k.name}>• <b className="font-medium">{k.name}</b> <span className="text-muted">— {k.desc}</span></li>)}</ul><div className="mt-3 flex flex-wrap gap-1">{rt.keywords.map((k) => <Badge key={k} size="sm" tone="primary">{k}</Badge>)}</div></Card>
         <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><Newspaper className="size-4" />산업 이슈 (가상 공시 기반)</div><ul className="mt-2 space-y-2 text-[13px]">{dis.map((x) => <li key={x.id}><div className="font-medium">{x.title}</div><div className="text-muted">{x.interviewPoints[0]}</div></li>)}<li className="text-muted">• {c.risks[0]}</li></ul></Card>
       </div>

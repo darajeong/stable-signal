@@ -4,7 +4,8 @@
   공시 원문(감사보고서)의 재무제표 표를 읽고, 자산 = 부채 + 자본처럼 맞아야 할 식이 틀리면 그 해를 버린다.
 - DART에 없는 값은 None이다. 다른 숫자로 채우지 않는다.
 - 키는 주소에 붙는다. 그래서 오류 글과 기록에 주소를 남기지 않는다(DartError에는 이유만 적는다).
-- 화면이 볼 수 있는 회사는 CODES에 적힌 12곳뿐이고, 받은 자료는 6시간 동안 다시 쓴다.
+- 처음부터 자료를 갖춰 둔 회사는 CODES에 적힌 12곳이다. 그 밖의 회사는 이름으로 찾아(search) DART 고유번호 8자리로 연다.
+- 받은 자료는 6시간, 회사 이름 목록은 하루 동안 다시 쓴다.
 """
 import html
 import io
@@ -29,6 +30,24 @@ MARKET = {"Y": "KOSPI", "K": "KOSDAQ", "N": "KONEX", "E": "비상장"}
 KIND = {"A": "정기보고서", "B": "주요사항", "I": "거래소 공시", "F": "감사보고서"}
 BASIS = {"연결": ("CFS", "_00761.xml"), "별도": ("OFS", "_00760.xml")}
 KEEP = 6 * 3600  # 초
+KEEP_NAMES = 24 * 3600
+MAX_SAVED = 160  # 받아 둔 자료 수. 넘으면 오래된 것부터 버린다(회사 하나에 두 개)
+OURS = {code: company for company, code in CODES.items()}
+
+# 회사 이름 찾기: DART에는 '삼성에스디에스'처럼 영어 글자를 소리대로 적은 이름과 'SK하이닉스'처럼 그대로 적은 이름이 섞여 있다
+SOUND = dict(zip("abcdefghijklmnopqrstuvwxyz&", "에이 비 씨 디 이 에프 지 에이치 아이 제이 케이 엘 엠 엔 오 피 큐 알 에스 티 유 브이 더블유 엑스 와이 제트 앤".split()))
+KNOWN_AS = {  # 많이 부르는 이름 → 회사 이름
+    "네이버": "naver", "토스": "비바리퍼블리카", "배달의민족": "우아한형제들", "배민": "우아한형제들", "당근": "당근마켓", "오늘의집": "버킷플레이스", "마켓컬리": "컬리",
+    "지그재그": "카카오스타일", "요기요": "위대한상상", "배틀그라운드": "크래프톤", "현대차": "현대자동차", "기아차": "기아", "skt": "에스케이텔레콤", "하이닉스": "에스케이하이닉스",
+}
+# 한국표준산업분류(10차) 앞 두 자리. 회사 이름 옆에 업종으로 적는다
+INDUSTRY = {
+    "10": "식료품", "11": "음료", "12": "담배", "13": "섬유", "14": "의류", "15": "가방·신발", "16": "목재", "17": "종이", "18": "인쇄", "19": "석유정제", "20": "화학", "21": "제약", "22": "고무·플라스틱",
+    "23": "유리·시멘트", "24": "철강·금속", "25": "금속가공", "26": "전자부품·통신장비", "27": "의료·정밀기기", "28": "전기장비", "29": "기계", "30": "자동차", "31": "조선·항공·철도", "32": "가구", "33": "기타 제조",
+    "35": "전기·가스", "41": "건설", "42": "전문 공사", "45": "자동차 판매", "46": "도매", "47": "소매", "49": "육상 운송", "50": "해운", "51": "항공 운송", "52": "물류", "55": "숙박", "56": "외식",
+    "58": "소프트웨어·출판", "59": "영상·음악 콘텐츠", "60": "방송", "61": "통신", "62": "IT 서비스", "63": "정보 서비스", "64": "금융", "65": "보험", "66": "금융 서비스", "68": "부동산", "70": "연구개발", "71": "전문 서비스",
+    "72": "엔지니어링", "73": "전문 서비스", "74": "시설 관리", "75": "사업 지원", "76": "임대", "85": "교육", "86": "의료", "90": "공연·예술", "91": "스포츠·오락", "95": "수리", "96": "개인 서비스",
+}
 
 # 재무제표 계정: 표준 계정 이름(여러 개면 앞의 것부터)
 ACCOUNTS = {
@@ -67,6 +86,21 @@ def _download(path: str, params: dict) -> bytes:
             reason = type(error).__name__
             time.sleep(0.5 * (attempt + 1))
     raise DartError(f"DART에 연결하지 못했습니다({reason}).") from None
+
+
+def code_of(company: str) -> str:
+    """화면의 회사 id나 DART 고유번호 8자리 → 고유번호."""
+    return company if re.fullmatch(r"\d{8}", company) else CODES[company]
+
+
+def name_key(text: str) -> str:
+    """견줄 이름: 주식회사와 띄어쓰기를 빼고 영어 글자는 소리로. '삼성SDS'와 '삼성에스디에스'가 같아진다."""
+    bare = re.sub(r"주식회사|유한책임회사|유한회사|\(주\)|\(유\)|㈜|[^0-9a-z가-힣&]", "", text.lower())
+    return "".join(SOUND.get(letter, letter) for letter in bare)
+
+
+def industry_of(code: str) -> str:
+    return "게임" if code.startswith("5821") else "지주회사" if code.startswith("64992") else INDUSTRY.get(code[:2], "")
 
 
 def eok(value) -> float | None:
@@ -207,15 +241,71 @@ class Dart:
             raise DartError(f"DART 응답 코드 {str(data.get('status'))[:3]}")
         return data
 
-    def _keep(self, name: tuple, make: Callable):
+    def _keep(self, name: tuple, make: Callable, keep: int = KEEP):
         with self.lock:
             at, value = self.saved.get(name, (0.0, None))
-        if value is not None and time.time() - at < KEEP:
+        if value is not None and time.time() - at < keep:
             return value
         value = make()
         with self.lock:
+            self.saved.pop(name, None)
             self.saved[name] = (time.time(), value)
+            for old in [key for key in self.saved if key != ("names",)][:-MAX_SAVED]:
+                del self.saved[old]
         return value
+
+    def has(self, company: str) -> bool:
+        """이미 받아 둔 회사인지. 새로 받는 회사만 하루 횟수에 넣는다."""
+        with self.lock:
+            return any(time.time() - self.saved.get((kind, company), (0.0, None))[0] < KEEP for kind in ("overview", "finance"))
+
+    # 회사 찾기 -----------------------------------------------------------------
+
+    def names(self) -> str:
+        """DART에 있는 모든 회사(11만여 곳). 한 줄에 하나씩 '견줄 이름|영어 이름|고유번호|종목코드|고친 날|이름'. 기억 공간을 아끼려고 글 하나로 둔다."""
+        return self._keep(("names",), self._names, KEEP_NAMES)
+
+    def _names(self) -> str:
+        raw = self.fetch("corpCode.xml", {"crtfc_key": self.key})
+        def field(block: str, name: str) -> str:
+            found = re.search(rf"<{name}>(.*?)</{name}>", block, re.S)
+            return re.sub(r"[|\s]+", " ", html.unescape(found[1])).strip() if found else ""
+        lines, rest = [], ""
+        try:
+            with zipfile.ZipFile(io.BytesIO(raw)) as box, io.TextIOWrapper(box.open(box.namelist()[0]), "utf-8") as file:
+                while chunk := file.read(1 << 18):  # 풀면 수십 MB라서 조금씩 읽는다
+                    *blocks, rest = (rest + chunk).split("</list>")
+                    for block in blocks:
+                        name = field(block, "corp_name")
+                        english = re.sub(r"[^0-9a-z]", "", field(block, "corp_eng_name").lower())
+                        lines.append("|".join((name_key(name), english, field(block, "corp_code"), field(block, "stock_code"), field(block, "modify_date"), name)))
+        except zipfile.BadZipFile:
+            raise DartError("DART 회사 목록을 받지 못했습니다.") from None
+        if not lines:
+            raise DartError("DART 회사 목록을 읽지 못했습니다.")
+        return "\n" + "\n".join(lines) + "\n"
+
+    def search(self, text: str, limit: int = 12) -> list[dict]:
+        """이름으로 회사 찾기. 이름이 같은 회사, 상장한 회사, 그 말로 시작하는 회사 순이다."""
+        plain_text = re.sub(r"[^0-9a-z가-힣&]", "", text.lower())
+        if len(plain_text) < 2:
+            return []
+        keys = {key for key in (name_key(text), name_key(KNOWN_AS.get(plain_text, ""))) if len(key) >= 2}
+        english = re.sub(r"[^0-9a-z]", "", text.lower()) if re.fullmatch(r"[\x00-\x7f]{3,}", text.strip()) else ""
+        names, found = self.names(), {}
+        for word in filter(None, (*keys, english)):
+            at = names.find(word)
+            while at >= 0 and len(found) < 3000:
+                start, end = names.rfind("\n", 0, at) + 1, names.find("\n", at)
+                key, other, code, stock, day, name = names[start:end].split("|")
+                if word in key or word in other:
+                    exact = key in keys or (bool(english) and re.fullmatch(english + r"(coltd|inc|corp|corporation|ltd|co)*", other) is not None)
+                    found[code] = (not exact, not stock, not key.startswith(word), len(key), -int(day or 0), {"id": OURS.get(code, code), "name": name, "stockCode": stock})
+                at = names.find(word, end)
+        return [row[-1] for row in sorted(found.values(), key=lambda row: (*row[:-1], row[-1]["name"]))[:limit]]
+
+    def known(self, company: str) -> bool:
+        return company in CODES or f"|{company}|" in self.names()
 
     # 화면이 부르는 것 ----------------------------------------------------------
 
@@ -228,7 +318,7 @@ class Dart:
         return self._keep(("finance", company), lambda: self._finance(company))
 
     def _overview(self, company: str) -> dict:
-        code = CODES[company]
+        code = code_of(company)
         now = datetime.now(KST)
         with ThreadPoolExecutor(5) as pool:
             info = pool.submit(self._json, "company.json", corp_code=code)
@@ -245,10 +335,21 @@ class Dart:
                 "corpName": data.get("corp_name", ""), "stockCode": (data.get("stock_code") or "").strip(), "market": MARKET.get(data.get("corp_cls", ""), "비상장"),
                 "ceo": data.get("ceo_nm", ""), "address": data.get("adres", ""), "homepage": data.get("hm_url", ""),
                 "founded": f"{founded[:4]}-{founded[4:6]}-{founded[6:8]}" if len(founded) == 8 else "", "fiscalMonth": int(data.get("acc_mt") or 12),
+                "nameEn": data.get("corp_name_eng", ""), "industry": industry_of(data.get("induty_code") or ""),
             },
             "employees": people,
             "disclosures": rows[:80],
+            "report": self._annual(rows),
         }
+
+    @staticmethod
+    def _annual(rows: list[dict]) -> dict | None:
+        """한 해를 정리한 가장 최근 보고서. 사업보고서가 없는 회사는 감사보고서."""
+        for name in ("사업보고서 (", "연결감사보고서 (", "감사보고서 ("):
+            for row in rows:
+                if name in row["title"] and row["kind"] in ("정기보고서", "감사보고서"):
+                    return {key: row[key] for key in ("no", "title", "date")}
+        return None
 
     @staticmethod
     def _filing(row: dict, kind: str) -> dict:
@@ -257,7 +358,7 @@ class Dart:
 
     def employees(self, company: str, year: int) -> dict | None:
         """사업보고서의 직원 현황. 합계 줄이 없는 회사도 있어 성별 줄을 더한다."""
-        rows = self._json("empSttus.json", corp_code=CODES[company], bsns_year=year, reprt_code="11011").get("list", [])
+        rows = self._json("empSttus.json", corp_code=code_of(company), bsns_year=year, reprt_code="11011").get("list", [])
         def number(value):
             text = str(value or "").replace(",", "").strip()
             return float(text) if re.fullmatch(r"\d+(\.\d+)?", text) else None
@@ -277,7 +378,7 @@ class Dart:
             return {"fetchedAt": datetime.now(KST).strftime("%Y-%m-%d"), **{basis: job.result() for basis, job in made.items()}}
 
     def _accounts(self, company: str, year: int, basis: str, report: str = "11011") -> list[dict]:
-        rows = self._json("fnlttSinglAcntAll.json", corp_code=CODES[company], bsns_year=year, reprt_code=report, fs_div=BASIS[basis][0]).get("list", [])
+        rows = self._json("fnlttSinglAcntAll.json", corp_code=code_of(company), bsns_year=year, reprt_code=report, fs_div=BASIS[basis][0]).get("list", [])
         for row in rows:
             row["account_id"] = re.sub(r"^ifrs_", "ifrs-full_", row["account_id"])
         return rows
@@ -332,7 +433,7 @@ class Dart:
     def _audits(self, company: str, basis: str, last: int) -> list[dict]:
         rows = []
         for kind in ("A", "F"):
-            found = self._json("list.json", corp_code=CODES[company], bgn_de=f"{last - 4}0101", end_de=datetime.now(KST).strftime("%Y%m%d"), pblntf_ty=kind, page_count=100, last_reprt_at="Y")
+            found = self._json("list.json", corp_code=code_of(company), bgn_de=f"{last - 4}0101", end_de=datetime.now(KST).strftime("%Y%m%d"), pblntf_ty=kind, page_count=100, last_reprt_at="Y")
             rows += found.get("list", [])
         name = "연결감사보고서" if basis == "연결" else "감사보고서"
         wanted = [r for r in rows if re.search(rf"(^|\])\s*({name}|사업보고서) \(", r["report_nm"])]

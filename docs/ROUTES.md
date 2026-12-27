@@ -15,8 +15,8 @@
 | 직무 탐색 | 공고 분석 | `/jobs/analyze` | 정상 (JD 텍스트 파싱 실제, URL 수집은 미연결 안내. PDF는 쪽마다 글자인지 그림인지 보고, 그림인 쪽만 AI가 읽음) |
 | 직무 탐색 | 직무 체험 | `/jobs/[id]/preview` | 정상 (AI 추론 표시) |
 | 직무 탐색 | 적합도 분석 | `/jobs/[id]/match` | 정상 |
-| 기업 분석 | 기업 검색 | `/companies` | 정상 |
-| 기업 분석 | 기업 상세 | `/companies/[id]` | 정상 (최대 11개 탭, DART에 자료가 없는 탭은 뺌) |
+| 기업 분석 | 기업 검색 | `/companies` | 정상 (12개 밖의 회사는 DART에서 이름으로 찾기, `?q=`) |
+| 기업 분석 | 기업 상세 | `/companies/[id]` | 정상 (`id`는 12개 이름표나 DART 고유번호 8자리. 최대 11개 탭, DART에 자료가 없는 탭은 뺌) |
 | 기업 분석 | 재무 분석 | `/companies/[id]/finance` | 정상 |
 | 기업 분석 | 공시 분석 | `/companies/[id]/disclosures` | 정상 (금융감독원 DART) |
 | 기업 분석 | 심층 리포트 | `/companies/[id]/report` | 정상 (PDF 실제 다운로드, Notion 모의) |

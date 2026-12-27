@@ -4,9 +4,10 @@ import { ArrowRight, BellRing, Building2, CalendarClock, Check, Compass, FileDif
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { buttonVariants } from "@/components/ui/button";
-import { Badge, MockBadge } from "@/components/ui/primitives";
+import { Badge, SourceBadge } from "@/components/ui/primitives";
 import { Sig } from "@/components/brand/sig";
-import { FINANCIALS, COMPANIES } from "@/mocks/companies";
+import { COMPANIES } from "@/mocks/companies";
+import { dartSummary } from "@/features/dart/data";
 import { ChartTooltip, axisProps, gridProps } from "@/components/charts/chart-kit";
 import { AlertFeed } from "@/components/landing/alert-feed";
 import { SignalSection } from "@/components/landing/signal-section";
@@ -45,7 +46,7 @@ function companyUseExamples() {
 
 export default function LandingPage() {
   const lg = COMPANIES.find((c) => c.id === "lg")!;
-  const fs = FINANCIALS.lg.years;
+  const fs = dartSummary("lg")!.years;
   const examples = companyUseExamples();
   return (
     <>
@@ -112,10 +113,10 @@ export default function LandingPage() {
               ))}
             </ul>
             <div className="mt-6 rounded-[18px] border border-border bg-bg p-5">
-              <div className="flex items-center justify-between"><div><div className="text-[13px] text-muted">{lg.name} · 매출액 추이 (억원)</div><div className="num mt-1 text-[24px] font-bold">{fs[4].revenue.toLocaleString()}<span className="text-[14px] font-medium text-muted"> 억원 · 2025</span></div></div><MockBadge /></div>
+              <div className="flex items-center justify-between"><div><div className="text-[13px] text-muted">{lg.name} · 매출액 추이 (억원)</div><div className="num mt-1 text-[24px] font-bold">{Math.round(fs.at(-1)!.revenue).toLocaleString()}<span className="text-[14px] font-medium text-muted"> 억원 · {fs.at(-1)!.year}</span></div></div><SourceBadge label="금융감독원 DART" /></div>
               <div className="mt-4 h-[200px]">
                 <ResponsiveContainer>
-                  <BarChart data={fs.map((y) => ({ year: String(y.year), 매출액: y.revenue }))} barCategoryGap="28%">
+                  <BarChart data={fs.map((y) => ({ year: String(y.year), 매출액: Math.round(y.revenue) }))} barCategoryGap="28%">
                     <CartesianGrid {...gridProps} />
                     <XAxis dataKey="year" {...axisProps} />
                     <YAxis {...axisProps} width={64} tickFormatter={(v) => `${(v / 10000).toFixed(0)}조`} />
@@ -124,7 +125,7 @@ export default function LandingPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <p className="mt-2 text-[11px] text-muted">실제 기업명을 사용한 가상 재무 데이터입니다. 실제 실적이 아닙니다.</p>
+              <p className="mt-2 text-[11px] text-muted">금융감독원 DART에 올라온 연결 재무제표의 실제 숫자예요.</p>
             </div>
           </div>
           <div className="mt-12 flex flex-col lg:mt-4">
