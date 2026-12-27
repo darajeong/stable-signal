@@ -257,7 +257,7 @@ export function matchJob(args: { jobId: string; userId: string; roleKey: RoleKey
       const quoteScore = (row?.note ? 0 : 100) + o * 10 + w;
       if (quoteScore > bestQuoteScore) { bestQuoteScore = quoteScore; bestQuote = r.text; }
     }
-    const year = Number(p.period.end.slice(0, 4));
+    const year = Number(p.period.end.slice(0, 4)) || (p.period.end === "현재" ? new Date().getFullYear() : 0);
     s += Math.max(0, year - 2019) * 0.4;
     s += Math.min(3, p.quantitative.length) * 0.6;
     if (!p.role) s -= 3;

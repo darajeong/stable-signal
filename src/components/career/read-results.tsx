@@ -29,15 +29,15 @@ export function ReadResults({ onShowNew }: { onShowNew: () => void }) {
       </div>
       <ul className="mt-2 space-y-2">
         {list.map((r) => {
-          const n = live(r.projectIds);
+          const n = live(r.projectIds), more = live(r.mergedIds ?? []);
           const changed = recoChanged(r);
           return (
             <li key={r.id} className="rounded-[12px] bg-surface p-3.5">
               <div className="flex items-center gap-2 text-[13px]"><FileText className="size-4 text-muted" /><span className="min-w-0 truncate font-semibold">{r.docName}</span><span className="shrink-0 text-[11.5px] text-muted">{fromNow(r.at)}{!r.ai && " · AI 없이 기본 규칙으로 읽음"}</span></div>
-              <ul className="mt-2 grid gap-1.5 text-[13px] md:grid-cols-3">
+              <ul className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5 text-[13px] md:grid-cols-3">
                 <li className="flex items-center gap-2 rounded-[9px] bg-surface-2 px-3 py-2">
                   <FolderKanban className="size-4 shrink-0 text-primary" />
-                  <span className="min-w-0 flex-1">{n ? <>프로젝트 <b className="font-semibold">{n}개</b> 새로 만듦</> : <span className="text-fg-2">새 프로젝트 없음</span>}</span>
+                  <span className="min-w-0 flex-1">{n ? <>프로젝트 <b className="font-semibold">{n}개</b> 새로 만듦</> : !more && <span className="text-fg-2">새 프로젝트 없음</span>}{more > 0 && <>{n > 0 && " · "}있던 <b className="font-semibold">{more}개</b>에 보탬</>}</span>
                   {n > 0 && <button type="button" onClick={onShowNew} className="shrink-0 text-[12px] font-medium text-primary hover:underline">보기</button>}
                 </li>
                 <li className="flex items-center gap-2 rounded-[9px] bg-surface-2 px-3 py-2">

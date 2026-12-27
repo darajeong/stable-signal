@@ -55,7 +55,7 @@ describe("올린 자료를 AI가 읽기", () => {
     const ai: ReadAi = { projects: [one], profile: { totalYears: 4, currentCompany: "가나", currentRole: "", skills: ["Braze"], certificates: [], languages: [], awards: [] } };
     const first = readDocument({ userId: "u", projects: [], profile }, { ...doc, aiFacts: ai.profile }, new Date(), ai);
     expect(first.result.ai).toBe(true);
-    expect(first.projects[0]).toMatchObject({ name: "해지 방어 캠페인", evidence: ["d1"], period: { start: "2024-03", end: "2024-03" } });
+    expect(first.projects[0]).toMatchObject({ name: "해지 방어 캠페인", evidence: ["d1"], period: { start: "2024-03", end: "" } });
     const again = readDocument({ userId: "u", projects: first.projects, profile }, doc, new Date(), { ...ai, projects: [{ ...one, name: "구독 해지 방어" }] });
     expect(again.projects).toEqual([]);
     expect(findProfileFacts([{ ...doc, aiFacts: ai.profile }], []).totalYears?.value).toBe(4);

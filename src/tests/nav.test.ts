@@ -15,6 +15,7 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/companies/lg/finance", "기업 분석", undefined],
   ["/studio", "지원서 작성", "문서 홈"],
   ["/studio/resume", "지원서 작성", "경력기술서"],
+  ["/studio/resume/write", "지원서 작성", "경력기술서"],
   ["/studio/documents", "지원서 작성", "문서 보관함"],
   ["/interview", "면접 준비", "면접 홈"],
   ["/interview/practice", "면접 준비", "AI 모의 면접"],

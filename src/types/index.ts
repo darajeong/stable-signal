@@ -60,6 +60,12 @@ export type CompetencyKey =
   | "communication" | "negotiation" | "b2b" | "ux" | "visualization"
   | "performance" | "newbiz" | "consulting" | "leadership";
 
+/** 역할을 적는 세 가지 관점 */
+export type RoleKind = "문제 해결" | "생산성 향상" | "의사소통";
+export interface RoleLine { kind: RoleKind; text: string }
+/** AI가 물어본 것과 내가 직접 적은 답. 경력기술서를 쓸 때 사실로 쓴다 */
+export interface ProjectNote { about: string; question: string; answer: string }
+
 export interface Project {
   id: ID;
   userId: ID;
@@ -71,10 +77,18 @@ export interface Project {
   problem: string;
   process: string;
   role: string;
+  /** 본인이 한 일 (5개까지). 형식은 features/project-format.ts */
+  roles?: RoleLine[];
+  /** 성과 한 문장: HOW + RESULT */
   outcome: string;
   quantitative: string[];
   qualitative: string[];
   tools: string[];
+  /** 업무 지식·프로세스 (예: VOC 분석, 요구사항 정의) */
+  knowledge?: string[];
+  notes?: ProjectNote[];
+  /** 경력기술서에 쓴 다른 이름. 문서에서 이 프로젝트를 알아보는 데 쓴다 */
+  titles?: string[];
   competencies: CompetencyKey[];
   industries: string[];
   link?: string;
@@ -105,6 +119,12 @@ export interface CareerDocument {
   simulated: boolean;
   url?: string;
   pages?: number;
+  /** 링크의 글을 읽고 분석한 때. 파일은 status가 '분석 완료'가 된다 */
+  readAt?: string;
+  /** 링크에서 읽은 이름 (예: 노션 페이지 제목) */
+  title?: string;
+  /** 마지막에 읽지 못한 이유 */
+  failed?: string;
 }
 
 export type Industry =

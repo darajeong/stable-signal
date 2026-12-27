@@ -1,6 +1,7 @@
 import { fixJosa } from "@/lib/josa";
 import { lgRevision } from "@/features/lg-tvod";
 import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
+import { sheetLines, sheetOf } from "@/features/project-format";
 import { compLabel } from "@/mocks/competencies";
 import { currentVersion } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
@@ -8,10 +9,15 @@ import { COMPANIES } from "@/mocks/companies";
 export type Block = { id: string; tag: "h1" | "h2" | "h3" | "p" | "li"; text: string; section: string };
 export type Change = SentenceChange & { /** 이 제안이 채우려는 역량 */ comp?: CompetencyKey; /** AI 제안: 채우려는 핵심의 순서(0부터), 없으면 -1 */ focus?: number; targets?: string[]; anchor?: { id: string; where: "before" | "after" }; addBlocks?: Omit<Block, "id" | "section">[] };
 
+/** 소제목. 프로젝트 하나는 소제목부터 다음 소제목 앞까지다 */
+export const isHeading = (b: Pick<Block, "tag">) => b.tag === "h1" || b.tag === "h2" || b.tag === "h3";
+
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
-export function projectBlock(p: Project, opts?: { lead?: string }) {
+export function projectBlock(p: Project, opts?: { lead?: string }): Omit<Block, "id" | "section">[] {
+  // 역할을 줄로 나눠 적은 프로젝트는 정해 둔 형식(기간, 성과, 역할, 기술)으로 쓴다
+  if (p.roles?.length) { const s = sheetOf(p); return sheetLines({ ...s, outcome: opts?.lead ?? s.outcome }); }
   const lines: Omit<Block, "id" | "section">[] = [
     { tag: "h3", text: `${p.name} (${p.period.start.replace("-", ".")} – ${p.period.end.replace("-", ".")})` },
     { tag: "li", text: `핵심 성과: ${opts?.lead ?? (p.quantitative.join(", ") || p.outcome)}` },
@@ -21,8 +27,8 @@ export function projectBlock(p: Project, opts?: { lead?: string }) {
   return lines;
 }
 
-/** 원본 경력기술서 (사용자가 등록한 기존 문서를 재구성한 형태) */
-export function buildBaseResumeHtml(profile: CareerProfile, name: string, projects: Project[]) {
+/** 원본 경력기술서 (사용자가 등록한 기존 문서를 재구성한 형태). written을 주면 프로젝트 자리에 그 글을 그대로 넣는다 */
+export function buildBaseResumeHtml(profile: CareerProfile, name: string, projects: Project[], written?: Omit<Block, "id" | "section">[][]) {
   const ordered = [...projects].filter((p) => !p.archived && p.role).sort((a, b) => {
     // 원본은 캠페인·제휴 중심 순서 (사용자 기존 문서 기준)
     const pri = (p: Project) => (p.competencies.includes("campaign") ? 0 : p.competencies.includes("partnership") ? 1 : 2);
@@ -45,10 +51,8 @@ export function buildBaseResumeHtml(profile: CareerProfile, name: string, projec
   if (work) h.push(`<h3>${esc(work)}${dara ? " (2020.09 – 현재)" : ""}</h3>`);
   if (dara) h.push(`<ul><li><p>OTT·TVOD 콘텐츠 제휴 프로모션 기획 및 운영</p></li><li><p>카드사·통신사 제휴 혜택 운영 및 정산 관리</p></li><li><p>마케팅 성과 리포트 작성</p></li></ul>`);
   h.push(`<h2>Project Experience</h2>`);
-  for (const p of ordered) {
-    const b = projectBlock(p);
-    h.push(`<h3>${esc(b[0].text)}</h3>`);
-    h.push(`<ul>${b.slice(1).map((x) => `<li><p>${esc(x.text)}</p></li>`).join("")}</ul>`);
+  for (const b of written ?? ordered.map((p) => projectBlock(p))) {
+    h.push(blocksToHtml(b));
   }
   if (dara) h.push(`<h2>Education</h2><p>OO대학교 경영학과 졸업 (2016)</p><p>KAIST 기업 분석 과정 수료 (2025)</p>`);
   if (profile.certificates.length) h.push(`<h2>Certificates</h2><ul>${profile.certificates.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
@@ -173,7 +177,7 @@ export function generateChanges(args: { blocks: Block[]; job: JobPosting; match:
     if (oldHead) {
       const idx = blocks.indexOf(oldHead);
       const ids = [oldHead.id];
-      for (let k = idx + 1; k < blocks.length && blocks[k].tag === "li"; k++) ids.push(blocks[k].id);
+      for (let k = idx + 1; k < blocks.length && !isHeading(blocks[k]); k++) ids.push(blocks[k].id);
       changes.push({ id: id(), type: "삭제", before: oldHead.text, targets: ids, reason: "같은 프로젝트를 첫 번째 위치로 옮겼기 때문에 기존 위치의 중복 항목을 정리합니다.", jdQuote: "", evidence: { projectId: topProject.id, text: "위치 이동" }, status: "대기", alternatives: [] });
     }
   }
@@ -196,7 +200,7 @@ export function generateChanges(args: { blocks: Block[]; job: JobPosting; match:
     if (!head) continue;
     const idx = blocks.indexOf(head);
     const ids = [head.id];
-    for (let k = idx + 1; k < blocks.length && blocks[k].tag === "li"; k++) ids.push(blocks[k].id);
+    for (let k = idx + 1; k < blocks.length && !isHeading(blocks[k]); k++) ids.push(blocks[k].id);
     changes.push({ id: id(), type: "삭제", before: head.text, targets: ids, reason: `${ex.kind}: ${ex.reason} (원본 프로젝트 데이터는 보관함에 그대로 남습니다.)`, jdQuote: "", evidence: { projectId: ex.project.id, text: ex.project.name }, status: "대기", alternatives: [] });
   }
   return changes.filter((change) => change.type !== "변경" || change.before !== change.after);

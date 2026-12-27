@@ -13,7 +13,8 @@ import { DISCLOSURES } from "@/mocks/disclosures";
 import { compLabel } from "@/mocks/competencies";
 import { matchJob } from "@/features/analysis";
 import { appendResumeVersion } from "@/features/resume-versions";
-import { blocksToHtml, htmlToBlocks, projectBlock, type Block } from "@/features/resume";
+import { hasTitle } from "@/features/project-format";
+import { blocksToHtml, htmlToBlocks, isHeading, projectBlock, type Block } from "@/features/resume";
 
 /* ─────────────────────────────────────────────
    사건 2·3·4·6 판단 (목업 엔진 · 순수 함수)
@@ -255,12 +256,12 @@ export function projectLines(html: string, projects: Project[]) {
   let order = 0;
   blocks.forEach((b, i) => {
     if (b.tag !== "h3" || b.section !== "Project Experience") return;
-    const p = projects.find((x) => b.text.startsWith(x.name));
+    const p = projects.find((x) => hasTitle(x, b.text));
     const idx = order++;
     if (!p) return;
     let line: Block | undefined;
-    for (let k = i + 1; k < blocks.length && blocks[k].tag === "li"; k++) {
-      if (blocks[k].text.startsWith("핵심 성과")) { line = blocks[k]; break; }
+    for (let k = i + 1; k < blocks.length && !isHeading(blocks[k]); k++) {
+      if (/^(\d\. )?(핵심 )?성과/.test(blocks[k].text)) { line = blocks[k]; break; }
     }
     if (line) out.push({ projectId: p.id, projectName: p.name, index: idx, line: line.text, blockId: line.id });
   });
@@ -355,7 +356,7 @@ export function analyzeMarket(state: EngineState, resume: ResumeSnapshot): { cod
   const top = [...count.entries()].filter(([, n]) => n >= MARKET_MIN_HITS).sort((a, b) => b[1] - a[1]).map(([comp, hits]) => ({ comp, hits }));
   if (!top.length) return { code: "MARKET_NO_TREND", window, top };
   const order = projectOrder(resume.html);
-  const indexOf = (p: Project) => order.findIndex((t) => t.startsWith(p.name));
+  const indexOf = (p: Project) => order.findIndex((t) => hasTitle(p, t));
   let sawInCareer = false;
   for (const { comp, hits } of top) {
     // 그 역량이 '주력'인 프로젝트(역량 목록 앞 2개)만 근거로 본다. 곁가지로 붙은 역량은 숨은 강점으로 보지 않는다
@@ -372,7 +373,7 @@ export function analyzeMarket(state: EngineState, resume: ResumeSnapshot): { cod
     const fromIndex = indexOf(pick);
     const quotes = window.map((j) => ({ jobId: j.id, text: (latest(state, j.id)?.required ?? []).find((r) => r.competencies.includes(comp))?.text ?? "" })).filter((q) => q.text);
     const head = projectBlock(pick)[0].text;
-    const afterOrder = [head, ...order.filter((t) => !t.startsWith(pick.name))];
+    const afterOrder = [head, ...order.filter((t) => !hasTitle(pick, t))];
     const signal: MarketSignal = {
       type: "market", competency: comp, label: compLabel(comp), hits, window: window.length, jobIds: window.map((j) => j.id), quotes,
       projectId: pick.id, projectName: pick.name, projectProof: pick.quantitative.join(", "), resumeId: resume.id, resumeTitle: resume.title,
@@ -433,7 +434,7 @@ export function moveProjectFirst(html: string, project: Project) {
     if (blocks[i].tag === "h3") groups.push([blocks[i]]);
     else groups[groups.length - 1]?.push(blocks[i]);
   }
-  const idx = groups.findIndex((g) => g[0].text.startsWith(project.name));
+  const idx = groups.findIndex((g) => hasTitle(project, g[0].text));
   const moved = idx >= 0 ? groups[idx] : projectBlock(project).map((b, k) => ({ ...b, id: `new-${k}`, section: "Project Experience" }) as Block);
   const rest = groups.filter((_, k) => k !== idx);
   const next = [...blocks.slice(0, start), ...moved, ...rest.flat(), ...blocks.slice(sectionEnd)];
