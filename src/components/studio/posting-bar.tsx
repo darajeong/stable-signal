@@ -2,9 +2,10 @@
 /** 경력기술서 맨 위: 어느 공고에 낼지 고른다(공고 검색, 링크·본문, PDF·그림). 공고를 고르면 맞는 프로젝트를 골라 그 공고에 맞춰 다듬는다. 공고 없이 쓰면 어디에나 내는 기본 경력기술서다 */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, FileUp, Link2, Loader2, Minus, RefreshCw, Search, Sparkles } from "lucide-react";
+import { Check, ChevronDown, FileUp, Link2, Loader2, Minus, RefreshCw, Search, Sparkles } from "lucide-react";
 import { Badge, Card, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/overlay";
 import { PostingDialog, type PostingAsk } from "@/components/studio/posting-dialog";
 import type { RefineAsk } from "@/components/studio/refine-dialog";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
@@ -13,6 +14,13 @@ import { REAL_JOBS } from "@/features/real-jobs/client";
 import { POSTING_FILES } from "@/hooks/use-posting-input";
 
 const LINK = "font-medium text-primary hover:underline";
+
+/** 공고를 넣는 세 가지 방법. 고른 공고가 있으면 '공고 바꾸기' 안에 넣는다 */
+const WAYS = [
+  { way: "search", name: "공고 검색", icon: <Search /> },
+  { way: "direct", name: "링크·본문 붙여 넣기", icon: <Link2 /> },
+  { way: "file", name: "PDF·그림 올리기", icon: <FileUp /> },
+] as const;
 
 /** left: 문서에 넣었지만 아직 다듬지 않은 프로젝트. made: 다듬은 글의 수 */
 export function PostingBar({ targets, target, sheet, left, shown, made, onPick, onRefine }: { targets: SheetTarget[]; target?: SheetTarget; sheet: CareerSheet; left: string[]; shown: number; made: number; onPick: (key: string) => void; onRefine: (ask: RefineAsk) => void }) {
@@ -29,6 +37,7 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
       : { title: left.length < shown ? `프로젝트 ${shown}개 가운데 ${left.length}개는 아직 적은 그대로예요` : `프로젝트 ${shown}개가 아직 적은 그대로예요`, desc: "AI가 핵심성과와 담당 역할을 회사에 낼 문장으로 다듬어요. 자료에 있는 숫자를 살려요." })
     : { title: posting ? "이 공고에 맞춰 모두 다듬었어요" : "프로젝트를 모두 다듬었어요", desc: "읽어 보고, 고칠 글을 누르면 바로 고칠 수 있어요." };
 
+  const open = (way: (typeof WAYS)[number]["way"]) => { if (way === "file") picker.current?.click(); else setAsk({ way }); };
   const drop = (e: React.DragEvent) => { const file = e.dataTransfer.files[0]; if (!file || run) return; e.preventDefault(); setAsk({ way: "direct", file }); };
   return (
     <Card className="overflow-hidden" onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} onDrop={drop}>
@@ -40,11 +49,12 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
         </div>
         {/* 단추에 손이 가면 실제 공고를 미리 읽어 둔다 */}
         <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-col" onPointerEnter={() => void client.prefetchQuery(REAL_JOBS)}>
-          {target ? <Button variant="secondary" disabled={!!run} onClick={() => setAsk({ way: "search" })}><RefreshCw />공고 바꾸기</Button> : <>
-            <Button variant="secondary" disabled={!!run} onClick={() => setAsk({ way: "search" })}><Search />공고 검색</Button>
-            <Button variant="secondary" disabled={!!run} onClick={() => setAsk({ way: "direct" })}><Link2 />링크·본문 붙여 넣기</Button>
-            <Button variant="secondary" disabled={!!run} onClick={() => picker.current?.click()}><FileUp />PDF·그림 올리기</Button>
-          </>}
+          {target ? (
+            <Dropdown>
+              <DropdownTrigger asChild><Button variant="secondary" disabled={!!run}><RefreshCw />공고 바꾸기<ChevronDown /></Button></DropdownTrigger>
+              <DropdownContent>{WAYS.map((w) => <DropdownItem key={w.way} icon={w.icon} onSelect={() => open(w.way)}>{w.name}</DropdownItem>)}</DropdownContent>
+            </Dropdown>
+          ) : WAYS.map((w) => <Button key={w.way} variant="secondary" disabled={!!run} onClick={() => open(w.way)}>{w.icon}{w.name}</Button>)}
           <input ref={picker} type="file" accept={POSTING_FILES} className="hidden" aria-label="공고 파일 고르기" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) setAsk({ way: "direct", file }); }} />
         </div>
       </div>
@@ -68,7 +78,7 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
           {run && <Progress value={(run.done / run.total) * 100} label="다듬기 진행률" className="mt-2" />}
         </div>
         {!matching && <div className="flex flex-wrap gap-2 max-sm:w-full">
-          {(run ? sheet.here : made > 0) && <Button variant={left.length && !run ? "ghost" : "secondary"} className="max-sm:flex-1" onClick={() => onRefine({ view: "result", ids: run?.ids })}>{run ? "다듬는 것 보기" : "전과 견줘 보기"}</Button>}
+          {(run ? sheet.here : made > 0) && <Button variant={left.length && !run ? "ghost" : "secondary"} className="max-sm:flex-1" onClick={() => onRefine({ view: "result", ids: run?.ids })}>{run ? "다듬는 것 보기" : "다듬기 전후 비교"}</Button>}
           {!run && left.length > 0 && <Button className="max-sm:flex-1" onClick={() => onRefine({ view: "pick" })}><Sparkles />{posting ? "이 공고에 맞춰 다듬기" : "AI로 다듬기"}</Button>}
         </div>}
       </div>

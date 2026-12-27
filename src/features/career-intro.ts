@@ -1,11 +1,11 @@
 /**
  * 경력기술서에서 프로젝트가 아닌 부분 (12/27 다라가 준 형식).
  *   맨 위: Personal Information / Education / Professional Development / Strengths / Experience
- *   맨 뒤: Certificates / Activities / Skills. 어학과 수상은 적은 것이 있을 때만 그 사이에 넣는다
+ *   맨 뒤: Certificates / Activities / Skills(한 분야를 한 줄에 옆으로). 어학과 수상은 적은 것이 있을 때만 그 사이에 넣는다
  * 문서의 글을 눌러 바로 고치거나(components/studio/sheet-paper.tsx) 왼쪽의 고치기에서 칸으로 고친다(intro-edit.tsx). 비어 있는 부분은 넣지 않는다.
  */
 import type { CareerProfile } from "@/types";
-import { groupSkills, parseSkills } from "@/features/career-rows";
+import { groupSkills, parseSkills, skillsLine } from "@/features/career-rows";
 
 export const INTRO_PARTS = [
   { key: "personal", label: "인적 사항", title: "Personal Information", empty: "생년월일, 성별" },
@@ -58,7 +58,7 @@ export function introLines(p: IntroFacts): Record<IntroPart, Line[]> {
     work: part("Experience", (p.work ?? []).flatMap((x) => two(splitEntry(x)))),
     certificates: [...part("Certificates", (p.certificates ?? []).map(li)), ...part("Languages", (p.languages ?? []).map(li))],
     activities: [...part("Activities", (p.activities ?? []).map(li)), ...part("Awards", prizesOf(p).map(li))],
-    skills: part("Skills", skillGroupsOf(p).flatMap((x) => { const g = parseSkills(x); return [...(g.name ? [{ tag: "h3" as const, text: g.name }] : []), ...g.items.map(li)]; })),
+    skills: part("Skills", skillGroupsOf(p).map((x) => li(skillsLine(parseSkills(x))))),
   };
 }
 

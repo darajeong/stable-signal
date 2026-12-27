@@ -139,6 +139,28 @@ def test_sheet_puts_numbers_from_the_document_into_results():
     assert "12" not in run("sheet", {"project": project}, numbered, fine, numbered, fine)["outcome"]
 
 
+def test_sheet_keeps_figures_shown_before_polishing():
+    fine = {"unsupported": []}
+    project = {"name": "해지 방어", "process": "해지 위험 고객을 분류", "outcome": "해지율 12%에서 8%로 감소"}
+    source = "해지 방어\n해지율 12%에서 8%로 감소\n혜택 비용 18% 절감\n상담 3,000건 처리"
+    plain = {**SHEET, "outcomes": SHEET["outcomes"][:1], "roles": [{"kind": "문제 해결", "text": "고객 분류 기준 설계; 상담 자료 정리"}]}
+    before = "해지율 12%에서 8%로 감소\n혜택 비용 18% 절감\n가입자 77% 증가\n상담 3,000건을 처리했다."
+    # 두 번 써도 빠진 숫자는 전 문장을 그대로 남긴다. 자료에 없는 77%와 '~했다'로 끝나는 글은 옮기지 않는다
+    made = run("sheet", {"project": project, "source": source, "before": before}, plain, fine, plain, fine)
+    assert made["outcome"].splitlines() == ["고객 분류와 혜택 발송을 통해 해지율 12%에서 8%로 감소", "혜택 비용 18% 절감"]
+    assert [r["text"] for r in made["roles"]] == ["고객 분류 기준 설계, 상담 자료 정리"]
+    # 줄여 달라는 부탁에는 되돌려 넣지 않는다
+    assert "18%" not in run("sheet", {"project": project, "source": source, "before": before, "ask": "한 줄로 줄여 줘", "now": before}, plain, fine)["outcome"]
+
+
+def test_amounts_read_the_same_value_written_another_way():
+    assert site_ai._amounts("9천 명, 3,200만원, 1.4만 명, 5%") == site_ai._amounts("9,000명, 3200만 원, 14,000명, 5%")
+    assert site_ai._keep_figures("가입 9,000명 달성", ["가입 9천 명", "비용 21% 절감"]) == "가입 9,000명 달성\n비용 21% 절감"
+    # AI가 확 줄여 써도 여섯 줄까지는 되살린다
+    lines = [f"지표{n} {n}% 개선" for n in range(11, 19)]
+    assert site_ai._keep_figures(lines[0], lines).splitlines() == lines[:6]
+
+
 def test_figures_skip_dates_names_and_goals():
     assert site_ai._figures("2024년 3월 ~ 2024.05, GA4로 분석\n목표: 구독자 1만명\n목표 대비 120% 달성\n제휴사 24곳, 매출 3,200만원") == ["120%", "24곳", "3,200만원"]
 

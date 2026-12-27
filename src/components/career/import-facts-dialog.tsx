@@ -106,7 +106,7 @@ export function ImportFactsDialog({ open, onOpenChange, keys, current: given, on
             </div>
             {(looking || error) && (
               <p className="mb-2 flex flex-wrap items-center gap-2 rounded-[10px] bg-surface-2 px-3 py-2.5 text-[13px] text-fg-2" aria-live="polite">
-                {looking ? <><Loader2 className="size-4 animate-spin text-primary" />자료를 모두 견줘 보며 학력과 회사를 정리하고 있어요. 10초쯤 걸려요.</> : <>학력과 회사를 정리하지 못했어요. {error}<Button size="xs" variant="secondary" onClick={retry}><RotateCcw />다시 하기</Button></>}
+                {looking ? <><Loader2 className="size-4 animate-spin text-primary" />자료를 모두 비교하며 학력과 회사를 정리하고 있어요. 10초쯤 걸려요.</> : <>학력과 회사를 정리하지 못했어요. {error}<Button size="xs" variant="secondary" onClick={retry}><RotateCcw />다시 하기</Button></>}
               </p>
             )}
             {looking && nothing ? null : nothing ? (
