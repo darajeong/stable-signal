@@ -14,6 +14,7 @@ import { useUI } from "@/stores/ui";
 import { ensureSeed, useData, useMe } from "@/stores/data";
 import { ReminderClock } from "@/components/reminders/reminder-clock";
 import { useAlertSync } from "@/features/backend/alerts";
+import { useCareerSync } from "@/features/backend/career-sync";
 import { usePickSync } from "@/features/backend/mail-pick";
 import { settleWorkspace } from "@/features/backend/sign-in";
 import { useAccountId } from "@/features/backend/use-backend";
@@ -80,8 +81,8 @@ function MobileDrawer() {
   );
 }
 
-/** 화면을 그리지 않고, 매일 아침 알림과 공고 고르기에 쓸 정보만 서버와 맞춘다 */
-function AlertSync() { useAlertSync(); usePickSync(); return null; }
+/** 화면을 그리지 않고, 매일 아침 알림과 공고 고르기에 쓸 정보, 계정에 저장하기로 한 내 경험을 서버와 맞춘다 */
+function AlertSync() { useAlertSync(); usePickSync(); useCareerSync(); return null; }
 
 /**
  * 처음 로그인해 아직 이름을 묻지 않은 사람은 안내 화면(/onboarding)으로 보내고, 마치면 보던 화면으로 돌아온다.

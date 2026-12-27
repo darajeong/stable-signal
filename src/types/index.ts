@@ -159,6 +159,8 @@ export interface CareerDocument {
   stamp?: string;
   /** 자료 종류를 내가 골랐는지. 그러면 AI가 바꾸지 않는다 */
   kindByMe?: boolean;
+  /** 다른 기기에서 넣은 자료. 여기에는 이름만 있고 본문과 원본은 그 기기에 있어서, 다시 읽는 것도 그 기기가 한다 (features/backend/career-box.ts) */
+  away?: boolean;
 }
 
 export type Industry =

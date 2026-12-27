@@ -60,7 +60,7 @@ export function DeleteAccount() {
             <div>
               <div className="font-semibold text-fg">지우는 것</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                <li>서버의 경력 문서, 지원 현황, 시그의 판단과 결과물, 시그의 기억, 예약한 알림, 구글 연결</li>
+                <li>서버의 경력 문서, 계정에 저장한 내 경험, 지원 현황, 시그의 판단과 결과물, 시그의 기억, 예약한 알림, 구글 연결</li>
                 <li>로그인 계정과 개발용 실행 기록(실행 기록은 몇 시간 뒤에 지워져요)</li>
                 <li>이 브라우저에 저장된 내 작업 공간과 올린 파일</li>
               </ul>

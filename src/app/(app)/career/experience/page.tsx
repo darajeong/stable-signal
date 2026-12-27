@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { ProjectForm } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
 import { linesOf, missingFormat, periodText, PROJECT_SORTS, sheetOf, sortProjects, type ProjectSort } from "@/features/project-format";
+import { CareerSaveLine } from "@/components/career/career-save";
 import { Materials } from "@/components/career/materials";
 import { useIngest } from "@/components/career/use-ingest";
 import { DRAFT_TAG, SOURCE_LABEL, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
@@ -159,6 +160,7 @@ function ExperienceInner() {
       {!d.documents.some(doc => !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
         경력기술서를 올리면 바로 분석해요. 끝나면 아래 프로젝트에서 핵심성과와 담당 역할이 맞는지 확인하세요. 파일 없이도 직접 추가할 수 있어요.
       </Callout>}
+      <CareerSaveLine />
       <Materials />
 
       {/* 여기부터는 위 자료로 저절로 만든 프로젝트. 분석 단추가 없어서, 아래가 무엇인지 제목으로 나눠 알려 준다 */}

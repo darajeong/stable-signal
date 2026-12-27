@@ -193,7 +193,7 @@ export function Materials() {
                 const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
                 const retry = !!doc.failed && !working && doc.inUse && !locked(doc) && (doc.url ? !!linkKind(doc.url) : !!doc.extractedText?.trim());
                 const pages = from === "notion" && doc.pages ? `${doc.pages}쪽${doc.more ? "까지" : ""} 읽음` : "";
-                const about = [from && SOURCE[from], done && !working && pages, done && !working && doc.kind !== "자격증" && (made ? `프로젝트 ${made}개` : "프로젝트 없음")].filter(Boolean).join(" · ");
+                const about = [from && SOURCE[from], doc.away && "다른 기기에서 넣음", done && !working && pages, done && !working && doc.kind !== "자격증" && (made ? `프로젝트 ${made}개` : "프로젝트 없음")].filter(Boolean).join(" · ");
                 return (
                   <li key={doc.id} className={cn("flex flex-wrap items-center gap-x-2 gap-y-2.5 px-4 py-3 text-[13px] sm:gap-x-4", COLS, focusDoc === doc.id && "bg-primary-surface/30")}>
                     <div className={cn("flex min-w-0 basis-full items-start gap-2", !doc.inUse && "opacity-60")}>
@@ -223,7 +223,7 @@ export function Materials() {
         )}
       </div>
 
-      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호·생년월일·성별은 가리고, 서버에는 저장하지 않아요).</p>
+      <p className="mt-2 text-xs text-muted">첨부 원본과 추출한 본문은 이 브라우저에만 저장돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호·생년월일·성별은 가리고, 서버에는 저장하지 않아요).</p>
 
       <NotionDialog open={connecting} onOpenChange={setConnecting} onConnected={connected} />
 
@@ -243,7 +243,7 @@ export function Materials() {
           {preview.url && preview.doc.mime.startsWith("image") && <img src={preview.url} alt={preview.doc.name} className="mx-auto max-h-[60vh] rounded-[10px]" />}
           {preview.url && preview.doc.mime.includes("pdf") && <iframe src={preview.url} title="PDF 미리보기" className="h-[60vh] w-full rounded-[10px] border border-border" />}
           {preview.url && <a href={preview.url} download={preview.doc.name} className="mt-3 inline-block text-sm text-primary hover:underline">로컬 원본 다운로드</a>}
-          {preview.doc.extractedText ? <div className="mt-4"><div className="mb-1 text-[12px] font-semibold text-muted">읽은 본문</div><pre className="max-h-[40vh] overflow-auto rounded-[10px] bg-surface-2 p-4 font-sans text-[13px] whitespace-pre-wrap scroll-thin">{preview.doc.extractedText}</pre></div> : !preview.url && <div className="py-10 text-center text-[13px] text-muted">{preview.doc.simulated ? "데모용 샘플에는 원본 파일이 없어요." : "이 브라우저에서 원본을 찾을 수 없어요."}</div>}
+          {preview.doc.extractedText ? <div className="mt-4"><div className="mb-1 text-[12px] font-semibold text-muted">읽은 본문</div><pre className="max-h-[40vh] overflow-auto rounded-[10px] bg-surface-2 p-4 font-sans text-[13px] whitespace-pre-wrap scroll-thin">{preview.doc.extractedText}</pre></div> : !preview.url && <div className="py-10 text-center text-[13px] text-muted">{preview.doc.simulated ? "데모용 샘플에는 원본 파일이 없어요." : preview.doc.away ? "원본과 본문은 이 자료를 올린 기기에 있어요. 여기에서도 보려면 같은 파일을 다시 올려 주세요." : "이 브라우저에서 원본을 찾을 수 없어요."}</div>}
         </DialogContent>}
       </Dialog>
     </section>
