@@ -300,7 +300,7 @@ def test_sample_alert_looks_like_the_real_one(me):
     said = me.said()
     for words in ("시험 알림이에요", "링크드인 메일 속 공고 5개 중 1개를 골랐어요", "왜 이 공고예요?", "지원 전에 확인하세요", "나머지 4개는요?", "이 공고로 지원 준비하기", "다른 공고 보기"):
         assert words in said
-    assert "pick=sample" not in said
+    assert "/jobs/mail?pick=sample" in said and "/jobs?reco=1" in said  # 진짜와 같은 화면을 연다
     me.reply = httpx.Response(500)
     assert me.call("POST", "/slack/test").status_code == 502
 

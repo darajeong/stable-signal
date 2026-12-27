@@ -4,7 +4,7 @@ import * as React from "react";
 import { create } from "zustand";
 import { toast } from "sonner";
 import { useData } from "@/stores/data";
-import { addNotes, applyMatch, basePlan, EMPTY_PLAN, itemOf, matchBody, NO_TARGET, sheetBody, sheetText, wantsOf, type SheetItem, type SheetPlan, type SheetTarget } from "@/features/career-sheet";
+import { addNotes, applyMatch, basePlan, EMPTY_PLAN, itemOf, matchBody, NO_TARGET, sheetBody, sheetText, wantsOf, withBrief, type SheetItem, type SheetPlan, type SheetTarget } from "@/features/career-sheet";
 import { sheetLines } from "@/features/project-format";
 import { passagesOf } from "@/features/source-passage";
 import { siteAi, siteAiError, type MatchAi, type SheetAi } from "@/features/site-ai/client";
@@ -99,11 +99,13 @@ export function useCareerSheet(target: SheetTarget | undefined, kpis: string[]) 
     if (!ids.length) return;
     useWork.setState((w) => ({ matching: [...w.matching, key], noMatch: without(w.noMatch, key) }));
     let reason = "";
+    let made: MatchAi | null = null;
     try {
-      const made = await siteAi<MatchAi>("match", matchBody(projects, posting, d.careerSheets?.[NO_TARGET]?.items ?? {}));
+      made = await siteAi<MatchAi>("match", matchBody(projects, posting, d.careerSheets?.[NO_TARGET]?.items ?? {}));
       if (!made) reason = "지금은 AI가 쉬고 있어요. 넣을 프로젝트를 직접 골라 주세요.";
-      else setPlan((p) => applyMatch(p, made, ids, new Date().toISOString(), only || !Object.keys(p.items).length));
     } catch (error) { reason = siteAiError(error); }
+    const got = withBrief(made, target.record?.brief);
+    if (got) { reason = ""; setPlan((p) => applyMatch(p, got, ids, new Date().toISOString(), only || !Object.keys(p.items).length)); }
     useWork.setState((w) => ({ matching: w.matching.filter((x) => x !== key), noMatch: reason ? { ...w.noMatch, [key]: reason } : w.noMatch }));
   }, [current, key, setPlan, target]);
 

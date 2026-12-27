@@ -34,7 +34,7 @@ export function PickConsent({ account, slack, open, onOpenChange }: { account: s
         <DialogContent size="sm" title="먼저 내 경험을 넣어 주세요" desc="메일 속 공고를 ‘내 경험’에 저장한 프로젝트와 비교해요."
           footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>나중에</Button><Link href="/career/experience" className={buttonVariants()}>내 경험으로 가기</Link></>}>
           <div className="space-y-2 text-[13px] leading-relaxed text-fg-2">
-            <p>{d.projects.length ? "저장한 프로젝트를 모두 꺼 두었어요. 내 경험에서 비교에 쓸 프로젝트를 다시 켜 주세요." : "이 계정에는 아직 저장한 경험이 없어요. 이력서나 포트폴리오를 PDF나 Word로 올리면 AI가 프로젝트로 정리해요."}</p>
+            <p>{d.projects.length ? "저장한 프로젝트를 모두 숨겨 두었어요. 내 경험에서 비교에 쓸 프로젝트를 다시 체크해 주세요." : "이 계정에는 아직 저장한 경험이 없어요. 이력서나 포트폴리오를 PDF나 Word로 올리면 AI가 프로젝트로 정리해요."}</p>
             <p>채용 사이트에 설정해 둔 조건은 다시 적지 않아도 돼요. 희망 직무는 적어 두면 더 잘 골라요.</p>
             {!d.projects.length && <p className="text-muted">경험은 넣은 브라우저에만 저장돼요. 다른 컴퓨터나 데모 화면에서 본 경험은 여기에 없어요.</p>}
           </div>

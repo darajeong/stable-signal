@@ -2,7 +2,7 @@
 /** 경력기술서를 맞출 공고를 고르는 창. 무엇으로 넣을지는 posting-bar.tsx의 단추에서 이미 골랐으니, 창 안에는 그 방법만 보여 준다 */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CloudDownload, Loader2, Search } from "lucide-react";
+import { CloudDownload, FileUp, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Input, Label, Skeleton, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,8 @@ import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { cleanJdTitle } from "@/components/studio/jd-dialog";
 import { parseJD } from "@/features/analysis";
 import { NO_TARGET, type SheetTarget } from "@/features/career-sheet";
-import { recordId, upsertRecord, type JobRecord } from "@/features/job-history";
+import { recordId, type JobRecord } from "@/features/job-history";
+import { putRecord } from "@/features/my-posting";
 import { JOB_TEXT_LIMIT, jobInputError } from "@/features/job-import/input";
 import { topRecommended } from "@/features/job-recommend";
 import type { RealJob } from "@/features/real-jobs/boards";
@@ -18,7 +19,7 @@ import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
 import { jobTitleOf, judgeText } from "@/features/real-jobs/record";
 import { searchRealJobs } from "@/features/real-jobs/search";
 import { companyNameOf } from "@/features/resume-focus";
-import { usePostingInput } from "@/hooks/use-posting-input";
+import { POSTING_FILES, usePostingInput } from "@/hooks/use-posting-input";
 import { OCR_PDF_PAGES } from "@/lib/page-images";
 import { cn } from "@/lib/utils";
 import { JOBS } from "@/mocks/jobs";
@@ -26,8 +27,8 @@ import { ROLES } from "@/mocks/roles";
 import { useData, useUserData } from "@/stores/data";
 
 export type PostingWay = "search" | "direct";
-/** 창을 열 때: 공고 검색인지 직접 넣기인지, 이미 고른 파일이 있는지 */
-export interface PostingAsk { way: PostingWay; file?: File }
+/** 창을 열 때: 공고 검색인지 직접 넣기인지, 이미 고른 파일이 있는지. about: 메일로 온 공고처럼 회사와 제목은 이미 알고 글만 넣을 때 */
+export interface PostingAsk { way: PostingWay; file?: File; about?: Pick<JobRecord, "companyName" | "title" | "source"> }
 /** 처음 보여 주는 실제 공고 수. 검색하면 더 많이 보여 준다 */
 const FIRST = 20, MOST = 60;
 /** 내 공고는 이만큼만 먼저 보여 줘서 아래의 실제 공고가 가려지지 않게 한다 */
@@ -48,12 +49,12 @@ function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingA
     const id = recordId({ text: o.text });
     if (!d.jobHistory?.some((r) => r.id === id)) {
       const { roleKey, match: m } = judgeText(d, o);
-      update((dd) => ({ jobHistory: upsertRecord(dd.jobHistory, { id, kind: "custom", via: o.via, companyName: o.company, title: o.title, roleKey, text: o.text.slice(0, JOB_TEXT_LIMIT), segment: dd.profile.segment || "경력", ...(o.source && { source: o.source }), ...(o.filename && { filename: o.filename }), at: new Date().toISOString(), requiredMet: m.requiredMet, requiredTotal: m.requiredTotal }) }));
+      update((dd) => putRecord(dd, { id, kind: "custom", via: o.via, companyName: o.company, title: o.title, roleKey, text: o.text.slice(0, JOB_TEXT_LIMIT), segment: dd.profile.segment || "경력", ...(o.source && { source: o.source }), ...(o.filename && { filename: o.filename }), at: new Date().toISOString(), requiredMet: m.requiredMet, requiredTotal: m.requiredTotal }));
     }
     pick(`record:${id}`);
   };
   return way === "search" ? <SearchJobs targets={targets} target={target} onPick={pick} onAdd={add} onDirect={() => setWay("direct")} />
-    : <PasteJob file={ask.file} onClose={onClose} onAdd={add} />;
+    : <PasteJob file={ask.file} about={ask.about} onClose={onClose} onAdd={add} />;
 }
 type Add = (o: { text: string; company: string; title: string } & Pick<JobRecord, "via" | "source" | "filename">) => void;
 
@@ -117,22 +118,23 @@ function Row({ label, on, busy, disabled, onClick, children }: { label: string; 
   );
 }
 
-function PasteJob({ file, onClose, onAdd }: { file?: File; onClose: () => void; onAdd: Add }) {
+function PasteJob({ file, about, onClose, onAdd }: { file?: File; about?: PostingAsk["about"]; onClose: () => void; onAdd: Add }) {
   const input = usePostingInput(), { value, source, filename, busy, reading, error, urlOnly, importable } = input;
-  const [names, setNames] = React.useState<{ company?: string; title?: string }>({});
+  const known = about && { company: about.companyName, title: about.title };
+  const [names, setNames] = React.useState<{ company?: string; title?: string }>(known ?? {});
   // 새 공고를 불러오면 전 공고에 적은 이름은 지운다
   const from = `${filename ?? ""}|${source?.url ?? ""}`, [seen, setSeen] = React.useState(from);
-  if (seen !== from) { setSeen(from); setNames({}); }
-  const first = React.useRef(file);
+  if (seen !== from) { setSeen(from); setNames(known ?? {}); }
+  const first = React.useRef(file), picker = React.useRef<HTMLInputElement>(null);
   const { onFile } = input;
   // 파일을 먼저 고르고 연 창이면 바로 읽는다
   React.useEffect(() => { const f = first.current; first.current = undefined; if (f) void onFile(f); }, [onFile]);
   const ready = !!value.trim() && !jobInputError(value), pj = React.useMemo(() => (ready ? parseJD(value) : null), [ready, value]);
   const company = names.company ?? pj?.companyName?.trim() ?? source?.company ?? "", title = names.title ?? (pj && cleanJdTitle(pj.title)) ?? "";
   const lost = pj && [!company.trim() && "회사", !title.trim() && "직무"].filter(Boolean).join("와 ");
-  const submit = () => onAdd({ text: value.trim(), company: company.trim(), title: title.trim(), via: "direct", source: source ?? undefined, filename });
+  const submit = () => onAdd({ text: value.trim(), company: company.trim(), title: title.trim(), via: "direct", source: source ?? about?.source, filename });
   return (
-    <DialogContent size="lg" title={file ? "PDF·그림 올리기" : "링크·본문 붙여 넣기"} desc={file ? "파일에서 읽은 글을 보고, 틀린 곳이 있으면 고쳐 주세요." : "채용 페이지 링크나 공고 글을 붙여 넣어 주세요. 파일을 끌어 놓아도 돼요."}
+    <DialogContent size="lg" title={about ? `${about.companyName} · ${about.title}` : file ? "PDF·그림 올리기" : "링크·본문 붙여 넣기"} desc={about ? "공고 글을 붙여 넣거나 PDF·그림을 올려 주세요. 요건에 맞춰 프로젝트를 다시 골라 드려요." : file ? "파일에서 읽은 글을 보고, 틀린 곳이 있으면 고쳐 주세요." : "채용 페이지 링크나 공고 글을 붙여 넣어 주세요. 파일을 끌어 놓아도 돼요."}
       footer={<><Button variant="ghost" size="sm" onClick={onClose}>취소</Button>
         {importable ? <Button size="sm" loading={busy} onClick={() => void input.onImport()}>{!busy && <CloudDownload />}공고 불러오기</Button>
           : <Button size="sm" disabled={busy || !pj || !!lost} onClick={submit}>이 공고로 쓰기</Button>}</>}>
@@ -140,6 +142,8 @@ function PasteJob({ file, onClose, onAdd }: { file?: File; onClose: () => void; 
         <Textarea rows={11} value={value} disabled={busy} autoFocus onChange={(e) => input.type(e.target.value)} aria-label="공고 링크 또는 본문" className="resize-none"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && importable && !e.nativeEvent.isComposing) { e.preventDefault(); void input.onImport(); } }}
           placeholder={"여기에 붙여 넣거나, 파일을 끌어 놓으세요.\n\n예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />
+        <Button variant="secondary" size="xs" disabled={busy} onClick={() => picker.current?.click()}><FileUp />PDF·그림 고르기</Button>
+        <input ref={picker} type="file" accept={POSTING_FILES} className="hidden" aria-label="이 창에서 공고 파일 고르기" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onFile(f); }} />
         <div className="text-[13px]" aria-live="polite">
           {reading ? <p className="inline-flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" />AI가 그림에서 글자를 읽고 있어요. 10초쯤 걸려요.</p>
             : busy ? <p className="inline-flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" />공고를 읽고 있어요.</p>

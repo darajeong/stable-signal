@@ -120,6 +120,7 @@ def test_one_mail_becomes_one_slack_message_with_reasons(p):
     buttons = message["blocks"][-1]["elements"]
     assert [b["text"]["text"] for b in buttons] == ["이 공고로 지원 준비하기", "다른 공고 보기"]
     assert buttons[0]["url"] == f"https://stable-signal.vercel.app/jobs/mail?pick={row['id']}" and "m1" not in buttons[0]["url"]
+    assert buttons[1]["url"] == "https://stable-signal.vercel.app/jobs?reco=1"
     assert p.call("GET", f"/mails/picks/{row['id']}").json() == row
     p.picks.run(DARA)
     assert len(p.sent) == 1 and len(p.asked) == 1  # 같은 메일은 한 번만
@@ -196,7 +197,7 @@ def test_single_posting_mail(p):
     assert text.startswith("📬 원티드에서 온 공고, 이 점이 맞아요") and "*맞는 점*" in text and "나머지" not in text
     assert "1월 31일 마감" in text and "경력 1∼3년을 찾는 공고예요. 내 경력은 4년이에요." in text
     assert "1.5년 계약직" not in text  # 메일에 없는 숫자
-    assert len(message["blocks"][-1]["elements"]) == 1
+    assert [b["text"]["text"] for b in message["blocks"][-1]["elements"]] == ["이 공고로 지원 준비하기", "다른 공고 보기"]  # 공고가 하나뿐인 메일도 공고 검색으로 갈 수 있다
 
 
 def test_ad_mails_are_read_but_events_leave_nothing(p):

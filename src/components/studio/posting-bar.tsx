@@ -2,7 +2,7 @@
 /** 경력기술서 맨 위: 어느 공고에 낼지 고른다(공고 검색, 링크·본문, PDF·그림). 공고를 고르면 맞는 프로젝트를 골라 그 공고에 맞춰 다듬는다. 공고 없이 쓰면 어디에나 내는 기본 경력기술서다 */
 import * as React from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, FileUp, Link2, Loader2, Minus, RefreshCw, Search, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ClipboardPaste, FileUp, Link2, Loader2, Minus, RefreshCw, Search, Sparkles } from "lucide-react";
 import { Badge, Card, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from "@/components/ui/overlay";
@@ -28,6 +28,7 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
   const picker = React.useRef<HTMLInputElement>(null), client = useQueryClient();
   const { run, matching, noMatch, plan } = sheet, posting = target?.posting, found = posting && plan.match;
   const picked = found ? found.picks.length : 0;
+  const brief = target?.record?.brief && target.record; // 메일에 적힌 것만 아는 공고
 
   const state = matching ? { title: "공고를 읽고 맞는 프로젝트를 고르고 있어요", desc: "10초쯤 걸려요." }
     : run ? { title: `${run.total}개 가운데 ${run.done}개를 다듬었어요`, desc: "다른 메뉴를 봐도 계속돼요. 새로고침만 하지 말아 주세요." }
@@ -45,10 +46,11 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
         <div className="min-w-0 flex-1 basis-[300px]">
           <h2 className="text-[17px] leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]">{target ? target.label : "어느 공고에 낼 경력기술서인가요?"}</h2>
           <p className="mt-1 text-[13px] text-fg-2">{!target ? "공고를 고르면 맞는 프로젝트만 골라서, 그 공고에 맞게 다듬어요. 지금은 공고 없이 쓰는 기본 경력기술서예요."
-            : <>{posting ? "이 공고에 낼 경력기술서예요." : "이 직무로 써 둔 글이에요."} <button type="button" disabled={!!run} className={LINK} onClick={() => onPick(NO_TARGET)}>공고 없이 쓰는 기본 글 보기</button></>}</p>
+            : <>{brief ? "메일에 적힌 것만 보고 프로젝트를 골랐어요. 공고 글을 넣으면 요건에 맞춰 다시 골라 드려요." : posting ? "이 공고에 낼 경력기술서예요." : "이 직무로 써 둔 글이에요."} <button type="button" disabled={!!run} className={LINK} onClick={() => onPick(NO_TARGET)}>공고 없이 쓰는 기본 글 보기</button></>}</p>
         </div>
         {/* 단추에 손이 가면 실제 공고를 미리 읽어 둔다 */}
         <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-col" onPointerEnter={() => void client.prefetchQuery(REAL_JOBS)}>
+          {brief && <Button disabled={!!run} onClick={() => setAsk({ way: "direct", about: brief })}><ClipboardPaste />공고 글 넣기</Button>}
           {target ? (
             <Dropdown>
               <DropdownTrigger asChild><Button variant="secondary" disabled={!!run}><RefreshCw />공고 바꾸기<ChevronDown /></Button></DropdownTrigger>
@@ -79,7 +81,7 @@ export function PostingBar({ targets, target, sheet, left, shown, made, onPick, 
         </div>
         {!matching && <div className="flex flex-wrap gap-2 max-sm:w-full">
           {(run ? sheet.here : made > 0) && <Button variant={left.length && !run ? "ghost" : "secondary"} className="max-sm:flex-1" onClick={() => onRefine({ view: "result", ids: run?.ids })}>{run ? "다듬는 것 보기" : "다듬기 전후 비교"}</Button>}
-          {!run && left.length > 0 && <Button className="max-sm:flex-1" onClick={() => onRefine({ view: "pick" })}><Sparkles />{posting ? "이 공고에 맞춰 다듬기" : "AI로 다듬기"}</Button>}
+          {!run && left.length > 0 && <Button variant={brief ? "secondary" : "primary"} className="max-sm:flex-1" onClick={() => onRefine({ view: "pick" })}><Sparkles />{posting ? "이 공고에 맞춰 다듬기" : "AI로 다듬기"}</Button>}
         </div>}
       </div>
       <PostingDialog ask={ask} onClose={() => setAsk(null)} targets={targets} target={target} onPick={onPick} />

@@ -8,7 +8,7 @@ import type { Application, JobVersion, Resume } from "@/types";
 
 export interface PostingSource { applications: Pick<Application, "jobId">[]; jobHistory?: JobRecord[]; jobVersions: Record<string, JobVersion[]>; knownVersions: Record<string, number> }
 
-export function careerPosting(d: PostingSource, key: string): { label: string; posting: AiPosting; jobId?: string; custom?: Resume["custom"] } | null {
+export function careerPosting(d: PostingSource, key: string): { label: string; posting: AiPosting; jobId?: string; custom?: Resume["custom"]; record?: JobRecord } | null {
   if (key.startsWith("job:")) {
     const job = JOBS.find((j) => j.id === key.slice(4));
     if (!job) return null;
@@ -18,5 +18,5 @@ export function careerPosting(d: PostingSource, key: string): { label: string; p
   const rec = d.jobHistory?.find((r) => `record:${r.id}` === key);
   if (!rec) return null;
   const custom = { companyName: rec.companyName, jobTitle: rec.title, jdText: rec.text };
-  return { label: [rec.companyName, rec.title].filter(Boolean).join(" · "), custom, posting: postingOf({ companyName: rec.companyName, title: rec.title, version: customPosting(custom).versions[0], text: rec.text }) };
+  return { label: [rec.companyName, rec.title].filter(Boolean).join(" · "), custom, record: rec, posting: postingOf({ companyName: rec.companyName, title: rec.title, version: customPosting(custom).versions[0], text: rec.text }) };
 }

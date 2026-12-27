@@ -123,7 +123,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
       ) : isError || !jobs.length ? (
         <Card><Empty title="실제 공고를 불러오지 못했어요." desc="잠시 후 다시 시도해 주세요. 예시 공고는 그대로 볼 수 있어요." action={<Button size="sm" onClick={() => void refetch()}>다시 시도</Button>} /></Card>
       ) : reco && !top.length ? (
-        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="아직 추천할 직무가 없어요." desc="내 경험에 경력기술서를 올리면, 프로젝트와 어울리는 직무의 공고만 골라 드려요." action={<Link href="/career/experience" className={buttonVariants({ size: "sm" })}>자료 넣으러 가기</Link>} /></Card>
+        <Card><Empty icon={<Sig size={64} mood="thinking" />} title="아직 추천할 직무가 없어요." desc="내 경험에 경력기술서를 올리면, 프로젝트와 어울리는 직무의 공고만 골라 드려요." action={<div className="flex flex-wrap justify-center gap-2"><Button size="sm" onClick={() => setReco(false)}>모든 공고 보기</Button><Link href="/career/experience" className={buttonVariants({ size: "sm", variant: "secondary" })}>자료 넣으러 가기</Link></div>} /></Card>
       ) : list.length === 0 ? (
         <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄여 보거나, 다른 사이트에서 본 공고라면 URL·본문을 넣어 직접 분석해 보세요." action={<Link href="/jobs/analyze" className={buttonVariants({ size: "sm" })}>공고 직접 분석</Link>} /></Card>
       ) : (

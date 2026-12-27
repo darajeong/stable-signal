@@ -351,10 +351,11 @@ def message(row: dict, site: str) -> dict:
         if len(others) > MAX_OTHERS:
             lines.append(f"그 밖의 {len(others) - MAX_OTHERS}개는 사이트에서 볼 수 있어요.")
         blocks.append(section("나머지 1개는요?" if len(others) == 1 else f"나머지 {len(others)}개는요?", lines))
-    page = f"{site.rstrip('/')}/jobs/mail?pick={row['id']}"
+    site = site.rstrip("/")
     button = lambda text, url, **more: {"type": "button", "text": {"type": "plain_text", "text": text}, "url": url, **more}  # noqa: E731
     blocks.append({"type": "actions", "elements": [
-        button("이 공고로 지원 준비하기", page, style="primary", action_id="prepare"), *([button("다른 공고 보기", f"{page}#others", action_id="others")] if others else [])]})
+        button("이 공고로 지원 준비하기", f"{site}/jobs/mail?pick={row['id']}", style="primary", action_id="prepare"),
+        button("다른 공고 보기", f"{site}/jobs?reco=1", action_id="others")]})  # 공고 검색: 실제 공고 가운데 내 추천 직무만
     return {"text": f"{head}\n{safe(name_of(best))}", "blocks": blocks, "unfurl_links": False}
 
 
@@ -368,11 +369,9 @@ SAMPLE = {
 
 
 def sample(site: str) -> dict:
-    """환경설정의 '시험 알림 보내기'. 진짜 알림과 같은 모양이고, 지어낸 공고라고 맨 앞에 적는다. 단추는 홈을 연다."""
-    made, home = message(SAMPLE, site), f"{site.rstrip('/')}/dashboard#mail-news"
-    for button in made["blocks"][-1]["elements"]:
-        button["url"] = home
-    told = "🧪 시험 알림이에요. 아래 공고는 지어낸 예시이고, 진짜 알림도 이 모양으로 와요."
+    """환경설정의 '시험 알림 보내기'. 진짜 알림과 같은 모양이고, 지어낸 공고라고 맨 앞에 적는다. 단추도 진짜와 같은 화면을 연다(pick=sample은 화면이 가진 예시)."""
+    made = message(SAMPLE, site)
+    told = "🧪 시험 알림이에요. 아래 공고는 지어낸 예시이고, 진짜 알림도 이 모양으로 와요. 단추도 눌러 보세요."
     return made | {"text": told, "blocks": [{"type": "context", "elements": [{"type": "mrkdwn", "text": told}]}, *made["blocks"]]}
 
 

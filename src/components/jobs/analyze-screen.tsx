@@ -6,8 +6,8 @@ import { Bell, BellRing, Building2, Bookmark, BookmarkCheck, Clock, History, Map
 import { callName } from "@/lib/my-workspace";
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
-import { recordId, setSaved, upsertRecord } from "@/features/job-history";
-import { withRecord } from "@/features/my-posting";
+import { recordId, setSaved } from "@/features/job-history";
+import { putRecord, withRecord } from "@/features/my-posting";
 import { parseJobUrl } from "@/features/job-import/parse";
 import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
 import { AnalyzeInput, ANALYZE_KEY, type ImportSource } from "@/components/dashboard/analyze-input";
@@ -107,11 +107,11 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       const m = matchJob({ jobId: r.job?.id ?? "custom", userId: d.userId, roleKey: r.roleKey, version: r.version, projects: d.projects, profile: d.profile });
       const id = recordId({ jobId: r.job?.id, text: input.text });
       setRecId(id);
-      update((dd) => ({ jobHistory: upsertRecord(dd.jobHistory, {
+      update((dd) => putRecord(dd, {
         id, kind: r.job ? "catalog" : "custom", via: jobId ? "search" : "direct", jobId: r.job?.id, companyName: r.companyName, title: r.title, roleKey: r.roleKey,
         text: r.job ? undefined : input.text?.slice(0, JOB_TEXT_LIMIT), segment: seg, source: input.source, filename: input.filename, at: new Date().toISOString(),
         requiredMet: m.requiredMet, requiredTotal: m.requiredTotal,
-      }) }));
+      }));
     }).catch(() => setError("분석을 완료하지 못했어요. 잠시 후 다시 시도해 주세요."));
   }, [d.projects, d.profile, d.userId, d.jobHistory, d.jobVersions, d.knownVersions, user.name, instant, update, jobId]);
 
