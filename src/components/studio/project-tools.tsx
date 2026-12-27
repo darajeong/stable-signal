@@ -13,19 +13,21 @@ import { fixJosa } from "@/lib/josa";
 
 const ASKS = ["더 짧게 줄여 줘", "담당 역할을 더 자세히 써 줘", "성과가 먼저 보이게 써 줘", "쉬운 말로 바꿔 줘"];
 
-export function ProjectTools({ project: p, sheet, hasPosting, onClose }: { project: Project; sheet: CareerSheet; hasPosting: boolean; onClose: () => void }) {
+/** onWrite: AI에게 쓰게 하고 전과 뒤를 견줘 보는 창을 연다. onCompare: 방금 다듬은 것을 다시 견줘 본다 */
+export function ProjectTools({ project: p, sheet, hasPosting, onWrite, onCompare, onClose }: { project: Project; sheet: CareerSheet; hasPosting: boolean; onWrite: (ask?: { text: string; mine: boolean }) => void; onCompare: () => void; onClose: () => void }) {
   const written = sheet.plan.items[p.id], item = sheet.items[p.id];
   const [ask, setAsk] = React.useState("");
   const missing = missingOf(p, sheetText(p, item)), busy = sheet.isBusy(p.id), stop = busy || !!sheet.run, failed = sheet.failedOf(p.id);
   const stale = !!item?.madeAt && !item.edited && item.from !== sourceOf(p);
   const why = sheet.plan.match?.picks.find((x) => x.id === p.id)?.why;
   const tips = [...(item?.tips.map((t) => t.text) ?? []), ...checksOf(p, item)];
-  const send = (text: string, mine: boolean) => { if (!text.trim() || stop) return; setAsk(""); void sheet.write([p.id], { text: text.trim(), mine }); };
+  const send = (text: string, mine: boolean) => { if (!text.trim() || stop) return; setAsk(""); onWrite({ text: text.trim(), mine }); };
   return (
     <div className="mt-3 space-y-4 border-t border-border pt-4 text-[13.5px]">
       {hasPosting && why && <p className="text-fg-2"><b className="font-semibold text-fg">이 공고에 맞는 까닭</b> {why}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant={written ? "secondary" : "primary"} loading={busy} disabled={stop} onClick={() => void sheet.write([p.id])}>{!busy && <Sparkles />}{busy ? "쓰는 중" : written?.madeAt ? "AI로 다시 쓰기" : hasPosting ? "이 공고에 맞춰 쓰기" : "AI로 다듬기"}</Button>
+        <Button size="sm" variant={written ? "secondary" : "primary"} loading={busy} disabled={stop} onClick={() => onWrite()}>{!busy && <Sparkles />}{busy ? "쓰는 중" : written?.madeAt ? "AI로 다시 쓰기" : hasPosting ? "이 공고에 맞춰 쓰기" : "AI로 다듬기"}</Button>
+        {written?.madeAt && <Button size="sm" variant="ghost" disabled={busy} onClick={onCompare}>전과 견줘 보기</Button>}
         {item && <Button size="sm" variant={item.checkedAt ? "ghost" : "secondary"} disabled={busy || missing.length > 0} title={missing.length ? fixJosa(`${missing.join(", ")}을(를) 채우면 확인할 수 있어요.`) : undefined} onClick={() => sheet.setItem(p.id, { ...item, checkedAt: item.checkedAt ? undefined : new Date().toISOString() })}>{!item.checkedAt && <Check />}{item.checkedAt ? "확인 취소" : "읽어 봤고 맞아요"}</Button>}
         <Button size="sm" variant="ghost" className="ml-auto" disabled={busy} onClick={() => sheet.setPlan((plan) => setOn(plan, [p.id], false))}>문서에서 빼기</Button>
         <Button size="icon-sm" variant="ghost" onClick={onClose} aria-label="접기" title="접기"><X /></Button>
@@ -40,7 +42,7 @@ export function ProjectTools({ project: p, sheet, hasPosting, onClose }: { proje
         <div className="mt-2 flex flex-wrap gap-1.5">{ASKS.map((x) => <button key={x} type="button" disabled={stop} onClick={() => send(x, false)} className="rounded-full border border-border px-2.5 py-1 text-[12.5px] text-fg-2 hover:border-primary hover:text-primary disabled:opacity-50">{x}</button>)}</div>
       </form>
 
-      <Ask key={`${questionsOf(p, item).map((q) => q.question).join()}${p.period.start}${p.period.end}`} project={p} item={item} sheet={sheet} busy={stop} />
+      <Ask key={`${questionsOf(p, item).map((q) => q.question).join()}${p.period.start}${p.period.end}`} project={p} item={item} sheet={sheet} busy={stop} onWrite={() => onWrite()} />
       {tips.length > 0 && <div><div className="font-semibold">보태면 좋은 점</div><ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] text-fg-2">{tips.map((t) => <li key={t}>{t}</li>)}</ul></div>}
 
     </div>
@@ -48,7 +50,7 @@ export function ProjectTools({ project: p, sheet, hasPosting, onClose }: { proje
 }
 
 /** 모자란 것 묻기. 답은 내 경험에 저장해서 다른 직무로 쓸 때 다시 묻지 않는다 */
-function Ask({ project: p, item, sheet, busy }: { project: Project; item?: SheetItem; sheet: CareerSheet; busy: boolean }) {
+function Ask({ project: p, item, sheet, busy, onWrite }: { project: Project; item?: SheetItem; sheet: CareerSheet; busy: boolean; onWrite: () => void }) {
   const questions = questionsOf(p, item), needPeriod = !(p.period.start && p.period.end);
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const [period, setPeriod] = React.useState(p.period);
@@ -57,7 +59,7 @@ function Ask({ project: p, item, sheet, busy }: { project: Project; item?: Sheet
   const typed = questions.filter((q) => answers[q.about]?.trim()), changed = period.start !== p.period.start || period.end !== p.period.end;
   const save = () => {
     if (changed) sheet.setProject(p.id, { period });
-    if (typed.length) { sheet.answer(p.id, typed.map((q) => ({ about: q.about, question: q.question, answer: answers[q.about] }))); void sheet.write([p.id]); }
+    if (typed.length) { sheet.answer(p.id, typed.map((q) => ({ about: q.about, question: q.question, answer: answers[q.about] }))); onWrite(); }
     else toast.success("기간을 저장했어요.");
   };
   return (

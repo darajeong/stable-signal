@@ -6,12 +6,9 @@ import { ArrowRight, ArrowUp, CloudDownload, FileUp, FileText, Link2, Link2Off, 
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
-import { extractTextFromFile } from "@/lib/file-extract";
-import { OCR_PDF_PAGES, isImageFile, pageImages } from "@/lib/page-images";
-import { siteAi, siteAiError, type OcrAi } from "@/features/site-ai/client";
-import { JOB_PDF_PAGES, JOB_URL_LIMIT, isUrlOnly, jobFileError, jobInputError } from "@/features/job-import/input";
-import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
+import { OCR_PDF_PAGES } from "@/lib/page-images";
+import { JOB_URL_LIMIT, jobInputError } from "@/features/job-import/input";
+import { POSTING_FILES, usePostingInput, type ImportSource } from "@/hooks/use-posting-input";
 import { useSpeechInput } from "@/hooks/use-speech-input";
 import { useData } from "@/stores/data";
 import { useSignedIn } from "@/features/backend/sign-in";
@@ -19,8 +16,7 @@ import { AuthDialog } from "@/components/auth/auth-dialog";
 
 export const ANALYZE_KEY = "ss-analyze-input";
 
-/** 실제 공고의 출처(불러온 채용 페이지나 메일로 온 채용 사이트). 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
-export type ImportSource = { source: string } & Pick<ImportedJob, "url" | "company">;
+export type { ImportSource } from "@/hooks/use-posting-input";
 
 /** 첫 화면 입력창 안내: 앞 문구는 고정, 뒤의 예시 공고 이름만 타자 치듯 바뀐다. 화면에 보이는 안내일 뿐 입력값·분석 요청에는 들어가지 않는다. */
 export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요:";
@@ -32,8 +28,6 @@ export const LANDING_QUESTIONS = [
   "카카오 · 데이터 기반 마케팅",
   "네이버 · AI 서비스 기획",
 ];
-/** PDF에서 뽑은 글자가 이보다 적으면 스캔한 PDF로 본다 */
-const SCANNED_UNDER = 100;
 const TYPE_MS = 75; // 한 글자 쓰기
 const ERASE_MS = 35; // 한 글자 지우기
 const HOLD_MS = 3000; // 다 쓴 뒤 머무는 시간
@@ -93,23 +87,16 @@ export { isUrlOnly } from "@/features/job-import/input";
  */
 export function AnalyzeInput({ variant = "hero", className, initialValue = "", about }: { variant?: "hero" | "bar" | "landing"; className?: string; initialValue?: string; about?: { label: string; source?: ImportSource } }) {
   const router = useRouter();
-  const [value, setValue] = React.useState(initialValue);
+  const { value, type, source, filename, busy, reading, error, setError, urlOnly, importable, onImport, onFile, drop } = usePostingInput(initialValue);
   const [segment, setSegment] = React.useState<"경력" | "신입">("경력");
-  const [busy, setBusy] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const hintId = React.useId();
-  const [source, setSource] = React.useState<ImportSource | null>(null);
-  const [error, setError] = React.useState("");
-  const [reading, setReading] = React.useState(false); // 그림에서 글자를 읽는 중
-  const [filename, setFilename] = React.useState<string>();
-  const urlOnly = isUrlOnly(value);
-  const importable = urlOnly && value.trim().length <= JOB_URL_LIMIT && !/\s/.test(value.trim()) && !!parseJobUrl(value);
   const compact = variant === "bar";
   const landing = variant === "landing";
   // 첫 화면과 같은 둥근 입력창 모양 (첫 화면 + 공고 직접 분석 + 홈)
   const chat = true;
   const profileSegment = useData((s) => s.byUser[s.currentUserId]?.profile.segment);
-  const speech = useSpeechInput((t) => { setValue(t); setSource(null); setFilename(undefined); setError(""); });
+  const speech = useSpeechInput(type);
   const [focused, setFocused] = React.useState(false);
   const [authOpen, setAuthOpen] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
@@ -151,63 +138,6 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
     router.push(`/jobs/analyze?${jobId ? `job=${jobId}&` : ""}t=${Date.now()}`);
   };
 
-  const onImport = async () => {
-    if (busy || !importable) return;
-    setError("");
-    setBusy(true);
-    try {
-      const res = await fetch(`/api/job-import?url=${encodeURIComponent(value.trim())}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError((data.detail ?? "공고를 불러오지 못했어요.") + " 공고 본문을 복사해 붙여넣어 주세요.");
-        return;
-      }
-      const job = data as ImportedJob;
-      if (typeof job.text !== "string" || !job.text.trim()) throw new Error("missing posting body");
-      setFilename(undefined);
-      setValue(job.text);
-      setSource({ source: job.source, url: job.url, company: job.company });
-      toast.success(`${job.company} · ${job.title}`, { description: `${job.source} 공개 API에서 실제 공고를 불러왔어요. 확인 후 분석을 눌러 주세요.` });
-    } catch {
-      setError("공고를 불러오지 못했어요. 공고 본문을 복사해 붙여넣어 주세요.");
-    } finally { setBusy(false); }
-  };
-
-  const onFile = async (f?: File) => {
-    if (!f) return;
-    setError("");
-    const problem = jobFileError(f);
-    if (problem) { setError(problem); return; }
-    setBusy(true);
-    try {
-      let text = isImageFile(f) ? "" : (await extractTextFromFile(f, { maxPdfPages: JOB_PDF_PAGES })).trim();
-      // 그림이거나, 글자가 거의 없는 PDF(스캔)면 AI가 그림에서 글자를 읽는다(OCR)
-      const ocr = isImageFile(f) || (/\.pdf$/i.test(f.name) && text.replace(/\s/g, "").length < SCANNED_UNDER);
-      if (ocr) {
-        setReading(true);
-        const images = await pageImages(f);
-        let read: OcrAi | null;
-        try { read = await siteAi<OcrAi>("ocr", { images }); } catch (cause) { setError(`${siteAiError(cause)} 공고 본문을 직접 붙여넣어 주세요.`); return; }
-        text = (read?.text ?? "").trim();
-      }
-      if (!text) {
-        setError("파일에서 글자를 찾지 못했어요. 공고 본문을 직접 붙여넣어 주세요.");
-        return;
-      }
-      setValue(text);
-      setFilename(f.name);
-      setError(jobInputError(text) ?? "");
-      setSource(null);
-      toast.success(`${f.name}에서 글자를 읽었어요.`, { description: ocr ? "AI가 그림에서 읽은 글자예요. 틀린 곳이 없는지 보고 분석해 주세요." : "브라우저 안에서만 처리했고 외부로 전송하지 않았어요." });
-    } catch (cause) {
-      setError(cause instanceof Error && cause.message === "PDF_PAGE_LIMIT"
-        ? "PDF는 30쪽까지 읽을 수 있어요. 공고에 해당하는 쪽만 첨부해 주세요."
-        : cause instanceof Error && cause.message === "OCR_LIMIT"
-          ? `그림이나 스캔 PDF는 ${OCR_PDF_PAGES}쪽 정도까지 읽을 수 있어요. 공고에 해당하는 부분만 넣어 주세요.`
-          : "파일을 읽지 못했어요. 파일을 다시 선택하거나 공고 본문을 붙여넣어 주세요.");
-    } finally { setBusy(false); setReading(false); }
-  };
-
   return (
     <div className={cn("w-full", className)}>
       <div className={cn(
@@ -217,10 +147,8 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
         urlOnly && !importable ? "border-warning" : chat ? "border-border focus-within:border-border-strong" : "border-border focus-within:border-primary/50",
         !compact && "shadow-[var(--shadow-md)]",
       )}
-        // 파일을 끌어 놓거나 캡처한 그림을 붙여넣어도 된다. 첫 화면은 로그인 뒤에 쓰는 기능이라 뺀다
-        onDragOver={landing ? undefined : (e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
-        onDrop={landing ? undefined : (e) => { const file = e.dataTransfer.files[0]; if (!file) return; e.preventDefault(); if (!busy) void onFile(file); }}
-        onPaste={landing ? undefined : (e) => { const file = e.clipboardData.files[0]; if (!file || e.clipboardData.getData("text/plain")) return; e.preventDefault(); if (!busy) void onFile(file); }}
+        // 파일 끌어 놓기와 그림 붙여넣기. 첫 화면은 로그인 뒤에 쓰는 기능이라 뺀다
+        {...(landing ? {} : drop)}
       >
         <p id={hintId} aria-live="polite" className={cn(chat && !(urlOnly || importable || source) && "sr-only", "flex items-start gap-1.5 px-2 py-1 text-[13px]", importable || source ? "text-primary" : urlOnly ? "text-warning" : "text-fg-2")}>
           {importable || source ? <Link2 className="mt-0.5 size-4 shrink-0" aria-hidden /> : <Link2Off className="mt-0.5 size-4 shrink-0" aria-hidden />}
@@ -243,12 +171,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
         )}
         <textarea
           value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setSource(null);
-            setFilename(undefined);
-            setError("");
-          }}
+          onChange={(e) => type(e.target.value)}
           ref={taRef}
           rows={chat ? 1 : compact ? 2 : 3}
           placeholder={landing ? undefined : "채용공고 URL이나 본문을 붙여넣거나, PDF·그림을 넣어 주세요."}
@@ -284,7 +207,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
                   className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-fg-2 transition hover:bg-surface-2 hover:text-fg disabled:opacity-50">
                   {busy ? <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Plus className="size-[18px]" />}
                 </button>
-                <input ref={fileRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void onFile(file); }} />
+                <input ref={fileRef} type="file" accept={POSTING_FILES} className="hidden" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; void onFile(file); }} />
               </>
             ) : (
             <Pop.Root open={moreOpen} onOpenChange={setMoreOpen}>
@@ -344,7 +267,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
+            accept={POSTING_FILES}
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];

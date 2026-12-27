@@ -41,10 +41,10 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
   const all = (list: Project[], value: boolean) => setPlan((p) => setOn(p, list.map((x) => x.id), value));
 
   return (
-    <div className="lg:sticky lg:top-20">
+    <div className="lg:sticky lg:top-[116px]">
       {/* 휴대폰에서는 문서가 먼저 보이게 접어 둔다 */}
       <Button size="sm" variant="secondary" className="w-full lg:hidden" aria-expanded={setup} onClick={() => setSetup((v) => !v)}>넣을 내용과 순서 정하기<ChevronDown className={cn("transition", setup && "rotate-180")} /></Button>
-      <Card className={cn("p-4 max-lg:mt-2 lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto lg:scroll-thin", !setup && "max-lg:hidden")}>
+      <Card className={cn("p-4 max-lg:mt-2 lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto lg:scroll-thin", !setup && "max-lg:hidden")}>
         <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-semibold">문서에 넣을 것</h2><button type="button" onClick={onImport} className={cn(LINK, "inline-flex items-center gap-1")}>{looking ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}자료에서 불러오기</button></div>
         <ul className="mt-2 divide-y divide-border">
           {INTRO_PARTS.map((x) => { const filled = intro[x.key].length > 0, check = toCheck(x.key); return (

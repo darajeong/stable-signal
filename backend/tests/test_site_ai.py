@@ -126,6 +126,23 @@ def test_match_keeps_only_my_projects_and_real_quotes():
     assert (made["picks"], made["kpis"]) == ([{"id": "p-ott", "why": "협상을 해 봤어요."}], ["매출", "제휴 건수"])
 
 
+def test_sheet_puts_numbers_from_the_document_into_results():
+    fine = {"unsupported": []}
+    project = {"name": "해지 방어", "process": "해지 위험 고객을 분류", "outcome": "해지율 감소"}
+    plain = {**SHEET, "outcomes": [{"how": "고객 분류를 통해", "result": "해지율 감소"}], "roles": SHEET["roles"][:1]}
+    numbered = {**plain, "outcomes": [{"how": "고객 분류를 통해", "result": "해지율 12%에서 8%로 감소"}]}
+    # 자료 원문에 있는 숫자를 빠뜨리면 한 번 더 쓰게 하고, 원문에 있는 숫자는 지어낸 것으로 보지 않는다
+    made = run("sheet", {"project": project, "source": "해지 방어\n해지율 12%에서 8%로 감소"}, plain, fine, numbered, fine)
+    assert made["outcome"] == "고객 분류를 통해 해지율 12%에서 8%로 감소"
+    # 원문이 없으면 그 숫자는 버리고, 숫자가 없는 자료는 다시 쓰게 하지 않는다
+    assert run("sheet", {"project": project}, plain, fine)["outcome"] == "고객 분류를 통해 해지율 감소"
+    assert "12" not in run("sheet", {"project": project}, numbered, fine, numbered, fine)["outcome"]
+
+
+def test_figures_skip_dates_names_and_goals():
+    assert site_ai._figures("2024년 3월 ~ 2024.05, GA4로 분석\n목표: 구독자 1만명\n목표 대비 120% 달성\n제휴사 24곳, 매출 3,200만원") == ["120%", "24곳", "3,200만원"]
+
+
 def test_sheet_can_be_asked_to_shorten_or_add_my_own_fact():
     fine = {"unsupported": []}
     one = {**SHEET, "outcomes": [{"how": "혜택 발송으로", "result": "해지율 12%에서 8%로, 재구매 15% 증가"}]}

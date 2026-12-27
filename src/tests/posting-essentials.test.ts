@@ -41,6 +41,7 @@ describe("공고를 업무·필수·우대로 나누기", () => {
   });
   it("영어로 적힌 회사 이름도 알아보고, 제목에 되풀이된 회사 이름은 뺀다", () => {
     expect(parseJD(POST)).toMatchObject({ companyName: "쿠팡", title: "고객 상담 기획 (경력 5년 이상)" });
+    expect(parseJD("Company: Gana Commerce\nPosition: Partnership Manager\nRequirements\n- 3+ years of marketing")).toMatchObject({ companyName: "Gana Commerce", title: "Partnership Manager" });
     expect(parseJD("회사 소개\n동네 빵집입니다.\n담당 업무\n- 신제품 소개\n- 혜택").companyName).toBeUndefined();
     expect(parseJD("회사 소개\n동네 빵집입니다.\n담당 업무\n- 신제품 소개\n- 매장 혜택 안내").responsibilities).toEqual(["신제품 소개", "매장 혜택 안내"]);
   });

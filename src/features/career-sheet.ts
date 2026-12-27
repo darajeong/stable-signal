@@ -126,11 +126,11 @@ export function sheetProject(p: Project, item?: SheetItem) {
     quantitative: list(p.quantitative, 300, 20), qualitative: list(p.qualitative, 300, 20), tools: list(mine?.tools ?? p.tools, 100, 30), knowledge: list(mine?.knowledge ?? p.knowledge ?? [], 100, 20),
   };
 }
-/** ask: 지금 글을 이렇게 고쳐 달라는 부탁. now: 지금 보이는 글. wants: 공고가 찾는 것 */
-export const sheetBody = (p: Project, target: SheetTarget | undefined, kpis: string[], item?: SheetItem, more: { wants?: string[]; ask?: string; now?: string } = {}) => ({
+/** ask: 지금 글을 이렇게 고쳐 달라는 부탁. now: 지금 보이는 글. wants: 공고가 찾는 것. source: 올린 자료에서 이 프로젝트가 나오는 부분 */
+export const sheetBody = (p: Project, target: SheetTarget | undefined, kpis: string[], item?: SheetItem, more: { wants?: string[]; source?: string; ask?: string; now?: string } = {}) => ({
   project: sheetProject(p, item), target: (target?.label ?? "").slice(0, 300), kpis: kpis.map((k) => k.slice(0, 40)).slice(0, 8),
   notes: (p.notes ?? []).slice(-16).map((n) => ({ about: n.about, question: n.question.slice(0, 300), answer: cut(n.answer, 1500) })),
-  wants: more.wants ?? [], ask: cut(more.ask ?? "", 300), now: more.ask ? cut(more.now ?? "", 6000) : "", said: (item?.said ?? []).map((x) => cut(x, 300)),
+  wants: more.wants ?? [], source: cut(more.source ?? "", 6000), ask: cut(more.ask ?? "", 300), now: more.ask ? cut(more.now ?? "", 6000) : "", said: (item?.said ?? []).map((x) => cut(x, 300)),
 });
 /** 내 경험이 바뀌었는지 보는 표시 */
 export const sourceOf = (p: Project) => hashString(JSON.stringify([sheetProject(p), p.notes ?? []])).toString(36);
