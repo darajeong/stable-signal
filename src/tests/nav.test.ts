@@ -32,6 +32,10 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/demo", "시그 레이더", undefined],
 ];
 
+it("경력기술서를 누르면 최종 경력기술서가 있는 화면으로 간다", () => {
+  expect(NAV_ITEMS.flatMap((x) => x.children ?? []).find((x) => x.label === "경력기술서")?.href).toBe("/studio/resume/write");
+});
+
 describe("상단 메뉴와 하위 탭", () => {
   it("상단 메뉴는 8개, 순서 고정", () => {
     expect(NAV_ITEMS.map((i) => i.label)).toEqual(["MY 커리어", "직무 탐색", "기업 분석", "지원서 작성", "면접 준비", "지원 관리", "시그 레이더", "더보기"]);

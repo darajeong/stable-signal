@@ -1,13 +1,14 @@
 /**
  * 프로젝트를 적는 형식 (12/27 다라가 정함. 꼭 지킨다)
- *   프로젝트명 / 1. 기간 / 2. 핵심성과(HOW + RESULT) / 3. 담당 역할(문제 해결·생산성 향상·의사소통) / 4. 기술(기술·도구, 업무 지식)
+ *   프로젝트명 / 1. 기간 / 2. 핵심성과(HOW + RESULT) / 3. 담당 역할 / 4. 기술(기술·도구, 업무 지식)
+ * 담당 역할의 유형(문제 해결 등)은 내 경험 카드에서만 보여 주고, 문서에는 적지 않는다.
  * 핵심성과와 담당 역할은 한 줄로 줄이지 않고, 무엇을 어떻게 했는지 여러 줄로 자세히 적는다.
  * 내 경험의 프로젝트 카드, 경력기술서 작성, 내보내는 문서가 모두 이 파일을 쓴다.
  */
-import type { Project, RoleKind, RoleLine } from "@/types";
+import type { Project, RoleLine } from "@/types";
 
-export const ROLE_KINDS: RoleKind[] = ["문제 해결", "생산성 향상", "의사소통"];
-export const ROLE_HINT: Record<RoleKind, string> = {
+export const ROLE_KINDS = ["문제 해결", "생산성 향상", "의사소통"];
+export const ROLE_HINT: Record<string, string> = {
   "문제 해결": "어떤 문제를 찾아 어떻게 풀었는지",
   "생산성 향상": "시간·비용·업무 효율을 어떻게 나아지게 했는지",
   "의사소통": "누구와 어떻게 협업하고 의견을 맞췄는지",
@@ -36,7 +37,7 @@ export function periodText(period: Project["period"], now = new Date()): string 
 }
 
 /** 본인이 한 일. 형식이 생기기 전에 만든 프로젝트는 적어 둔 역할 한 줄을 그대로 보여 준다 */
-export const rolesOf = (p: Pick<Project, "roles" | "role">): { kind?: RoleKind; text: string }[] => p.roles?.length ? p.roles : p.role.trim() ? [{ text: p.role }] : [];
+export const rolesOf = (p: Pick<Project, "roles" | "role">): { kind?: string; text: string }[] => p.roles?.length ? p.roles : p.role.trim() ? [{ text: p.role }] : [];
 
 /** 핵심성과. 비어 있으면 숫자로 된 성과를 보여 준다 */
 export const outcomeOf = (p: Pick<Project, "outcome" | "quantitative">) => p.outcome.trim() || p.quantitative.join(", ");
@@ -46,14 +47,14 @@ export function missingFormat(p: Project): string[] {
   return [!(p.period.start && p.period.end) && "기간", !outcomeOf(p) && "핵심성과", !rolesOf(p).length && "담당 역할", !p.tools.length && !p.knowledge?.length && "기술"].filter((x): x is string => !!x);
 }
 
-export interface SheetText { name: string; period: string; outcome: string; roles: { kind?: RoleKind; text: string }[]; tools: string[]; knowledge: string[] }
+export interface SheetText { name: string; period: string; outcome: string; roles: { kind?: string; text: string }[]; tools: string[]; knowledge: string[] }
 export const sheetOf = (p: Project): SheetText => ({ name: p.name, period: periodText(p.period), outcome: outcomeOf(p), roles: rolesOf(p), tools: p.tools, knowledge: p.knowledge ?? [] });
 
 /** 문서에 넣을 줄. 번호와 순서를 꼭 지킨다. 비어 있는 칸은 '(입력 필요)'로 남겨 채워야 한다는 것을 보인다 */
 export function sheetLines(s: SheetText): { tag: "h3" | "p" | "li"; text: string }[] {
   const none = "(입력 필요)", li = (text: string) => ({ tag: "li" as const, text });
   const results = linesOf(s.outcome).map(li);
-  const roles = s.roles.map((r) => li(`${r.kind ? `[${r.kind}] ` : ""}${r.text}`));
+  const roles = s.roles.map((r) => li(r.text));
   const skills = [s.tools.length && li(`활용 기술·도구: ${s.tools.join(", ")}`), s.knowledge.length && li(`업무 지식·프로세스: ${s.knowledge.join(", ")}`)].filter((x) => !!x);
   return [
     { tag: "h3", text: s.name },
@@ -67,4 +68,4 @@ export function sheetLines(s: SheetText): { tag: "h3" | "p" | "li"; text: string
 /** 문서의 소제목이 이 프로젝트의 것인지. 경력기술서에서 이름을 다듬었어도 알아본다 */
 export const hasTitle = (p: Pick<Project, "name" | "titles">, text: string) => [p.name, ...(p.titles ?? [])].some((name) => !!name && text.startsWith(name));
 
-export const cleanRoles = (roles: RoleLine[]) => roles.map((r) => ({ ...r, text: r.text.trim() })).filter((r) => r.text).slice(0, MAX_ROLES);
+export const cleanRoles = (roles: RoleLine[]) => roles.map((r) => ({ ...r, kind: r.kind.trim(), text: r.text.trim() })).filter((r) => r.text).slice(0, MAX_ROLES);

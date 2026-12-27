@@ -15,7 +15,7 @@ describe("프로젝트 형식", () => {
   });
 
   it("기간, 핵심성과, 담당 역할, 기술 순서로 쓰고 없는 칸은 지어내지 않는다", () => {
-    expect(sheetLines(sheetOf(project)).map((l) => l.text)).toEqual(["반복 문의 줄이기", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "VOC 분석을 통해 반복 문의 20% 감소", "3. 담당 역할", "[문제 해결] 반복 문의 원인 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: VOC 분석"]);
+    expect(sheetLines(sheetOf(project)).map((l) => l.text)).toEqual(["반복 문의 줄이기", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "VOC 분석을 통해 반복 문의 20% 감소", "3. 담당 역할", "반복 문의 원인 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: VOC 분석"]);
     const empty = { ...project, period: { start: "", end: "" }, outcome: "", roles: [], tools: [], knowledge: [] };
     expect(missingFormat(empty)).toEqual(["기간", "핵심성과", "담당 역할", "기술"]);
     expect(sheetLines(sheetOf(empty)).slice(1).every((l) => l.text.endsWith("(입력 필요)"))).toBe(true);

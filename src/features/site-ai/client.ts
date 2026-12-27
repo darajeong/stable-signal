@@ -33,7 +33,7 @@ export interface CoverAi { answer: string; unverified: string[]; unsupported: st
 export interface ReadAi {
   /** 내용을 보고 고른 자료 종류. 12/27에 생겼다 */ kind?: DocKind;
   projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string; /** 12/27에 생겼다. 서버가 아직 옛 버전이면 없다 */ roles?: RoleLine[]; knowledge?: string[]; /** 보낸 이름 목록에서 같은 경험의 순서(0부터), 없으면 -1 */ same?: number; /** same이 가리키는 내 프로젝트 */ sameId?: string })[];
-  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned">;
+  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work">;
 }
 export interface QuestionAi {
   question: string; type: InterviewType; interviewer: Interviewer; intent: string; about: "공고" | "기업" | "자기소개서" | "경력" | "프로필"; basis: string;
@@ -99,12 +99,14 @@ export function postingOf(o: { companyName: string; title: string; version: Pick
   };
 }
 
-/** 올린 자료를 보내기 전에 전화번호·이메일·주민등록번호를 가린다 */
+/** 올린 자료를 보내기 전에 전화번호·이메일·주민등록번호와, 이름표가 붙은 생년월일·성별을 가린다 */
 export const hidePersonal = (text: string) => text
   .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[이메일]")
   .replace(/\d{6}\s?-\s?[1-8]\d{6}/g, "[주민등록번호]")
   .replace(/(?:\+82[\s.-]?|0)1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}/g, "[전화번호]")
-  .replace(/\b0\d{1,2}[.-]\d{3,4}[.-]\d{4}\b/g, "[전화번호]");
+  .replace(/\b0\d{1,2}[.-]\d{3,4}[.-]\d{4}\b/g, "[전화번호]")
+  .replace(/((?:DOB|Date of Birth|생년월일|생일)\s*[:：]?\s*)\d{2,4}\s?[.\-/년]\s?\d{1,2}\s?[.\-/월]\s?\d{1,2}일?/gi, "$1[생년월일]")
+  .replace(/((?:Gender|성별)\s*[:：]\s*)(?:Female|Male|여성?|남성?)/gi, "$1[성별]");
 
 const SOURCE = { 공고: "채용공고", 기업: "기업 사업 방향", 자기소개서: "개인 경력기술서", 경력: "개인 경력기술서", 프로필: "내 프로필" } as const;
 const TAG = { 공고: "공고 기반", 기업: "기업 전략 기반", 자기소개서: "자기소개서 기반", 경력: "프로젝트 기반", 프로필: "내 프로필 기반" } as const;

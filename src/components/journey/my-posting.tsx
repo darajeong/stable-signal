@@ -20,7 +20,7 @@ export function useMyPosting(): MyPosting | undefined {
 
 const STAGES = [
   { key: "cover", icon: PenLine, t: "자기소개서", href: "/studio/cover-letter" },
-  { key: "resume", icon: FileText, t: "경력기술서", href: "/studio/resume" },
+  { key: "resume", icon: FileText, t: "경력기술서", href: "/studio/resume/write" },
   { key: "questions", icon: ListChecks, t: "예상 질문", href: "/interview/questions" },
   { key: "practice", icon: Mic, t: "모의 면접", href: "/interview/practice" },
 ] as const;

@@ -2,11 +2,10 @@
 import * as React from "react";
 import { Badge } from "@/components/ui/primitives";
 import { linesOf, type SheetText } from "@/features/project-format";
-import type { RoleKind } from "@/types";
 import { cn } from "@/lib/utils";
 
-const TONE: Record<RoleKind, "warning" | "success" | "info"> = { "문제 해결": "warning", "생산성 향상": "success", "의사소통": "info" };
-export const RoleBadge = ({ kind }: { kind: RoleKind }) => <Badge tone={TONE[kind]} size="sm" className="shrink-0">{kind}</Badge>;
+const TONE: Record<string, "warning" | "success" | "info"> = { "문제 해결": "warning", "생산성 향상": "success", "의사소통": "info" };
+const RoleBadge = ({ kind }: { kind: string }) => <Badge tone={TONE[kind] ?? "neutral"} size="sm" className="shrink-0">{kind}</Badge>;
 
 function Row({ n, name, children }: { n: number; name: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -23,8 +22,8 @@ function Outcome({ text, results }: { text: string; results: string[] }) {
   return !result ? text : <>{text.slice(0, at)}<mark className="rounded-[4px] bg-primary-surface box-decoration-clone px-1 font-semibold text-primary">{result}</mark>{text.slice(at + result.length)}</>;
 }
 
-/** result: 핵심성과의 줄마다 결과에 해당하는 말. 줄로 나눠 적는다 */
-export function ProjectSheet({ sheet, result = "", empty = "확인 필요", className }: { sheet: SheetText; result?: string; empty?: React.ReactNode; className?: string }) {
+/** result: 핵심성과의 줄마다 결과에 해당하는 말. 줄로 나눠 적는다. kinds: 담당 역할 앞에 유형을 보일지 (경력기술서에서는 끈다) */
+export function ProjectSheet({ sheet, result = "", empty = "확인 필요", kinds = true, className }: { sheet: SheetText; result?: string; empty?: React.ReactNode; kinds?: boolean; className?: string }) {
   const none = <span className="text-muted">{empty}</span>;
   const outcomes = linesOf(sheet.outcome), results = linesOf(result);
   const skills = ([["활용 기술·도구", sheet.tools], ["업무 지식·프로세스", sheet.knowledge]] as const).filter(([, list]) => list.length);
@@ -35,7 +34,7 @@ export function ProjectSheet({ sheet, result = "", empty = "확인 필요", clas
         {outcomes.length ? <ul className="space-y-1.5">{outcomes.map((text, i) => <li key={`${i}-${text}`} className="flex items-start gap-2"><span className="mt-[9px] size-1 shrink-0 rounded-full bg-muted" aria-hidden /><span className="min-w-0"><Outcome text={text} results={results} /></span></li>)}</ul> : none}
       </Row>
       <Row n={3} name="담당 역할">
-        {sheet.roles.length ? <ul className="space-y-1.5">{sheet.roles.map((r) => <li key={r.text} className="flex items-start gap-2">{r.kind && <span className="mt-0.5"><RoleBadge kind={r.kind} /></span>}<span className="min-w-0">{r.text}</span></li>)}</ul> : none}
+        {sheet.roles.length ? <ul className="space-y-1.5">{sheet.roles.map((r) => <li key={r.text} className="flex items-start gap-2">{kinds && r.kind ? <span className="mt-0.5"><RoleBadge kind={r.kind} /></span> : <span className="mt-[9px] size-1 shrink-0 rounded-full bg-muted" aria-hidden />}<span className="min-w-0">{r.text}</span></li>)}</ul> : none}
       </Row>
       <Row n={4} name="기술">
         {skills.length ? <ul className="space-y-1.5">{skills.map(([name, list]) => <li key={name} className="flex flex-wrap items-center gap-1"><span className="mr-1 text-[12px] text-muted">{name}</span>{list.map((x) => <Badge key={x} tone="outline">{x}</Badge>)}</li>)}</ul> : none}

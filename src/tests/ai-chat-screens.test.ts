@@ -22,7 +22,7 @@ describe("AI 매니저: 화면별 맥락", () => {
     expect(c.kind).toBe(kind);
     expect(suggestions(c).length).toBeGreaterThan(1);
   });
-  it("보관함: 확인 필요한 프로젝트는 빠진 칸과 함께, 적용 안 한 것은 빼고 답한다", () => {
+  it("보관함: 확인 필요한 프로젝트는 빠진 칸과 함께, 제외한 것은 빼고 답한다", () => {
     const d = data({ projects: [proj({ id: "a", name: "초안 A", aiTags: [DRAFT_TAG] }), proj({ id: "b", name: "숨긴 초안", aiTags: [DRAFT_TAG], archived: true })] });
     const m = respond("확인 필요한 프로젝트 알려줘", contextFromPath("/career/experience"), d, "정다라")!;
     expect(m.text).toContain("초안 A — 빠진 칸: 담당 역할");

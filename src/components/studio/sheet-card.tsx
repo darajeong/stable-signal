@@ -45,7 +45,7 @@ export function SheetCard({ project: p, sheet, hasTarget }: { project: Project; 
         </div>
       </div>
 
-      <ProjectSheet className="mt-4" sheet={text} result={item?.result} empty="입력이 필요해요" />
+      <ProjectSheet className="mt-4" sheet={text} result={item?.result} empty="입력이 필요해요" kinds={false} />
 
       {!!item?.doubt.length && <p className="mt-4 flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 고쳐 주세요.</span></p>}
       {failed && !busy && <p role="alert" className="mt-4 text-[13px] text-error">{failed}</p>}
@@ -105,7 +105,7 @@ function EditForm({ project, item, onSave, onCancel }: { project: Project; item?
   const [name, setName] = React.useState(start.name);
   const [period, setPeriod] = React.useState(project.period);
   const [outcome, setOutcome] = React.useState(start.outcome);
-  const [roles, setRoles] = React.useState<RoleLine[]>(start.roles.map((r) => ({ kind: r.kind ?? "문제 해결", text: r.text })));
+  const [roles, setRoles] = React.useState<RoleLine[]>(start.roles.map((r) => ({ kind: r.kind ?? "", text: r.text })));
   const [tools, setTools] = React.useState(start.tools);
   const [knowledge, setKnowledge] = React.useState(start.knowledge);
   const save = () => {
@@ -121,7 +121,7 @@ function EditForm({ project, item, onSave, onCancel }: { project: Project; item?
       <div><Label>프로젝트명</Label><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></div>
       <div><Label>1. 기간</Label><PeriodInputs value={period} onChange={setPeriod} /></div>
       <OutcomeInput value={outcome} onChange={setOutcome} />
-      <div><Label>3. 담당 역할 (3~5개)</Label><RoleRows value={roles} onChange={setRoles} /></div>
+      <div><Label>3. 담당 역할 (3~5개)</Label><RoleRows value={roles} onChange={setRoles} kinds={false} /></div>
       <div><Label>4. 기술</Label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><div className="mb-1 text-[12px] text-muted">활용 기술·도구</div><TagInput value={tools} onChange={setTools} /></div>

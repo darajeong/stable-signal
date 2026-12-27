@@ -226,7 +226,7 @@ export function FitPanel({ posting, m, rag, onRetry, jobId, companyId, companyNa
           <div className="mt-6 flex flex-col items-start justify-between gap-4 rounded-[16px] bg-fg p-6 text-bg md:flex-row md:items-center">
             <div><div className="text-[17px] font-semibold">이 결과로 지원서를 바로 만들어 볼까요?</div><div className="mt-1 text-[14px] opacity-70">이 공고를 선택한 상태로 지원서 작업을 시작해요.</div></div>
             <div className="flex flex-wrap gap-2">
-              <Link href={jobId ? withJob("/studio", jobId) : "/studio/resume"} className={cn(buttonVariants({ size: "sm" }), "bg-bg text-fg hover:bg-bg/90")}><PenLine />{jobId ? "이 공고로 지원 시작" : "경력기술서 작성"}</Link>
+              <Link href={jobId ? withJob("/studio", jobId) : "/studio/resume/write"} className={cn(buttonVariants({ size: "sm" }), "bg-bg text-fg hover:bg-bg/90")}><PenLine />{jobId ? "이 공고로 지원 시작" : "경력기술서 작성"}</Link>
               {companyId && <Link href={withJob(`/companies/${companyId}`, jobId)} className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "border-white/20 bg-transparent text-bg hover:bg-white/10")}><Building2 />기업 분석 보기</Link>}
             </div>
           </div>

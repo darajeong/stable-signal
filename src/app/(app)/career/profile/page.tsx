@@ -26,6 +26,7 @@ import { LanguageInput } from "@/components/ui/language-input";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
 import { judgePosting, previewPrefs } from "@/features/preferences";
+import { doubtfulSkills } from "@/features/skill-noise";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
@@ -40,12 +41,13 @@ const schema = z.object({
   locations: z.array(z.string()), companySize: z.array(z.string()), workStyle: z.array(z.string()),
   moveTiming: z.string(), moveReason: z.string().max(400), mustHaves: z.array(z.string()), interestCompanies: z.array(z.string()),
   skills: z.array(z.string()), certificates: z.array(z.string()), languages: z.array(z.string()), awards: z.array(z.string()),
-  education: z.array(z.string()), learned: z.array(z.string()),
+  education: z.array(z.string()), learned: z.array(z.string()), strengths: z.array(z.string()), work: z.array(z.string()),
+  resumeBirth: z.string(), gender: z.enum(["", "여성", "남성"]),
 });
 type F = z.infer<typeof schema>;
 
 /** 아직 적지 않은 숫자는 0 대신 빈칸으로 보여 준다 (저장할 때는 다시 0이 된다) */
-const formValues = (p: Partial<F>) => ({ ...p, education: p.education ?? [], learned: p.learned ?? [], totalYears: p.totalYears || "", desiredSalary: p.desiredSalary || "", currentSalary: p.currentSalary || "" }) as unknown as F;
+const formValues = (p: Partial<F>) => ({ ...p, education: p.education ?? [], learned: p.learned ?? [], strengths: p.strengths ?? [], work: p.work ?? [], resumeBirth: p.resumeBirth ?? "", gender: p.gender ?? "", totalYears: p.totalYears || "", desiredSalary: p.desiredSalary || "", currentSalary: p.currentSalary || "" }) as unknown as F;
 
 /** 칸 이름 + 이 칸이 쓰이는 곳 */
 function FieldLabel({ htmlFor, children, uses }: { htmlFor?: string; children: React.ReactNode; uses?: string }) {
@@ -119,6 +121,20 @@ function PrefPreviewCard({ control, appliedJobIds, watchedJobIds }: { control: C
   );
 }
 
+/** 이력서에 잘 적지 않는 기술이 들어 있으면 한 번에 뺄 수 있게 묻는다. 저절로 지우지는 않는다 */
+function DoubtfulSkills({ control, onRemove }: { control: Control<F>; onRemove: (skills: string[]) => void }) {
+  const { d } = useUserData();
+  const skills = useWatch({ control, name: "skills" });
+  const odd = doubtfulSkills(skills ?? [], d.documents, d.projects);
+  if (!odd.length) return null;
+  return (
+    <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-fg-2">
+      <span>이력서에는 잘 적지 않는 것이 {odd.length}개 있어요: {odd.join(", ")}</span>
+      <Button type="button" size="xs" variant="secondary" onClick={() => onRemove(skills.filter((s) => !odd.includes(s)))}>{odd.length > 1 ? "모두 빼기" : "빼기"}</Button>
+    </p>
+  );
+}
+
 function Section({ id, title, desc, action, children }: { id: string; title: string; desc?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Card id={id} className="scroll-mt-28 p-6">
@@ -155,11 +171,11 @@ function ProfileInner() {
   };
 
   const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} limit={REGIONS.length} id={String(name)} />} />;
-  /** 한 줄에 하나씩 적는 칸. 학력과 배운 내용은 길어서 꼬리표 대신 줄로 보여 준다 */
-  const rows = (name: "education" | "learned", placeholder: string) => <Controller control={control} name={name} render={({ field }) => <Textarea id={name} rows={Math.min(8, Math.max(2, field.value.length + 1))} value={field.value.join("\n")} onChange={(e) => field.onChange(e.target.value.split("\n"))} placeholder={placeholder} />} />;
+  /** 한 줄에 하나씩 적는 칸. 학력이나 강점은 길어서 꼬리표 대신 줄로 보여 준다 */
+  const rows = (name: "education" | "learned" | "strengths" | "work", placeholder: string) => <Controller control={control} name={name} render={({ field }) => <Textarea id={name} rows={Math.min(8, Math.max(2, field.value.length + 1))} value={field.value.join("\n")} onChange={(e) => field.onChange(e.target.value.split("\n"))} placeholder={placeholder} />} />;
   const written = (lines: string[]) => lines.map((x) => x.trim()).filter(Boolean);
   const onSubmit = (raw: F) => {
-    const v = { ...raw, education: written(raw.education), learned: written(raw.learned) };
+    const v = { ...raw, education: written(raw.education), learned: written(raw.learned), strengths: written(raw.strengths), work: written(raw.work) };
     setProfile(v); reset(formValues(v));
     toast.success("프로필을 저장했어요.", { description: "알림 받을 공고 조건은 다음 새 공고·공고 변경부터 반영돼요." });
   };
@@ -182,24 +198,32 @@ function ProfileInner() {
           {blankFacts && (
             <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-3 rounded-[12px] border border-dashed border-primary/40 bg-primary-surface/30 px-4 py-3 text-left text-[13px] transition hover:bg-primary-surface/60 sm:col-span-2">
               <UploadCloud className="size-5 shrink-0 text-primary" />
-              <span className="flex-1"><b className="font-semibold">경력기술서나 이력서가 있으면 불러오세요.</b> <span className="text-fg-2">학력, 경력, 회사, 기술, 자격증, 어학을 찾아 드려요. 넣을 것만 골라요.</span></span>
+              <span className="flex-1"><b className="font-semibold">경력기술서나 이력서가 있으면 불러오세요.</b> <span className="text-fg-2">학력, 강점, 회사, 기술, 자격증, 어학을 찾아 드려요. 넣을 것만 골라요.</span></span>
             </button>
           )}
           <div><FieldLabel htmlFor="status" uses="공고 분석의 기본 관점">현재 상태</FieldLabel><NativeSelect id="status" placeholder="선택해 주세요" {...register("status")}>{["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
           <div><FieldLabel htmlFor="segment" uses="공고 분석을 신입용·경력용으로 나눠요">신입 / 경력</FieldLabel><NativeSelect id="segment" placeholder="선택해 주세요" {...register("segment")}><option>신입</option><option>경력</option></NativeSelect></div>
-          <div><FieldLabel htmlFor="totalYears" uses="적합도에서 '경력 ○년 이상' 요건과 비교">총 경력 (년)</FieldLabel><Input id="totalYears" type="number" step="0.1" {...register("totalYears")} />{errors.totalYears && <p className="mt-1 text-[12px] text-error">0~45 사이로 입력해 주세요.</p>}</div>
+          <div><FieldLabel htmlFor="totalYears" uses="적합도에서 '경력 ○년 이상' 요건과 비교">총 경력 (년)</FieldLabel><Input id="totalYears" type="number" step="0.01" {...register("totalYears")} />{errors.totalYears && <p className="mt-1 text-[12px] text-error">0~45 사이로 입력해 주세요.</p>}</div>
           <div className="hidden sm:block" aria-hidden />
           <div><FieldLabel htmlFor="currentCompany" uses="경력기술서 초안 머리말">현재 회사</FieldLabel><Input id="currentCompany" {...register("currentCompany")} /></div>
           <div><FieldLabel htmlFor="currentRole" uses="경력기술서 초안 · 면접 운세">현재 직무</FieldLabel><Input id="currentRole" {...register("currentRole")} /></div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="education" uses="경력기술서의 학력 · 한 줄에 하나씩">학력</FieldLabel>{rows("education", "예: 가나대학교 경영학과 학사 (2012.03 ~ 2016.02)")}</div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="skills" uses="경력기술서 초안 Skills · '파이썬', '엑셀'처럼 한글로 쳐도 찾아요">보유 기술</FieldLabel>
-            <Controller control={control} name="skills" render={({ field }) => <CatalogTagInput id="skills" value={field.value} onChange={field.onChange} list={SKILLS} placeholder="예: 파이썬, SQL, 태블로" />} /></div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="skills" uses="'파이썬', '엑셀'처럼 한글로 쳐도 찾아요">보유 기술</FieldLabel>
+            <Controller control={control} name="skills" render={({ field }) => <CatalogTagInput id="skills" value={field.value} onChange={field.onChange} list={SKILLS} placeholder="예: 파이썬, SQL, 태블로" />} />
+            <DoubtfulSkills control={control} onRemove={(skills) => setValue("skills", skills, { shouldDirty: true })} /></div>
           <div className="sm:col-span-2"><FieldLabel htmlFor="certificates" uses="경력기술서 초안 Certificates · 정식 이름과 발급기관으로 들어가요">자격증</FieldLabel>
             <Controller control={control} name="certificates" render={({ field }) => <CatalogTagInput id="certificates" value={field.value} onChange={field.onChange} list={CERTIFICATES} label={certLabel} describe={(c) => [c.group, c.issuer].filter(Boolean).join(" · ")} placeholder="예: ADsP, 컴활, SQLD" />} /></div>
           <div className="sm:col-span-2"><FieldLabel htmlFor="languages" uses="경력기술서 초안 Languages">어학</FieldLabel>
             <Controller control={control} name="languages" render={({ field }) => <LanguageInput id="languages" value={field.value} onChange={field.onChange} />} /></div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="awards" uses="경력기술서 초안 Awards & Training">수상 및 교육 이력</FieldLabel>{tags("awards")}</div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="learned" uses="경력기술서의 배운 내용 · 한 줄에 하나씩">배운 내용</FieldLabel>{rows("learned", "예: 데이터 분석 과정: 가설 검정, 회귀 분석, SQL")}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="awards" uses="받은 상만 적어요 · 들은 교육은 위의 교육 과정에">수상</FieldLabel>{tags("awards")}</div>
+        </Section>
+
+        <Section id="intro" title="경력기술서 맨 위에 넣을 내용" desc="프로젝트보다 먼저 나와요. 한 줄에 하나씩 적고, 비워 둔 것은 문서에 나오지 않아요.">
+          <div><FieldLabel htmlFor="resumeBirth" uses="필요한 회사에만 · AI에게 보내지 않아요">생년월일 (선택)</FieldLabel><Input id="resumeBirth" type="date" min="1930-01-01" max="2015-12-31" {...register("resumeBirth")} /></div>
+          <div><FieldLabel htmlFor="gender" uses="필요한 회사에만 · AI에게 보내지 않아요">성별 (선택)</FieldLabel><NativeSelect id="gender" {...register("gender")}><option value="">적지 않음</option><option>여성</option><option>남성</option></NativeSelect></div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="education" uses="Education · 세로줄( | ) 뒤에 적은 전공과 학점은 다음 줄에 나와요">학력</FieldLabel>{rows("education", "예: 가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)")}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="learned" uses="Professional Development · 학교 밖에서 들은 과정과 배운 내용">교육 과정</FieldLabel>{rows("learned", "예: 가나과학원 데이터 분석 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, 회귀 분석, SQL")}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="strengths" uses="Strengths · 3~5개가 알맞아요">강점</FieldLabel>{rows("strengths", "예: 데이터 분석: SQL로 고객을 나누고 캠페인 대상을 정함")}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="work" uses="Experience · 최근 회사부터">다닌 회사</FieldLabel>{rows("work", "예: 가나미디어 (2018.04 ~ 2024.06) | 광고 분석팀 매니저")}</div>
         </Section>
 
         <Section id="prefs" title="알림 받을 공고" desc="새 공고나 공고 변경이 생겼을 때, 이 조건에 맞는 공고만 알려 드려요. 맞지 않으면 조용히 넘기고 기록만 남겨요.">
@@ -221,10 +245,10 @@ function ProfileInner() {
           <div className="sm:col-span-2"><FieldLabel htmlFor="moveReason" uses="AI 모의 면접 · '왜 이직하려고 하세요?' 질문에 힌트로 보여요">이직 이유</FieldLabel><Textarea id="moveReason" rows={3} {...register("moveReason")} /></div>
         </Section>
       </div>
-      <div className="sticky bottom-20 mt-6 flex justify-end lg:bottom-6">{isDirty && <Button type="submit" className="shadow-pop"><Save />변경사항 저장</Button>}</div>
+      <div className="sticky bottom-20 mt-6 flex justify-end pr-16 lg:bottom-6">{isDirty && <Button type="submit" className="shadow-pop"><Save />변경사항 저장</Button>}</div>
     </form>
     <ImportFactsDialog key={importOpen ? "open" : "closed"} open={importOpen} onOpenChange={setImportOpen} onApply={applyImport}
-      current={{ segment: getValues("segment"), totalYears: Number(getValues("totalYears")) || 0, currentCompany: getValues("currentCompany"), currentRole: getValues("currentRole"), skills: getValues("skills"), certificates: getValues("certificates"), languages: getValues("languages"), awards: getValues("awards"), education: written(getValues("education")), learned: written(getValues("learned")) }} />
+      current={{ segment: getValues("segment"), totalYears: Number(getValues("totalYears")) || 0, currentCompany: getValues("currentCompany"), currentRole: getValues("currentRole"), skills: getValues("skills"), certificates: getValues("certificates"), languages: getValues("languages"), awards: getValues("awards"), education: written(getValues("education")), learned: written(getValues("learned")), strengths: written(getValues("strengths")), work: written(getValues("work")), resumeBirth: getValues("resumeBirth"), gender: getValues("gender") }} />
     </>
   );
 }

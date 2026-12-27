@@ -4,6 +4,7 @@ import type { UserData } from "@/stores/data";
 import type { Journey } from "@/features/job-journey";
 import { COMPANIES } from "@/mocks/companies";
 import { careerDocs, trim, type RagDoc } from "@/features/rag/docs";
+import { withoutPersonal } from "@/features/career-intro";
 import { blocksToMarkdown, htmlToBlocks } from "@/features/resume";
 import { postingOf, textDoc, type AiPosting } from "./client";
 
@@ -20,7 +21,7 @@ export function companyPosting(companyId: string, role: string): AiPosting | nul
 export function interviewDocs(d: Pick<UserData, "projects" | "profile">, j?: Pick<Journey, "coverLetter" | "resume">): RagDoc[] {
   const mine: RagDoc[] = [];
   if (j?.coverLetter?.text.trim()) mine.push(textDoc("cover-letter", "이 공고에 쓴 자기소개서", `문항: ${j.coverLetter.question}\n${j.coverLetter.text}`));
-  if (j?.resume) mine.push(textDoc("resume", "이 공고에 쓴 경력기술서", blocksToMarkdown(htmlToBlocks(j.resume.html))));
+  if (j?.resume) mine.push(textDoc("resume", "이 공고에 쓴 경력기술서", blocksToMarkdown(htmlToBlocks(withoutPersonal(j.resume.html)))));
   return trim([...mine.filter((x) => x.text), ...careerDocs(d.projects, d.profile)]);
 }
 

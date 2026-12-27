@@ -55,11 +55,12 @@ describe("서버 판단 덮어쓰기", () => {
 
 describe("서버로 보낼 글", () => {
   const ids = (docs: RagDoc[]) => docs.map((d) => d.id);
-  it("적용 안 한 프로젝트와 생년월일·전화번호·연봉은 보내지 않는다", () => {
-    const docs = careerDocs(s.projects.map((p, i) => (i ? p : { ...p, archived: true })), { ...s.profile, phone: "010-1234-5678", birthDate: "1993-05-05" });
+  it("제외한 프로젝트와 생년월일·전화번호·연봉은 보내지 않는다", () => {
+    const docs = careerDocs(s.projects.map((p, i) => (i ? p : { ...p, archived: true })), { ...s.profile, phone: "010-1234-5678", birthDate: "1993-05-05", resumeBirth: "1993-05-05", gender: "여성", strengths: ["CRM 활용"] });
     expect(ids(docs)).not.toContain(s.projects[0].id);
     const all = JSON.stringify(docs);
-    for (const secret of ["010-1234", "1993", String(s.profile.currentSalary)]) expect(all).not.toContain(secret);
+    for (const secret of ["010-1234", "1993", String(s.profile.currentSalary), "여성"]) expect(all).not.toContain(secret);
+    expect(all).toContain("CRM 활용");
   });
   it("질문에 나온 회사의 공고와 기업 글을 넣는다", () => {
     const docs = askDocs("무신사 공고에서 필수 요건이 뭐야?", contextFromPath("/dashboard"), data, "/dashboard");

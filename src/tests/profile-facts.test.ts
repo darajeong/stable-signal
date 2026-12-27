@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkFacts, findProfileFacts, sameTag } from "@/features/profile-facts";
+import { checkFacts, findProfileFacts, sameFact, sameTag, workYears } from "@/features/profile-facts";
 import { DOCUMENTS, PROFILES, PROJECTS } from "@/mocks/users";
 import type { CareerDocument } from "@/types";
 
@@ -43,11 +43,31 @@ describe("자료 → 내 정보", () => {
     const f = findProfileFacts([{ ...textDoc("학력"), title: "학력사항", aiFacts }], [], NOW);
     expect(f.education).toEqual([{ value: aiFacts.education[0], sources: ["학력사항"] }]);
     const once = findProfileFacts([{ ...textDoc("교육 가나과학원 과정 수료 2025.08\nSQL"), name: "https://www.notion.so/abc", title: "학력사항", aiFacts: { ...aiFacts, awards: ["가나과학원 과정 수료 (2025.08)"] } }], [], NOW);
-    expect([once.awards.map((x) => x.value), once.skills]).toEqual([["가나과학원 과정 수료 (2025.08)"], [{ value: "SQL", sources: ["학력사항"] }]]);
+    expect([once.awards.map((x) => x.value), once.skills]).toEqual([["가나과학원 과정 수료 (2025.08)"], []]);
     const learned = (mine: string[]) => checkFacts({ ...PROFILES.dara, education: undefined, learned: mine }, f).find((c) => c.key === "learned")!;
     expect(learned([]).state).toBe("found");
     expect(learned(["가나과학원 데이터 과정: SQL"]).state).toBe("same");
     expect(learned(["다른 과정: 디자인"]).extra).toHaveLength(1);
+  });
+
+  it("AI가 읽은 자료에서는 낱말만 보고 수상이나 기술을 찾지 않는다", () => {
+    const aiFacts = { totalYears: 0, currentCompany: "", currentRole: "", skills: ["Django", "127.0.0.1", "npm"], certificates: [], languages: [], awards: [], education: [], learned: [], strengths: ["협업: 디자이너와 일정 조율"], work: ["가나미디어 (2018.04 ~ 2024.06) | 매니저"] };
+    const f = findProfileFacts([{ ...textDoc("## MVP Flow\n### 대상 사용자\n대상: 담당자 A, B\nR 타입 사용자\n생년월일: 1990.1.2\n성별: 여"), aiFacts }], [], NOW);
+    expect([f.awards, f.skills.map((x) => x.value), f.strengths.length, f.work.length]).toEqual([[], ["Django"], 1, 1]);
+    expect([f.resumeBirth?.value, f.gender?.value, f.totalYears?.value, f.currentCompany]).toEqual(["1990-01-02", "여성", 6.25, undefined]);
+  });
+
+  it("같은 과정과 같은 학교는 한 번만, 다른 학위는 따로 본다", () => {
+    const base = { totalYears: 0, currentCompany: "", currentRole: "", skills: [], certificates: [], languages: [], awards: [], education: [] };
+    const f = findProfileFacts([{ ...textDoc("가"), aiFacts: { ...base, learned: ["가나과학원 데이터 과정: SQL"] } }, { ...textDoc("나"), aiFacts: { ...base, learned: ["가나과학원 데이터 과정 (2025.03 ~ 2025.08)"] } }], [], NOW);
+    expect(f.learned.map((x) => x.value)).toEqual(["가나과학원 데이터 과정 (2025.03 ~ 2025.08): SQL"]);
+    expect(sameFact("education", "가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사", "가나대학교 경영학과 (2016.02)")).toBe(true);
+    expect(sameFact("education", "가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사", "가나대학교 (2017.03 ~ 2019.02) | 통계학 석사")).toBe(false);
+  });
+
+  it("회사에 다닌 기간은 겹치는 달을 한 번만 센다", () => {
+    expect(workYears(["가 (2020.01 ~ 2020.12)", "나 (2020.07 ~ 2021.06)", "기간 없는 회사"], NOW)).toBe(1.5);
+    expect(workYears(["가 (2026.01 ~ 현재)"], NOW)).toBe(1);
   });
 
   it("dara 프로필과 비교하면 회사·자격증은 '같음', 프로젝트에만 있는 도구는 새 값으로 보여 준다", () => {
