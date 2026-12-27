@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, models, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -88,6 +88,10 @@ class GoogleStart(BaseModel):
 class GoogleFinish(BaseModel):
     redirect_uri: str = Field(pattern=r"^https?://[^\s?#]{1,200}/settings/google$")
     code: str = Field(min_length=1, max_length=2000)
+
+
+class SlackLink(BaseModel):
+    url: str = Field(min_length=1, max_length=300)
 
 
 class AskNotes(BaseModel):
@@ -173,14 +177,17 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.models = models.Models(app.state.service)
         app.state.service.google = google_link.Google(settings, app.state.service.store.engine)
         app.state.mails = alert_mails.AlertMails(app.state.service)
-        app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.morning,))  # 맡긴 실제 공고와 알림 메일을 매일 아침 확인한다
+        app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
+        app.state.picks = app.state.mails.picks = mail_pick.Picks(app.state.service, app.state.slack)
+        app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.rounds,))  # 맡긴 실제 공고와 알림 메일을 스스로 확인한다
         app.state.recheck.start()
-        app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google)
+        app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google, app.state.slack)
         app.state.reminders.start()
         yield
         app.state.daily.close()
         app.state.recheck.close()
         app.state.reminders.close()
+        app.state.slack.close()
         app.state.service.close()
 
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
@@ -542,7 +549,22 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.get("/connections")
     def connections(request: Request, access: AccessDep, x_demo_key: Annotated[str | None, Header()] = None):
         owner = access.account_id or access.session_id
-        return {"google": request.app.state.reminders.google.status(owner), "slack": notify.check(settings, x_demo_key)["slack"] == "ready"}
+        mine = request.app.state.slack.status(owner)
+        # slack: 이 브라우저에서 슬랙을 고를 수 있는지. 내 슬랙을 연결했으면 내 슬랙으로, 아니면 팀 시연 키가 있을 때 팀 채널로 간다
+        return {"google": request.app.state.reminders.google.status(owner), "slack": mine["on"] or notify.check(settings, x_demo_key)["slack"] == "ready", "my_slack": mine}
+
+    @app.put("/slack/link")
+    def link_slack(body: SlackLink, request: Request, access: AccessDep):
+        """내 슬랙 연결. 확인 메시지를 하나 보내 보고, 슬랙이 받아 주면 저장한다. 주소는 다시 돌려주지 않는다."""
+        try:
+            return request.app.state.slack.connect(access.account(), body.url)
+        except my_slack.SlackError as error:
+            raise HTTPException(422, str(error)) from None
+
+    @app.delete("/slack/link")
+    def unlink_slack(request: Request, access: AccessDep):
+        request.app.state.slack.disconnect(access.account())
+        return {"ok": True}
 
     @app.post("/google/start")
     def google_start(body: GoogleStart, request: Request, access: AccessDep):
@@ -575,16 +597,21 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         owner = access.account_id or access.session_id
         request.app.state.reminders.google.disconnect(owner)
         request.app.state.mails.forget(owner)
+        request.app.state.picks.stop(owner)
         return {"ok": True}
 
     # 채용 사이트 알림 메일 읽기 (app/alert_mails.py)
+    def mails_shown(request: Request, owner: str) -> dict:
+        """pick: 내 경력과 비교해 고른 결과(app/mail_pick.py)."""
+        return request.app.state.mails.listed(owner) | {"pick": request.app.state.picks.listed(owner) | {"slack": request.app.state.slack.status(owner)["on"]}}
+
     @app.get("/mails")
     def list_mails(request: Request, access: AccessDep):
-        return request.app.state.mails.listed(access.account())
+        return mails_shown(request, access.account())
 
     @app.post("/mails/check")
-    def check_mails(request: Request, access: AccessDep):
-        """지금 확인. 새로 온 알림 메일만 읽고, 확인한 뒤의 목록을 돌려준다."""
+    def check_mails(request: Request, access: AccessDep, tasks: BackgroundTasks):
+        """지금 확인. 새로 온 알림 메일만 읽고, 확인한 뒤의 목록을 돌려준다. 공고 고르기는 뒤에서 이어서 한다(pick.working)."""
         owner, mails = access.account(), request.app.state.mails
         if not mails.google.status(owner)["mail"]:
             raise HTTPException(409, "메일 읽기가 켜져 있지 않아요. 환경설정 › 알림에서 켜 주세요.")
@@ -594,7 +621,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             mails.check(owner)
         except alert_mails.TooSoon:
             raise HTTPException(429, "방금 확인했어요. 1분 뒤에 다시 눌러 주세요.") from None
-        return mails.listed(owner)
+        return pick_later(request, owner, tasks)
 
     @app.delete("/mails")
     def stop_mails(request: Request, access: AccessDep):
@@ -602,7 +629,55 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         owner = access.account()
         request.app.state.mails.google.stop_mail(owner)
         request.app.state.mails.forget(owner)
+        request.app.state.picks.stop(owner)
         return {"ok": True}
+
+    # 메일 속 공고에서 내 경력과 가장 잘 맞는 하나 고르기 (app/mail_pick.py)
+    def pick_later(request: Request, owner: str, tasks: BackgroundTasks, before=None) -> dict:
+        """답을 먼저 보내고 비교는 뒤에서 한다. 여러 통이면 1분을 넘길 수 있어서 화면은 다시 물어 결과를 받는다."""
+        got = mails_shown(request, owner)
+        if got["on"] and got["pick"]["on"]:
+            tasks.add_task(request.app.state.picks.run, owner, before=before)
+            got["pick"]["working"] = True
+        return got
+
+    @app.put("/mails/profile")
+    def save_profile(body: mail_pick.Profile, request: Request, access: AccessDep, tasks: BackgroundTasks, first: bool = False):
+        """비교에 쓸 경력 요약을 맡긴다. first는 본인이 동의하고 켤 때만이고, 그 뒤에는 바뀐 내용만 새로 고친다."""
+        owner, picks = access.account(), request.app.state.picks
+        if not picks.ready:
+            raise HTTPException(503, "공고 고르기는 아직 준비 중이에요.")
+        if not request.app.state.mails.google.status(owner)["mail"]:
+            raise HTTPException(409, "알림 메일 읽기를 먼저 켜 주세요.")
+        on = picks.listed(owner)["on"]
+        if not first and not on:
+            raise HTTPException(409, "공고 고르기가 꺼져 있어요.")
+        picks.save(owner, body)
+        return pick_later(request, owner, tasks, before=None if on else request.app.state.mails.read_again) if first else mails_shown(request, owner)
+
+    @app.delete("/mails/profile")
+    def remove_profile(request: Request, access: AccessDep):
+        """끄기. 맡긴 경력 요약과 고른 기록을 바로 지운다. 공고 소식 읽기는 그대로다."""
+        request.app.state.picks.stop(access.account())
+        return {"ok": True}
+
+    @app.get("/mails/picks/{pick_id}")
+    def read_pick(pick_id: str, request: Request, access: AccessDep):
+        """슬랙 단추로 들어온 화면에 보일 공고 하나."""
+        try:
+            return request.app.state.picks.one(access.account(), pick_id)
+        except KeyError:
+            raise HTTPException(404, "이 공고 기록을 찾지 못했어요. 60일이 지났거나 다른 계정으로 받은 알림일 수 있어요.") from None
+
+    @app.post("/mails/picks/{pick_id}/slack")
+    def send_pick(pick_id: str, request: Request, access: AccessDep):
+        owner = access.account()
+        if not request.app.state.slack.status(owner)["on"]:
+            raise HTTPException(409, "슬랙이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
+        try:
+            return {"slack": request.app.state.picks.send_again(owner, pick_id)}
+        except KeyError:
+            raise HTTPException(404, "이 공고 기록을 찾지 못했어요.") from None
 
     # 홈 캘린더와 구글 캘린더 잇기 (app/google_link.py). 읽은 일정은 저장하지 않고 화면으로만 넘긴다
     def google_calendar(request: Request, access: AccessDep):
@@ -659,9 +734,9 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         now = reminders.datetime.now(reminders.UTC)
         if not now < body.at < now + reminders.timedelta(days=366):
             raise HTTPException(422, "앞으로 1년 안의 시각만 예약할 수 있어요.")
-        if "slack" in body.channels and notify.check(settings, x_demo_key)["slack"] != "ready":
-            raise HTTPException(403, "이 브라우저에서는 슬랙으로 보낼 수 없어요.")
         owner, book = access.account_id or access.session_id, request.app.state.reminders
+        if "slack" in body.channels and not request.app.state.slack.status(owner)["on"] and notify.check(settings, x_demo_key)["slack"] != "ready":
+            raise HTTPException(403, "슬랙이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
         linked = book.google.status(owner)
         if any(not linked[name] for name in ("gmail", "calendar") if name in body.channels):
             raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")

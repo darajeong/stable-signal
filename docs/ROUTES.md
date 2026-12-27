@@ -13,6 +13,7 @@
 | MY 커리어 | 추천 직무 | `/career/recommendations` | 정상 |
 | 직무 탐색 | 공고 검색 | `/jobs` | 정상 (Mock Adapter) |
 | 직무 탐색 | 공고 분석 | `/jobs/analyze` | 정상 (JD 텍스트 파싱 실제, URL 수집은 미연결 안내) |
+| 직무 탐색 | 메일에서 고른 공고 | `/jobs/mail?pick=…` | 정상 (로그인하고 메일 읽기·공고 고르기를 켠 사람만. 슬랙 단추가 여는 화면) |
 | 직무 탐색 | 직무 체험 | `/jobs/[id]/preview` | 정상 (AI 추론 표시) |
 | 직무 탐색 | 적합도 분석 | `/jobs/[id]/match` | 정상 |
 | 기업 분석 | 기업 검색 | `/companies` | 정상 |

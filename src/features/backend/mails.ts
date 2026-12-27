@@ -14,13 +14,42 @@ export interface MailNews {
   /** Gmail에서 그 메일을 여는 주소 */
   mail: string;
 }
-export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[] }
+/** 메일에 든 공고 하나. 지역·경력·마감은 메일에 적혀 있을 때만 있다 */
+export interface MailPosting {
+  company: string; title: string; place: string; career: string; deadline: string;
+  /** 마감 날짜(YYYY-MM-DD). 날짜로 읽을 수 없으면 null */
+  day: string | null;
+  link: string | null; found: { url: string; title: string } | null;
+  /** 고르지 않은 이유 */
+  why?: string;
+}
+/** 메일 한 통을 내 경력과 비교한 결과 (backend/app/mail_pick.py) */
+export interface MailPick {
+  id: string; source: string; received_at: string; /** 메일에 든 공고 수 */ total: number;
+  decision: "고름" | "조용히" | "실패";
+  /** 슬랙: null이면 보내지 않음, "보냄", "보내는 중", "보내지 못함(…)" */
+  slack: string | null;
+  best: MailPosting | null;
+  /** from: 근거가 된 내 경험 이름. 희망 직무가 근거면 null */
+  reasons: { from: string | null; text: string }[];
+  checks: string[]; others: MailPosting[];
+  /** 조용히 넘긴 이유 */
+  why: string; mail: string;
+}
+export interface MailPicks { ready: boolean; /** 내가 동의하고 켰는지 */ on: boolean; saved_at: string | null; /** 아직 비교하는 중 */ working: boolean; /** 내 슬랙을 연결했는지 */ slack: boolean; picks: MailPick[]; quiet: MailPick[]; /** 공고가 들어 있지 않던 메일 수 */ empty: number }
+export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[]; /** 옛 서버에는 없다 */ pick?: MailPicks }
 
 /** 같은 브라우저에서 다른 계정으로 로그인해도 섞이지 않게 계정 id를 붙인다 */
 export const mailsKey = (accountId: string | null) => ["alert-mails", accountId];
 export const readMails = () => call<Mails>("mails");
 export const checkMails = () => api<Mails>("mails/check", { method: "POST" });
 export const stopMails = () => call<{ ok: boolean }>("mails", { method: "DELETE" });
+export const readPick = (id: string) => call<MailPick>(`mails/picks/${id}`);
+export const sendPick = (id: string) => api<{ slack: string }>(`mails/picks/${id}/slack`, { method: "POST" });
+
+const WORKING_MS = 4_000, IDLE_MS = 5 * 60_000;
+/** 비교하는 동안에는 자주, 아니면 5분마다 다시 묻는다. 화면을 보고 있을 때만 묻는다 */
+export const askAgainIn = (mails?: Mails) => (mails?.pick?.working ? WORKING_MS : mails?.on ? IDLE_MS : false);
 
 const ORDER: MailNews["kind"][] = ["바뀜", "마감 임박", "새 공고"];
 /** 바뀐 것, 마감, 새 공고 순서로. 같은 종류는 최근 메일부터 */
@@ -32,4 +61,14 @@ export function newsNote(news: MailNews): string {
   if (news.change) return news.change;
   if (news.kind === "바뀜") return "무엇이 바뀌었는지는 메일에 없어요. 공고를 열어 확인해 주세요.";
   return news.kind === "마감 임박" ? "마감이 가까워요." : "관심 기업이나 저장한 조건에 맞는 새 공고예요.";
+}
+
+export const nameOf = (p: { company: string; title: string }) => [p.company, p.title].filter(Boolean).join(" · ");
+/** 메일에 적혀 있던 지역·경력·마감만 */
+export const factsOf = (p: MailPosting) => [p.place, p.career, p.deadline].filter(Boolean).join(" · ");
+/** 슬랙으로 보냈는지 배지로. 보내지 않았으면 null */
+export function slackState(slack: string | null): { label: string; tone: "success" | "warning" | "neutral"; done: boolean } | null {
+  if (!slack) return null;
+  if (slack === "보냄") return { label: "슬랙으로 보냄", tone: "success", done: true };
+  return slack === "보내는 중" ? { label: "슬랙으로 보내는 중", tone: "neutral", done: false } : { label: "슬랙으로 못 보냄", tone: "warning", done: false };
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mailsKey, newsNote, sortNews, type MailNews } from "@/features/backend/mails";
+import { askAgainIn, factsOf, mailsKey, nameOf, newsNote, slackState, sortNews, type MailNews, type Mails } from "@/features/backend/mails";
 import { askedMail } from "@/features/backend/reminders";
 
 const news = (kind: MailNews["kind"], received_at: string, more: Partial<MailNews> = {}): MailNews => ({ kind, company: "가상회사", title: "데이터 분석가", change: "", link: null, found: null, source: "사람인", received_at, mail: "https://mail.google.com/mail/#all/m1", ...more });
@@ -25,15 +25,40 @@ describe("메일 읽기를 켜고 돌아왔는지", () => {
   });
 });
 
+describe("고른 공고", () => {
+  const posting = { company: "가상회사", title: "서비스 기획", place: "서울", career: "", deadline: "1월 9일 마감", day: "2027-01-09", link: null, found: null };
+  it("메일에 적힌 것만 보여 준다", () => {
+    expect(factsOf(posting)).toBe("서울 · 1월 9일 마감");
+    expect(nameOf({ company: "", title: "서비스 기획" })).toBe("서비스 기획");
+  });
+  it("비교하는 동안에는 자주, 켜 두었으면 가끔, 꺼져 있으면 묻지 않는다", () => {
+    const mails = (on: boolean, working: boolean) => ({ on, pick: { working } }) as Mails;
+    expect([askAgainIn(mails(true, true)), askAgainIn(mails(true, false)), askAgainIn(mails(false, false)), askAgainIn()]).toEqual([4_000, 300_000, false, false]);
+  });
+  it("보냈을 때만 다시 보내기를 감춘다", () => {
+    expect([null, "보냄", "보내는 중", "보내지 못함(슬랙이 받지 않음)"].map((s) => slackState(s)?.done ?? null)).toEqual([null, true, false, false]);
+  });
+});
+
 describe("서버로 넘기는 길", () => {
+  const PICK = "mails/picks/2fbca3f2-5165-4a6d-a603-d951d56c0143";
   afterEach(() => vi.unstubAllGlobals());
-  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"]] as const)("%s %s를 막지 않는다", async (method, path) => {
+  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"], ["PUT", "mails/profile"], ["DELETE", "mails/profile"], ["GET", PICK], ["POST", `${PICK}/slack`], ["PUT", "slack/link"], ["DELETE", "slack/link"]] as const)("%s %s를 막지 않는다", async (method, path) => {
     const asked = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", asked);
     const { NextRequest } = await import("next/server");
     const route = await import("@/app/api/backend/[...path]/route");
-    const answer = await route[method](new NextRequest(`http://localhost:3000/api/backend/${path}`, { method, body: method === "POST" ? "" : undefined }), { params: Promise.resolve({ path: path.split("/") }) });
+    const answer = await route[method](new NextRequest(`http://localhost:3000/api/backend/${path}`, { method, body: method === "POST" || method === "PUT" ? "{}" : undefined }), { params: Promise.resolve({ path: path.split("/") }) });
     expect(answer.status).toBe(200);
     expect(asked).toHaveBeenCalledOnce();
+  });
+  it.each(["mails/picks/me", "mails/picks/../profile", "slack/other"])("%s는 막는다", async (path) => {
+    const asked = vi.fn();
+    vi.stubGlobal("fetch", asked);
+    const { NextRequest } = await import("next/server");
+    const { GET } = await import("@/app/api/backend/[...path]/route");
+    const answer = await GET(new NextRequest(`http://localhost:3000/api/backend/${path}`), { params: Promise.resolve({ path: path.split("/") }) });
+    expect(answer.status).toBe(404);
+    expect(asked).not.toHaveBeenCalled();
   });
 });

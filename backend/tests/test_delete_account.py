@@ -48,6 +48,9 @@ def fill(client, head, user_id) -> list[str]:  # noqa: F811
         db.execute(st.insert(st.meta.tables["google_links"]).values(owner=user_id, email="me@example.com", token="x", scopes="", created_at=st.now()))
         db.execute(st.insert(st.meta.tables["mail_notes"]).values(owner=user_id, mail_id="m1", source="사람인", received_at=st.now(), items=[{"title": SECRET}]))
         db.execute(st.insert(st.meta.tables["mail_checks"]).values(owner=user_id, checked_at=st.now()))
+        db.execute(st.insert(st.meta.tables["pick_profiles"]).values(owner=user_id, box=SECRET, agreed_at=st.now(), saved_at=st.now()))
+        db.execute(st.insert(st.meta.tables["mail_picks"]).values(id=f"p-{user_id[:8]}", owner=user_id, mail_id="m1", source="사람인", received_at=st.now(), created_at=st.now(), total=1, decision="고름", result={"why": SECRET}))
+        db.execute(st.insert(st.meta.tables["slack_links"]).values(owner=user_id, box=SECRET, created_at=st.now()))
         db.execute(st.insert(st.meta.tables["reminders"]).values(id=f"r-{user_id[:8]}", owner=user_id, title=SECRET, at="2099-01-01T00:00:00+00:00", channels=["gmail"], results={}, status="대기", created_at=st.now()))
     return [user_id, session, run["id"]]
 

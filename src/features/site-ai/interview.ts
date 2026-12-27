@@ -17,7 +17,7 @@ export function companyPosting(companyId: string, role: string): AiPosting | nul
   return co ? postingOf({ companyName: co.name, title: role || "희망 직무", version: { responsibilities: [], required: [], preferred: [] }, companyId }) : null;
 }
 
-export function interviewDocs(d: Pick<UserData, "projects" | "profile">, j?: Journey): RagDoc[] {
+export function interviewDocs(d: Pick<UserData, "projects" | "profile">, j?: Pick<Journey, "coverLetter" | "resume">): RagDoc[] {
   const mine: RagDoc[] = [];
   if (j?.coverLetter?.text.trim()) mine.push(textDoc("cover-letter", "이 공고에 쓴 자기소개서", `문항: ${j.coverLetter.question}\n${j.coverLetter.text}`));
   if (j?.resume) mine.push(textDoc("resume", "이 공고에 쓴 경력기술서", blocksToMarkdown(htmlToBlocks(j.resume.html))));

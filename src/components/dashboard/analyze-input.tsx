@@ -19,8 +19,8 @@ import { AuthDialog } from "@/components/auth/auth-dialog";
 
 export const ANALYZE_KEY = "ss-analyze-input";
 
-/** 불러온 실제 공고의 출처. 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
-export type ImportSource = Pick<ImportedJob, "source" | "url" | "company">;
+/** 실제 공고의 출처(불러온 채용 페이지나 메일로 온 채용 사이트). 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
+export type ImportSource = { source: string } & Pick<ImportedJob, "url" | "company">;
 
 /** 첫 화면 입력창 안내: 앞 문구는 고정, 뒤의 예시 공고 이름만 타자 치듯 바뀐다. 화면에 보이는 안내일 뿐 입력값·분석 요청에는 들어가지 않는다. */
 export const LANDING_FIXED_HINT = "채용공고를 붙여넣어 보세요:";
@@ -89,8 +89,9 @@ export { isUrlOnly } from "@/features/job-import/input";
  * landing: 첫 화면 (타자 효과, + 는 계정 안내, Enter·보내기는 로그인)
  * hero: 공고 직접 분석 화면 — 첫 화면과 같은 모양, 고정 안내문, + 는 PDF 첨부, 신입·경력은 내 프로필을 따른다
  * bar: 홈(대시보드) — 공고 직접 분석과 같은 둥근 입력창, + 는 PDF 첨부, 예시 공고 버튼 있음
+ * about: 어느 공고의 본문인지 이미 알 때(메일에서 고른 공고). 회사·제목 이름표를 본문 앞에 붙이고, 공고 주소를 출처로 남긴다
  */
-export function AnalyzeInput({ variant = "hero", className, initialValue = "" }: { variant?: "hero" | "bar" | "landing"; className?: string; initialValue?: string }) {
+export function AnalyzeInput({ variant = "hero", className, initialValue = "", about }: { variant?: "hero" | "bar" | "landing"; className?: string; initialValue?: string; about?: { label: string; source?: ImportSource } }) {
   const router = useRouter();
   const [value, setValue] = React.useState(initialValue);
   const [segment, setSegment] = React.useState<"경력" | "신입">("경력");
@@ -143,7 +144,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "" }:
     }
     // 앱 안(공고 직접 분석·홈)은 신입·경력 버튼 대신 내 프로필 값을 쓴다
     const seg = !landing && profileSegment ? profileSegment : segment;
-    const input = jobId ? { jobId, segment: seg } : { text: value.trim(), segment: seg, source: source ?? undefined, filename };
+    const input = jobId ? { jobId, segment: seg } : { text: about && !source ? `${about.label}\n\n${value.trim()}` : value.trim(), segment: seg, source: source ?? about?.source, filename };
     try { sessionStorage.setItem(ANALYZE_KEY, JSON.stringify(input)); } catch {
       setError("분석 입력을 임시 저장할 수 없어요. 브라우저 저장소 설정을 확인해 주세요."); return;
     }

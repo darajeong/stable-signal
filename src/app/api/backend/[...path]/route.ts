@@ -36,6 +36,7 @@ const ALLOWED = [
   /^state$/,
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
+  /^slack\/link$/, // 내 슬랙 연결 (backend/app/my_slack.py)
   /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
   /^alerts\/(watch|now)$/,
   /^alerts\/watch\/[\w-]{8,64}$/,
@@ -46,6 +47,8 @@ const ALLOWED = [
   /^calendar\/[\w-]{5,200}$/,
   /^mails$/, // 채용 사이트 알림 메일 (backend/app/alert_mails.py)
   /^mails\/check$/,
+  /^mails\/profile$/, // 메일 속 공고에서 하나 고르기 (backend/app/mail_pick.py)
+  /^mails\/picks\/[0-9a-f-]{36}(\/slack)?$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
   /^reminders$/,
   /^reminders\/parse$/,

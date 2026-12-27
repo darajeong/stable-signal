@@ -8,7 +8,9 @@ import { workspaceDestination } from "@/lib/entry-navigation";
 import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
-export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean; /** 알림 메일 읽기(mails.ts). 옛 서버에는 없을 수 있다 */ mail_ready?: boolean; mail?: boolean }; slack: boolean }
+export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean; /** 알림 메일 읽기(mails.ts). 옛 서버에는 없을 수 있다 */ mail_ready?: boolean; mail?: boolean }; /** 슬랙으로 받을 수 있는지(내 슬랙이나 팀 채널) */ slack: boolean; /** 내가 연결한 내 슬랙. 옛 서버에는 없을 수 있다 */ my_slack?: MySlack }
+/** error: 연결했는데 슬랙이 더 받지 않는 이유 */
+export interface MySlack { ready: boolean; on: boolean; error: string | null; since: string | null }
 export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; /** 할 일의 때만 말해서 두 시간 앞당겼다. 옛 서버에는 없을 수 있다 */ early?: boolean; channels: ReminderChannel[]; ask: string | null }
 export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
 
@@ -76,6 +78,26 @@ export async function finishGoogle(search: string) {
   return api<Connections["google"]>("google/connect", { method: "POST", body: { code, redirect_uri: redirectUri() } });
 }
 export const disconnectGoogle = () => call<{ ok: boolean }>("google", { method: "DELETE" });
+
+// 내 슬랙 연결 (backend/app/my_slack.py)
+/** 확인 메시지가 두 번 가지 않게, 먼저 깨우고 한 번만 부른다 */
+export async function connectSlack(url: string) {
+  await wakeBackend();
+  return api<MySlack>("slack/link", { method: "PUT", body: { url: url.trim() } });
+}
+export const disconnectSlack = () => call<{ ok: boolean }>("slack/link", { method: "DELETE" });
+const LIVE_SITE = "https://stable-signal.vercel.app";
+/** 이름과 권한이 채워진 '슬랙 앱 만들기' 화면. 단추를 누르면 슬랙이 request_url로 신호를 보내서, 받아 주는 주소(api/slack)를 함께 적는다 */
+export function slackAppLink(origin: string): string {
+  const site = origin.startsWith("https://") ? origin : LIVE_SITE;
+  const manifest = {
+    display_information: { name: "Stable Signal 알림", description: "메일 속 공고 가운데 내 경력과 가장 잘 맞는 하나를 알려 드려요." },
+    features: { bot_user: { display_name: "Stable Signal", always_online: false } },
+    oauth_config: { scopes: { bot: ["incoming-webhook"] } },
+    settings: { interactivity: { is_enabled: true, request_url: `${site}/api/slack` }, org_deploy_enabled: false, socket_mode_enabled: false, token_rotation_enabled: false },
+  };
+  return `https://api.slack.com/apps?${new URLSearchParams({ new_app: "1", manifest_json: JSON.stringify(manifest) })}`;
+}
 
 /** 알림을 부탁하는 말일 수 있는지. 넉넉하게 잡고, 정말 부탁인지는 서버가 읽어서 정한다 */
 export function mayBeReminder(text: string): boolean {

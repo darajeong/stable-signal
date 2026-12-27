@@ -8,6 +8,8 @@ import type { InterviewType, Interviewer } from "@/types";
 import { useUserData } from "@/stores/data";
 import { QuestionBasis } from "@/components/interview/question-basis";
 import { useJourney } from "@/components/journey/journey";
+import { MyPostingBar, useMyPosting } from "@/components/journey/my-posting";
+import { withRecord } from "@/features/my-posting";
 import { tailoredQuestions, withJob } from "@/features/job-journey";
 import { buildAnswers } from "@/features/interview";
 import { Badge, Card, Chip, Empty, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
@@ -34,6 +36,8 @@ function Inner() {
   const sp = useSearchParams();
   const { d } = useUserData();
   const journey = useJourney();
+  const asked = useMyPosting(); // 직접 넣은 공고로 이어 왔을 때(?record=)
+  const my = journey ? undefined : asked;
   const pool = journey ? tailoredQuestions(journey) : QUESTIONS;
   const [company, setCompany] = React.useState(sp.get("company") ?? "");
   const [type, setType] = React.useState<InterviewType | "">("");
@@ -41,10 +45,10 @@ function Inner() {
   const [open, setOpen] = React.useState<string | null>(null);
   const [fmt, setFmt] = React.useState<Fmt>("m1");
   // AI가 고른 조건(유형·면접관·기업)에 맞춰 질문을 만든다. 조건을 누르는 동안에는 잠깐 기다렸다가 부른다
-  const documents = interviewDocs(d, journey);
-  const posting = journey ? journeyPosting(journey) : companyPosting(company, d.profile.desiredRoles[0] ?? "");
+  const documents = interviewDocs(d, journey ?? my);
+  const posting = journey ? journeyPosting(journey) : my ? my.posting : companyPosting(company, d.profile.desiredRoles[0] ?? "");
   const ai = useSiteAi<QuestionsAi>("questions", questionsBody({ documents, posting, count: TAILORED_COUNT, type, interviewer: who, profile: d.profile }), 700);
-  const made = ai.data ? toQuestions(ai.data, { companyId: journey?.company.id ?? (company || undefined), projects: d.projects }) : [];
+  const made = ai.data ? toQuestions(ai.data, { companyId: journey?.company.id ?? ((my ? COMPANIES.find((c) => c.id === my.companyId)?.id : company) || undefined), projects: d.projects }) : [];
   const list = pool.filter((q) => (!company || q.companyId === company || !q.companyId) && (!type || q.type === type) && (!who || q.interviewer === who));
   const card = (q: InterviewQuestion) => {
     const projects = d.projects.filter((p) => p.userId === d.userId && !p.archived);
@@ -68,14 +72,15 @@ function Inner() {
   };
   return (
     <div>
-      <PageHeader title="예상 질문" desc={journey ? `${journey.company.name} · ${journey.version.title} · 예시 공고 v${journey.version.version} · 맞춤 질문` : "질문별 생성 근거와 꼬리 질문을 확인할 수 있어요."} actions={<Link href={withJob("/interview/practice", journey?.job.id)}><Button size="sm"><Mic />모의 면접으로 연습</Button></Link>} />
+      {my && <MyPostingBar my={my} current="questions" />}
+      <PageHeader title="예상 질문" desc={my ? `${my.record.companyName} · ${my.record.title} · 직접 넣은 공고로 만든 맞춤 질문` : journey ? `${journey.company.name} · ${journey.version.title} · 예시 공고 v${journey.version.version} · 맞춤 질문` : "질문별 생성 근거와 꼬리 질문을 확인할 수 있어요."} actions={<Link href={my ? withRecord("/interview/practice", my.record.id) : withJob("/interview/practice", journey?.job.id)}><Button size="sm"><Mic />모의 면접으로 연습</Button></Link>} />
       <Card className="mb-4 space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2"><span className="w-14 text-[12px] font-medium text-muted">면접 유형</span><Chip active={!type} onClick={() => setType("")}>전체</Chip>{TYPES.map((t) => <Chip key={t} active={type === t} onClick={() => setType(t)}>{t}</Chip>)}</div>
         <div className="flex flex-wrap items-center gap-2"><span className="w-14 text-[12px] font-medium text-muted">면접관</span><Chip active={!who} onClick={() => setWho("")}>전체</Chip>{INTERVIEWERS.map((t) => <Chip key={t} active={who === t} onClick={() => setWho(t)}>{t}</Chip>)}</div>
-        {!journey && <div className="flex items-center gap-2"><span className="w-14 text-[12px] font-medium text-muted">기업</span><NativeSelect value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 w-[200px]"><option value="">전체 (공통 포함)</option>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect><span className="ml-auto text-[12px] text-muted">{list.length}개</span></div>}
+        {!journey && !my && <div className="flex items-center gap-2"><span className="w-14 text-[12px] font-medium text-muted">기업</span><NativeSelect value={company} onChange={(e) => setCompany(e.target.value)} className="h-9 w-[200px]"><option value="">전체 (공통 포함)</option>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect><span className="ml-auto text-[12px] text-muted">{list.length}개</span></div>}
       </Card>
       <section aria-label="AI가 만든 질문">
-        <h2 className="mb-2 flex items-center gap-2 text-[16px] font-semibold">{journey ? "이 공고의 맞춤 질문" : "내 경험으로 만든 질문"}{ai.data && <AiBadge label="AI 생성" />}</h2>
+        <h2 className="mb-2 flex items-center gap-2 text-[16px] font-semibold">{journey || my ? "이 공고의 맞춤 질문" : "내 경험으로 만든 질문"}{ai.data && <AiBadge label="AI 생성" />}</h2>
         <AiStatus ai={ai} doing="AI가 내 경험과 공고를 읽고 질문을 만들고 있어요." fallback="아래의 준비된 질문으로 연습할 수 있어요." className="mb-3" />
         {ai.loading && <Skeleton className="h-64" />}
         <div className="space-y-2">{made.map(card)}</div>

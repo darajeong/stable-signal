@@ -256,7 +256,8 @@ def test_cancel_and_other_people(case):
     other = case.login()
     assert case.client.get("/reminders", headers=other).json() == []
     assert case.client.delete(f"/reminders/{made['id']}", headers=other).status_code == 404
-    assert case.client.get("/connections", headers=other).json() == {"google": {"ready": True, "email": None, "gmail": False, "calendar": False, "mail_ready": False, "mail": False}, "slack": False}
+    assert case.client.get("/connections", headers=other).json() == {"google": {"ready": True, "email": None, "gmail": False, "calendar": False, "mail_ready": False, "mail": False},
+                                                                              "slack": False, "my_slack": {"ready": True, "on": False, "error": None, "since": None}}
     assert case.client.delete(f"/reminders/{made['id']}", headers=case.head).json() == {"ok": True, "note": None}
     assert case.google.paths("/events/event1")[0][0] == "DELETE"
     case.later()

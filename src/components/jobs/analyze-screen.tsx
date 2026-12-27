@@ -6,7 +6,9 @@ import { Bell, BellRing, Building2, Bookmark, BookmarkCheck, Clock, History, Map
 import { callName } from "@/lib/my-workspace";
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
-import { recordId, upsertRecord } from "@/features/job-history";
+import { recordId, setSaved, upsertRecord } from "@/features/job-history";
+import { withRecord } from "@/features/my-posting";
+import { parseJobUrl } from "@/features/job-import/parse";
 import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
 import { AnalyzeInput, ANALYZE_KEY, type ImportSource } from "@/components/dashboard/analyze-input";
 import { jobInputError, JOB_TEXT_LIMIT } from "@/features/job-import/input";
@@ -195,9 +197,11 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       {res.job && <JobMeta jobId={res.job.id} />}
       <div className="flex flex-wrap gap-2">
       {res.job && <Link href={withJob("/studio", res.job.id)} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
+      {/* 직접 넣은 공고: 최근 기록에서 밀려나지 않게 관심 공고에 담고 자기소개서로 이어 간다 */}
+      {!res.job && recId && <Link href={withRecord("/studio/cover-letter", recId)} onClick={() => update((dd) => ({ jobHistory: setSaved(dd.jobHistory, recId, true) }))} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
       {companyId && <Link href={withJob(`/companies/${companyId}`, res.job?.id)} className={buttonVariants({ variant: "secondary", size: "sm" })}><Building2 />{res.companyName} 기업 분석</Link>}
       </div>
-      {phase === "done" && !res.job && source && <SigCard key={source.url} url={source.url} />}
+      {phase === "done" && !res.job && source && parseJobUrl(source.url) && <SigCard key={source.url} url={source.url} />}
       {phase === "running" ? (
         <div className="mx-auto max-w-[720px]"><RunView run={run} live speed={1.4} onDone={() => setTimeout(() => setPhase("done"), 400)} /></div>
       ) : (
