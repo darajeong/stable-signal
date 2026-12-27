@@ -100,10 +100,10 @@ export default function AuthCallbackPage() {
           <h1 className="flex items-center gap-2 text-[20px] font-bold"><ShieldCheck className="size-5 text-primary" />실행 기록 저장 동의</h1>
           {email && <p className="mt-1 text-[13px] text-muted">{email}</p>}
           <p className="mt-4 text-[14px] leading-relaxed text-fg-2">
-            에이전트가 일하는 과정을 개선하려고 개발용 기록 도구 <b className="font-semibold text-fg">LangSmith(미국 서버)</b>에 실행 기록을 남겨요.
+            시그가 일하는 과정을 고치고 다듬으려고 개발용 기록 도구 <b className="font-semibold text-fg">LangSmith(미국 서버)</b>에 실행 기록을 남겨요.
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] leading-relaxed text-fg-2">
-            <li><b className="font-medium text-fg">동의하면</b> 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)이 보고, 발표·시연 화면에 나올 수 있어요.</li>
+            <li><b className="font-medium text-fg">동의하면</b> 입력한 경력 문장과 만든 결과물까지 기록돼요. 팀원(개발자 2명)이 서비스를 고칠 때만 봐요.</li>
             <li><b className="font-medium text-fg">동의하지 않으면</b> 입력·결과·오류 문장은 가리고 계정 id와 실행 단계·걸린 시간·토큰 수만 남겨요. 서비스는 똑같이 쓸 수 있어요.</li>
             <li>실행 결과와 지원 기록은 우리 서버 DB에 내 계정으로만 저장되고, 다른 사람은 볼 수 없어요.</li>
           </ul>
