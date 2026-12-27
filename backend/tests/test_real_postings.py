@@ -43,6 +43,8 @@ def board(service):
     ("https://boards.greenhouse.io/embed/job_app?for=krafton&token=9", ("greenhouse", "krafton", "9")),
     ("https://www.coupang.jobs/kr/jobs/7/?gh_jid=7", ("greenhouse", "coupang", "7")),
     ("https://jobs.lever.co/dunamu/0A1b2c3d-1111-2222-3333-444455556666/apply", ("lever", "dunamu", "0a1b2c3d-1111-2222-3333-444455556666")),
+    ("https://jobs.smartrecruiters.com/GanaGroup/744000168213513-iso-advisor-?oga=true", ("smart", "ganagroup", "744000168213513")),
+    ("https://jobs.lever.co/gana.com/0a1b2c3d-1111-2222-3333-444455556666", ("lever", "gana.com", "0a1b2c3d-1111-2222-3333-444455556666")),
     ("https://jobs.ashbyhq.com/musinsa/0a1b2c3d-1111-2222-3333-444455556666", ("ashby", "musinsa", "0a1b2c3d-1111-2222-3333-444455556666")),
 ])
 def test_reads_public_board_urls(url, expected):
@@ -51,7 +53,7 @@ def test_reads_public_board_urls(url, expected):
 
 @pytest.mark.parametrize("url", [
     "https://www.saramin.co.kr/zf_user/jobs/1", "http://169.254.169.254/latest", "https://greenhouse.io.evil.com/coupang/jobs/1",
-    "https://boards.greenhouse.io/../jobs/1", "https://boards.greenhouse.io/coupang/jobs/1%2F..", "https://jobs.lever.co/a/b", "아무 글", "http://[",
+    "https://boards.greenhouse.io/../jobs/1", "https://boards.greenhouse.io/coupang/jobs/1%2F..", "https://jobs.lever.co/a/b", "https://jobs.smartrecruiters.com/gana/about", "아무 글", "http://[",
 ])
 def test_other_urls_are_refused(url):
     with pytest.raises(real.BadUrl):
@@ -65,6 +67,8 @@ def test_other_urls_are_refused(url):
      f"https://api.lever.co/v0/postings/co/{'a' * 20}?mode=json"),
     (real.Source("ashby", "co", "b" * 20), {"jobs": [{"id": "B" * 20, "title": "A", "descriptionHtml": "<p>첫 줄</p><li>둘째</li>"}]},
      "https://api.ashbyhq.com/posting-api/job-board/co"),
+    (real.Source("smart", "co", "123456"), {"name": "A", "jobAd": {"sections": {"companyDescription": {"title": "회사", "text": ""}, "jobDescription": {"title": "하는 일", "text": "<p>첫 줄</p>"}, "qualifications": {"text": "<li>둘째</li>"}}}},
+     "https://api.smartrecruiters.com/v1/companies/co/postings/123456"),
 ])
 def test_fetch_asks_only_the_public_api(monkeypatch, source, row, address):
     asked = []
@@ -78,6 +82,12 @@ def test_missing_posting_is_gone(monkeypatch):
     monkeypatch.setattr(httpx, "get", lambda url, **_: httpx.Response(404, request=httpx.Request("GET", url)))
     with pytest.raises(real.Gone):
         real.fetch(SOURCE)
+
+
+def test_closed_smartrecruiters_posting_is_gone(monkeypatch):
+    monkeypatch.setattr(httpx, "get", lambda url, **_: httpx.Response(200, json={"name": "A", "active": False}, request=httpx.Request("GET", url)))
+    with pytest.raises(real.Gone):
+        real.fetch(real.Source("smart", "co", "123456"))
 
 
 def sorter(monkeypatch, *answers):

@@ -16,10 +16,11 @@ import { Badge, Card, CompanyMark, Empty, Input, NativeSelect, PageHeader, Segme
 import { topRecommended } from "@/features/job-recommend";
 import type { RealJob } from "@/features/real-jobs/boards";
 import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
+import { NO_PLACE, PLACES } from "@/features/real-jobs/places";
 import { JOB_GROUPS, jobGroupOf } from "@/features/real-jobs/groups";
 import { jobTitleOf } from "@/features/real-jobs/record";
-import { pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
-import { cn, fmtDateTime, fromNow } from "@/lib/utils";
+import { newToday, pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
+import { cn, fmtDateTime, fromNow, readAgo } from "@/lib/utils";
 import { ROLES } from "@/mocks/roles";
 import { useData, useUserData } from "@/stores/data";
 
@@ -45,7 +46,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const [opening, setOpening] = React.useState<string | null>(null);
 
   const jobs = React.useMemo(() => data?.jobs ?? [], [data]);
-  const count = (key: "company" | "industry" | "place") => [...jobs.reduce((m, j) => m.set(j[key], (m.get(j[key]) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+  const count = (key: "company" | "industry") => [...jobs.reduce((m, j) => m.set(j[key], (m.get(j[key]) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
   const topRoles = top.map((r) => r.role);
   const list = searchRealJobs(jobs, { ...f, q, roles: reco ? topRoles : undefined }, topRoles);
   const pages = Math.max(1, Math.ceil(list.length / PER));
@@ -54,7 +55,9 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const flip = (key: Picks) => (v: string) => change({ [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] });
   const active = f.industry.length + f.place.length + f.remote.length + f.groups.length + f.type.length + [f.company, f.yearsMax !== undefined, f.days, reco].filter(Boolean).length;
   // 회사가 적지 않은 조건으로 거르면 그 공고는 빠진다. 왜 줄었는지 알려 준다
-  const unsaid = [(f.segment !== "전체" || f.yearsMax !== undefined) && "경력", f.type.length > 0 && "고용 형태", f.remote.length > 0 && "근무 형태"].filter(Boolean);
+  const unsaid = [(f.segment !== "전체" || f.yearsMax !== undefined) && "경력", f.place.length > 0 && "지역", f.type.length > 0 && "고용 형태", f.remote.length > 0 && "근무 형태"].filter(Boolean);
+  const places = React.useMemo(() => { const have = new Set(jobs.map((j) => j.place)); return PLACES.filter((p) => have.has(p)); }, [jobs]);
+  const today = React.useMemo(() => newToday(jobs), [jobs]);
   const groups = React.useMemo(() => { const have = new Set(jobs.map((j) => jobGroupOf(j.title))); return JOB_GROUPS.filter((g) => have.has(g)); }, [jobs]);
   const picked = d.compareReal ?? [];
   const compare = (job: RealJob) => update((dd) => ({ compareReal: flipCompare(dd.compareReal ?? [], job, (x) => x.id === job.id) }));
@@ -87,12 +90,20 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
         <Link href="/jobs/analyze" className={buttonVariants({ variant: "secondary" })}>공고 직접 분석</Link>
       </div>
 
+      {data && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-fg-2" title={`${fmtDateTime(data.at)}에 회사 채용 페이지에서 읽은 목록이에요.`}>
+          <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-success" aria-hidden />1시간마다 새로 읽어요</span>
+          <span className="text-muted">마지막으로 읽은 때 · {readAgo(data.at)}</span>
+          <button type="button" aria-pressed={f.days === 1} onClick={() => change({ days: f.days === 1 ? undefined : 1 })} className="font-medium text-primary hover:underline">{f.days === 1 ? "전체 공고 보기" : `하루 안에 올라온 공고 ${today}건 보기`}</button>
+        </div>
+      )}
+
       <Filters active={active} onReset={() => { setF({ ...START, sort: f.sort, segment: f.segment }); setReco(false); setPage(1); }} note="연봉, 학력, 마감일은 회사가 거의 적지 않아서 필터에 없어요. 원문 보기에서 확인해 주세요.">
         <FilterChips label="직무" options={plain(groups)} picked={f.groups} onFlip={flip("groups")} first={<RecoChip on={reco} roles={top.map((r) => r.title)} onClick={() => { setReco(!reco); setPage(1); }} />} />
         <FilterChips label="산업" options={plain(count("industry").map(([v]) => v))} picked={f.industry} onFlip={flip("industry")} />
-        <div className="grid gap-3 lg:grid-cols-[auto_auto_1fr] lg:gap-x-8">
-          <FilterChips label="지역" options={plain(count("place").map(([v]) => v).filter((v) => v !== "한국"))} picked={f.place} onFlip={flip("place")} />
-          <FilterChips label="고용 형태" options={plain(["정규직", "계약직", "인턴"])} picked={f.type} onFlip={flip("type")} />
+        <FilterChips label="지역" options={plain(places)} picked={f.place} onFlip={flip("place")} />
+        <div className="grid gap-3 lg:grid-cols-[auto_1fr] lg:gap-x-8">
+          <FilterChips label="고용 형태" options={plain(["정규직", "계약직", "인턴", "파트타임"])} picked={f.type} onFlip={flip("type")} />
           <FilterChips label="근무 형태" options={plain(["출근", "하이브리드", "원격"])} picked={f.remote} onFlip={flip("remote")} />
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-x-8">
@@ -104,7 +115,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
 
       <div className="mt-5 mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13px] text-muted">
         <span>{isLoading ? "공고를 불러오고 있어요" : <>검색 결과 <b className="num text-fg">{list.length}</b>건</>}{!isLoading && unsaid.length > 0 && ` · ${unsaid.join("·")}이 적혀 있지 않은 공고는 빠졌어요`}</span>
-        <span className="flex flex-wrap items-center gap-x-3">{watch.signedIn && <span className="inline-flex items-center gap-1"><BellRing className="size-3.5" aria-hidden />변경 알림 켠 공고 {watch.count}건</span>}{data && <span>기업 {data.companies}곳 · {fmtDateTime(data.at)}에 읽었어요</span>}</span>
+        <span className="flex flex-wrap items-center gap-x-3">{watch.signedIn && <span className="inline-flex items-center gap-1"><BellRing className="size-3.5" aria-hidden />변경 알림 켠 공고 {watch.count}건</span>}{data && <span>기업 {data.companies}곳의 공고 {jobs.length.toLocaleString()}건</span>}</span>
       </div>
 
       {isLoading ? (
@@ -126,7 +137,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
               </div>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
                 {(job.entry || job.years) && <Badge size="sm" tone="outline">{job.type === "인턴" ? "인턴" : job.entry ? "신입" : `경력 ${job.years}년+`}</Badge>}
-                <Badge size="sm" tone="outline"><MapPin />{job.place}</Badge>
+                {job.place !== NO_PLACE && <Badge size="sm" tone="outline"><MapPin />{job.place}</Badge>}
                 {job.remote && <Badge size="sm" tone="outline">{job.remote}</Badge>}
                 {job.type && job.type !== "인턴" && <Badge size="sm" tone="outline">{job.type}</Badge>}
                 <Badge size="sm" tone="neutral" title="공고가 올라온 때"><Clock />{fromNow(job.on)}</Badge>

@@ -37,10 +37,10 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
   { kind: "github", name: "깃허브", icon: <Github />, hint: "https://github.com/내아이디", home: "https://github.com" },
 ];
 
-/** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다 */
-const USES: { what: string; where: { name: string; href: string }[] }[] = [
-  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?tab=real&reco=1" }] },
-  { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }] },
+/** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다. note: 저절로 들어가는지, 빼거나 고르려면 어디를 누르는지 */
+const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
+  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?tab=real&reco=1" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 아래 ‘내 프로젝트’에서 스위치를 끄세요." },
+  { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }], note: "경력기술서는 빈 칸에만 저절로 들어가요. 직접 고르려면 ‘자료에서 불러오기’를 눌러 맞는 것만 고르세요." },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
 const COLS = "lg:grid lg:grid-cols-[minmax(0,2.6fr)_minmax(136px,1.2fr)_minmax(116px,1fr)_minmax(84px,.8fr)_minmax(56px,.5fr)_minmax(76px,.7fr)_68px] lg:gap-x-5";
@@ -112,7 +112,7 @@ export function Materials() {
     if (!removing) return;
     const n = onlyHere(removing.id);
     await removeDoc(removing, withProjects);
-    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 제외했어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '제외한 프로젝트 보기'에서 다시 넣을 수 있어요." : undefined });
+    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 껐어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '꺼 둔 프로젝트 보기'에서 다시 켤 수 있어요." : undefined });
     setRemoving(null);
   };
 
@@ -162,7 +162,7 @@ export function Materials() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border bg-primary-surface/40 px-4 py-3.5" aria-live="polite">
           <div className="min-w-0 flex-1 basis-[240px]">
             <div className="text-[14px] font-semibold">{run ? (run.total > 1 ? `자료를 읽고 있어요 (${Math.min(run.done + 1, run.total)}/${run.total})` : "자료를 읽고 있어요") : blocked ? `노션을 연결하면 링크 ${blocked}개를 읽을 수 있어요` : unread ? `아직 못 읽은 자료가 ${unread}개 있어요` : read ? "모두 분석했어요" : "자료를 넣으면 바로 분석해요"}</div>
-            <div className="mt-0.5 text-[12.5px] text-fg-2">{run ? run.slow ? "AI가 잠깐 답하지 않아서, 조금 쉬었다가 못 읽은 부분만 다시 읽어요. 새로고침만 하지 말아 주세요." : "다른 메뉴를 봐도 계속돼요. 새로고침만 하지 말아 주세요." : blocked ? "한 번만 연결하면 그다음부터는 저절로 읽어요." : unread ? `${read ? "나머지는 모두 분석했어요. " : ""}아래 목록에서 이유를 확인해 주세요.` : read ? "노션과 깃허브는 내용이 바뀌면 알아서 바뀐 부분만 다시 읽어요." : "프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리해요."}</div>
+            <div className="mt-0.5 text-[12.5px] text-fg-2">{run ? run.slow ? "AI가 잠깐 답하지 않아서, 조금 쉬었다가 못 읽은 부분만 다시 읽어요. 새로고침만 하지 말아 주세요." : "찾은 프로젝트는 아래 ‘내 프로젝트’에 하나씩 나타나요. 다른 메뉴를 봐도 계속돼요. 새로고침만 하지 말아 주세요." : blocked ? "한 번만 연결하면 그다음부터는 저절로 읽어요." : unread ? `${read ? "나머지는 모두 분석했어요. " : ""}아래 목록에서 이유를 확인해 주세요.` : read ? "찾은 프로젝트는 아래 ‘내 프로젝트’에 있어요. 노션과 깃허브는 내용이 바뀌면 알아서 바뀐 부분만 다시 읽어요." : "프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리하고, 아래 ‘내 프로젝트’에 저절로 만들어요."}</div>
             {run && <Progress value={((run.done + run.part) / run.total) * 100} label="분석 진행률" className="mt-2" />}
           </div>
           {!run && blocked > 0 && <Button className="w-full sm:w-auto" onClick={() => setConnecting(true)} disabled={!notion.signedIn}><NotebookPen />노션 연결하기</Button>}
@@ -174,6 +174,7 @@ export function Materials() {
           <div key={u.what}>
             <dt className="font-semibold">{u.what} <span className="font-normal text-fg-2">쓰이는 곳</span></dt>
             <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">{u.where.map((w, i) => <React.Fragment key={w.name}>{i > 0 && <span className="text-muted" aria-hidden>·</span>}<Link href={w.href} className="font-medium text-primary hover:underline">{w.name}</Link></React.Fragment>)}</dd>
+            <dd className="mt-1 text-[12px] leading-relaxed text-muted">{u.note}</dd>
           </div>
         ))}
       </dl>
@@ -186,7 +187,7 @@ export function Materials() {
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
             <div className="border-t border-border">
-              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 제외되고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
+              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 꺼지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
               <div className={cn("mt-2 hidden border-b border-border px-4 pb-2 text-[12px] text-muted", COLS)} aria-hidden>{["자료", "자료 종류", "올린 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <span key={h}>{h}</span>)}</div>
               <ul className="divide-y divide-border">{d.documents.map((doc) => {
                 const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
@@ -229,9 +230,9 @@ export function Materials() {
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         {removing && (
           <DialogContent title="자료 빼기" desc={removing.name} size="sm"
-            footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 빼기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
+            footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 끄기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
             <p className="text-[14px] text-fg-2">{onlyHere(removing.id)
-              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 뺄까요? 지우지는 않고 제외한 프로젝트로 보관해요.</>
+              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 끌까요? 지우지는 않고 꺼 둔 프로젝트로 보관해요.</>
               : "이 자료를 지울까요? 만들어 둔 프로젝트는 그대로 있어요."}</p>
           </DialogContent>
         )}

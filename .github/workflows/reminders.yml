@@ -21,8 +21,11 @@ jobs:
     timeout-minutes: 10
     env:
       API: https://stable-signal-api-9id9.onrender.com
+      SITE: https://stable-signal.vercel.app
     steps:
       - name: 서버 깨우기
         run: curl -sSf -o /dev/null --max-time 90 --retry 5 --retry-delay 10 --retry-all-errors "$API/health"
+      - name: 공고 검색의 목록 새로 읽기 # 한 시간이 지났으면 이 요청이 뒤에서 새로 읽게 한다(src/app/api/real-jobs). 안 되어도 알림은 계속한다
+        run: curl -sSf -o /dev/null --max-time 60 "$SITE/api/real-jobs" || true
       - name: 예약한 알림 확인
         run: curl -sSf --max-time 100 -X POST "$API/reminders/run"

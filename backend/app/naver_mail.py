@@ -5,7 +5,8 @@
 
 - 이 비밀번호로는 메일함 전체를 열 수 있어서 비밀번호처럼 다룬다: 잠가서 저장하고(my_slack.box), 화면·로그·실행 기록에 남기지 않는다.
 - 메일함은 읽기 전용으로 연다(EXAMINE, BODY.PEEK). 읽음 표시를 바꾸거나, 옮기거나, 지우거나, 보내지 않는다.
-- 최근 메일의 보낸 주소만 먼저 본다. 채용 사이트가 보낸 메일이 아니면 제목도 본문도 읽지 않는다.
+- 최근 메일의 보낸 주소만 먼저 본다. 채용 사이트가 보낸 메일이 아니면 제목도 본문도 읽지 않는다(find).
+  지원 결과·면접 메일 읽기(apply_mails.py)를 따로 켠 사람만 다른 메일의 제목까지 본다. 채용 과정의 메일이 아니면 본문은 읽지 않는다(titled).
 - 정해 둔 네이버 서버로만 접속한다.
 - 네이버가 비밀번호를 거절하면 하루 동안은 스스로 다시 해 보지 않는다. 틀린 비밀번호를 되풀이해 계정이 잠기지 않게 한다.
 """
@@ -79,6 +80,7 @@ class Mail(NamedTuple):
     received_at: datetime
     folder: str
     uid: str
+    name: str = ""  # 보낸 사람 이름. titled에서만 채운다
 
 
 def folder_name(raw: str) -> str:
@@ -163,6 +165,14 @@ class Mailbox:
 
     def find(self, since: datetime, wanted: Callable[[str], object]) -> list[Mail]:
         """since 뒤에 온 메일 가운데 보낸 주소가 wanted인 것. 다른 메일은 보낸 주소만 보고 지나간다."""
+        return self._each(lambda folder: self._look(folder, since, wanted))
+
+    def titled(self, since: datetime, wanted: Callable[[str], bool]) -> list[Mail]:
+        """since 뒤에 온 메일 가운데 제목이 wanted인 것. 다른 메일은 보낸 곳과 제목만 보고 지나간다."""
+        return self._each(lambda folder: self._titles(folder, since, wanted))
+
+    def _each(self, look: Callable[[str], Iterator[Mail]]) -> list[Mail]:
+        """받은 메일이 있는 메일함마다 한 번씩."""
         found: dict[str, Mail] = {}
         with self.lock:
             for n, folder in enumerate(self.folders()):
@@ -173,14 +183,35 @@ class Mailbox:
                         raise
                     log.warning("네이버 메일함 하나를 열지 못함")
                     continue
-                for mail in self._look(folder, since, wanted):
+                for mail in look(folder):
                     found.setdefault(mail.id, mail)
         return list(found.values())
 
-    def _look(self, folder: str, since: datetime, wanted: Callable[[str], object]) -> Iterator[Mail]:
+    def _since(self, since: datetime) -> list[str]:
+        """열어 둔 메일함에서 그날 뒤에 온 메일의 번호."""
         day = (since - timedelta(days=1)).astimezone(UTC)  # 서버는 날짜로만 찾고 시간대도 달라서, 하루 넉넉히 찾고 아래에서 시각을 다시 본다
         listed = self._ask(self.imap.uid, "SEARCH", None, "SINCE", f"{day.day:02d}-{MONTHS[day.month - 1]}-{day.year}")
-        uids = b" ".join(part for part in listed if part).decode("ascii", "replace").split()[-MAX_LOOKED:]
+        return b" ".join(part for part in listed if part).decode("ascii", "replace").split()[-MAX_LOOKED:]
+
+    @staticmethod
+    def _id(body: bytes, folder: str, uid: str, received: datetime) -> str:
+        name = header(body, "message-id") or f"{folder} {uid} {received.isoformat()}"
+        return MARK + hashlib.sha256(name.encode()).hexdigest()[:40]
+
+    def _titles(self, folder: str, since: datetime, wanted: Callable[[str], bool]) -> Iterator[Mail]:
+        uids = self._since(since)
+        for at in range(0, len(uids), AT_ONCE):
+            for info, body in rows(self._ask(self.imap.uid, "FETCH", ",".join(uids[at:at + AT_ONCE]), "(UID INTERNALDATE RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM SUBJECT MESSAGE-ID)])")):
+                uid, came, size = re.search(r"\bUID (\d+)", info), re.search(r'INTERNALDATE "([^"]+)"', info), re.search(r"RFC822\.SIZE (\d+)", info)
+                if not uid or not came or (size and int(size[1]) > MAX_BYTES) or not wanted(subject := header(body, "subject")):
+                    continue
+                received = datetime.strptime(came[1].strip(), "%d-%b-%Y %H:%M:%S %z").astimezone(UTC)
+                if received >= since:
+                    name, sender = parseaddr(header(body, "from"))
+                    yield Mail(self._id(body, folder, uid[1], received), sender.lower(), subject, received, folder, uid[1], name)
+
+    def _look(self, folder: str, since: datetime, wanted: Callable[[str], object]) -> Iterator[Mail]:
+        uids = self._since(since)
         ours: dict[str, tuple[str, datetime]] = {}
         for at in range(0, len(uids), AT_ONCE):
             for info, body in rows(self._ask(self.imap.uid, "FETCH", ",".join(uids[at:at + AT_ONCE]), "(UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (FROM)])")):
@@ -198,8 +229,7 @@ class Mailbox:
             if not uid or uid[1] not in ours or (size and int(size[1]) > MAX_BYTES):
                 continue
             sender, received = ours[uid[1]]
-            name = header(body, "message-id") or f"{folder} {uid[1]} {received.isoformat()}"
-            yield Mail(MARK + hashlib.sha256(name.encode()).hexdigest()[:40], sender, header(body, "subject"), received, folder, uid[1])
+            yield Mail(self._id(body, folder, uid[1], received), sender, header(body, "subject"), received, folder, uid[1])
 
     def read(self, mail: Mail) -> bytes:
         """메일 한 통 전체. 읽음 표시는 바뀌지 않는다."""

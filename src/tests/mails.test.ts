@@ -1,14 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAccount, LAST_MAILS_KEY } from "@/features/backend/client";
-import { askAgainIn, boxesOf, factsOf, keepMails, lastMails, mailLabel, mailsKey, nameOf, naverProblem, newsNote, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
+import { applyFacts, askAgainIn, boxesOf, changedOf, dueSoon, factsOf, keepMails, lastMails, mailLabel, mailsKey, nameOf, naverProblem, newsBadge, newsNote, slackState, whyEmpty, type ApplyMail, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
 import { askedMail } from "@/features/backend/reminders";
 
 const news = (kind: MailNews["kind"], received_at: string, more: Partial<MailNews> = {}): MailNews => ({ kind, company: "가상회사", title: "데이터 분석가", change: "", link: null, found: null, source: "사람인", received_at, mail: "https://mail.google.com/mail/#all/m1", ...more });
 
 describe("메일로 온 공고 소식", () => {
-  it("바뀐 것부터, 같은 종류는 최근 메일부터 보여 준다", () => {
-    const rows = sortNews([news("새 공고", "2026-12-25T00:00:00Z"), news("바뀜", "2026-12-23T00:00:00Z"), news("마감 임박", "2026-12-25T00:00:00Z"), news("바뀜", "2026-12-24T00:00:00Z")]);
-    expect(rows.map((r) => `${r.kind} ${r.received_at.slice(8, 10)}`)).toEqual(["바뀜 24", "바뀜 23", "마감 임박 25", "새 공고 25"]);
+  it("마감 임박은 오늘부터 3일 뒤까지만, 마감이 빠른 것부터 보여 준다", () => {
+    const due = (day: string | null, title: string, received_at = "2026-12-26T00:00:00Z") => news("마감 임박", received_at, { day, title });
+    const rows = dueSoon([due("2026-12-31", "나흘 전 알림"), due("2026-12-27", "어제 마감"), due("2027-01-01", "나흘 뒤"), due("2026-12-28", "오늘"), due(null, "날짜 모름"), due(null, "오래된 메일", "2026-12-24T00:00:00Z"), news("바뀜", "2026-12-28T00:00:00Z", { day: "2026-12-29" })], "2026-12-28");
+    expect(rows.map((r) => `${r.title} ${newsBadge(r, "2026-12-28")}`)).toEqual(["오늘 오늘 마감", "나흘 전 알림 D-3", "날짜 모름 마감 임박"]);
+    expect(newsNote(rows[1])).toBe("12월 31일에 마감돼요.");
+    expect(newsNote(rows[2])).toContain("메일에 없어서");
+  });
+  it("바뀐 공고는 최근 메일부터, 마감이 지난 것은 빼고 보여 준다", () => {
+    const rows = changedOf([news("새 공고", "2026-12-25T00:00:00Z"), news("바뀜", "2026-12-23T00:00:00Z"), news("바뀜", "2026-12-25T00:00:00Z", { day: "2026-12-27" }), news("바뀜", "2026-12-24T00:00:00Z", { day: "2027-01-10" })], "2026-12-28");
+    expect(rows.map((r) => r.received_at.slice(8, 10))).toEqual(["24", "23"]);
   });
   it("무엇이 바뀌었는지 메일에 없으면 없다고 말한다", () => {
     expect(newsNote(news("바뀜", "2026-12-25T00:00:00Z", { change: "마감일 12/31 → 1/10" }))).toBe("마감일 12/31 → 1/10");
@@ -97,7 +104,7 @@ describe("고른 공고", () => {
 describe("서버로 넘기는 길", () => {
   const PICK = "mails/picks/2fbca3f2-5165-4a6d-a603-d951d56c0143";
   afterEach(() => vi.unstubAllGlobals());
-  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"], ["PUT", "mails/profile"], ["DELETE", "mails/profile"], ["GET", PICK], ["POST", `${PICK}/slack`], ["PUT", "slack/link"], ["DELETE", "slack/link"], ["GET", "notion/link"], ["PUT", "notion/link"], ["DELETE", "notion/link"], ["POST", "notion/read"]] as const)("%s %s를 막지 않는다", async (method, path) => {
+  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"], ["PUT", "mails/profile"], ["DELETE", "mails/profile"], ["GET", PICK], ["POST", `${PICK}/slack`], ["PUT", "slack/link"], ["DELETE", "slack/link"], ["POST", "slack/test"], ["PUT", "mails/apply"], ["DELETE", "mails/apply"], ["GET", "notion/link"], ["PUT", "notion/link"], ["DELETE", "notion/link"], ["POST", "notion/read"]] as const)("%s %s를 막지 않는다", async (method, path) => {
     const asked = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", asked);
     const { NextRequest } = await import("next/server");
@@ -114,5 +121,20 @@ describe("서버로 넘기는 길", () => {
     const answer = await GET(new NextRequest(`http://localhost:3000/api/backend/${path}`), { params: Promise.resolve({ path: path.split("/") }) });
     expect(answer.status).toBe(404);
     expect(asked).not.toHaveBeenCalled();
+  });
+});
+
+describe("지원한 회사가 보낸 메일", () => {
+  const mail: ApplyMail = { id: "a1", kind: "면접", company: "가상전자", role: "서비스 기획", when: "1/8(목) 14:00", when_day: "2026-01-08", place: "본사 3층", bring: ["신분증", "포트폴리오"], due: "1/6(화)", due_day: "2026-01-06", note: "", received_at: "2026-01-02T00:00:00Z", slack: null, mail: "https://mail.naver.com/" };
+  it("메일에 있는 것만 이름을 붙여 보여 주고, 며칠 남았는지 알려 준다", () => {
+    expect(applyFacts(mail, "2026-01-05")).toEqual([
+      { name: "일시", value: "1/8(목) 14:00", left: "D-3", soon: false }, { name: "장소", value: "본사 3층" }, { name: "준비할 것", value: "신분증, 포트폴리오" }, { name: "답장 기한", value: "1/6(화)", left: "D-1", soon: true },
+    ]);
+    expect(applyFacts({ ...mail, kind: "결과", when: "", place: "", bring: [], due: "" })).toEqual([]);
+  });
+  it("날짜를 모르거나 지났으면 남은 날을 말하지 않는다", () => {
+    expect(applyFacts({ ...mail, when_day: null, place: "", bring: [], due: "" })).toEqual([{ name: "일시", value: "1/8(목) 14:00" }]);
+    expect(applyFacts(mail, "2026-01-08").find((f) => f.name === "일시")!.left).toBe("오늘");
+    expect(applyFacts(mail, "2026-01-07").find((f) => f.name === "답장 기한")!.left).toBeUndefined();
   });
 });

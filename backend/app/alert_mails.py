@@ -6,6 +6,7 @@
    공고 고르기(mail_pick.py)를 켠 사람은 낮 동안 서버가 깨어 있을 때마다 OFTEN 간격으로 더 확인한다.
    홈이나 환경설정을 열었을 때도 마지막 확인이 OFTEN보다 오래됐으면 뒤에서 확인한다(12/28).
 2. 확인: 보낸 주소와 제목만 먼저 본다. 주소가 SITES에 없으면 본문을 열지 않는다.
+   지원한 회사가 보낸 메일(결과, 면접)은 본인이 그 읽기를 따로 켰을 때만 apply_mails.py가 제목으로 찾아 읽는다.
 3. 읽기: AI가 메일에서 회사·공고 제목·달라진 점과 지역·경력·마감을 고른다. 메일에 그대로 있는 말인지는 코드가 확인하고, 없으면 버린다.
    추천 공고도 읽는다. '(광고)' 메일에도 진짜 추천 공고가 있어서(잡코리아 AI추천) 열어 보고, 이벤트뿐이면 남기지 않는다.
    읽은 공고는 홈에 메일별로 모두 보여 준다(12/28). 고르기를 켠 사람에게는 고른 결과를 보여 준다.
@@ -72,6 +73,7 @@ SITES = (
 )
 FIRST_DAYS, SHOW_DAYS, KEEP_DAYS = 7, 14, 60  # 처음에 거슬러 볼 날, 화면에 보일 날, 저장해 둘 날
 MAX_LISTED, MAX_OPENED = 100, 20  # 한 번에 찾을 메일과 본문을 열 메일. 남은 메일은 다음 확인 때 연다
+MAX_TITLES = 300  # 회사에서 온 메일을 찾느라 한 번에 제목을 볼 메일(apply_mails.py를 켠 사람만)
 MAX_PEOPLE = 50  # 하루에 스스로 확인할 사람 수
 MAX_CHARS, MAX_ITEMS = 10_000, 20
 AGAIN = timedelta(minutes=1)  # '지금 확인'을 다시 누를 수 있는 간격
@@ -355,6 +357,12 @@ def last_day(text: str, received: date) -> date | None:
     return None
 
 
+def due_of(item: dict, received: date) -> date | None:
+    """소식의 마감일. 따로 적혀 있지 않으면 '마감일 12/31 → 1/10'처럼 달라진 점의 마지막 날짜에서 찾는다."""
+    change = item.get("change") or ""
+    return last_day(item.get("deadline") or "", received) or (last_day(re.split(r"→|->|⇒|➔", change)[-1], received) if re.search(r"마감|D-", change) else None)
+
+
 def key_of(posting: dict) -> str:
     """같은 공고인지 보는 값."""
     return posting.get("link") or f"{_company(posting['company'])}|{_title(posting['title'])}"
@@ -385,7 +393,8 @@ def mail_url(mail_id: str, email: str | None) -> str:
     return f"https://mail.google.com/mail/{f'?authuser={quote(email)}' if email else ''}#all/{mail_id}"
 
 
-# 메일함. find는 since 뒤에 온 메일의 번호·보낸 곳·제목·받은 때, text는 그 메일의 글과 공고 주소
+# 메일함. find는 since 뒤에 온 메일의 번호·보낸 곳·제목·받은 때, text는 그 메일의 글과 공고 주소.
+# titled는 보낸 곳을 가리지 않고 제목으로 찾는다. 지원 결과·면접 메일 읽기(apply_mails.py)를 따로 켠 사람에게만 쓴다
 class GmailBox:
     name = "gmail"
 
@@ -403,9 +412,17 @@ class GmailBox:
         """보낸 주소와 제목만 본다. Gmail의 from: 찾기는 보낸 사람 이름도 보므로 진짜 주소를 여기서 확인한다."""
         got = self.get(f"messages/{mail_id}", {"format": "metadata", "metadataHeaders": ["From", "Subject"]})
         named = {h["name"].lower(): h["value"] for h in got.get("payload", {}).get("headers", [])}
-        source = sender_of(parseaddr(named.get("from", ""))[1])
-        return {"id": mail_id, "source": source.name if source else "", "subject": named.get("subject", "").strip(),
-                "received_at": datetime.fromtimestamp(int(got["internalDate"]) / 1000, UTC).isoformat()}
+        name, address = parseaddr(named.get("from", ""))
+        source, labels = sender_of(address), set(got.get("labelIds") or [])
+        return {"id": mail_id, "source": source.name if source else "", "subject": named.get("subject", "").strip(), "name": name,
+                "received_at": datetime.fromtimestamp(int(got["internalDate"]) / 1000, UTC).isoformat(),
+                "mine": bool(labels & {"DRAFT", "CHAT"}) or ("SENT" in labels and "INBOX" not in labels)}  # 내가 쓴 메일
+
+    def titled(self, since: datetime, seen: set[str], wanted) -> list[dict]:
+        listed = self.get("messages", {"q": f"after:{int(since.timestamp())}", "maxResults": MAX_TITLES})
+        fresh = [row["id"] for row in listed.get("messages", []) if row["id"] not in seen]
+        with ThreadPoolExecutor(5) as pool:
+            return [head for head in pool.map(self._head, fresh) if not head["mine"] and wanted(head["subject"])]
 
     def text(self, head: dict) -> tuple[str, list[str]]:
         return read_text(self.get(f"messages/{head['id']}", {"format": "full"})["payload"])
@@ -424,6 +441,10 @@ class NaverBox:
         return [{"id": mail.id, "source": sender_of(mail.sender).name, "subject": mail.subject, "received_at": mail.received_at.isoformat(), "at": mail}
                 for mail in self.opened.find(since, sender_of) if mail.id not in seen]
 
+    def titled(self, since: datetime, seen: set[str], wanted) -> list[dict]:
+        return [{"id": mail.id, "subject": mail.subject, "name": mail.name, "received_at": mail.received_at.isoformat(), "at": mail}
+                for mail in self.opened.titled(since, wanted) if mail.id not in seen]
+
     def text(self, head: dict) -> tuple[str, list[str]]:
         return read_message(self.opened.read(head["at"]))
 
@@ -439,6 +460,7 @@ class AlertMails:
         self.busy: set[str] = set()
         self.fresh: set[str] = set()  # 방금 메일함을 이은 사람. 1분을 기다리지 않고 바로 읽는다
         self.picks = None  # 공고 고르기(app/mail_pick.py). main이 넣는다
+        self.apply = None  # 지원 결과·면접 메일(app/apply_mails.py). main이 넣는다
         self.tell = None  # 바뀐 공고와 마감을 내 슬랙으로 알리는 일(app/my_alerts.py). main이 넣는다
 
     @property
@@ -459,7 +481,7 @@ class AlertMails:
 
     # 확인
     def rounds(self, now: datetime | None = None) -> bool:
-        """아침 8시가 지났으면 켜 둔 사람마다 하루 한 번, 공고 고르기를 켠 사람은 밤이 되기 전까지 OFTEN마다.
+        """아침 8시가 지났으면 켜 둔 사람마다 하루 한 번, 공고 고르기나 지원 결과·면접 메일을 켠 사람은 밤이 되기 전까지 OFTEN마다.
 
         실패하면 이유를 남기고 다음 차례(또는 '지금 확인')에 이어서 읽는다.
         """
@@ -470,7 +492,7 @@ class AlertMails:
         eight = local.replace(hour=MORNING, minute=0, second=0, microsecond=0)
         with self.engine.connect() as db:
             last = {row.owner: (row.checked_at, bool(row.error)) for row in db.execute(select(checks.c.owner, checks.c.checked_at, checks.c.error))}
-        often = self.picks.owners() if self.picks and local.hour < NIGHT else set()
+        often = {owner for part in (self.picks, self.apply) if part for owner in part.owners()} if local.hour < NIGHT else set()
 
         def due(owner: str) -> bool:
             if owner not in last:
@@ -587,6 +609,8 @@ class AlertMails:
             ours = sorted((row for row in found if row[1]["source"]), key=lambda row: row[1]["received_at"], reverse=True)
             with ThreadPoolExecutor(5) as pool:
                 done = list(pool.map(lambda row: self._open(*row, errors), ours[:MAX_OPENED]))
+            if self.apply and not self.apply.check(owner, opened, now):
+                errors["apply"] = NOT_ALL
         finally:
             for box in opened:
                 box.close()
@@ -644,7 +668,7 @@ class AlertMails:
     def listed(self, owner: str, now: datetime | None = None) -> dict:
         """화면에 보일 것.
 
-        items: 저장한 공고의 소식과 새 공고. 같은 공고의 같은 소식이 여러 번 왔으면 마지막 것만.
+        items: 저장한 공고의 소식과 새 공고. 같은 공고의 같은 소식이 여러 번 왔으면 마지막 것만. day: 마감 날짜(알 수 있을 때).
         mails: 공고가 든 메일마다 그 안의 공고 모두(추천 포함). read: 읽은 채용 사이트 메일 수.
         boxes: 메일함마다 이을 수 있는지, 이었는지, 주소, 다시 이어야 하는 이유. email: 읽는 주소를 이어 쓴 글.
         """
@@ -662,12 +686,14 @@ class AlertMails:
                               .order_by(notes.c.received_at.desc())).mappings().all()
         shown, mails = {}, []
         for row in rows:
+            received = datetime.fromisoformat(row["received_at"]).astimezone(KST).date()
             where = {"source": row["source"], "received_at": row["received_at"], "mail": mail_url(row["mail_id"], google["email"])}
             if postings := postings_of(row):
                 mails.append(where | {"postings": [{name: value for name, value in posting.items() if name != "duties"} for posting in postings]})
             for item in row["items"]:
                 if item["kind"] != "추천":  # 채용 사이트가 골라 준 공고는 내가 저장한 공고의 소식이 아니다
-                    shown.setdefault((item["kind"], _company(item["company"]), item["link"] or _title(item["title"])), item | where)
+                    shown.setdefault((item["kind"], _company(item["company"]), item["link"] or _title(item["title"])),
+                                     item | where | {"day": day.isoformat() if (day := due_of(item, received)) else None})
         with self.lock:
             checking = owner in self.busy
         return got | {"items": list(shown.values()), "mails": mails, "read": len(rows),
@@ -690,5 +716,6 @@ class AlertMails:
                 db.execute(delete(checks).where(checks.c.owner == owner))
             else:  # 끊은 메일함의 오류를 계속 보여 주지 않는다. Gmail은 다시 이으면 처음처럼 최근 7일부터 읽는다
                 db.execute(update(checks).where(checks.c.owner == owner).values(error=None, **({"read_until": None} if name == "gmail" else {})))
-        if self.picks:
-            self.picks.forget(owner, None if whole else name)
+        for part in (self.picks, self.apply):
+            if part:
+                part.forget(owner, None if whole else name)

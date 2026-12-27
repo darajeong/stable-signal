@@ -324,7 +324,7 @@ export function useIngest() {
       documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, inUse: on } : x)),
       projects: dd.projects.map((p) => (hit(p.evidence) ? { ...p, archived: !on } : p)),
     }));
-    toast(on ? "이 자료를 다시 써요." : n ? `이 자료와 프로젝트 ${n}개를 제외했어요.` : "이 자료를 제외했어요.", { description: on ? doc.title ?? doc.name : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
+    toast(on ? "이 자료를 다시 써요." : n ? `이 자료와 프로젝트 ${n}개를 껐어요.` : "이 자료를 껐어요.", { description: on ? doc.title ?? doc.name : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
   }, [update, current, onlyFrom]);
 
   /** 자료 종류를 직접 고른다. 자격증이나 교육 자료로 바꾸면 이 자료에서만 온 프로젝트를 제외하고, 다른 종류로 되돌리면 다시 넣는다 */
@@ -337,8 +337,8 @@ export function useIngest() {
       documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, kind, kindByMe: true, ...again } : x)),
       projects: moved.size ? dd.projects.map((p) => (moved.has(p.id) ? { ...p, archived: now } : p)) : dd.projects,
     }));
-    if (now && moved.size) toast(`이 자료의 프로젝트 ${moved.size}개를 제외했어요.`, { description: "종류를 다시 바꾸면 그대로 돌아와요." });
-    else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 넣었어요.`);
+    if (now && moved.size) toast(`이 자료의 프로젝트 ${moved.size}개를 껐어요.`, { description: "종류를 다시 바꾸면 그대로 돌아와요." });
+    else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 켰어요.`);
   }, [update, current, onlyFrom]);
 
   return { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run };

@@ -91,6 +91,11 @@ export async function connectSlack(url: string) {
   await wakeBackend();
   return api<MySlack>("slack/link", { method: "PUT", body: { url: url.trim() } });
 }
+/** 내 슬랙으로 시험 알림 하나. 두 번 보내지 않게 다시 부르지 않는다 */
+export async function testSlack() {
+  await wakeBackend();
+  return api<{ ok: boolean }>("slack/test", { method: "POST" });
+}
 export const disconnectSlack = () => call<{ ok: boolean }>("slack/link", { method: "DELETE" });
 const LIVE_SITE = "https://stable-signal.vercel.app";
 /** 이름과 권한이 채워진 '슬랙 앱 만들기' 화면. 단추를 누르면 슬랙이 request_url로 신호를 보내서, 받아 주는 주소(api/slack)를 함께 적는다 */

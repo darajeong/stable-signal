@@ -1,6 +1,6 @@
 """실제 공고를 시그의 판단 경로에 넣기 (12/24 형준).
 
-회사가 공개 채용 API(Greenhouse·Lever·Ashby)로 내놓은 공고를 읽어, 예시 공고와 같은 모양의 글로 정리해 버전으로 쌓는다.
+회사가 공개 채용 API(Greenhouse·Lever·Ashby·SmartRecruiters)로 내놓은 공고를 읽어, 예시 공고와 같은 모양의 글로 정리해 버전으로 쌓는다.
 그 뒤 비교 → 요건 → 경력 근거 → 글쓰기 → 승인은 예시 공고와 같은 그래프를 탄다.
 
 순서: 주소 읽기 → 공개 API에서 원문 받기 → 줄마다 무슨 줄인지 나누기 → 정리한 글(body)과 버전 저장
@@ -31,13 +31,17 @@ log = logging.getLogger(__name__)
 KST = timezone(timedelta(hours=9))
 MAX_CHARS, MAX_LINES = 20_000, 300
 
-SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,62}")
+SLUG = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}")
 NUMBER = re.compile(r"\d{1,15}")
+LONG = re.compile(r"\d{6,20}")
 UUID = re.compile(r"[0-9a-fA-F-]{20,40}")
 # 회사 채용 페이지(www.coupang.jobs/…?gh_jid=123)는 보드 이름이 없어 도메인으로 짐작한다(src/features/job-import/parse.ts와 같다)
 SKIP = {"www", "about", "careers", "career", "jobs", "job", "recruit", "apply", "boards", "job-boards", "co", "com", "net", "kr", "io"}
 BOARD_NAMES = {"furiosa": "furiosaai"}
-COMPANIES = {board.lower(): company for company, _, board in BOARDS} | {"musinsa": "무신사", "daangnpay": "당근페이", "vessl-ai": "베슬AI"}
+COMPANIES = {board.lower(): company for company, _, board in BOARDS} | {
+    "musinsa": "무신사", "daangnpay": "당근페이", "vessl-ai": "베슬AI", "zoyi": "채널톡", "hopae": "호패", "bluebottlecoffee": "블루보틀커피", "arcteryx.com": "아크테릭스",
+    "emma-sleep": "엠마 슬립", "xsolla": "엑솔라", "matchgroup": "매치그룹", "prestolabs": "프레스토랩스", "crypto": "크립토닷컴", "veeva": "비바 시스템즈", "palantir": "팔란티어",
+    "boschgroup": "보쉬", "hmgroup": "H&M", "abbvie": "애브비", "sikaag": "시카코리아", "accorhotel": "아코르 호텔", "averydennison": "에이버리 데니슨"}
 
 
 class BadUrl(ValueError):
@@ -49,7 +53,7 @@ class Gone(LookupError):
 
 
 class Source(NamedTuple):
-    kind: Literal["greenhouse", "lever", "ashby"]
+    kind: Literal["greenhouse", "lever", "ashby", "smart"]  # smart: SmartRecruiters. 표의 칸이 12글자라 짧게 적는다
     board: str
     number: str
 
@@ -70,6 +74,8 @@ def parse_url(text: str) -> Source:
     first = lambda name: query.get(name, [""])[0]
     if host in ("jobs.lever.co", "jobs.ashbyhq.com") and len(parts) >= 2:
         kind, board, number, rule = ("lever" if host == "jobs.lever.co" else "ashby"), parts[0].lower(), parts[1].lower(), UUID
+    elif host in ("jobs.smartrecruiters.com", "careers.smartrecruiters.com") and len(parts) >= 2:
+        kind, board, number, rule = "smart", parts[0].lower(), parts[1].split("-")[0], LONG
     elif host == "greenhouse.io" or host.endswith(".greenhouse.io"):
         at = parts.index("jobs") + 1 if "jobs" in parts else len(parts)
         board = first("for") if parts[:1] == ["embed"] else (parts or [""])[0].lower()
@@ -96,6 +102,7 @@ def fetch(source: Source) -> dict:
         "greenhouse": f"https://boards-api.greenhouse.io/v1/boards/{board}/jobs/{number}",
         "lever": f"https://api.lever.co/v0/postings/{board}/{number}?mode=json",
         "ashby": f"https://api.ashbyhq.com/posting-api/job-board/{board}",
+        "smart": f"https://api.smartrecruiters.com/v1/companies/{board}/postings/{number}",
     }[kind]
     response = httpx.get(address, timeout=20)
     if response.status_code == 404:
@@ -108,6 +115,13 @@ def fetch(source: Source) -> dict:
         lists = "\n".join(f"{part.get('text', '')}\n{plain(part.get('content', ''))}" for part in row.get("lists") or [])
         made = {"title": row["text"], "company": None, "place": (row.get("categories") or {}).get("location"), "url": row.get("hostedUrl"),
                 "text": "\n".join([row.get("descriptionPlain") or "", lists, row.get("additionalPlain") or ""])}
+    elif kind == "smart":
+        if row.get("active") is False:
+            raise Gone(number)
+        parts = (row.get("jobAd") or {}).get("sections") or {}
+        text = "\n".join(f"{part.get('title') or ''}\n{plain(part['text'])}" for name in ("companyDescription", "jobDescription", "qualifications", "additionalInformation")
+                         if (part := parts.get(name)) and part.get("text"))
+        made = {"title": row["name"], "company": (row.get("company") or {}).get("name"), "place": (row.get("location") or {}).get("city"), "url": row.get("postingUrl"), "text": text}
     else:
         row = next((job for job in row["jobs"] if job["id"].lower() == number), None)
         if row is None:

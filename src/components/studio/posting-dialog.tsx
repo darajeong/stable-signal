@@ -148,7 +148,7 @@ function PasteJob({ file, onClose, onAdd }: { file?: File; onClose: () => void; 
                   : urlOnly ? <p className="text-warning">이 사이트는 링크로 불러올 수 없어요. 공고 글을 복사해 붙여 넣거나, 화면을 캡처해 올려 주세요.</p>
                     : source || filename ? <p className="text-primary">{source ? `${source.source} 채용 페이지` : filename}에서 읽은 글이에요. 틀린 곳이 없는지 봐 주세요.</p>
                       : value.trim() ? !ready && <p className="text-muted">{jobInputError(value)}</p>
-                        : <p className="text-muted">링크는 Greenhouse·Lever·Ashby 채용 페이지만 돼요. 파일은 10MB까지, PDF는 30쪽(스캔은 {OCR_PDF_PAGES}쪽)까지 읽어요.</p>}
+                        : <p className="text-muted">링크는 Greenhouse·Lever·Ashby·SmartRecruiters 채용 페이지만 돼요. 파일은 10MB까지, PDF는 30쪽(스캔은 {OCR_PDF_PAGES}쪽)까지 읽어요.</p>}
         </div>
         {pj && !busy && (
           <div className="rounded-[12px] bg-surface-2 p-4">

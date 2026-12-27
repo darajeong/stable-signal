@@ -31,6 +31,16 @@ it("Ashby 주소를 알아보고 회사 목록에서 그 공고만 꺼낸다", a
   expect((await requestPosting(url.replace("0f1e", "ffff"))).status).toBe(404);
 });
 
+it("SmartRecruiters 주소를 알아보고 하는 일과 요건을 이어 붙인다. 내린 공고는 없는 공고다", async () => {
+  const url = "https://jobs.smartrecruiters.com/GanaGroup/744000168213513-advisor";
+  expect(parseJobUrl(url)).toEqual({ kind: "smart", company: "GanaGroup", id: "744000168213513" });
+  expect(parseJobUrl("https://jobs.smartrecruiters.com/GanaGroup")).toBeNull();
+  const row = { name: "품질 담당자", company: { name: "가나" }, location: { city: "Yongin" }, postingUrl: url, jobAd: { sections: { qualifications: { title: "자격 요건", text: "<ul><li>경력 3년</li></ul>" }, jobDescription: { title: "하는 일", text: "<p>품질 관리</p>" }, companyDescription: { title: "소개", text: "" } } } };
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json(row)).mockResolvedValueOnce(Response.json({ ...row, active: false })));
+  expect(await (await requestPosting(url)).json()).toMatchObject({ source: "SmartRecruiters", company: "가나", url, text: "[가나] 품질 담당자\n\n하는 일\n품질 관리\n\n자격 요건\n- 경력 3년" });
+  expect((await requestPosting(url)).status).toBe(404);
+});
+
 it("지원하지 않는 주소나 이상한 값은 null", () => {
   expect(parseJobUrl("https://www.saramin.co.kr/zf_user/jobs/relay/view?rec_idx=1")).toBeNull();
   expect(parseJobUrl("https://boards.greenhouse.io/a%2Fb/jobs/1")).toBeNull();

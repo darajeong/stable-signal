@@ -2,7 +2,7 @@
  * GET /api/real-jobs → 회사들이 공개한 한국 근무 공고 목록 (공고 검색 › 실제 공고).
  *
  * 한 시간에 한 번만 새로 읽는다. 그 사이에 여는 사람은 저장해 둔 목록을 바로 받고,
- * 한 시간이 지난 뒤 처음 여는 사람이 있을 때 뒤에서 새로 읽어 바꿔 둔다.
+ * 한 시간이 지난 뒤 처음 오는 요청이 있을 때 뒤에서 새로 읽어 바꿔 둔다. 낮에는 GitHub 예약(reminders.yml)이 한 시간마다 부른다.
  */
 import { BOARDS } from "@/features/real-jobs/boards";
 import { readBoards } from "@/features/real-jobs/read";

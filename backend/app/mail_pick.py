@@ -358,6 +358,24 @@ def message(row: dict, site: str) -> dict:
     return {"text": f"{head}\n{safe(name_of(best))}", "blocks": blocks, "unfurl_links": False}
 
 
+SAMPLE = {
+    "id": "sample", "source": "링크드인", "total": 5, "result": {
+        "best": {"company": "가상상점", "title": "서비스 기획자", "place": "서울", "career": "경력 3년 이상", "deadline": "1월 15일 마감"},
+        "reasons": [{"from": None, "text": "희망 직무로 고른 '서비스 기획'에 맞는 일이에요."}, {"from": "멤버십 앱 개편", "text": "가입 화면을 다시 기획한 경험이 앱 화면을 설계하는 이 일과 이어져요."}],
+        "checks": ["메일에는 자격 요건이 없어요. 공고 글을 넣으면 내 경력과 자세히 비교해 드려요."],
+        "others": [{"company": "가상무역", "title": "해외 영업 담당자", "why": "영업 직무예요."}, {"company": "가상은행", "title": "서비스 기획 리드", "why": "경력 10년 이상을 찾아요."},
+                   {"company": "가상물류", "title": "물류 기획", "why": "희망 지역이 아니에요(부산)."}, {"company": "가상병원", "title": "2027 상반기 채용", "why": "제목만으로는 하는 일을 알 수 없어요."}]}}
+
+
+def sample(site: str) -> dict:
+    """환경설정의 '시험 알림 보내기'. 진짜 알림과 같은 모양이고, 지어낸 공고라고 맨 앞에 적는다. 단추는 홈을 연다."""
+    made, home = message(SAMPLE, site), f"{site.rstrip('/')}/dashboard#mail-news"
+    for button in made["blocks"][-1]["elements"]:
+        button["url"] = home
+    told = "🧪 시험 알림이에요. 아래 공고는 지어낸 예시이고, 진짜 알림도 이 모양으로 와요."
+    return made | {"text": told, "blocks": [{"type": "context", "elements": [{"type": "mrkdwn", "text": told}]}, *made["blocks"]]}
+
+
 class Picks:
     def __init__(self, service, slack: MySlack):
         self.service, self.slack = service, slack
@@ -365,6 +383,15 @@ class Picks:
         self.lock = threading.Lock()
         self.busy: set[str] = set()
         self.tried: dict[tuple[str, str], int] = {}
+
+    def _latest(self, owner: str, now: datetime) -> None:
+        """방금 켰으면 가장 최근에 고른 공고 하나를 바로 보낸다. 켜기 전에 온 메일을 한꺼번에 보내면 슬랙이 여러 번 울린다."""
+        recent = (picks.c.owner == owner) & (picks.c.decision == PICK) & (picks.c.received_at >= (now - timedelta(days=FIRST_DAYS)).isoformat())
+        with self.engine.connect() as db:
+            sent = db.execute(select(picks.c.id).where(recent, picks.c.slack.is_not(None))).first()
+            newest = db.execute(select(picks.c.id).where(recent).order_by(picks.c.received_at.desc())).scalar()
+        if newest and not sent and self.slack.status(owner)["on"]:
+            self.send_again(owner, newest)
 
     @property
     def ready(self) -> bool:
@@ -380,6 +407,11 @@ class Picks:
             return Profile.model_validate(json.loads(box(self.service.settings, "pick-profile").decrypt(row["box"].encode()))), dict(row)
         except InvalidToken:
             return None  # 서버 열쇠가 바뀌었다. 화면이 다시 켜라고 한다
+
+    def _agreed(self, owner: str) -> str:
+        """켠 때. 그사이 껐으면 아무 메일도 보내지 않게 먼 날."""
+        with self.engine.connect() as db:
+            return db.execute(select(profiles.c.agreed_at).where(profiles.c.owner == owner)).scalar() or "9999"
 
     def save(self, owner: str, body: Profile) -> None:
         """켜거나(동의) 새 내용으로 바꾼다. 연락처는 화면에서도 빼지만 여기서 한 번 더 가린다."""
@@ -427,6 +459,8 @@ class Picks:
                 before(owner)
             while self._batch(owner, now):
                 pass
+            if before:
+                self._latest(owner, now)
         except Exception as error:  # noqa: BLE001 - 경력이나 메일 내용이 오류 글에 섞일 수 있어 종류만 남긴다
             log.warning("메일 속 공고 고르기 실패: %s", type(error).__name__)
         finally:
@@ -478,7 +512,7 @@ class Picks:
     def _keep(self, owner: str, mail: dict, result: dict, now: datetime) -> bool:
         """기록을 먼저 남기고 보낸다. 보내다가 서버가 꺼져도 두 번 보내지 않는다."""
         link = self.slack.status(owner)
-        send = result["decision"] == PICK and link["on"] and mail["received_at"] >= link["since"] and now - datetime.fromisoformat(mail["received_at"]) <= FRESH
+        send = result["decision"] == PICK and link["on"] and mail["received_at"] >= max(link["since"], self._agreed(owner)) and now - datetime.fromisoformat(mail["received_at"]) <= FRESH
         total = len(result["others"]) + (1 if result["best"] else 0) or sum(item["kind"] in POSTINGS for item in mail["items"])
         row = {"id": str(uuid.uuid4()), "owner": owner, "mail_id": mail["mail_id"], "source": mail["source"], "received_at": mail["received_at"],
                "created_at": now.isoformat(), "total": total, "decision": result["decision"], "result": result, "slack": SENDING if send else None}

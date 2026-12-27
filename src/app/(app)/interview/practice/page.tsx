@@ -209,7 +209,7 @@ function Inner() {
                 { value: "bank", label: <><BookOpen />기업·유형별</> },
                 { value: "projects", label: <><FolderKanban />내 프로젝트 {applied.length}</> },
               ]} />
-              <p className="mt-1.5 text-[12px] text-muted">{source === "projects" ? "MY 커리어 › 내 경험에서 AI가 만든 프로젝트로 질문을 만들어요. 제외한 것은 쓰지 않아요." : "고른 기업·유형·면접관에 맞춰 AI가 내 경험을 읽고 질문을 만들어요."}</p>
+              <p className="mt-1.5 text-[12px] text-muted">{source === "projects" ? "MY 커리어 › 내 경험에서 AI가 만든 프로젝트로 질문을 만들어요. 꺼 둔 것은 쓰지 않아요." : "고른 기업·유형·면접관에 맞춰 AI가 내 경험을 읽고 질문을 만들어요."}</p>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {source === "bank" && <>

@@ -7,8 +7,9 @@ import { forgetProfile } from "@/features/backend/mail-pick";
 import { switchTeam } from "@/features/backend/alert-way";
 import { setAlerts } from "@/features/backend/alerts";
 import { boxesOf, mailsKey, type Mails } from "@/features/backend/mails";
-import { bookedRows, cancelReminder, disconnectGoogle, disconnectSlack, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
+import { bookedRows, cancelReminder, disconnectGoogle, disconnectSlack, listReminders, readConnections, splitRows, startGoogle, testSlack, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
 import { useAccountId } from "@/features/backend/use-backend";
+import { useMails } from "@/features/backend/use-mails";
 import { useData, useMe } from "@/stores/data";
 import { AddReminder, EditReminder } from "@/components/reminders/reminder-form";
 import { Badge } from "@/components/ui/primitives";
@@ -94,12 +95,21 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
   );
 }
 
+/** 메일 알림이 지금 슬랙으로 오는지. 슬랙만 연결하고 아래 스위치를 켜지 않으면 메일 알림은 오지 않는다 */
+function WhatComes({ account }: { account: string }) {
+  const { data } = useMails(account);
+  if (!data?.pick?.ready) return null;
+  const rows = [["메일에서 고른 공고", data.pick.on, "#mail-pick"], ["지원 결과·면접 메일", !!data.apply?.on, "#mail-apply"]] as const;
+  return <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-muted">{rows.map(([name, on, href]) => <span key={name}>{name}: {on ? <b className="font-medium text-success">오고 있어요</b> : <>아직 안 와요 <a href={href} className="font-medium text-primary hover:underline">켜러 가기</a></>}</span>)}</p>;
+}
+
 /** 슬랙: 로그인한 사람은 자기 슬랙을 연결한다. 연결하지 않았고 팀 시연 키가 있는 브라우저면 팀 채널로 간다 */
 function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "busy" | "load" | "run"> & { state: string }) {
   const client = useQueryClient();
   const account = useAccountId();
   const { user } = useMe();
   const [open, setOpen] = React.useState(false);
+  const [testing, setTesting] = React.useState(false);
   const loaded = !!links;
   React.useEffect(() => { // 이 줄의 길이가 서버 답에 따라 달라져서, #slack으로 들어왔으면 답이 온 뒤에 자리로 옮긴다
     if (loaded && window.location.hash === "#slack") document.getElementById("slack")?.scrollIntoView({ block: "center" });
@@ -110,6 +120,16 @@ function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "bu
     const first = !mine?.on;
     await changed(); // 내 슬랙이 받을 곳이 됐다는 서버 답을 먼저 받는다
     if (first) await run(() => setAlerts(true, user.name), "저절로 오는 알림을 켜지 못했어요. 위의 '슬랙으로 받기'를 눌러 주세요.");
+  };
+  const test = async () => {
+    setTesting(true);
+    try {
+      await testSlack();
+      toast.success("시험 알림을 보냈어요.", { description: "슬랙을 열어 확인해 주세요. 메일에서 고른 공고도 이 모양으로 와요." });
+    } catch (e) {
+      toast.error("시험 알림을 보내지 못했어요.", { description: e instanceof Error ? e.message : undefined });
+      await load();
+    } finally { setTesting(false); }
   };
   const disconnect = () => {
     if (!window.confirm("슬랙 연결을 끊을까요? 저장해 둔 주소와 알림에 맡긴 정보를 지우고, 앞으로 슬랙으로 알리지 않아요.")) return;
@@ -124,9 +144,11 @@ function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "bu
       <Line icon={<MessageSquare />} title="Slack" desc={desc} extra={<>
         {mine?.error && <p role="status" className="mt-1 text-[12px] text-warning">{mine.error}</p>}
         {links && !account && <p className="mt-1 text-[12px] text-muted">로그인하면 내 슬랙을 연결할 수 있어요.</p>}
+        {mine?.on && account && <WhatComes account={account} />}
         {mine?.on && !state && (
           <div className="mt-2 flex items-center gap-1.5">
-            <Button size="xs" variant="secondary" onClick={() => setOpen(true)} disabled={busy}>{mine.error ? "다시 연결" : "바꾸기"}</Button>
+            {!mine.error && <Button size="xs" variant="secondary" onClick={() => void test()} disabled={busy || testing}>{testing ? "보내는 중…" : "시험 알림 보내기"}</Button>}
+            <Button size="xs" variant={mine.error ? "secondary" : "ghost"} onClick={() => setOpen(true)} disabled={busy}>{mine.error ? "다시 연결" : "바꾸기"}</Button>
             <Button size="xs" variant="ghost" onClick={disconnect} disabled={busy}>끊기</Button>
           </div>
         )}
