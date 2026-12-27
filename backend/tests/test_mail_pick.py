@@ -6,7 +6,7 @@ import httpx
 import pytest
 from sqlalchemy import delete, insert, select, update
 
-from app import mail_pick, my_slack
+from app import alert_mails, mail_pick, my_slack
 from app.alert_mails import Item, Items, checks, notes
 from app.mail_pick import Comparison, Judged, Reason
 from tests.test_alert_mails import Case, case, make  # noqa: F401 - pytest가 쓰는 준비물
@@ -211,10 +211,16 @@ def test_ad_mails_are_read_but_events_leave_nothing(p):
     assert len(got["picks"]) == len(p.sent) == 1 and got["quiet"] == [] and got["empty"] == 1
 
 
-def test_recommended_postings_stay_out_of_the_news_list(p):
+def test_without_picking_every_posting_in_the_mail_is_shown(p):
+    """고르기를 켜지 않아도 메일 속 공고는 추천까지 모두 보인다. 저장한 공고의 소식(items)에는 추천을 섞지 않는다."""
     p.mail()
     p.case.check()
     got = p.call("GET", "/mails").json()
+    (mail,) = got["mails"]
+    assert (mail["source"], mail["mail"], got["read"]) == ("링크드인", "https://mail.google.com/mail/#all/m1", 1)
+    assert [(row["company"], row["title"], row["place"]) for row in mail["postings"]] == [(item.company, item.title, item.place) for item in ITEMS]
+    assert mail["postings"][0] == {"company": "가상상점", "title": "서비스 기획자", "place": "서울(재택대면혼합근무)", "career": "", "deadline": "", "day": None,
+                                   "link": "https://www.linkedin.com/jobs/view/4000000001", "found": None}
     assert [item["company"] for item in got["items"]] == ["가상상점", "가상무역", "가상은행"]
     assert got["pick"] | {"ready": True} == {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False} and p.asked == []
 
@@ -384,7 +390,7 @@ def test_asked_years(career, title, want):
     ("오늘 마감", date(2026, 12, 27)), ("D-DAY", date(2026, 12, 27)), ("상시채용", None), ("13/45", None), ("", None),
 ])
 def test_last_day(text, want):
-    assert mail_pick.last_day(text, date(2026, 12, 27)) == want
+    assert alert_mails.last_day(text, date(2026, 12, 27)) == want
 
 
 def test_regions():

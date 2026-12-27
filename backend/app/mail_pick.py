@@ -33,7 +33,7 @@ from sqlalchemy import JSON, Column, Integer, String, Table, Text, UniqueConstra
 from sqlalchemy.exc import IntegrityError
 
 from . import store as st
-from .alert_mails import FIRST_DAYS, KEEP_DAYS, KST, POSTINGS, SHOW_DAYS, _company, _title, hide, notes
+from .alert_mails import FIRST_DAYS, KEEP_DAYS, KST, POSTINGS, SHOW_DAYS, hide, key_of, mail_url, notes, postings_of
 from .career_rag import unknown_numbers
 from .my_slack import MySlack, box, safe
 from .usage import track
@@ -122,28 +122,6 @@ PLACES = {
 def regions(text: str) -> set[str]:
     text = re.sub(r"경기도?\s*광주", "경기", text.lower())  # 경기도 광주시는 광주광역시가 아니다
     return {name for name, words in PLACES.items() if any(word in text for word in words)}
-
-
-def last_day(text: str, received: date) -> date | None:
-    """메일에 적힌 마감 → 날짜. 'D-6'과 '마감 6일전'은 메일을 받은 날부터 센다. 날짜가 아니면(상시채용) None."""
-    try:
-        if left := re.search(r"D\s*-\s*(\d{1,3})(?!\d)|마감\s*(\d{1,3})\s*일\s*전", text, re.I):
-            return received + timedelta(days=int(left[1] or left[2]))
-        if re.search(r"D-?DAY|오늘", text, re.I):
-            return received
-        if full := re.search(r"(?<!\d)(?:20)?(\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})(?!\d)", text):
-            return date(2000 + int(full[1]), int(full[2]), int(full[3]))
-        if short := re.search(r"(?<!\d)(\d{1,2})\s*[./월]\s*(\d{1,2})(?!\d)", text):
-            day = date(received.year, int(short[1]), int(short[2]))
-            return day.replace(year=day.year + 1) if day < received - timedelta(days=60) else day
-    except ValueError:
-        pass
-    return None
-
-
-def key_of(posting: dict) -> str:
-    """같은 공고인지 보는 값."""
-    return posting.get("link") or f"{_company(posting['company'])}|{_title(posting['title'])}"
 
 
 def name_of(posting: dict) -> str:
@@ -486,17 +464,7 @@ class Picks:
         return kept > 0
 
     def _judge(self, mail: dict, profile: dict, told: set[str], now: datetime) -> dict | None:
-        received, postings = datetime.fromisoformat(mail["received_at"]).astimezone(KST).date(), {}
-        for item in mail["items"]:
-            if item["kind"] not in POSTINGS:
-                continue
-            raw = item.get("deadline") or ""
-            day = last_day(raw, received)
-            posting = {name: item.get(name) or "" for name in ("company", "title", "place", "career", "duties")} | {
-                "link": item["link"], "found": item.get("found"), "day": day.isoformat() if day else None,
-                "deadline": f"{day.month}월 {day.day}일 마감" if day else "상시채용" if raw.startswith("상시") else raw}
-            postings.setdefault(key_of(posting), posting)
-        state = {"postings": list(postings.values()), "profile": profile, "told": sorted(told), "today": now.astimezone(KST).date().isoformat()}
+        state = {"postings": postings_of(mail), "profile": profile, "told": sorted(told), "today": now.astimezone(KST).date().isoformat()}
         limit = self.service.settings.run_token_limit
         try:
             with tracing_context(enabled=False), track(limit):
@@ -554,7 +522,7 @@ class Picks:
     @staticmethod
     def _shown(row: dict) -> dict:
         return {name: row[name] for name in ("id", "source", "received_at", "total", "decision", "slack")} | row["result"] | {
-            "mail": f"https://mail.google.com/mail/#all/{row['mail_id']}"}
+            "mail": mail_url(row["mail_id"])}
 
     def one(self, owner: str, pick_id: str) -> dict:
         return self._shown(self._row(owner, pick_id))

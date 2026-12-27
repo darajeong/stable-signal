@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import insert, select, update
 
 from app import alert_mails, auth, google_link
 from app.alert_mails import Item, Items
@@ -243,6 +243,56 @@ def test_failures_are_told_without_details_and_tried_again(case):
     case.answers = [GOOD]
     case.mails.check(DARA, now + timedelta(minutes=10))
     assert case.listed()["error"] is None and len(case.listed()["items"]) == 1
+
+
+def test_opening_the_home_reads_new_mails(case):
+    """화면에는 읽어 둔 것을 바로 주고, 새 메일은 뒤에서 읽는다. 10분 안에 다시 열면 또 읽지 않는다."""
+    assert "checking" not in case.listed()  # 켜지 않은 사람의 메일은 찾지 않는다
+    case.connect()
+    case.gmail.put("m1")
+    first = case.listed()
+    assert first["checking"] is True and first["mails"] == first["items"] == [] and first["read"] == 0
+    second = case.listed()
+    assert second["checking"] is False and len(second["items"]) == second["read"] == 1 and case.gmail.opened() == ["m1"]
+    case.gmail.put("m2")
+    count = len(case.gmail.calls)
+    assert case.listed()["checking"] is False and len(case.gmail.calls) == count
+    with case.service.store.engine.begin() as db:
+        db.execute(update(alert_mails.checks).values(checked_at=(datetime.now(UTC) - timedelta(minutes=10)).isoformat()))
+    assert case.listed()["checking"] is True and case.gmail.opened() == ["m1", "m2"]
+
+
+def test_postings_are_grouped_by_mail_and_deadlines_become_dates(case):
+    case.connect()
+    case.answers = [
+        Item(kind="추천", company="가상상점", title="데이터 분석가 (경력)", change="", link=0, deadline="12/31"),
+        Item(kind="추천", company="가상상점", title="데이터 분석가 (경력)", change="", link=0),  # 같은 메일에 두 번 나온 공고
+        GOOD]
+    case.gmail.put("m1", html=CHANGED.replace("㈜크래프톤", "㈜크래프톤 가상상점"))
+    case.gmail.put("bank", sender="은행 <a@bank.example>")
+    case.check()
+    got = case.listed()
+    (mail,) = got["mails"]
+    assert [(row["title"], row["deadline"], row["day"][5:]) for row in mail["postings"]] == [("데이터 분석가 (경력)", "12월 31일 마감", "12-31")]
+    assert [item["kind"] for item in got["items"]] == ["바뀜"]
+    assert (got["read"], got["email"]) == (1, "me@example.com")  # 채용 사이트가 아닌 메일은 세지 않는다
+
+
+def test_mails_read_the_old_way_are_read_again_once(case):
+    case.connect()
+    case.gmail.put("m1")
+    now = datetime.now(UTC)
+    with case.service.store.engine.begin() as db:  # 추천 공고를 버리던 때에 읽은 메일
+        db.execute(insert(alert_mails.notes).values(owner=DARA, mail_id="m1", source="사람인", received_at=now.isoformat(), items=[]))
+        db.execute(insert(alert_mails.checks).values(owner=DARA, checked_at=(now - timedelta(hours=5)).isoformat(), read_until=now.isoformat(), error=None))
+    case.answers = [GOOD.model_copy(update={"kind": "추천"})]
+    case.listed()
+    assert len(case.listed()["mails"]) == 1 and case.gmail.opened() == ["m1"]
+    case.answers = []
+    case.gmail.put("m2")
+    for minutes in (20, 40):
+        case.mails.check(DARA, now + timedelta(minutes=minutes))
+    assert case.gmail.opened() == ["m1", "m2"]  # 공고가 없던 메일도 이제는 다시 열지 않는다
 
 
 def test_morning_checks_once_a_day_after_eight(case):

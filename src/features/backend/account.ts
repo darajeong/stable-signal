@@ -5,7 +5,7 @@
  * 열쇠는 24시간 뒤 끝나고(client.ts renewLogin이 새로 받는다), 로그아웃하면 서버에서도 바로 없어진다.
  */
 import { supabase } from "@/lib/supabase";
-import { ACCOUNT_KEY, announceAccount, api, authHeader, closeLogin, openLogin, setSessionId } from "./client";
+import { ACCOUNT_KEY, announceAccount, api, authHeader, closeLogin, dropAccount, openLogin, setSessionId } from "./client";
 
 export interface Account { userId: string; email: string }
 export interface Career { doc_id: string; title: string; body: string }
@@ -38,9 +38,7 @@ export async function enterAccount(accessToken: string): Promise<{ account: Acco
 /** 이 기기에서 로그아웃. 브라우저에서 먼저 지우고, 우리 서버와 Supabase의 로그인을 끝낸다. 다른 기기의 로그인은 그대로 둔다. */
 export async function leaveAccount() {
   const login = loginKey();
-  window.localStorage.removeItem(ACCOUNT_KEY);
-  setSessionId(null); // 다음 요청에서 새 게스트 세션을 만든다
-  announceAccount();
+  dropAccount();
   // scope: "local"은 인터넷이 끊겨 있어도 브라우저의 Supabase 로그인을 먼저 지운다(기본값은 실패하면 남겨 둔다)
   await Promise.all([login && closeLogin(login), supabase()?.auth.signOut({ scope: "local" }).catch(() => undefined)]);
 }

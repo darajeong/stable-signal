@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { askAgainIn, factsOf, mailsKey, nameOf, newsNote, slackState, sortNews, type MailNews, type Mails } from "@/features/backend/mails";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAccount, LAST_MAILS_KEY } from "@/features/backend/client";
+import { askAgainIn, factsOf, keepMails, lastMails, mailsKey, nameOf, newsNote, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
 import { askedMail } from "@/features/backend/reminders";
 
 const news = (kind: MailNews["kind"], received_at: string, more: Partial<MailNews> = {}): MailNews => ({ kind, company: "가상회사", title: "데이터 분석가", change: "", link: null, found: null, source: "사람인", received_at, mail: "https://mail.google.com/mail/#all/m1", ...more });
@@ -23,6 +24,41 @@ describe("메일 읽기를 켜고 돌아왔는지", () => {
     vi.stubGlobal("window", { sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, removeItem: (k: string) => kept.delete(k) } });
     expect([askedMail(), askedMail()]).toEqual([true, false]);
   });
+});
+
+describe("지난번에 본 목록", () => {
+  const kept = new Map<string, string>();
+  const group = (n: number): MailGroup => ({ source: "링크드인", received_at: "2026-12-27T04:00:00Z", mail: `https://mail.google.com/mail/#all/m${n}`, postings: [] });
+  const mails: Mails = { ready: true, on: true, checked_at: "2026-12-27T04:00:00Z", error: null, items: [], checking: true, mails: Array.from({ length: 12 }, (_, n) => group(n)), read: 12, email: "me@example.com" };
+  beforeEach(() => {
+    kept.clear();
+    vi.stubGlobal("window", { dispatchEvent: () => true, localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it("같은 계정으로 다시 열면 바로 보여 주고, 읽는 중이라는 표시는 남기지 않는다", () => {
+    keepMails("a", mails);
+    const again = lastMails("a")!;
+    expect([again.on, again.checking, again.mails!.length, again.read]).toEqual([true, false, 10, 12]);
+    expect(lastMails("b")).toBeUndefined();
+  });
+  it("로그아웃하면 지운다", () => {
+    keepMails("a", mails);
+    dropAccount();
+    expect(kept.has(LAST_MAILS_KEY)).toBe(false);
+  });
+  it("망가졌거나 자리가 없어도 화면은 열린다", () => {
+    kept.set(LAST_MAILS_KEY, "{");
+    expect(lastMails("a")).toBeUndefined();
+    vi.stubGlobal("window", { localStorage: { setItem: () => { throw new Error("QuotaExceededError"); } } });
+    expect(() => keepMails("a", mails)).not.toThrow();
+  });
+  it("비었으면 왜 비었는지 말한다", () => {
+    expect(whyEmpty({ ...mails, read: 0 })).toContain("me@example.com에는");
+    expect(whyEmpty({ ...mails, read: 3 })).toContain("3통을 읽었는데");
+    expect(whyEmpty({ ...mails, checked_at: null })).toContain("처음 확인하고 있어요");
+    expect(whyEmpty({ ...mails, checked_at: null, checking: false })).toContain("확인하기 전");
+  });
+  it("새 메일을 읽는 동안에는 자주 묻는다", () => expect(askAgainIn(mails)!).toBeLessThan(askAgainIn({ ...mails, checking: false }) as number));
 });
 
 describe("고른 공고", () => {
