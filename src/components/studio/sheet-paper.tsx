@@ -68,10 +68,10 @@ export function SheetPaper({ parts, projects, sheet, target, looking, open, onOp
     work: () => <><h2>Experience</h2>{entries("work", p.work ?? [], (work) => ({ work }))}</>,
     certificates: () => <>{list("Certificates", p.certificates, (certificates) => ({ certificates }))}{list("Languages", p.languages, (languages) => ({ languages }))}</>,
     activities: () => <>{list("Activities", p.activities ?? [], (activities) => ({ activities }))}{list("Awards", prizes, (awards) => ({ awards: [...awards, ...(p.awards ?? []).filter((x) => !prizes.includes(x))] }))}</>,
-    skills: () => <><h2>Skills</h2>{groups.map((line, at) => {
+    skills: () => <><h2>Skills</h2><ul className="[&>li]:my-1">{groups.map((line, at) => {
       const g = parseSkills(line), put = (name: string, items: string[]) => save({ skillGroups: editSkills(groups, at, name, items) });
-      return <React.Fragment key={at}>{g.name && <h3><EditText value={g.name} label="기술 묶음 이름" onSave={(name) => put(name, g.items)} /></h3>}<EditList value={g.items} label={`${g.name || "기술"} 목록`} onSave={(items) => put(g.name, items)} /></React.Fragment>;
-    })}</>,
+      return <li key={at}>{g.name && <><EditText value={g.name} label="기술 묶음 이름" onSave={(name) => put(name, g.items)} />: </>}<EditText value={g.items.join(", ")} label={`${g.name || "기술"} 목록`} onSave={(text) => put(g.name, listOf(text))} /></li>;
+    })}</ul></>,
   };
 
   return (

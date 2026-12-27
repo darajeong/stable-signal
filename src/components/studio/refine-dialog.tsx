@@ -1,27 +1,28 @@
 "use client";
-/** AI로 다듬기 창. 다듬을 프로젝트를 고르고, 다듬는 동안과 다듬은 뒤에 전과 뒤를 나란히 보여 준다. 다듬은 글은 바로 문서에 들어가고, 마음에 안 들면 전 글로 되돌린다 */
+/** AI로 다듬기 창. 다듬을 프로젝트를 고르고, 다듬는 동안과 다듬은 뒤에 전후를 나란히 보여 준다. 다듬은 글은 바로 문서에 들어가고, 프로젝트마다 다듬은 글과 전 글 가운데 하나를 고른다 */
 import * as React from "react";
-import { ArrowRight, Check, ChevronDown, CircleDashed, Loader2, RotateCcw, Sparkles, TriangleAlert, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { Check, ChevronDown, CircleDashed, Loader2, PencilLine, RotateCcw, Sparkles, TriangleAlert } from "lucide-react";
 import type { Project } from "@/types";
 import { Badge, Input, Label, NativeSelect, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
-import type { CareerSheet } from "@/components/studio/use-career-sheet";
+import { watchWork, type CareerSheet } from "@/components/studio/use-career-sheet";
 import { isOn, questionsOf, setOn, sheetText, type SheetTarget } from "@/features/career-sheet";
 import { linesOf, type SheetText } from "@/features/project-format";
-import { changesOf, figuresIn, markNew } from "@/features/sheet-diff";
+import { changesOf, figuresIn, lostFigures, markNew } from "@/features/sheet-diff";
 import { cn } from "@/lib/utils";
 
-/** ids가 있으면 그 프로젝트만 견줘 본다. 없으면 다듬은 것을 모두 본다 */
+/** ids가 있으면 그 프로젝트만 비교한다. 없으면 다듬은 것을 모두 본다 */
 export interface RefineAsk { view: "pick" | "result"; ids?: string[] }
 interface Props { ask: RefineAsk | null; onAsk: (ask: RefineAsk | null) => void; /** 정한 순서대로 모두 */ projects: Project[]; sheet: CareerSheet; target?: SheetTarget; /** 문서의 그 자리로 가기 */ onShow: (id: string) => void }
 
 export function RefineDialog(props: Props) {
   const { ask, onAsk, sheet, target } = props;
+  const open = !!ask;
+  React.useEffect(() => { watchWork(open); return () => watchWork(false); }, [open]);
   const waiting = !!target?.posting && !sheet.plan.match && !sheet.noMatch;
   return (
-    <Dialog open={!!ask} onOpenChange={(open) => { if (!open) onAsk(null); }}>
+    <Dialog open={open} onOpenChange={(on) => { if (!on) onAsk(null); }}>
       {ask && (waiting || sheet.matching ? <Reading label={target?.label} onClose={() => onAsk(null)} />
         : ask.view === "pick" && !sheet.here ? <Pick key={sheet.plan.match?.at} {...props} />
         : <Result key={ask.ids?.join()} {...props} ask={ask} />)}
@@ -32,7 +33,7 @@ export function RefineDialog(props: Props) {
 function Reading({ label, onClose }: { label?: string; onClose: () => void }) {
   return (
     <DialogContent size="xl" title="공고에 맞는 프로젝트를 고르고 있어요" desc={label} footer={<Button size="sm" variant="ghost" onClick={onClose}>닫기</Button>}>
-      <div className="flex min-h-[36vh] flex-col items-center justify-center gap-3 text-center" aria-live="polite"><Loader2 className="size-7 animate-spin text-primary" /><p className="text-[14px] text-fg-2">공고가 찾는 것을 읽고, 내 프로젝트를 모두 견줘 보고 있어요. 10초쯤 걸려요.</p></div>
+      <div className="flex min-h-[36vh] flex-col items-center justify-center gap-3 text-center" aria-live="polite"><Loader2 className="size-7 animate-spin text-primary" /><p className="text-[14px] text-fg-2">공고가 찾는 것을 읽고, 내 프로젝트를 모두 비교하고 있어요. 10초쯤 걸려요.</p></div>
     </DialogContent>
   );
 }
@@ -79,9 +80,9 @@ function Pick({ onAsk, projects, sheet, target }: Props) {
   );
 }
 
-/* ── 전과 뒤 견주기 ── */
+/* ── 다듬기 전후 비교 ── */
 type State = "wait" | "busy" | "failed" | "back" | "done" | "new";
-const STATE: Record<State, string> = { wait: "기다리는 중", busy: "다듬는 중", failed: "다듬지 못했어요", back: "전 글로 뒀어요", done: "확인했어요", new: "읽어 볼 것" };
+const STATE: Record<State, string> = { wait: "기다리는 중", busy: "다듬는 중", failed: "다듬지 못했어요", back: "다듬기 전 글을 써요", done: "다듬은 글을 써요", new: "읽어 볼 것" };
 
 function Result({ ask, onAsk, projects, sheet, target, onShow }: Props & { ask: RefineAsk }) {
   const { plan } = sheet, run = sheet.here ? sheet.run : null;
@@ -93,24 +94,25 @@ function Result({ ask, onAsk, projects, sheet, target, onShow }: Props & { ask: 
   const ready = run ? list.find((p) => run.over.includes(p.id)) : list.find((p) => ["new", "failed"].includes(stateOf(p.id))) ?? list[0];
   if (!list.some((p) => p.id === sel) && ready) setSel(ready.id); // 먼저 끝난 것부터 보여 준다
   const cur = list.find((p) => p.id === sel);
-  const unread = list.filter((p) => stateOf(p.id) === "new");
-  const check = (id: string) => { const made = madeOf(id); if (made && !made.back) sheet.setItem(id, { ...made.item, checkedAt: new Date().toISOString() }); };
+  const unread = list.filter((p) => stateOf(p.id) === "new"), fresh = projects.some((p) => isOn(plan, p.id) && !plan.items[p.id]);
   const next = (id: string) => { const at = list.findIndex((p) => p.id === id), more = [...list.slice(at + 1), ...list.slice(0, at)].find((p) => stateOf(p.id) === "new"); if (more) setSel(more.id); };
-  const checkAll = () => {
-    const sure = unread.filter((p) => !madeOf(p.id)?.item.doubt.length), left = unread.length - sure.length;
-    sure.forEach((p) => check(p.id));
-    toast.success(`${sure.length}개를 확인했어요.`, { description: left ? `자료에서 확인하지 못한 말이 있는 ${left}개는 남겨 뒀어요. 한 번 읽어 봐 주세요.` : undefined });
+  /** 문서에 쓸 글을 고르고, 아직 읽지 않은 다음 것으로 간다 */
+  const choose = (id: string, polished: boolean) => {
+    const made = madeOf(id);
+    if (!made) return;
+    if (polished) sheet.setItem(id, { ...made.item, checkedAt: new Date().toISOString() });
+    else if (!made.back) sheet.swap(id);
+    next(id);
   };
-  const icon = (id: string) => ({ wait: <CircleDashed className="text-muted" />, busy: <Loader2 className="animate-spin text-primary" />, failed: <TriangleAlert className="text-warning" />, back: <Undo2 className="text-muted" />, done: <Check className="text-success" />, new: <Sparkles className="text-primary" /> })[stateOf(id)];
+  const icon = (id: string) => ({ wait: <CircleDashed className="text-muted" />, busy: <Loader2 className="animate-spin text-primary" />, failed: <TriangleAlert className="text-warning" />, back: <Check className="text-muted" />, done: <Check className="text-success" />, new: <Sparkles className="text-primary" /> })[stateOf(id)];
   const nameOf = (p: Project) => sheetText(p, sheet.items[p.id]).name;
   const mine = run && list.some((p) => sheet.inRun(p.id));
 
   return (
-    <DialogContent size="xl" className="h-[88vh]" title={mine ? "다듬고 있어요" : "다듬기 전과 뒤"} desc={target ? target.label : "색이 칠해진 곳이 새로 들어가거나 달라진 말이에요."}
+    <DialogContent size="xl" className="h-[88vh]" title={mine ? "다듬고 있어요" : "다듬기 전후 비교"} desc={target ? target.label : "색이 칠해진 곳이 새로 들어가거나 달라진 말이에요."}
       footer={<>
-        <div className={cn("min-w-0 flex-1 basis-[220px] text-[13px] text-fg-2", !mine && "max-sm:hidden")} aria-live="polite">{mine ? <><span>{run.total}개 가운데 {run.done}개를 다듬었어요. 창을 닫아도 계속돼요.</span><Progress value={(run.done / run.total) * 100} label="다듬기 진행률" className="mt-1.5 max-w-[320px]" /></> : "다듬은 글은 문서에 들어가 있어요. 전 글이 나으면 되돌리세요."}</div>
-        {!one && !run && <Button size="sm" variant="ghost" onClick={() => onAsk({ view: "pick" })}>다른 프로젝트 다듬기</Button>}
-        {!one && !run && unread.length > 1 && <Button size="sm" variant="secondary" onClick={checkAll}><Check />모두 이대로 쓰기</Button>}
+        <div className={cn("min-w-0 flex-1 basis-[220px] text-[13px] text-fg-2", !mine && "max-sm:hidden")} aria-live="polite">{mine ? <><span>{run.total}개 가운데 {run.done}개를 다듬었어요. 창을 닫아도 계속돼요.</span><Progress value={(run.done / run.total) * 100} label="다듬기 진행률" className="mt-1.5 max-w-[320px]" /></> : unread.length ? "프로젝트마다 문서에 쓸 글을 골라 주세요. 고르지 않으면 다듬은 글이 들어가요." : "고른 글이 문서에 들어가 있어요."}</div>
+        {!one && !run && <Button size="sm" variant="ghost" onClick={() => onAsk({ view: "pick" })}>{fresh ? "다른 프로젝트 다듬기" : "다시 다듬기"}</Button>}
         <Button size="sm" variant={run ? "secondary" : "primary"} onClick={() => onAsk(null)}>닫기</Button>
       </>}>
       <div className={cn(!one && "lg:grid lg:grid-cols-[250px_minmax(0,1fr)] lg:items-start lg:gap-6")}>
@@ -126,18 +128,19 @@ function Result({ ask, onAsk, projects, sheet, target, onShow }: Props & { ask: 
         </>}
         <div className="min-w-0">
           {!cur || ["wait", "busy"].includes(stateOf(cur.id)) ? <div className="flex min-h-[36vh] flex-col items-center justify-center gap-3 text-center text-[14px] text-fg-2" aria-live="polite"><Loader2 className="size-7 animate-spin text-primary" />{cur && stateOf(cur.id) === "wait" ? "앞의 것을 다듬고 나서 시작해요." : "자료를 읽고 다듬고 있어요. 하나에 10~25초쯤 걸려요."}</div>
-            : <Compare key={cur.id} project={cur} sheet={sheet} made={madeOf(cur.id)} failed={sheet.failedOf(cur.id)} onCheck={() => { check(cur.id); next(cur.id); }} onShow={() => { onAsk(null); onShow(cur.id); }} />}
+            : <Compare key={cur.id} project={cur} sheet={sheet} made={madeOf(cur.id)} failed={sheet.failedOf(cur.id)} onChoose={(polished) => choose(cur.id, polished)} onShow={() => { onAsk(null); onShow(cur.id); }} />}
         </div>
       </div>
     </DialogContent>
   );
 }
 
-function Compare({ project: p, sheet, made, failed, onCheck, onShow }: { project: Project; sheet: CareerSheet; made: { item: NonNullable<CareerSheet["plan"]["items"][string]>; back: boolean } | null; failed?: string; onCheck: () => void; onShow: () => void }) {
+function Compare({ project: p, sheet, made, failed, onChoose, onShow }: { project: Project; sheet: CareerSheet; made: { item: NonNullable<CareerSheet["plan"]["items"][string]>; back: boolean } | null; failed?: string; onChoose: (polished: boolean) => void; onShow: () => void }) {
   const change = sheet.changeOf(p.id), before = sheetText(p, change ? change.before : sheet.baseOf(p.id)), stop = !!sheet.run;
   if (!made) return <div className="py-10 text-center"><p role="alert" className="text-[14px] text-fg-2">{failed ?? "아직 다듬지 않은 프로젝트예요."}</p><Button size="sm" className="mt-4" disabled={stop} onClick={() => void sheet.write([p.id])}><RotateCcw />다시 하기</Button></div>;
   const { item, back } = made, after = sheetText(p, item), changes = changesOf(before, after);
   const old = [before.name, before.outcome, ...before.roles.map((r) => r.text), ...before.tools, ...before.knowledge, "기술·도구 업무 지식"].join("\n");
+  const lost = back ? [] : lostFigures(before, after);
   const rows: { name: string; of: (s: SheetText) => string[] }[] = [
     { name: "프로젝트명", of: (s) => [s.name] },
     { name: "핵심성과", of: (s) => linesOf(s.outcome) },
@@ -147,9 +150,10 @@ function Compare({ project: p, sheet, made, failed, onCheck, onShow }: { project
   return (
     <div className="space-y-4">
       {failed && <p role="alert" className="text-[13px] text-error">{failed} 아래는 전에 다듬은 글이에요.</p>}
-      <div className="flex flex-wrap items-center gap-1.5">{changes.map((x) => <Badge key={x} tone="primary">{x}</Badge>)}{back && <Badge tone="neutral">문서에는 전 글이 들어 있어요</Badge>}</div>
+      <div className="flex flex-wrap items-center gap-1.5">{changes.map((x) => <Badge key={x} tone="primary">{x}</Badge>)}<Button size="sm" variant="ghost" className="ml-auto" onClick={onShow}><PencilLine />직접 고치기</Button></div>
+      {lost.length > 0 && <p className="flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>다듬으면서 성과에서 빠진 숫자가 있어요: <b className="font-semibold">{lost.join(", ")}</b>. 필요하면 ‘직접 고치기’에서 넣어 주세요.</span></p>}
       <div className="overflow-hidden rounded-[12px] border border-border">
-        <div className="grid grid-cols-2 border-b border-border bg-surface-2 text-[12.5px] font-semibold text-fg-2 max-sm:hidden"><div className="px-4 py-2">다듬기 전</div><div className="border-l border-border px-4 py-2">다듬은 글</div></div>
+        <div className="grid grid-cols-2 border-b border-border bg-surface-2 text-[12.5px] font-semibold text-fg-2 max-sm:hidden"><div className="px-4 py-2">다듬기 전</div><div className="border-l border-border px-4 py-2">다듬은 후</div></div>
         {rows.map(({ name, of }) => {
           const a = of(before), b = of(after), same = a.join("\n") === b.join("\n");
           if (!a.length && !b.length) return null;
@@ -157,24 +161,28 @@ function Compare({ project: p, sheet, made, failed, onCheck, onShow }: { project
             <section key={name} className="relative border-b border-border last:border-b-0 sm:before:absolute sm:before:inset-y-0 sm:before:left-1/2 sm:before:border-l sm:before:border-border">
               <h3 className="px-4 pt-3 text-[12.5px] font-semibold text-muted">{name}{same && <span className="font-normal"> · 그대로예요</span>}</h3>
               <div className="grid sm:grid-cols-2">
-                <Lines className="text-muted" tag="다듬기 전" lines={a} />
-                <Lines className={cn(back && "opacity-60")} tag="다듬은 글" lines={b} old={old} />
+                <Lines className={cn(!back && "text-muted")} tag="다듬기 전" lines={a} />
+                <Lines className={cn(back && "opacity-60")} tag="다듬은 후" lines={b} old={old} />
               </div>
             </section>
           );
         })}
       </div>
-      {!!item.doubt.length && <p className="flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 문서에서 고쳐 주세요.</span></p>}
+      {!!item.doubt.length && <p className="flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 ‘직접 고치기’에서 고쳐 주세요.</span></p>}
       {!back && !figuresIn(after.outcome).length && <NumberAsk project={p} sheet={sheet} busy={stop} />}
-      <div className="flex flex-wrap items-center gap-2 sm:sticky sm:-bottom-5 sm:-mb-5 sm:bg-surface sm:py-3">
-        {!back && <Button size="sm" variant={item.checkedAt ? "secondary" : "primary"} disabled={!!item.checkedAt} onClick={onCheck}><Check />{item.checkedAt ? "확인했어요" : "이대로 쓰기"}</Button>}
-        <Button size="sm" variant={back ? "primary" : "secondary"} disabled={stop} onClick={() => sheet.swap(p.id)}>{back ? <><Sparkles />다듬은 글로 바꾸기</> : <><Undo2 />전 글로 되돌리기</>}</Button>
-        <Button size="sm" variant="ghost" onClick={onShow}>문서에서 고치기<ArrowRight /></Button>
+      {/* 위의 두 칸 바로 아래에 하나씩 둔다. 고른 것에는 체크가 붙는다 */}
+      <div role="group" aria-label="문서에 쓸 글 고르기" className="grid grid-cols-2 gap-3 sm:sticky sm:-bottom-5 sm:-mb-5 sm:bg-surface sm:py-3">
+        <Choice on={back} disabled={stop} onClick={() => onChoose(false)}>다듬기 전 글 쓰기</Choice>
+        <Choice on={!back && !!item.checkedAt} first={!back && !item.checkedAt} disabled={stop} onClick={() => onChoose(true)}>다듬은 글 쓰기</Choice>
       </div>
     </div>
   );
 }
-const FIGURE = /(\d[\d,.]*\s?(?:%p|%|배|[만천백억]*\s?[원건명개곳회위])?)/;
+/** on: 지금 고른 글. first: 아직 고르지 않았을 때 권하는 글 */
+function Choice({ on, first, disabled, onClick, children }: { on: boolean; first?: boolean; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <Button size="sm" variant={first ? "primary" : "secondary"} aria-pressed={on} disabled={disabled} onClick={on ? undefined : onClick} className={cn(on && "border-primary bg-primary-surface text-primary hover:bg-primary-surface")}>{on && <Check />}{children}</Button>;
+}
+const FIGURE = /(\d[\d,.]*\s?(?:%p|%|배|[만천백억]*\s?[원건명개곳회위]))/;
 function Lines({ lines, old, tag, className }: { lines: string[]; old?: string; tag: string; className?: string }) {
   const show = (text: string) => text.split(FIGURE).map((x, i) => (i % 2 ? <b key={i} className="font-semibold">{x}</b> : x));
   return (

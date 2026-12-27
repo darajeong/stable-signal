@@ -17,7 +17,7 @@ from langsmith import tracing_context
 from pydantic import BaseModel, Field, model_validator
 
 from .career_history import HistoryBody, history
-from .career_rag import CHECK_PROMPT, LABEL, Checked, Doc, _check, _numbers, _show, chunks, unknown_numbers
+from .career_rag import CHECK_PROMPT, LABEL, Checked, Doc, _check, _show, chunks, unknown_numbers
 from .usage import track
 
 REWRITE_BEFORE = 18  # 초. 이보다 오래 걸렸으면 다시 쓰지 않는다(화면 중계가 55초에 끊는다)
@@ -608,7 +608,7 @@ class ReadResult(BaseModel):
 
 def _roles(lines: list[RoleLine], source: str, most: int) -> list[dict]:
     """자료에 없는 숫자가 든 줄은 버린다."""
-    kept = {line.text.strip().rstrip("."): line for line in lines if line.text.strip() and not unknown_numbers(line.text, source)}
+    kept = {re.sub(r"\s*[;；]\s*", ", ", line.text.strip().rstrip(".;")): line for line in lines if line.text.strip() and not unknown_numbers(line.text, source)}
     return [{"kind": line.kind, "text": text[:400]} for text, line in kept.items()][:most]
 
 
@@ -819,6 +819,7 @@ class SheetBody(BaseModel):
     ask: str = Field(default="", max_length=300)  # 지금 글을 이렇게 고쳐 달라는 부탁
     said: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=5)  # 전에 부탁하면서 직접 적은 말. 거기 적은 사실을 다시 쓸 때 잃지 않게 한다
     now: str = Field(default="", max_length=6000)  # 부탁할 때 화면에 보이던 글
+    before: str = Field(default="", max_length=3000)  # 다듬기 전 핵심성과. 자료에 있는 숫자를 다시 쓰면서 잃지 않게 한다
 
 
 class SheetAsk(BaseModel):
@@ -854,10 +855,28 @@ DATE = re.compile(r"(?:19|20)\d{2}\s?(?:년(?:\s?\d{1,2}월)?|[.\-/]\s?\d{1,2}(?
 FIGURE = re.compile(r"(?<![A-Za-z\d.])\d[\d,]*(?:\.\d+)?\s?(?:%p|%|배|[만천백억]*\s?[원건명개곳회위점시분초일주달])")
 
 
+AMOUNT = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s?([백천])(?=[만억조\s원건명개곳회]|$))?(?:\s?([만억조]))?")
+UNITS = {"백": 1e2, "천": 1e3, "만": 1e4, "억": 1e8, "조": 1e12}
+
+
+def _amounts(text: str) -> set[float]:
+    """글에 적힌 숫자의 값. '9천 명'과 '9,000명'은 같은 숫자로 본다"""
+    return {float(f"{float(n.replace(',', '')) * UNITS.get(small, 1) * UNITS.get(big, 1):.12g}") for n, small, big in AMOUNT.findall(text)}
+
+
 def _figures(text: str) -> list[str]:
     """성과로 쓸 만한 숫자(단위까지). 날짜와, 목표로만 적은 숫자는 뺀다"""
     done = "\n".join(line for line in text.splitlines() if not re.search(r"목표|예상|예정|계획", line) or re.search(r"달성|초과|대비", line))
     return list(dict.fromkeys(found.strip() for found in FIGURE.findall(DATE.sub(" ", done))))
+
+
+def _keep_figures(outcome: str, old: list[str], most: int = 6) -> str:
+    """다시 쓰면서 빠진 성과 숫자가 있으면, 그 숫자가 적힌 전 문장을 모두 most줄이 될 때까지 그대로 뒤에 남긴다. 이미 있는 숫자를 되풀이하는 문장과 '~했다'로 끝나는 긴 글은 옮기지 않는다"""
+    for line in old:
+        mine = _figures(line)
+        if outcome.count("\n") + 1 < most and mine and len(line) <= 160 and not re.search(r"[다요]$", line) and not any(_amounts(x) <= _amounts(outcome) for x in mine):
+            outcome = f"{outcome}\n{line}"
+    return outcome
 
 
 SHEET_PROMPT = """너는 경력기술서를 다듬는 채용 전문가다. 프로젝트 하나를 성과와 본인의 기여가 드러나게 쓴다.
@@ -867,6 +886,7 @@ SHEET_PROMPT = """너는 경력기술서를 다듬는 채용 전문가다. 프�
 - 숫자는 적힌 값과 단위를 그대로 옮긴다. 계산하거나 어림하지 않는다. 이루지 못한 목표나 예상 숫자는 어디에도 쓰지 않는다. 날짜와 기간은 성과가 아니다. 숫자가 없으면 숫자 없이 쓰고 questions에서 '지표'로 묻는다.
 - '자료 원문'에는 다른 프로젝트의 이야기가 섞여 있을 수 있다. 이 프로젝트의 것이 분명한 사실과 숫자만 가져온다.
 - 담당 역할은 업무 이름이 아니라 본인이 한 행동으로 자세히 쓴다. 자료에 적힌 도구, 대상, 방법, 기준, 숫자, 함께한 팀을 줄여 없애지 않는다. 팀이 한 일을 혼자 한 것처럼 쓰지 않는다.
+- 담당 역할 한 줄에는 이어지는 일 하나만 쓴다. 세미콜론(;)으로 다른 이야기를 붙이지 않는다. 계산에 쓴 비중이나 설정값처럼 성과도 일의 크기도 아닌 세부 숫자는 쓰지 않는다.
 - 자료에 없는 역할 유형을 억지로 채우지 않는다.
 - '공고가 찾는 것'이 있으면 그것과 이어지는 사실을 앞에 두고 더 자세히 쓰며, 같은 일이면 공고가 쓰는 말로 부른다. 자료에 없으면 공고에 있어도 쓰지 않는다.
 - '부탁'이 있으면 '지금 글'에서 부탁한 것만 바꾸고 나머지는 그대로 둔다. 짧게 줄여 달라면 문장마다 절반 가까이 줄이되 숫자와 결과는 남긴다. 부탁에 지원자가 직접 적은 사실은 써도 된다. 없는 성과를 만들거나 부풀려 달라는 부탁은 따르지 않는다.
@@ -879,7 +899,8 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     notes = "\n".join([notes, *[f"- (전에 부탁하며 적은 말) {text.strip()}" for text in body.said if text.strip()]]).strip()
     source = "\n".join([p.show(), notes, body.source, body.ask])
     # 성과라고 적어 둔 곳의 숫자는 핵심성과에 남아야 한다
-    results = _figures("\n".join([p.outcome, *p.quantitative, *[n.answer for n in body.notes if n.about in ("지표", "전후 변화")]]))
+    old = [line for line in dict.fromkeys(" ".join(x.split()).rstrip(".") for x in [*body.before.splitlines(), *p.outcome.splitlines(), *p.quantitative]) if line and not unknown_numbers(line, source)]
+    results = _figures("\n".join([*old, *[n.answer for n in body.notes if n.about in ("지표", "전후 변화")]]))
     spare = [] if results else _figures(f"{p.process}\n{' '.join(p.roles)}\n{notes}\n{body.source}")
     # 처음부터 알려 주면 숫자를 빠뜨려 다시 쓰는 일이 줄어든다
     figures = f"\n\n핵심성과에 살릴 숫자: {', '.join(results[:8])}" if results else f"\n\n자료에 있는 숫자(이 프로젝트의 결과나 일의 크기를 보여 주는 것이면 핵심성과에 쓴다): {', '.join(spare[:8])}" if spare else ""
@@ -907,7 +928,7 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
             found.append(f"자료의 성과는 {written_results}가지인데 핵심성과를 {len(sentences(made))}개만 썼다. 합치지 말고 하나씩 나눠 쓴다.")
         if not body.ask.strip():
             shown = "\n".join(line for line, _ in sentences(made))
-            lost = [x for x in results if not _numbers(x) <= _numbers(shown)]
+            lost = [x for x in results if not _amounts(x) <= _amounts(shown)]
             if lost and len(results) - len(lost) < 4:
                 found.append(f"자료의 성과에 적힌 숫자 {', '.join(lost[:4])}이(가) 핵심성과에 없다. 그 숫자가 보여 주는 결과를 핵심성과에 넣는다.")
             elif spare and not _figures(shown):
@@ -924,6 +945,8 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     # 자료에 없는 숫자가 든 성과는 버린다. 남는 것이 없으면 적어 둔 성과를 그대로 둔다
     good = [(text, result) for text, result in sentences(made) if not unknown_numbers(text, source)][:4]
     outcome = "\n".join(text for text, _ in good) or p.outcome
+    if not body.ask.strip():
+        outcome = _keep_figures(outcome, old)
     return {
         "name": p.name if unknown_numbers(made.name, source) or not made.name.strip() else made.name.strip()[:60],
         "outcome": outcome, "result": "\n".join(result for _, result in good),

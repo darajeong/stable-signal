@@ -1,10 +1,10 @@
 "use client";
-/** 경력기술서를 맞출 공고를 고르는 창. 공고 검색(내 공고, 실제 공고, 예시 공고)에서 고르거나 링크·본문·PDF·그림으로 직접 넣는다 */
+/** 경력기술서를 맞출 공고를 고르는 창. 무엇으로 넣을지는 posting-bar.tsx의 단추에서 이미 골랐으니, 창 안에는 그 방법만 보여 준다 */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CloudDownload, FileUp, Loader2, PencilLine, Search } from "lucide-react";
+import { CloudDownload, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Input, Label, Segmented, Skeleton, Textarea } from "@/components/ui/primitives";
+import { Badge, Input, Label, Skeleton, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { cleanJdTitle } from "@/components/studio/jd-dialog";
@@ -17,7 +17,7 @@ import type { RealJob } from "@/features/real-jobs/boards";
 import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
 import { searchRealJobs } from "@/features/real-jobs/search";
 import { companyNameOf, customPosting } from "@/features/resume-focus";
-import { POSTING_FILES, usePostingInput } from "@/hooks/use-posting-input";
+import { usePostingInput } from "@/hooks/use-posting-input";
 import { OCR_PDF_PAGES } from "@/lib/page-images";
 import { cn } from "@/lib/utils";
 import { JOBS } from "@/mocks/jobs";
@@ -25,7 +25,7 @@ import { ROLES } from "@/mocks/roles";
 import { useData, useUserData } from "@/stores/data";
 
 export type PostingWay = "search" | "direct";
-/** 창을 열 때: 어느 쪽을 먼저 보일지, 이미 고른 파일이 있는지 */
+/** 창을 열 때: 공고 검색인지 직접 넣기인지, 이미 고른 파일이 있는지 */
 export interface PostingAsk { way: PostingWay; file?: File }
 /** 처음 보여 주는 실제 공고 수. 검색하면 더 많이 보여 준다 */
 const FIRST = 20, MOST = 60;
@@ -52,14 +52,12 @@ function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingA
     }
     pick(`record:${id}`);
   };
-  const tabs = <Segmented value={way} onChange={setWay} options={[{ value: "search", label: <><Search />공고 검색</> }, { value: "direct", label: <><PencilLine />직접 넣기</> }]} />;
-  return way === "search" ? <SearchTab tabs={tabs} targets={targets} target={target} onPick={pick} onAdd={add} onDirect={() => setWay("direct")} />
-    : <DirectTab tabs={tabs} file={ask.file} onClose={onClose} onAdd={add} />;
+  return way === "search" ? <SearchJobs targets={targets} target={target} onPick={pick} onAdd={add} onDirect={() => setWay("direct")} />
+    : <PasteJob file={ask.file} onClose={onClose} onAdd={add} />;
 }
 type Add = (o: { text: string; company: string; title: string } & Pick<JobRecord, "via" | "source" | "filename">) => void;
-const TITLE = "어느 공고에 낼 경력기술서인가요?";
 
-function SearchTab({ tabs, targets, target, onPick, onAdd, onDirect }: { tabs: React.ReactNode; targets: SheetTarget[]; target?: SheetTarget; onPick: (key: string) => void; onAdd: Add; onDirect: () => void }) {
+function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: SheetTarget[]; target?: SheetTarget; onPick: (key: string) => void; onAdd: Add; onDirect: () => void }) {
   const { d } = useUserData();
   const real = useQuery(REAL_JOBS);
   const [q, setQ] = React.useState("");
@@ -88,10 +86,8 @@ function SearchTab({ tabs, targets, target, onPick, onAdd, onDirect }: { tabs: R
   const row = (key: string, label: string) => <Row key={key} on={key === (target?.key ?? NO_TARGET)} label={label} disabled={!!opening} onClick={() => onPick(key)}>{note(key)}</Row>;
 
   return (
-    <DialogContent size="lg" title={TITLE} desc="고르면 공고를 읽고, 맞는 프로젝트를 골라 드려요."
-      footer={<><span className="min-w-0 flex-1 text-[13px] text-fg-2">다른 사이트에서 본 공고인가요?</span><Button size="sm" variant="secondary" onClick={onDirect}>링크·본문·PDF로 넣기</Button></>}>
-      <div className="sticky -top-5 z-10 -mx-6 -mt-5 space-y-3 bg-surface px-6 pt-5 pb-3">
-        {tabs}
+    <DialogContent size="lg" title="공고 검색" desc="고르면 공고를 읽고, 맞는 프로젝트를 골라 드려요.">
+      <div className="sticky -top-5 z-10 -mx-6 -mt-5 bg-surface px-6 pt-5 pb-3">
         <div className="relative"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="회사나 직무로 검색 (예: 쿠팡, 마케팅, PM)" className="pl-10" aria-label="공고 검색" autoComplete="off" /></div>
       </div>
       <div className="min-h-[46vh] space-y-4">
@@ -106,7 +102,7 @@ function SearchTab({ tabs, targets, target, onPick, onAdd, onDirect }: { tabs: R
         )}
         {real.isError && <p className="px-3 text-[13px] text-fg-2">실제 공고를 불러오지 못했어요. <button type="button" className="font-medium text-primary hover:underline" onClick={() => void real.refetch()}>다시 시도</button></p>}
         {samples.length > 0 && <Group title="예시 공고 · 연습용">{samples.map((j) => row(`job:${j.id}`, `${companyNameOf(j)} · ${j.title}`))}</Group>}
-        {nothing && !real.isError && <p className="px-3 py-10 text-center text-[13.5px] text-fg-2">‘{q.trim()}’에 맞는 공고가 없어요. 링크나 본문, PDF로 직접 넣어 보세요.</p>}
+        {nothing && !real.isError && <p className="px-3 py-10 text-center text-[13.5px] text-fg-2">‘{q.trim()}’에 맞는 공고가 없어요. <button type="button" className="font-medium text-primary hover:underline" onClick={onDirect}>링크나 본문을 붙여 넣기</button></p>}
       </div>
     </DialogContent>
   );
@@ -123,13 +119,12 @@ function Row({ label, on, busy, disabled, onClick, children }: { label: string; 
   );
 }
 
-function DirectTab({ tabs, file, onClose, onAdd }: { tabs: React.ReactNode; file?: File; onClose: () => void; onAdd: Add }) {
+function PasteJob({ file, onClose, onAdd }: { file?: File; onClose: () => void; onAdd: Add }) {
   const input = usePostingInput(), { value, source, filename, busy, reading, error, urlOnly, importable } = input;
   const [names, setNames] = React.useState<{ company?: string; title?: string }>({});
   // 새 공고를 불러오면 전 공고에 적은 이름은 지운다
   const from = `${filename ?? ""}|${source?.url ?? ""}`, [seen, setSeen] = React.useState(from);
   if (seen !== from) { setSeen(from); setNames({}); }
-  const picker = React.useRef<HTMLInputElement>(null);
   const first = React.useRef(file);
   const { onFile } = input;
   // 파일을 먼저 고르고 연 창이면 바로 읽는다
@@ -139,15 +134,11 @@ function DirectTab({ tabs, file, onClose, onAdd }: { tabs: React.ReactNode; file
   const lost = pj && [!company.trim() && "회사", !title.trim() && "직무"].filter(Boolean).join("와 ");
   const submit = () => onAdd({ text: value.trim(), company: company.trim(), title: title.trim(), via: "direct", source: source ?? undefined, filename });
   return (
-    <DialogContent size="lg" title={TITLE} desc="채용 페이지 링크나 공고 글을 붙여 넣거나, PDF·그림을 올려 주세요."
+    <DialogContent size="lg" title={file ? "PDF·그림 올리기" : "링크·본문 붙여 넣기"} desc={file ? "파일에서 읽은 글을 보고, 틀린 곳이 있으면 고쳐 주세요." : "채용 페이지 링크나 공고 글을 붙여 넣어 주세요. 파일을 끌어 놓아도 돼요."}
       footer={<><Button variant="ghost" size="sm" onClick={onClose}>취소</Button>
         {importable ? <Button size="sm" loading={busy} onClick={() => void input.onImport()}>{!busy && <CloudDownload />}공고 불러오기</Button>
           : <Button size="sm" disabled={busy || !pj || !!lost} onClick={submit}>이 공고로 쓰기</Button>}</>}>
       <div className="space-y-3" {...input.drop}>
-        <div className="flex flex-wrap items-center justify-between gap-2">{tabs}
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => picker.current?.click()}><FileUp />PDF·그림 올리기</Button>
-          <input ref={picker} type="file" accept={POSTING_FILES} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onFile(f); }} />
-        </div>
         <Textarea rows={11} value={value} disabled={busy} autoFocus onChange={(e) => input.type(e.target.value)} aria-label="공고 링크 또는 본문" className="resize-none"
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && importable && !e.nativeEvent.isComposing) { e.preventDefault(); void input.onImport(); } }}
           placeholder={"여기에 붙여 넣거나, 파일을 끌어 놓으세요.\n\n예:\n[회사] 가나다전자\n[포지션] 플랫폼 제휴마케팅\n주요 업무\n- 콘텐츠 제휴 프로모션 기획\n자격 요건\n- 제휴마케팅 경력 5년 이상"} />

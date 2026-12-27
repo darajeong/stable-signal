@@ -80,7 +80,7 @@ describe("경력기술서 쓰기", () => {
       "h2 Professional Development", "h3 가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료)", "p 가설 검정, SQL", "h3 다라 교육 과정 수료",
       "h2 Strengths", "li 협업: 디자이너와 일정 조율", "h2 Experience", "h3 가나미디어 (2018.04 ~ 2024.06)", "h2 Project Experience",
       "h2 Certificates", "li ADsP – 한국데이터산업진흥원 (2021.05.29)", "h2 Activities", "li 가나 봉사단 (2011.03 – 2012.02)", "h2 Awards", "li 사내 혁신상",
-      "h2 Skills", "h3 Data Analysis", "li SQL", "li Python (pandas, NumPy)", "h3 Microsoft", "li Word",
+      "h2 Skills", "li Data Analysis: SQL, Python (pandas, NumPy)", "li Microsoft: Word",
     ]);
     // 자격증·어학·수상을 한 칸으로 끄던 때에 꺼 둔 것은 꺼진 채로 둔다
     expect(lines(hiddenParts({ hide: ["personal", "work", "extra"] })).filter((x) => x.startsWith("h2"))).toEqual(["h2 Education", "h2 Professional Development", "h2 Strengths", "h2 Project Experience", "h2 Skills"]);
@@ -93,7 +93,7 @@ describe("경력기술서 쓰기", () => {
 
   it("기술을 따로 묶지 않았으면 내 프로필의 보유 기술을 분야별로 묶어 보여 준다", () => {
     const skills = (x: Parameters<typeof introLines>[0]) => introLines(x).skills.map((b) => `${b.tag} ${b.text}`);
-    expect(skills({ skills: ["Salesforce", "엑셀", "SQL", "Google Sheets", "가나툴", "Python 기초"] })).toEqual(["h2 Skills", "h3 Data Analysis", "li SQL", "li Python 기초", "h3 Microsoft", "li 엑셀", "h3 Google Suite", "li Google Sheets", "h3 CRM Tool", "li Salesforce", "h3 Tools", "li 가나툴"]);
+    expect(skills({ skills: ["Salesforce", "엑셀", "SQL", "Google Sheets", "가나툴", "Python 기초"] })).toEqual(["h2 Skills", "li Data Analysis: SQL, Python 기초", "li Microsoft: 엑셀", "li Google Suite: Google Sheets", "li CRM Tool: Salesforce", "li Tools: 가나툴"]);
     expect(skills({ skills: ["SQL"], skillGroups: [] })).toEqual([]); // 모두 지웠으면 다시 채우지 않는다
   });
 

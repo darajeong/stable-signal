@@ -15,7 +15,9 @@ const TOGETHER = 5;
 /** 다듬기 전과 뒤. before: 다듬기 전에 화면에 보이던 글(없으면 내 경험에 적은 그대로), own: 그때 이 공고에 저장돼 있던 글, made: AI가 다듬은 글 */
 export interface Change { before?: SheetItem; own?: SheetItem; made: SheetItem }
 /** 하는 중인 일. 다른 메뉴에 갔다 와도 이어서 보이게 화면 밖에 둔다. busy, failed, changes의 열쇠는 `공고:프로젝트`, matching과 noMatch의 열쇠는 공고 */
-const useWork = create<{ busy: string[]; failed: Record<string, string>; changes: Record<string, Change>; run: { key: string; ids: string[]; over: string[]; done: number; total: number } | null; matching: string[]; noMatch: Record<string, string> }>(() => ({ busy: [], failed: {}, changes: {}, run: null, matching: [], noMatch: {} }));
+const useWork = create<{ busy: string[]; failed: Record<string, string>; changes: Record<string, Change>; run: { key: string; ids: string[]; over: string[]; done: number; total: number } | null; matching: string[]; noMatch: Record<string, string>; watched: boolean }>(() => ({ busy: [], failed: {}, changes: {}, run: null, matching: [], noMatch: {}, watched: false }));
+/** 다듬기 창이 열려 있는지. 열려 있으면 결과가 창에 바로 보이니 따로 알리지 않는다 */
+export const watchWork = (watched: boolean) => useWork.setState({ watched });
 const without = (list: Record<string, string>, key: string) => { const rest = { ...list }; delete rest[key]; return rest; };
 
 /** kpis: 희망 직무로 쓸 때의 지표. 공고로 쓸 때는 공고를 읽고 고른 지표(plan.match)를 쓴다 */
@@ -73,10 +75,10 @@ export function useCareerSheet(target: SheetTarget | undefined, kpis: string[]) 
     const worker = async () => { for (let id = left.shift(); id; id = left.shift()) await one(id); };
     await Promise.all(Array.from({ length: Math.min(TOGETHER, total) }, worker));
     useWork.setState({ run: null });
-    if (!done) return;
+    if (!done || useWork.getState().watched) return;
     // 확인했거나 고친 글을 새로 썼을 수 있으니 언제나 쓰기 전으로 돌아갈 수 있게 한다
     const undo = { label: "되돌리기", onClick: () => setPlan((p) => ({ items: Object.fromEntries([...Object.entries(p.items).filter(([id]) => !ids.includes(id)), ...ids.flatMap((id) => (start[id] ? [[id, start[id]] as const] : []))]) })) };
-    if (total > 1) toast.success(`프로젝트 ${done}개를 썼어요.`, { description: "읽어 보고, 고칠 글을 누르세요.", action: undo, duration: 10_000 });
+    if (total > 1) toast.success(`프로젝트 ${done}개를 다듬었어요.`, { description: "읽어 보고, 고칠 글을 누르세요.", action: undo, duration: 10_000 });
     else toast.success(ask ? "부탁한 대로 고쳤어요." : "AI가 썼어요.", { action: undo, duration: 10_000 });
   }, [current, key, kpis, setItem, setPlan, target]);
 

@@ -31,7 +31,7 @@ export function ResumeFocusPanel({ ai, companyName, points, linked, unread, orde
     <Card className="mb-5 overflow-hidden">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-5 py-3.5 text-left hover:bg-surface-2/40">
         <Sparkles className="size-4 shrink-0 text-primary" />
-        <span className="min-w-0 flex-1 text-[15px] font-semibold">{ai.data ? "AI가 본 " : ""}{companyName} 공고의 핵심 <span className="ml-1 text-[13px] font-normal text-muted">{ai.loading ? "AI가 공고와 문서를 견줘 보고 있어요" : points.length ? `${points.length}개 중 ${ok}개는 지금 문서에 근거가 있어요` : "역량을 찾지 못했어요"}</span></span>
+        <span className="min-w-0 flex-1 text-[15px] font-semibold">{ai.data ? "AI가 본 " : ""}{companyName} 공고의 핵심 <span className="ml-1 text-[13px] font-normal text-muted">{ai.loading ? "AI가 공고와 문서를 비교하고 있어요" : points.length ? `${points.length}개 중 ${ok}개는 지금 문서에 근거가 있어요` : "역량을 찾지 못했어요"}</span></span>
         <ChevronDown className={cn("size-4 text-muted transition", open && "rotate-180")} />
       </button>
       {open && (
