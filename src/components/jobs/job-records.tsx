@@ -95,13 +95,13 @@ export function RecordCard({ r, compact }: { r: JobRecord; compact?: boolean }) 
       </div>
       {!compact && (
         <div className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">
-          필수요건 {r.requiredTotal}개 중 <b className="num text-primary">{r.requiredMet}개</b> 근거 확인 · {ROLES[r.roleKey]?.name ?? "직무"}
+          필수요건 {r.requiredTotal}개 중 <b className="num text-primary">{r.requiredMet}개</b> 근거 확인{/* 저장만 한 공고의 직무는 짐작이라 적지 않는다 */ r.at && ` · ${ROLES[r.roleKey]?.name ?? "직무"}`}
         </div>
       )}
       <div className={cn("mt-auto flex items-center gap-1.5", compact ? "pt-3" : "pt-4")}>
-        {company
+        {company && r.at
           ? <Link href={`/companies/${company.id}${r.kind === "catalog" && r.jobId ? `?job=${r.jobId}` : ""}`} className="flex-1"><Button size="xs" className="w-full"><Building2 />기업 분석</Button></Link>
-          : <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />다시 분석</Button>}
+          : <Button size="xs" className="flex-1" onClick={() => open(r, "day")}><Compass />{r.at ? "다시 분석" : "공고 분석"}</Button>}
       </div>
       {!compact && <div className="mt-2 text-[11px] text-muted">{r.at ? `${fromNow(r.at)} 분석` : "저장한 공고"}{r.source?.source ? ` · 출처 ${r.source.source}` : ""}</div>}
     </Card>

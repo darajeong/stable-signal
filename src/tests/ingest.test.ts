@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { findDuplicate, isDue, joinAi, READ_FORMAT, readDocument, sameProject, splitText } from "@/features/ingest";
 import { BackendError } from "@/features/backend/client";
-import { readPart } from "@/components/career/use-ingest";
+import { readAll, readPart } from "@/components/career/use-ingest";
 import { DRAFT_TAG } from "@/features/projects-from-docs";
 import type { ReadAi } from "@/features/site-ai/client";
 import { topRecommended } from "@/features/job-recommend";
@@ -96,6 +96,8 @@ describe("자료를 나중에 더 넣으면", () => {
     // AI가 막혀 덜 읽은 자료는 5분 뒤에 이어서 읽고, 세 번 안 되면 한 시간에 한 번만 해 본다
     const part = (tries: number, minutes: number) => due({ ...readFile, failed: "일부", tries, checkedAt: ago(minutes) });
     expect([part(1, 4), part(1, 6), part(2, 6), part(3, 6), part(3, 61)]).toEqual([false, true, true, false, true]);
+    // 깃허브가 막은 링크는 깃허브가 알려 준 때가 지나면 바로 읽는다
+    expect([-5, 1].map((minutes) => due({ ...link, failed: "막힘", checkedAt: ago(20), waitUntil: ago(minutes) }))).toEqual([false, true]);
   });
 
   it("한 부분이 막히면 반으로 나눠 바로 다시 읽고, 오늘 횟수를 다 썼으면 멈춘다", async () => {
@@ -108,6 +110,28 @@ describe("자료를 나중에 더 넣으면", () => {
     expect(calls).toBe(1);
     await expect(readPart("짧은 글", async () => { calls++; throw new BackendError(502, "막힘"); }, 2, 0)).rejects.toThrow("막힘");
     expect(calls).toBe(4);
+  });
+
+  it("막힌 부분만 쉬었다가 하나씩 다시 읽어서 한 번에 끝낸다", async () => {
+    let down = true, together = 0, most = 0;
+    const sent: string[] = [], seen: [number, boolean][] = [];
+    const read = async (part: string) => {
+      sent.push(part); together++; if (!down) most = Math.max(most, together);
+      await Promise.resolve(); together--;
+      if (down && part !== "가") throw new BackendError(502, "막힘");
+      return part;
+    };
+    const got = await readAll(["가", "나", "다"], read, { onDone: (n, slow) => seen.push([n, slow]), go: () => true, ready: async () => { down = false; }, rests: [0, 0] });
+    expect(got).toEqual(["가", "나", "다"].map((value) => ({ ok: true, value })));
+    expect([sent.length, most, seen.at(-1)]).toEqual([5, 1, [3, true]]);
+    // 아직도 막혀 있으면 하나만 해 보고 더 쉰다. 오늘 횟수를 다 썼으면 다시 하지 않는다
+    let calls = 0;
+    const no = (status: number) => async () => { calls++; throw new BackendError(status, "막힘"); };
+    await readAll(["가", "나"], no(502), { onDone: () => {}, go: () => true, ready: async () => {}, rests: [0, 0] });
+    expect(calls).toBe(4);
+    calls = 0;
+    await readAll(["가", "나"], no(429), { onDone: () => {}, go: () => true, ready: async () => {}, rests: [0, 0] });
+    expect(calls).toBe(2);
   });
 
   it("같은 자료를 다시 읽으면 AI가 쓴 칸은 새 글로 바꾸고, 내가 고친 칸은 그대로 둔다", () => {

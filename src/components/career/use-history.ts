@@ -5,8 +5,8 @@
  */
 import * as React from "react";
 import { toast } from "sonner";
-import { fillTail, historyDocs, historyKey, replaceOldImports, sameDocs } from "@/features/career-history";
-import { tailText } from "@/features/sheet-edit";
+import { historyDocs, historyKey, replaceOldImports, sameDocs } from "@/features/career-history";
+import { factsText, fillEmpty, findProfileFacts, type FactKey } from "@/features/profile-facts";
 import { siteAi, siteAiError, type HistoryAi } from "@/features/site-ai/client";
 import { useData, useUserData } from "@/stores/data";
 
@@ -55,24 +55,26 @@ export function useHistory(on = true) {
   return { /** 찾아 둔 것. 다시 찾는 동안에는 전에 찾은 것 */ history: from ? d.history : undefined, looking: on && !ready && !error, error, retry: () => setFailed(null) };
 }
 
-/** 비어 있는 자격증·활동·기술을 자료에서 찾은 것으로 한 번 채우고, 되돌릴 수 있게 알린다. 경력기술서에서만 쓴다 */
-export function useFillTail() {
+/** 이전에는 자격증·활동·기술만 채우고 history.filled에 적었다 */
+const OLD_FILLED: FactKey[] = ["certificates", "activities", "skillGroups"];
+/** 경력기술서에서 비어 있는 칸(학력, 회사, 강점 등)을 자료에서 찾은 것으로 한 번 채우고, 되돌릴 수 있게 알린다. looking: 아직 찾는 중인지 */
+export function useFillFacts(looking: boolean) {
   const { d } = useUserData();
   const update = useData((s) => s.update);
-  const at = d.history?.certificates && !d.history.filled ? d.history.at : "";
+  const { userId, documents, projects, history } = d;
   React.useEffect(() => {
-    const now = at && useData.getState().byUser[d.userId], history = now ? now.history : undefined;
-    if (!now || !history?.certificates || history.filled) return;
-    const { certificates, activities, skillGroups } = now.profile, patch = fillTail(now.profile, history);
-    if (!patch) {
-      // 이미 다 적어 두었으면, 나중에 지웠을 때 다시 채우지 않는다. 찾은 것이 없었으면 다음 자료를 기다린다
-      if ([history.certificates, history.activities, history.skills].some((x) => x?.length)) update(() => ({ history: { ...history, filled: true } }));
-      return;
-    }
-    update((dd) => ({ history: { ...history, filled: true }, profile: { ...dd.profile, ...patch } }));
-    toast.success("올린 자료에서 찾아 문서 맨 끝에 넣었어요.", {
-      description: `${tailText(patch)}. 틀린 것은 문서에서 눌러 고쳐 주세요.`, duration: 12_000,
-      action: { label: "되돌리기", onClick: () => update((dd) => ({ profile: { ...dd.profile, certificates, activities, skillGroups } })) },
+    if (looking) return;
+    const now = useData.getState().byUser[userId];
+    if (!now) return;
+    const docs = now.documents.filter((x) => x.inUse && x.status !== "분석 중" && x.status !== "추출 실패");
+    const old = now.filledFacts ?? (now.history?.filled ? OLD_FILLED : []);
+    const { patch, done } = fillEmpty(now.profile, findProfileFacts(docs, now.projects.filter((p) => !p.archived), undefined, now.history), old);
+    if (done.length === old.length) return;
+    const keys = Object.keys(patch) as FactKey[], before = Object.fromEntries(keys.map((k) => [k, now.profile[k]]));
+    update((dd) => ({ filledFacts: done, ...(keys.length && { profile: { ...dd.profile, ...patch } }) }));
+    if (keys.length) toast.success("비어 있던 곳을 올린 자료로 채웠어요.", {
+      description: `${factsText(patch)}. 틀린 것은 문서에서 눌러 고쳐 주세요.`, duration: 12_000,
+      action: { label: "되돌리기", onClick: () => update((dd) => ({ profile: { ...dd.profile, ...before } })) },
     });
-  }, [at, d.userId, update]);
+  }, [looking, userId, documents, projects, history, update]);
 }

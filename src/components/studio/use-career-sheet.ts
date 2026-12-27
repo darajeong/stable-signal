@@ -4,7 +4,7 @@ import * as React from "react";
 import { create } from "zustand";
 import { toast } from "sonner";
 import { useData } from "@/stores/data";
-import { addNotes, applyMatch, EMPTY_PLAN, itemOf, matchBody, NO_TARGET, sheetBody, sheetText, wantsOf, type SheetItem, type SheetPlan, type SheetTarget } from "@/features/career-sheet";
+import { addNotes, applyMatch, basePlan, EMPTY_PLAN, itemOf, matchBody, NO_TARGET, sheetBody, sheetText, wantsOf, type SheetItem, type SheetPlan, type SheetTarget } from "@/features/career-sheet";
 import { sheetLines } from "@/features/project-format";
 import { passagesOf } from "@/features/source-passage";
 import { siteAi, siteAiError, type MatchAi, type SheetAi } from "@/features/site-ai/client";
@@ -26,7 +26,7 @@ export function useCareerSheet(target: SheetTarget | undefined, kpis: string[]) 
   const { busy, failed, changes, run, matching, noMatch } = useWork();
   const update = useData((s) => s.update);
   const plans = useData((s) => s.byUser[s.currentUserId]?.careerSheets);
-  const plan = plans?.[key] ?? EMPTY_PLAN, base = plans?.[NO_TARGET] ?? EMPTY_PLAN;
+  const plan = basePlan(key, plans?.[key]), base = plans?.[NO_TARGET] ?? EMPTY_PLAN;
   /** 화면에 보일 글. 이 공고로 아직 쓰지 않은 프로젝트는 기본 경력기술서의 글을 보여 준다 */
   const items = React.useMemo(() => (key === NO_TARGET ? plan.items : { ...base.items, ...plan.items }), [key, plan.items, base.items]);
   /** 사용자를 바꿨으면 undefined */

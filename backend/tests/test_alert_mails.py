@@ -127,7 +127,7 @@ def test_changed_posting_mail_becomes_one_line_of_news(case):
     assert got["error"] is None and got["checked_at"]
     assert [{k: item[k] for k in ("kind", "company", "title", "change", "link", "source", "mail")} for item in got["items"]] == [{
         "kind": "바뀜", "company": "㈜크래프톤", "title": "데이터 분석가 (경력)", "change": "마감일 12/31 → 1/10", "link": VIEW,
-        "source": "사람인", "mail": "https://mail.google.com/mail/#all/m1"}]
+        "source": "사람인", "mail": "https://mail.google.com/mail/?authuser=me%40example.com#all/m1"}]
     assert got["items"][0]["found"] == {"url": "https://job-boards.greenhouse.io/krafton/jobs/1", "title": "[크래프톤] 데이터 분석가"}
     asked = case.gmail.calls[0][2]["q"]
     assert asked.startswith("from:(saramin.co.kr OR jobkorea.co.kr OR wantedlab.com OR ") and " OR jobalerts-noreply@linkedin.com OR " in asked and ") after:" in asked

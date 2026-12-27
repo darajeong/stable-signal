@@ -29,7 +29,7 @@ from email import message_from_bytes
 from email.utils import parseaddr
 from html.parser import HTMLParser
 from typing import Literal, NamedTuple
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from langchain_core.language_models import BaseChatModel
 from langsmith import tracing_context
@@ -375,9 +375,14 @@ def postings_of(mail: dict) -> list[dict]:
     return list(found.values())
 
 
-def mail_url(mail_id: str) -> str:
-    """그 메일을 여는 주소. 네이버는 메일 한 통의 주소를 알 수 없어서 메일함을 연다."""
-    return naver_mail.HOME if mail_id.startswith(naver_mail.MARK) else f"https://mail.google.com/mail/#all/{mail_id}"
+def mail_url(mail_id: str, email: str | None) -> str:
+    """그 메일을 여는 주소. 네이버는 메일 한 통의 주소를 알 수 없어서 메일함을 연다.
+
+    email은 연결한 Gmail 주소다. 브라우저에 구글 계정이 여럿이면 첫 계정의 메일함이 열려서, 어느 계정인지 함께 적는다.
+    """
+    if mail_id.startswith(naver_mail.MARK):
+        return naver_mail.HOME
+    return f"https://mail.google.com/mail/{f'?authuser={quote(email)}' if email else ''}#all/{mail_id}"
 
 
 # 메일함. find는 since 뒤에 온 메일의 번호·보낸 곳·제목·받은 때, text는 그 메일의 글과 공고 주소
@@ -657,7 +662,7 @@ class AlertMails:
                               .order_by(notes.c.received_at.desc())).mappings().all()
         shown, mails = {}, []
         for row in rows:
-            where = {"source": row["source"], "received_at": row["received_at"], "mail": mail_url(row["mail_id"])}
+            where = {"source": row["source"], "received_at": row["received_at"], "mail": mail_url(row["mail_id"], google["email"])}
             if postings := postings_of(row):
                 mails.append(where | {"postings": [{name: value for name, value in posting.items() if name != "duties"} for posting in postings]})
             for item in row["items"]:

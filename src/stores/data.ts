@@ -2,6 +2,7 @@
 import type { SheetPlan } from "@/features/career-sheet";
 import type { SavedHistory } from "@/features/career-history";
 import type { TodayState } from "@/features/today";
+import type { FactKey } from "@/features/profile-facts";
 import { useMemo } from "react";
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
@@ -25,6 +26,7 @@ import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
 import type { WorkspaceLocation } from "@/features/workspace-navigation";
 import type { JobRecord } from "@/features/job-history";
+import type { RealJob } from "@/features/real-jobs/boards";
 import type { AutoAlertChoice } from "@/features/alert-kinds";
 
 export type ReminderChannel = "calendar" | "gmail" | "slack";
@@ -67,6 +69,10 @@ export interface UserData extends EngineState {
   favoriteCompanies: string[];
   monitoredJobs: string[];
   compareJobs: string[];
+  /** 경력기술서에서 한 번이라도 차 있던 칸. 일부러 지운 칸을 다시 채우지 않는다 (features/profile-facts.ts) */
+  filledFacts?: FactKey[];
+  /** 비교함에 담은 실제 공고 */
+  compareReal?: RealJob[];
   chat: ChatMessage[];
   reminders?: Reminder[];
   /** 홈 캘린더에서 구글 일정을 잠시 감췄는지 */

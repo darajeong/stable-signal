@@ -521,13 +521,17 @@ class Picks:
             raise KeyError(pick_id)
         return dict(row)
 
+    def _shown(self, owner: str, rows: list) -> list[dict]:
+        email = self.service.google.status(owner)["email"] if rows else None
+        return [self._show(row, email) for row in rows]
+
     @staticmethod
-    def _shown(row: dict) -> dict:
+    def _show(row: dict, email: str | None) -> dict:
         return {name: row[name] for name in ("id", "source", "received_at", "total", "decision", "slack")} | row["result"] | {
-            "mail": mail_url(row["mail_id"])}
+            "mail": mail_url(row["mail_id"], email)}
 
     def one(self, owner: str, pick_id: str) -> dict:
-        return self._shown(self._row(owner, pick_id))
+        return self._shown(owner, [self._row(owner, pick_id)])[0]
 
     def listed(self, owner: str, now: datetime | None = None) -> dict:
         """picks: 고른 공고. quiet: 조용히 넘긴 메일과 이유. empty: 공고가 들어 있지 않던 메일 수. working: 아직 비교하는 중."""
@@ -543,6 +547,7 @@ class Picks:
             mails = db.execute(select(notes.c["items"]).where(notes.c.owner == owner, notes.c.source != "", notes.c.received_at >= max(since, found[1]["agreed_at"]))).scalars().all()
         with self.lock:
             working = owner in self.busy
+        shown = self._shown(owner, rows)
         return got | {
             "saved_at": found[1]["saved_at"], "working": working, "empty": sum(not items for items in mails),
-            "picks": [self._shown(row) for row in rows if row["decision"] == PICK], "quiet": [self._shown(row) for row in rows if row["decision"] != PICK]}
+            "picks": [row for row in shown if row["decision"] == PICK], "quiet": [row for row in shown if row["decision"] != PICK]}

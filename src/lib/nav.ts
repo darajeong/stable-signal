@@ -29,7 +29,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       { label: "MY 커리어", href: "/career/profile", match: /^\/career(\/|$)/, icon: UserRound, children: [
         // 내 프로필이 맨 앞: 나에 대한 정보(자료에서 채움) + 희망 조건(공고 알림 조건)
         { label: "내 프로필", href: "/career/profile" },
-        // 내 경험 = 자료 올리기·올린 자료(사용 켜기/끄기) + 그 아래 탭 [프로젝트 보관함 | 추천 직무]
+        // 내 경험 = 자료 올리기·올린 자료(사용 켜기/끄기) + 그 아래 내 프로젝트
         { label: "내 경험", href: "/career/experience", match: /^\/career\/(experience|notion)(\/|$)/ },
       ] },
       { label: "직무 탐색", href: "/jobs", match: /^\/jobs(\/|$)/, icon: Compass, children: [

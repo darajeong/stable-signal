@@ -6,8 +6,9 @@
  */
 import type { CareerDocument, CareerProfile, Project } from "@/types";
 import type { HistoryAi } from "@/features/site-ai/client";
-import { certName, historyLines, parseCert, sameRow } from "@/features/career-rows";
+import { certName, historyLines, parseCert, recentFirst, sameRow } from "@/features/career-rows";
 import { isAward, realTool } from "@/features/skill-noise";
+import { canonical, certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
 
 export type FactKey = "segment" | "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work" | "activities" | "skillGroups" | "resumeBirth" | "gender";
 export const FACT_LABEL: Record<FactKey, string> = {
@@ -21,6 +22,11 @@ const READ_TAGS = ["strengths", "skills", "certificates", "languages", "awards"]
 /** 내 프로필에서 채우는 칸과, 경력기술서에서 채우는 칸 */
 export const PROFILE_FACTS: FactKey[] = ["segment", "totalYears", "currentCompany", "currentRole", "skills", "certificates", "languages", "awards"];
 export const RESUME_FACTS: FactKey[] = ["resumeBirth", "gender", "education", "learned", "strengths", "work", "certificates", "languages", "activities", "awards", "skillGroups"];
+
+/** 경력기술서를 열면 비어 있을 때 저절로 채우는 칸. 어학과 수상은 자격증·활동을 찾을 때 함께 찾아서 뺀다 */
+const FILL_FACTS: FactKey[] = RESUME_FACTS.filter((k) => k !== "languages" && k !== "awards");
+/** 강점은 자료마다 적혀 있어 많다. 저절로 채울 때는 이만큼만 */
+const FILL_STRENGTHS = 5;
 
 /** note: 넣기 전에 볼 말. ask면 처음에는 고르지 않는다 */
 export interface Found<T> { value: T; sources: string[]; note?: string; ask?: boolean }
@@ -194,3 +200,27 @@ export function checkFacts(p: Pick<CareerProfile, FactKey>, f: ProfileFinds): Fa
   };
   return [single("resumeBirth"), single("gender"), single("segment"), single("totalYears"), single("currentCompany"), single("currentRole"), ...TAG_FACTS.map(tags)];
 }
+
+/** 목록에 있는 이름이면 정식 이름으로 (기술 'pandas' → 'Python (pandas)', 자격증 'ADsP' → 'ADsP(데이터분석 준전문가)'). 기관이나 딴 날이 적힌 자격증은 그대로 둔다 */
+export const tidyFact = (k: TagFact, v: string) => (k === "skills" ? canonical(SKILLS, v) : k === "certificates" && certName(v) === v ? canonical(CERTIFICATES, v, certLabel) : null) ?? v;
+
+/**
+ * 비어 있는 칸을 자료에서 찾은 것으로 채운다. 확실하지 않은 것(ask)은 넣지 않는다.
+ * done은 한 번이라도 차 있던 칸이다. 사용자가 일부러 지운 칸을 다시 채우지 않는다. 아무것도 찾지 못한 칸은 다음 자료를 기다린다
+ */
+export function fillEmpty(p: Pick<CareerProfile, FactKey>, finds: ProfileFinds, done: readonly FactKey[]): { patch: Partial<Pick<CareerProfile, FactKey>>; done: FactKey[] } {
+  const patch: Record<string, unknown> = {}, seen = [...done];
+  for (const c of checkFacts(p, finds)) {
+    if (!FILL_FACTS.includes(c.key) || done.includes(c.key)) continue;
+    const tag = (TAG_FACTS as readonly string[]).includes(c.key) ? (c.key as TagFact) : null, now = p[c.key];
+    if (tag ? (now as string[] | undefined)?.length : now) { seen.push(c.key); continue; }
+    const found = tag ? [...new Set((c.extra ?? []).filter((x) => !x.ask).map((x) => tidyFact(tag, x.value)))] : c.found?.value;
+    if (Array.isArray(found) ? !found.length : !found) continue;
+    patch[c.key] = !Array.isArray(found) ? found : tag === "strengths" ? found.slice(0, FILL_STRENGTHS) : tag === "education" || tag === "work" || tag === "learned" ? recentFirst(tag, found) : found;
+    seen.push(c.key);
+  }
+  return { patch: patch as Partial<Pick<CareerProfile, FactKey>>, done: seen };
+}
+/** '학력 2개, 회사 3개, 강점 5개' */
+export const factsText = (patch: Partial<Pick<CareerProfile, FactKey>>) =>
+  RESUME_FACTS.flatMap((k) => { const v = patch[k]; return Array.isArray(v) ? (v.length ? [`${FACT_LABEL[k]} ${v.length}${k === "skillGroups" ? "묶음" : "개"}`] : []) : v ? [FACT_LABEL[k]] : []; }).join(", ");

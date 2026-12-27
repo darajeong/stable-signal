@@ -18,7 +18,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTri
 import { Sig } from "@/components/brand/sig";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { NotionSend } from "@/components/career/notion-send";
-import { useFillTail, useHistory } from "@/components/career/use-history";
+import { useFillFacts, useHistory } from "@/components/career/use-history";
 import { IntroEditDialog } from "@/components/studio/intro-edit";
 import { PostingBar } from "@/components/studio/posting-bar";
 import { RefineDialog, type RefineAsk } from "@/components/studio/refine-dialog";
@@ -59,7 +59,7 @@ function CareerSheet() {
   const paper = React.useRef<HTMLDivElement>(null);
   // 이 화면을 열면 자료에서 학력과 회사를 미리 찾아 둔다. 불러오기 창을 열었을 때 기다리지 않게 한다
   const { looking } = useHistory();
-  useFillTail();
+  useFillFacts(looking);
 
   React.useEffect(() => { if (adoptRolePlan(useData.getState().byUser[d.userId] ?? {})) update((u) => adoptRolePlan(u) ?? {}); }, [d.userId, update]);
 

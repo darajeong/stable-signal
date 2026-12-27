@@ -149,6 +149,8 @@ export function editItem(p: Project, item: SheetItem | undefined, patch: Partial
 }
 
 /* ── 순서와 점검 ── */
+/** 공고 없이 쓰는 기본 경력기술서는 최근 것부터 놓는다. 전에 희망 직무로 쓰던 글을 옮겨 오면 '직무에 가까운 순'이 남아 있다 */
+export const basePlan = (key: string, plan: SheetPlan = EMPTY_PLAN): SheetPlan => (key === NO_TARGET && plan.sort === "fit" ? { ...plan, sort: "recent" } : plan);
 const endOf = (p: Project) => (p.period.end === "현재" ? "9999" : p.period.end || p.period.start);
 const FIT = { 높음: 0, 보통: 1, 낮음: 2 };
 export function sortProjects(projects: Project[], plan: Pick<SheetPlan, "items" | "sort" | "order">): Project[] {

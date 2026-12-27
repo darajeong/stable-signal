@@ -166,7 +166,7 @@ def test_both_mailboxes_are_read_together(case, naver):  # noqa: F811
     link(case)
     got = case.listed()
     assert got["read"] == 2 and got["email"] == f"me@example.com, {ID}@naver.com"
-    assert [mail["mail"] for mail in got["mails"]] == ["https://mail.google.com/mail/#all/m1", "https://mail.naver.com/"]
+    assert [mail["mail"] for mail in got["mails"]] == ["https://mail.google.com/mail/?authuser=me%40example.com#all/m1", "https://mail.naver.com/"]
 
 
 def test_turning_gmail_on_right_after_naver_does_not_wait(case, naver):  # noqa: F811

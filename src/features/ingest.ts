@@ -197,13 +197,15 @@ export const canAnalyze = (doc: CareerDocument) => (!!doc.url && !doc.simulated)
  * - 새 자료와, 예전 방식으로 읽은 자료: 바로
  * - 다 읽은 파일: 글이 바뀌지 않으니 다시 읽지 않는다
  * - 링크: 한 시간에 한 번 바뀐 것이 있는지만 본다. 열지 못한 링크도 한 시간 뒤에 다시 해 본다
+ * - 깃허브가 막은 자료: 깃허브가 알려 준 때가 지나면 바로
  * - AI가 막혀서 다 읽지 못한 자료: 읽을 때 이미 여러 번 다시 해 봤으니, 5분 뒤에 이어서 읽는다. 세 번 안 되면 한 시간에 한 번만 해 본다
  * - 올리다가 화면을 닫아 '분석 중'에 멈춘 자료는 5분 뒤에 이어서 읽는다
  */
 export function isDue(doc: CareerDocument, now = Date.now()): boolean {
   if (!doc.inUse || doc.simulated || !canAnalyze(doc) || doc.status === "분석 중" && now - Date.parse(doc.uploadedAt) < SOON) return false;
   if (doc.url && !linkKind(doc.url)) return !isRead(doc) && !doc.failed; // 예전에 받던 포트폴리오 사이트. 못 읽으니 한 번만 알려 준다
-  const rested = !doc.checkedAt || now - Date.parse(doc.checkedAt) > (doc.failed && doc.tries && doc.tries < 3 ? SOON : HOUR);
+  if (doc.waitUntil && now < Date.parse(doc.waitUntil)) return false;
+  const rested = !doc.checkedAt || !!doc.waitUntil || now - Date.parse(doc.checkedAt) > (doc.failed && doc.tries && doc.tries < 3 ? SOON : HOUR);
   if (doc.failed) return rested && (!!doc.url || !!doc.extractedText?.trim());
   return !isRead(doc) || rested && (!!doc.url || doc.format !== READ_FORMAT);
 }

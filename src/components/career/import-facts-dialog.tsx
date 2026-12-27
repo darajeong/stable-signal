@@ -5,7 +5,7 @@
  * - 추가할 것만 체크해서 넣는다. 지금 값과 같으면 '같음'으로 두고, 다르면 기본은 체크하지 않는다.
  * - 다른 파일에서 불러오기: 내 경험에 올리는 것과 같다 (AI가 읽고 프로젝트도 만든다).
  * - 학력·회사·교육 과정은 자료마다 값이 다르거나 확실하지 않으면 그 이유를 적고, 확실하지 않은 것은 고르지 않은 채로 둔다.
- * 자료를 올린다고 몰래 채우지 않는다. 내 프로필에서는 넣은 뒤 [저장]까지 눌러야 반영된다.
+ * 내 프로필은 저절로 채우지 않고, 넣은 뒤 [저장]까지 눌러야 반영된다. 경력기술서는 비어 있는 칸만 처음에 한 번 저절로 채운다(use-history.ts의 useFillFacts).
  */
 import * as React from "react";
 import { Check, Loader2, RotateCcw, UploadCloud } from "lucide-react";
@@ -15,16 +15,12 @@ import { useIngest } from "@/components/career/use-ingest";
 import { useHistory } from "@/components/career/use-history";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Button } from "@/components/ui/button";
-import { checkFacts, FACT_LABEL, findProfileFacts, sameFact, TAG_FACTS, type FactKey, type TagFact } from "@/features/profile-facts";
-import { canonical, certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
-import { certName } from "@/features/career-rows";
+import { checkFacts, FACT_LABEL, findProfileFacts, sameFact, TAG_FACTS, tidyFact, type FactKey, type TagFact } from "@/features/profile-facts";
 import { cn } from "@/lib/utils";
 
 type Facts = Pick<CareerProfile, FactKey>;
 export type FactsPatch = Partial<Facts>;
 
-/** 목록에 있는 이름이면 정식 이름으로 (기술 'pandas' → 'Python (pandas)', 자격증 'ADsP' → 'ADsP(데이터분석 준전문가)'). 기관이나 딴 날이 적힌 자격증은 그대로 둔다 */
-const tidy = (k: TagFact, v: string) => (k === "skills" ? canonical(SKILLS, v) : k === "certificates" && certName(v) === v ? canonical(CERTIFICATES, v, certLabel) : null) ?? v;
 /** 한 줄이 길어서 줄마다 보여 줄 칸 */
 const LONG: FactKey[] = ["education", "work", "learned", "strengths", "certificates", "activities", "skillGroups"];
 
@@ -46,7 +42,7 @@ export function ImportFactsDialog({ open, onOpenChange, keys, current: given, on
         const k = c.key as TagFact;
         const cur = current[k] ?? [];
         const seen = new Set<string>();
-        const fresh = (c.extra ?? []).map((x) => ({ ...x, value: tidy(k, x.value) }))
+        const fresh = (c.extra ?? []).map((x) => ({ ...x, value: tidyFact(k, x.value) }))
           .filter((x) => !cur.some((v) => sameFact(k, v, x.value)) && !seen.has(x.value) && seen.add(x.value));
         return { key: c.key, tag: true as const, fresh, already: Object.keys(c.confirmed ?? {}).length };
       }

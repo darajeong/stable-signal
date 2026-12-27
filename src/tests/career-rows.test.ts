@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fillTail, historyDocs, historyKey, replaceOldImports, sameDocs, sourcesOf } from "@/features/career-history";
+import { historyDocs, historyKey, replaceOldImports, sameDocs, sourcesOf, unsure } from "@/features/career-history";
+import { factsText, fillEmpty, findProfileFacts } from "@/features/profile-facts";
 import { activityLine, certLine, certName, companyLine, courseLine, parseActivity, parseCert, parseCompany, parseCourse, parseSchool, parseSkills, recentFirst, sameRow, schoolLine, skillsLine } from "@/features/career-rows";
 import { sameFact } from "@/features/profile-facts";
 import type { HistoryAi } from "@/features/site-ai/client";
@@ -86,16 +87,25 @@ describe("전에 잘못 넣은 줄 정리", () => {
   });
 });
 
-describe("자격증·활동·기술 채우기", () => {
+describe("경력기술서의 비어 있는 칸 채우기", () => {
   const row = { sources: ["이력서"], differs: [], check: "" };
   const found: HistoryAi = {
-    schools: [], companies: [], courses: [], certificates: [{ ...row, name: "ADsP", issuer: "가나원", date: "2021-05-29" }],
+    schools: [{ ...row, name: "가나대학교", level: "학사", major: "경영학", start: "2012-03", end: "2016-02", gpa: "", scale: "" }],
+    companies: [{ ...row, check: "두 자료의 회사 이름이 달라요.", name: "다라상사", team: "", start: "2020-01", end: "2021-01" }],
+    courses: [], certificates: [{ ...row, name: "ADsP", issuer: "가나원", date: "2021-05-29" }],
     activities: [{ ...row, name: "가나 봉사단", start: "2011-03", end: "2012-02" }], skills: [{ name: "Data Analysis", items: ["SQL", "Python"], sources: ["이력서"] }, { name: "", items: ["Word"], sources: ["이력서"] }],
   };
   it("비어 있는 칸만 채우고 이미 적은 칸은 건드리지 않는다", () => {
-    expect(fillTail({ certificates: [] }, found)).toEqual({ certificates: ["ADsP – 가나원 (2021.05.29)"], activities: ["가나 봉사단 (2011.03 – 2012.02)"], skillGroups: ["Data Analysis: SQL, Python", "Microsoft: Word"] });
-    expect(fillTail({ certificates: ["내가 적은 것"], activities: ["내 활동"], skillGroups: ["A: b"] }, found)).toBeNull();
-    expect(fillTail({ certificates: [] }, { schools: [], companies: [], courses: [] })).toBeNull(); // 전에 찾아 둔 것에는 자격증이 없다
+    const empty = { skills: [], certificates: [], languages: [], awards: [] } as unknown as Parameters<typeof fillEmpty>[0], finds = findProfileFacts([], [], undefined, found);
+    const { patch, done } = fillEmpty(empty, finds, []);
+    expect(patch).toMatchObject({ certificates: ["ADsP – 가나원 (2021.05.29)"], activities: ["가나 봉사단 (2011.03 – 2012.02)"], skillGroups: ["Data Analysis: SQL, Python", "Microsoft: Word"] });
+    expect(patch.education?.[0]).toContain("가나대학교");
+    expect(factsText(patch)).toBe("학력 1개, 자격증 1개, 활동 1개, 분야별 기술 2묶음");
+    // 확실하지 않은 것은 넣지 않고, 몇 개인지 알려 준다. 찾지 못한 칸은 다음 자료를 기다린다
+    expect([patch.work, unsure("work", found), done.includes("work"), done.includes("learned")]).toEqual([undefined, 1, false, false]);
+    // 이미 적은 칸은 그대로 두고, 한 번 채운 칸은 지워도 다시 채우지 않는다
+    expect(fillEmpty({ ...empty, certificates: ["내가 적은 것"], activities: ["내 활동"], skillGroups: ["A: b"], education: ["내 학교"] }, finds, []).patch).toEqual({});
+    expect(fillEmpty(empty, finds, done).patch).toEqual({});
     expect(sourcesOf("certificates", "ADsP – 가나원 (2021.05.29)", [], found)).toEqual(["이력서"]);
     expect([sameDocs("2.abc", "abc"), sameDocs("2.abc", "2.abd"), sameDocs("", "2.abc")]).toEqual([true, false, false]);
   });

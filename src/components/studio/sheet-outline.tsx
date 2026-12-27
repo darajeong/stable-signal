@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/overlay";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
 import { INTRO_PARTS, introLines, type IntroPart } from "@/features/career-intro";
-import { differing } from "@/features/career-history";
+import { differing, unsure } from "@/features/career-history";
 import { emptyYears, hiddenParts, isOn, setOn, sheetText, statusOf, type SheetSort, type SheetStatus } from "@/features/career-sheet";
 import { useUserData } from "@/stores/data";
 import { cn } from "@/lib/utils";
@@ -47,9 +47,9 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
       <Card className={cn("p-4 max-lg:mt-2 lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto lg:scroll-thin", !setup && "max-lg:hidden")}>
         <div className="flex items-center justify-between gap-2"><h2 className="text-[14px] font-semibold">문서에 넣을 것</h2><button type="button" onClick={onImport} className={cn(LINK, "inline-flex items-center gap-1")}>{looking ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}자료에서 불러오기</button></div>
         <ul className="mt-2 divide-y divide-border">
-          {INTRO_PARTS.map((x) => { const filled = intro[x.key].length > 0, check = toCheck(x.key); return (
+          {INTRO_PARTS.map((x) => { const filled = intro[x.key].length > 0, check = toCheck(x.key), found = filled ? 0 : unsure(x.key, d.history); return (
             <li key={x.key} className="flex min-h-12 items-center gap-3 py-1.5">
-              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">{x.label}{check > 0 && <Badge size="sm" tone="warning">확인할 것 {check}</Badge>}</span><span className="block truncate text-[12px] text-muted">{filled ? x.title : `비어 있음 · ${x.empty}`}</span></span>
+              <span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">{x.label}{check > 0 && <Badge size="sm" tone="warning">확인할 것 {check}</Badge>}</span><span className="block truncate text-[12px] text-muted">{filled ? x.title : found ? `비어 있음 · 자료에서 ${found}개를 찾았는데 확인이 필요해요` : `비어 있음 · ${x.empty}`}</span></span>
               <button type="button" onClick={() => onEdit(x.key)} aria-label={`${x.label} ${filled ? "고치기" : "적기"}`} className={LINK}>{filled ? "고치기" : "적기"}</button>
               <Switch checked={!hidden.includes(x.key)} onCheckedChange={(value) => setPlan((now) => ({ hide: value ? hiddenParts(now).filter((k) => k !== x.key) : [...hiddenParts(now), x.key] }))} label={`${x.label} 넣기`} />
             </li>
@@ -58,7 +58,7 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
         <div className="mt-3 flex items-center gap-2 border-t border-border pt-4">
           <h2 className="flex-1 text-[14px] font-semibold">프로젝트 <span className="num">{on.length}</span>개</h2>
           <NativeSelect aria-label="프로젝트 순서" className="h-9 w-auto rounded-[9px] pl-3 text-[12.5px]" value={plan.sort} onChange={(e) => { const sort = e.target.value as SheetSort; setPlan(() => ({ sort, ...(sort === "custom" && { order: projects.map((p) => p.id) }) })); }}>
-            <option value="recent">최근 순</option><option value="fit">{hasPosting ? "공고에 가까운 순" : "직무에 가까운 순"}</option><option value="custom">정해 둔 순서</option>
+            <option value="recent">최근 순</option>{(hasPosting || plan.sort === "fit") && <option value="fit">{hasPosting ? "공고에 가까운 순" : "직무에 가까운 순"}</option>}<option value="custom">정해 둔 순서</option>
           </NativeSelect>
         </div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -74,7 +74,7 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
             {rest && <ul className="divide-y divide-border">{off.map((p) => <li key={p.id} className="flex min-h-10 items-center gap-3 py-1.5"><span className="min-w-0 flex-1 truncate text-[13px] text-muted">{sheetText(p, items[p.id]).name}</span><Switch checked={false} onCheckedChange={() => all([p], true)} label={`${p.name} 넣기`} /></li>)}</ul>}
           </div>
         )}
-        <p className="mt-3 text-[12px] leading-relaxed text-muted">점을 잡고 끌면 순서가 바뀌고, 스위치를 끄면 문서에서 빠져요. 비어 있는 것은 켜 두어도 나오지 않아요.{years.length > 0 && ` 참고로 ${years.join(", ")}년에 한 프로젝트가 없어요. 꼭 채우지 않아도 돼요.`}</p>
+        <p className="mt-3 text-[12px] leading-relaxed text-muted">점을 잡고 끌면 순서가 바뀌고, 스위치를 끄면 문서에서 빠져요. 비어 있는 것은 켜 두어도 문서에 나오지 않아요.{years.length > 0 && ` 참고로 ${years.join(", ")}년에 한 프로젝트가 없어요. 꼭 채우지 않아도 돼요.`}</p>
       </Card>
     </div>
   );

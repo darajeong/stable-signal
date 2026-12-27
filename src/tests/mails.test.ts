@@ -76,7 +76,7 @@ describe("네이버 메일", () => {
     expect(whyEmpty(mails)).not.toContain("네이버"); // 옛 서버에는 네이버가 없다
   });
   it("옛 서버의 답은 Gmail만 이은 것으로 본다", () => expect(boxesOf(mails)).toMatchObject({ gmail: { on: true, email: "me@example.com" }, naver: { ready: false, on: false } }));
-  it("네이버는 메일 한 통이 아니라 메일함을 연다고 적는다", () => expect([mailLabel("https://mail.naver.com/"), mailLabel("https://mail.google.com/mail/#all/m1")]).toEqual(["네이버 메일 열기", "메일 보기"]));
+  it("네이버는 메일 한 통이 아니라 메일함을 연다고 적는다", () => expect([mailLabel("https://mail.naver.com/"), mailLabel("https://mail.google.com/mail/?authuser=me%40example.com#all/m1")]).toEqual(["네이버 메일 열기", "메일 보기"]));
 });
 
 describe("고른 공고", () => {

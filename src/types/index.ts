@@ -151,6 +151,8 @@ export interface CareerDocument {
   tries?: number;
   /** 어느 방식으로 읽었는지(features/ingest.ts READ_FORMAT). 읽는 방식이 나아지면 한 번 다시 읽는다 */
   format?: number;
+  /** 깃허브가 이때까지 막아 두었다. 그 전에는 다시 읽지 않는다 */
+  waitUntil?: string;
   /** 이미 AI가 읽은 부분의 표시. 같은 글은 두 번 읽지 않는다 */
   marks?: number[];
   /** 깃허브 저장소가 바뀌었는지 보는 표시 */
