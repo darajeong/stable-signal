@@ -1,10 +1,10 @@
 "use client";
 /** 환경설정 › 받을 곳: 내 슬랙 연결 (backend/app/my_slack.py). 웹훅 주소는 비밀번호처럼 다룬다: 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
 import * as React from "react";
-import { ChevronRight, ExternalLink } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Input, Label } from "@/components/ui/primitives";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { connectSlack, slackAppLink } from "@/features/backend/reminders";
 import { cn } from "@/lib/utils";
@@ -90,8 +90,7 @@ function Steps({ first, onConnected }: { first: boolean; onConnected: () => void
     <>
       <ol className="space-y-5">
         <Step n={1} title="슬랙 앱 만들기">
-          <p>이름과 설정은 미리 채워 뒀어요. 열리는 화면에서 내 워크스페이스를 고르고, 아래 순서로 누르기만 하세요.</p>
-          <a href={slackAppLink(window.location.origin)} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm" })}><ExternalLink />슬랙 열기</a>
+          <p>이름과 설정은 미리 채워 뒀어요. 열리는 화면에서 내 워크스페이스를 고르고, 아래 순서로 누르기만 하세요. <a href={slackAppLink(window.location.origin)} target="_blank" rel="noreferrer" className="font-medium whitespace-nowrap text-primary hover:underline">슬랙 앱 만들기 열기</a></p>
           <Press items={[{ name: "Next", go: true }, { name: "Create and Install", go: true }]} />
         </Step>
         <Step n={2} title="나에게만 오게 하기">
