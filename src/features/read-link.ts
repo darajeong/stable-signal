@@ -20,9 +20,9 @@ export const linkName = (url: string) => (linkKind(url) === "notion" ? "노션 �
 
 export type NotionCode = "off" | "token" | "closed" | "url" | "write" | "failed";
 export type LinkText =
-  | { ok: true; text: string; /** 화면에 보일 이름 */ title?: string; /** 따로 나눠 읽을 글(깃허브는 저장소마다 하나). 없으면 text를 나눈다 */ parts?: string[]; /** 다음에 바뀐 저장소만 읽으려고 남기는 표시 */ stamp?: string; /** 노션에서 읽은 페이지 수 */ pages?: number; /** 못 읽고 남은 페이지가 있는지 */ more?: boolean }
+  | { ok: true; text: string; /** 화면에 보일 이름 */ title?: string; /** 따로 나눠 읽을 글(깃허브는 저장소마다 하나). 없으면 text를 나눈다 */ parts?: string[]; /** 다음에 바뀐 저장소만 읽으려고 남기는 표시 */ stamp?: string; /** parts마다 그 저장소의 표시. AI가 못 읽은 저장소만 다음에 다시 가져온다 */ marks?: string[]; /** 깃허브가 막아서 이번에 못 가져온 저장소 수와, 다시 읽을 수 있는 때 */ left?: number; waitUntil?: string; /** 노션에서 읽은 페이지 수 */ pages?: number; /** 못 읽고 남은 페이지가 있는지 */ more?: boolean }
   /** 지난번에 읽은 뒤 바뀐 것이 없다 */ | { ok: true; same: true }
-  | { ok: false; reason: string; code?: NotionCode };
+  | { ok: false; reason: string; code?: NotionCode; waitUntil?: string };
 
 export const MAX_TEXT = 70_000;
 /** 노션이 페이지를 열어 주지 않을 때. 화면은 이 글을 보고 허락하는 방법을 같이 보여 준다 */
@@ -33,8 +33,12 @@ const no = (reason: string, code?: NotionCode): LinkText => ({ ok: false, reason
 const MAX_REPOS = 10;
 /** 저장소 하나를 AI에게 보내는 글의 길이. 서버는 한 번에 2만 자까지 받는다 */
 const REPO_TEXT = 17_000;
-const BUSY = "깃허브가 잠시 막았어요. 한 시간쯤 뒤에 저절로 다시 읽을게요.";
-class Busy extends Error {}
+class Busy extends Error { constructor(/** 다시 읽을 수 있는 때 */ readonly until: string) { super("깃허브가 막음"); } }
+const clock = (at: string) => new Date(at).toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+/** 깃허브는 로그인하지 않으면 한 시간에 60번까지만 읽게 해 준다. 언제 풀리는지는 깃허브가 알려 준다 */
+export const busyText = (until: string) => `깃허브가 한 시간에 읽을 수 있는 양을 다 썼어요. ${clock(until)}쯤 저절로 이어서 읽을게요.`;
+/** 이 화면을 연 동안 가져온 저장소의 글. AI가 막혀 다시 읽을 때 깃허브에서 또 가져오지 않는다 */
+const fetched = new Map<string, string>();
 
 interface Repo { name: string; full_name: string; description: string | null; language: string | null; topics?: string[]; fork: boolean; size: number; created_at: string; pushed_at: string; default_branch: string; owner: { login: string; type: string } }
 export interface Commit { author: { login: string } | null; commit: { message: string; author: { name: string; date: string } | null } }
@@ -42,7 +46,11 @@ export interface RepoFile { path: string; size: number }
 
 async function github<T>(path: string): Promise<T | null> {
   const res = await fetch(`https://api.github.com/${path}`, { headers: { accept: "application/vnd.github+json" } });
-  if (res.status === 403 || res.status === 429) throw new Busy();
+  if (res.status === 403 || res.status === 429) {
+    const reset = Number(res.headers.get("x-ratelimit-reset")) * 1000, now = Date.now();
+    // 알려 주지 않거나 이상한 때면 한 시간 뒤로 본다. 1분을 더해 막 풀릴 때 또 막히지 않게 한다
+    throw new Busy(new Date(reset > now && reset < now + 2 * 3_600_000 ? reset + 60_000 : now + 3_600_000).toISOString());
+  }
   return res.ok ? res.json() as Promise<T> : null;
 }
 
@@ -147,13 +155,28 @@ export async function readGithub(url: string, before = "", me = ""): Promise<Lin
     if (!found) return no("깃허브에서 찾지 못했어요. 비공개 저장소는 읽을 수 없어요.");
     // 남의 저장소를 복사해 온 것(fork)은 내 프로젝트가 아닐 수 있어서 뺀다. 그 저장소 주소를 직접 넣으면 읽는다
     const repos = (Array.isArray(found) ? found.filter((r) => !r.fork) : [found]).filter((r) => r.size > 0).slice(0, MAX_REPOS);
-    const mark = (r: Repo) => `${r.full_name}@${r.pushed_at}`, known = new Set(before.split(" ")), stamp = repos.map(mark).join(" ");
+    const mark = (r: Repo) => `${r.full_name}@${r.pushed_at}`, known = new Set(before.split(" "));
     const changed = repos.filter((r) => !known.has(mark(r)));
     if (repos.length && !changed.length) return { ok: true, same: true };
-    const parts = (await Promise.all(changed.map((r) => repoText(r, name ? me || (r.owner.type === "User" ? r.owner.login : "") : owner)))).filter(Boolean);
+    let stop: Busy | undefined;
+    // 도중에 깃허브가 막아도 그때까지 가져온 저장소는 읽는다
+    const got = (await Promise.all(changed.map(async (r) => {
+      const who = name ? me || (r.owner.type === "User" ? r.owner.login : "") : owner, key = `${mark(r)} ${who}`;
+      try {
+        const text = fetched.get(key) ?? await repoText(r, who);
+        fetched.set(key, text);
+        return [{ mark: mark(r), text }];
+      } catch (error) { if (!(error instanceof Busy)) throw error; stop = error; return []; }
+    }))).flat();
+    const full = got.filter((x) => x.text), parts = full.map((x) => x.text);
+    if (!parts.length && stop) throw stop;
     if (!parts.length) return repos.length && before ? { ok: true, same: true } : no("공개 저장소에서 읽을 내용을 찾지 못했어요.");
-    return { ok: true, parts, text: joinRepos(parts), title: name ? undefined : `깃허브 저장소 ${repos.length}개`, stamp };
-  } catch (error) { return no(error instanceof Busy ? BUSY : "깃허브에 연결하지 못했어요. 한 시간쯤 뒤에 저절로 다시 읽을게요."); }
+    const have = new Set([...known, ...got.map((x) => x.mark)]);
+    return {
+      ok: true, parts, marks: full.map((x) => x.mark), text: joinRepos(parts), title: name ? undefined : `깃허브 저장소 ${repos.length}개`, stamp: repos.map(mark).filter((x) => have.has(x)).join(" "),
+      ...(stop && { left: changed.length - got.length, waitUntil: stop.until }),
+    };
+  } catch (error) { return error instanceof Busy ? { ok: false, reason: busyText(error.until), waitUntil: error.until } : no("깃허브에 연결하지 못했어요. 한 시간쯤 뒤에 저절로 다시 읽을게요."); }
 }
 
 /* ── 노션 ── */

@@ -6,8 +6,8 @@ import { INTRO_PARTS } from "@/features/career-intro";
 import type { FinalPart } from "@/features/career-sheet";
 import { cn } from "@/lib/utils";
 
-/** 사이트의 다른 메뉴처럼 한글로 쓴다. 왼쪽 목록과 같은 이름이다 */
-const NAME: Record<string, string> = { ...Object.fromEntries(INTRO_PARTS.map((x) => [x.key, x.label])), projects: "프로젝트" };
+/** 문서의 제목과 같은 영어 이름을 쓴다 */
+const NAME: Record<string, string> = { ...Object.fromEntries(INTRO_PARTS.map((x) => [x.key, x.title])), projects: "Project Experience" };
 /** 화면 위의 메뉴 두 줄(56 + 40) 아래로 조금 여유. 제목이 이 선을 넘으면 그 부분을 보는 중이다 */
 const LINE = 140;
 

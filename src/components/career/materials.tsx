@@ -26,7 +26,9 @@ const KINDS: DocKind[] = ["이력서", "경력기술서", "자기소개서", "�
 const KIND_LABEL: Partial<Record<DocKind, string>> = { "Notion 링크": "아직 안 정함", "GitHub 링크": "아직 안 정함" }; // 읽기 전의 링크. 읽고 나면 AI가 종류를 고른다
 const SOURCE = { notion: "노션", github: "깃허브" };
 const nameOf = (doc: CareerDocument) => doc.title ?? (doc.url ? linkName(doc.url) : doc.name);
-const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : b ? `${Math.round(b / 1e3)}KB` : "-");
+const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)}MB` : b ? `${Math.max(1, Math.round(b / 1e3))}KB` : "-");
+/** 링크는 파일이 아니라서 크기가 없다. 읽어 온 글의 크기를 보여 준다 */
+const bytes = (doc: CareerDocument) => doc.size || (doc.url && doc.extractedText ? new TextEncoder().encode(doc.extractedText).length : 0);
 const icon = (doc: CareerDocument) => docSource(doc) === "github" ? <Github className="size-4 text-muted" /> : docSource(doc) === "notion" ? <NotebookPen className="size-4 text-muted" /> : doc.mime.startsWith("image") ? <ImageIcon className="size-4 text-muted" /> : <FileText className="size-4 text-muted" />;
 
 /** 링크 칸. 저장해 둔 내 링크가 있으면 바로가기가 그곳을, 없으면 첫 화면을 연다 */
@@ -36,9 +38,9 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
 ];
 
 /** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다 */
-const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
-  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 직무", href: "/career/experience?tab=recommend" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 점 세 개(•••)를 눌러 제외하세요." },
-  { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }], note: "저절로 넣지 않아요. ‘자료에서 불러오기’를 눌러 맞는 것만 고르세요." },
+const USES: { what: string; where: { name: string; href: string }[] }[] = [
+  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?tab=real&reco=1" }] },
+  { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }] },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
 const COLS = "lg:grid lg:grid-cols-[minmax(0,2.6fr)_minmax(136px,1.2fr)_minmax(116px,1fr)_minmax(84px,.8fr)_minmax(56px,.5fr)_minmax(76px,.7fr)_68px] lg:gap-x-5";
@@ -75,7 +77,7 @@ export function Materials() {
     };
     go();
     // 덜 읽힌 자료가 있으면 화면을 열어 둔 채로도 때가 되면 이어서 읽는다
-    if (!d.documents.some((x) => x.inUse && x.failed && x.tries)) return;
+    if (!d.documents.some((x) => x.inUse && x.failed && (x.tries || x.waitUntil))) return;
     const timer = setInterval(go, 60_000);
     return () => clearInterval(timer);
   }, [d.documents, notion.on, analyze]);
@@ -160,7 +162,7 @@ export function Materials() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-border bg-primary-surface/40 px-4 py-3.5" aria-live="polite">
           <div className="min-w-0 flex-1 basis-[240px]">
             <div className="text-[14px] font-semibold">{run ? (run.total > 1 ? `자료를 읽고 있어요 (${Math.min(run.done + 1, run.total)}/${run.total})` : "자료를 읽고 있어요") : blocked ? `노션을 연결하면 링크 ${blocked}개를 읽을 수 있어요` : unread ? `아직 못 읽은 자료가 ${unread}개 있어요` : read ? "모두 분석했어요" : "자료를 넣으면 바로 분석해요"}</div>
-            <div className="mt-0.5 text-[12.5px] text-fg-2">{run ? "다른 메뉴를 봐도 계속돼요. 새로고침만 하지 말아 주세요." : blocked ? "한 번만 연결하면 그다음부터는 저절로 읽어요." : unread ? `${read ? "나머지는 모두 분석했어요. " : ""}아래 목록에서 이유를 확인해 주세요.` : read ? "노션과 깃허브는 내용이 바뀌면 알아서 바뀐 부분만 다시 읽어요." : "프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리해요."}</div>
+            <div className="mt-0.5 text-[12.5px] text-fg-2">{run ? run.slow ? "AI가 잠깐 답하지 않아서, 조금 쉬었다가 못 읽은 부분만 다시 읽어요. 새로고침만 하지 말아 주세요." : "다른 메뉴를 봐도 계속돼요. 새로고침만 하지 말아 주세요." : blocked ? "한 번만 연결하면 그다음부터는 저절로 읽어요." : unread ? `${read ? "나머지는 모두 분석했어요. " : ""}아래 목록에서 이유를 확인해 주세요.` : read ? "노션과 깃허브는 내용이 바뀌면 알아서 바뀐 부분만 다시 읽어요." : "프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리해요."}</div>
             {run && <Progress value={((run.done + run.part) / run.total) * 100} label="분석 진행률" className="mt-2" />}
           </div>
           {!run && blocked > 0 && <Button className="w-full sm:w-auto" onClick={() => setConnecting(true)} disabled={!notion.signedIn}><NotebookPen />노션 연결하기</Button>}
@@ -172,7 +174,6 @@ export function Materials() {
           <div key={u.what}>
             <dt className="font-semibold">{u.what} <span className="font-normal text-fg-2">쓰이는 곳</span></dt>
             <dd className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">{u.where.map((w, i) => <React.Fragment key={w.name}>{i > 0 && <span className="text-muted" aria-hidden>·</span>}<Link href={w.href} className="font-medium text-primary hover:underline">{w.name}</Link></React.Fragment>)}</dd>
-            <dd className="mt-0.5 text-[12px] text-muted">{u.note}</dd>
           </div>
         ))}
       </dl>
@@ -198,7 +199,7 @@ export function Materials() {
                       <span className="mt-0.5 shrink-0">{icon(doc)}</span>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2"><span className="truncate font-medium" title={nameOf(doc)}>{nameOf(doc)}</span>{doc.simulated && <SimBadge label="샘플" />}<Badge size="sm" tone={state.tone} className="shrink-0 lg:hidden">{state.label}</Badge></div>
-                        <div className="mt-0.5 text-[12px] text-muted">{about}<span className="lg:hidden">{about && " · "}{fmtDateTime(doc.uploadedAt)}{doc.size > 0 && ` · ${size(doc.size)}`}</span></div>
+                        <div className="mt-0.5 text-[12px] text-muted">{about}<span className="lg:hidden">{about && " · "}{fmtDateTime(doc.uploadedAt)}{bytes(doc) > 0 && ` · ${size(bytes(doc))}`}</span></div>
                         {doc.more && done && !working && <p className="mt-1 text-[12px] text-fg-2">페이지가 많아서 앞에서부터 읽었어요. 꼭 넣을 페이지는 그 링크를 따로 넣어 주세요.</p>}
                         {doc.failed && !working && <p className="mt-1 text-[12px] text-error">{doc.failed}{retry && <> <button type="button" onClick={() => void analyze([doc.id])} className="font-medium text-primary hover:underline">{isRead(doc) ? "지금 이어서 읽기" : "지금 다시 읽기"}</button></>}{locked(doc) && notion.signedIn && <> <button type="button" onClick={() => setConnecting(true)} className="font-medium text-primary hover:underline">노션 연결하기</button></>}</p>}
                         {doc.failed === NOT_SHARED && !working && !locked(doc) && <p className="mt-0.5 text-[12px] leading-relaxed text-fg-2"><a href={doc.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">이 페이지를 노션에서 열고</a> 오른쪽 위 <b className="font-semibold">•••</b> → <b className="font-semibold">연결</b>에서 내가 만든 연결을 고른 다음, &lsquo;지금 다시 읽기&rsquo;를 눌러 주세요.</p>}
@@ -207,7 +208,7 @@ export function Materials() {
                     <NativeSelect value={doc.kind} onChange={(e) => setKind(doc, e.target.value as DocKind)} className="h-8 w-[116px] text-[12.5px] sm:w-[136px]" aria-label={`${nameOf(doc)} 자료 종류`} title="AI가 내용을 보고 골랐어요. 다르면 바꿔 주세요">{!KINDS.includes(doc.kind) && <option value={doc.kind} disabled>{KIND_LABEL[doc.kind] ?? doc.kind}</option>}{KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect>
                     <span className="num hidden text-[12.5px] text-fg-2 lg:block">{fmtDateTime(doc.uploadedAt)}</span>
                     <span className="hidden lg:block"><Badge size="sm" tone={state.tone}>{state.label}</Badge></span>
-                    <span className="num hidden text-[12.5px] text-fg-2 lg:block">{size(doc.size)}</span>
+                    <span className="num hidden text-[12.5px] text-fg-2 lg:block" title={doc.url ? "읽어 온 글의 크기예요" : undefined}>{size(bytes(doc))}</span>
                     <span className="flex items-center gap-1.5 text-[12px] text-muted"><span className="lg:hidden">지원서 사용</span><Switch checked={doc.inUse} onCheckedChange={(v) => toggleUse(doc, v)} label={`${nameOf(doc)} 지원서 사용`} /></span>
                     <div className="ml-auto flex items-center gap-1 lg:ml-0">
                       <Button size="icon-sm" variant="ghost" onClick={() => open(doc)} aria-label={`${nameOf(doc)} 보기`} title="보기"><Eye /></Button>
@@ -237,7 +238,7 @@ export function Materials() {
       </Dialog>
 
       <Dialog open={!!preview} onOpenChange={(o) => { if (!o) { if (preview?.url) URL.revokeObjectURL(preview.url); setPreview(null); } }}>
-        {preview && <DialogContent title={nameOf(preview.doc)} desc={`${preview.doc.kind} · ${size(preview.doc.size)}`} size="xl">
+        {preview && <DialogContent title={nameOf(preview.doc)} desc={`${preview.doc.kind} · ${size(bytes(preview.doc))}`} size="xl">
           {preview.url && preview.doc.mime.startsWith("image") && <img src={preview.url} alt={preview.doc.name} className="mx-auto max-h-[60vh] rounded-[10px]" />}
           {preview.url && preview.doc.mime.includes("pdf") && <iframe src={preview.url} title="PDF 미리보기" className="h-[60vh] w-full rounded-[10px] border border-border" />}
           {preview.url && <a href={preview.url} download={preview.doc.name} className="mt-3 inline-block text-sm text-primary hover:underline">로컬 원본 다운로드</a>}

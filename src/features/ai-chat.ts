@@ -186,17 +186,17 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData): ChatMessa
     }
   }
 
-  // 내 경험 › 추천 직무 탭과 같은 계산, 같은 순서로 답한다. 회사 이름을 대면 서버가 그 회사 자료를 보고 답한다
+  // 공고 검색의 '내 추천 직무만'과 같은 계산, 같은 순서로 답한다. 회사 이름을 대면 서버가 그 회사 자료를 보고 답한다
   if (/추천\s?직무|직무.{0,6}추천|(맞는|어울리는)\s?직무/.test(t) && !COMPANIES.some((c) => t.includes(c.name))) {
     const top = topRecommended(applied, 3, data.profile.desiredRoles[0]);
     return top.length
-      ? msg(`내 경험과 잘 맞는 직무 ${top.length}개예요.\n\n${top.map((r, i) => `${i + 1}. ${r.title}\n   관련 경험: ${r.projects.slice(0, 2).map((p) => p.name).join(", ")}`).join("\n")}`, { tone: "커리어 선배", evidence: [{ label: "추천 직무 자세히 보기", href: "/career/experience?tab=recommend" }] })
+      ? msg(`내 경험과 잘 맞는 직무 ${top.length}개예요.\n\n${top.map((r, i) => `${i + 1}. ${r.title}\n   관련 경험: ${r.projects.slice(0, 2).map((p) => p.name).join(", ")}`).join("\n")}`, { tone: "커리어 선배", evidence: [{ label: "추천 직무 공고 보기", href: "/jobs?tab=real&reco=1" }] })
       : msg("아직 직무를 추천할 만한 경험이 없어요. 내 경험에 자료를 올리면 어울리는 직무를 찾아 드릴게요. 신입이라면 학교 과제, 동아리, 인턴, 아르바이트 경험도 좋아요.", { tone: "커리어 선배", evidence: toProjects });
   }
 
   if (ctx.kind === "jobsearch" || /분석 기록|관심 공고|저장한 공고/.test(t)) {
     if (/최근.{0,4}분석|분석 기록/.test(t)) {
-      const recent = [...(data.jobHistory ?? [])].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
+      const recent = (data.jobHistory ?? []).filter((r) => r.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 4);
       return msg(recent.length
         ? `최근 분석한 공고예요.\n\n${recent.map((r) => `• ${r.companyName} · ${r.title} — 필수요건 ${r.requiredTotal}개 중 ${r.requiredMet}개 근거 확인 (${fromNow(r.at)})`).join("\n")}\n\n분석 기록에서 카드를 누르면 바로 직무 체험이 열려요.`
         : "아직 분석한 공고가 없어요. 공고 검색에서 공고를 열거나, 공고 직접 분석에 JD를 붙여넣으면 자동으로 기록돼요.", { tone: "커리어 선배", evidence: [{ label: "분석 기록", href: "/jobs/history" }] });

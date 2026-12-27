@@ -13,11 +13,18 @@ export type Found = "처음" | "새 버전" | "그대로" | "내려감";
 export const readRealPosting = (userId: string, url: string) =>
   api<RealPosting & { found: Found }>("postings/real", { method: "POST", body: { user_id: userId, url } });
 
-const key = (url: string) => JSON.stringify(parseJobUrl(url));
+/** 변경 알림 켜기: 등록하고, 서버가 매일 아침 다시 읽는다. 로그인한 계정만 */
+export const watchReal = (userId: string, url: string) =>
+  api<RealPosting & { found: Found }>("postings/real", { method: "POST", body: { user_id: userId, url, watch: true } });
+export const unwatchReal = (jobId: string) => api<{ ok: boolean }>(`postings/real?job_id=${encodeURIComponent(jobId)}`, { method: "DELETE" });
 
-/** 같은 공고로 등록된 것. 주소 모양이 달라도(회사 페이지·채용 사이트) 보드와 번호가 같으면 같은 공고다. */
+const key = (url: string) => JSON.stringify(parseJobUrl(url));
+/** 주소 모양이 달라도(회사 페이지·채용 사이트) 보드와 번호가 같으면 같은 공고다 */
+export const samePosting = (a: string, b: string) => !!parseJobUrl(a) && key(a) === key(b);
+
+/** 같은 공고로 등록된 것 */
 export function realPostingOf(state: BackendState | null, url: string): RealPosting | undefined {
-  return parseJobUrl(url) ? state?.real_postings?.find((p) => key(p.url) === key(url)) : undefined;
+  return state?.real_postings?.find((p) => samePosting(p.url, url));
 }
 
 /** 이 공고에서 보여 줄 실행: 가장 최근 것. 같은 버전을 다시 보내 조용히 넘어간 기록은 건너뛴다. */

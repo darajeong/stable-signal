@@ -8,15 +8,16 @@ import { Badge, Input, Label, Skeleton, Textarea } from "@/components/ui/primiti
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { cleanJdTitle } from "@/components/studio/jd-dialog";
-import { matchJob, parseJD } from "@/features/analysis";
+import { parseJD } from "@/features/analysis";
 import { NO_TARGET, type SheetTarget } from "@/features/career-sheet";
 import { recordId, upsertRecord, type JobRecord } from "@/features/job-history";
 import { JOB_TEXT_LIMIT, jobInputError } from "@/features/job-import/input";
 import { topRecommended } from "@/features/job-recommend";
 import type { RealJob } from "@/features/real-jobs/boards";
 import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
+import { jobTitleOf, judgeText } from "@/features/real-jobs/record";
 import { searchRealJobs } from "@/features/real-jobs/search";
-import { companyNameOf, customPosting } from "@/features/resume-focus";
+import { companyNameOf } from "@/features/resume-focus";
 import { usePostingInput } from "@/hooks/use-posting-input";
 import { OCR_PDF_PAGES } from "@/lib/page-images";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,7 @@ function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingA
   const add = (o: { text: string; company: string; title: string } & Pick<JobRecord, "via" | "source" | "filename">) => {
     const id = recordId({ text: o.text });
     if (!d.jobHistory?.some((r) => r.id === id)) {
-      const roleKey = parseJD(o.text).roleKey, version = customPosting({ companyName: o.company, jobTitle: o.title, jdText: o.text }).versions[0];
-      const m = matchJob({ jobId: "custom", userId: d.userId, roleKey, version, projects: d.projects, profile: d.profile });
+      const { roleKey, match: m } = judgeText(d, o);
       update((dd) => ({ jobHistory: upsertRecord(dd.jobHistory, { id, kind: "custom", via: o.via, companyName: o.company, title: o.title, roleKey, text: o.text.slice(0, JOB_TEXT_LIMIT), segment: dd.profile.segment || "경력", ...(o.source && { source: o.source }), ...(o.filename && { filename: o.filename }), at: new Date().toISOString(), requiredMet: m.requiredMet, requiredTotal: m.requiredTotal }) }));
     }
     pick(`record:${id}`);
@@ -71,14 +71,12 @@ function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: She
   const samples = JOBS.filter((j) => !mine.some((t) => t.key === `job:${j.id}`) && hit([companyNameOf(j), j.title, j.department, ROLES[j.roleKey]?.name].join(" ")));
   const nothing = !mine.length && !roles.length && !samples.length && !jobs.length && !real.isLoading;
 
-  /** 제목 앞에 회사 이름을 또 적어 둔 공고가 있다. '[쿠팡] …' */
-  const titleOf = (job: RealJob) => job.title.replace(`[${job.company}]`, "").trim() || job.title;
   const open = async (job: RealJob) => {
     if (opening) return;
     setOpening(job.id);
     try {
       const posting = await importRealJob(job);
-      onAdd({ text: posting.text.trim(), company: job.company, title: titleOf(job), via: "search", source: { source: posting.source, url: job.url, company: posting.company } });
+      onAdd({ text: posting.text.trim(), company: job.company, title: jobTitleOf(job), via: "search", source: { source: posting.source, url: job.url, company: posting.company } });
     } catch (error) { toast.error((error as Error).message, { action: { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") } }); } finally { setOpening(""); }
   };
   /** 써 둔 글이 있는 공고인지 */
@@ -97,7 +95,7 @@ function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: She
         {(real.isLoading || shown.length > 0) && (
           <Group title={real.isLoading ? "실제 공고를 불러오고 있어요" : query ? `실제 공고 ${jobs.length}건` : "실제 공고 · 내 추천 직무부터"} note={jobs.length > shown.length ? `${shown.length}건만 보여요. 검색하면 좁혀져요.` : undefined}>
             {real.isLoading ? Array.from({ length: 4 }).map((_, i) => <li key={i} className="px-3 py-2.5"><Skeleton className="w-2/3" /></li>)
-              : shown.map((job) => <Row key={job.id} label={`${job.company} · ${titleOf(job)}`} busy={opening === job.id} disabled={!!opening} onClick={() => void open(job)}><span className="shrink-0 text-[12px] text-muted">{[job.entry ? "신입" : job.years && `경력 ${job.years}년+`, job.place].filter(Boolean).join(" · ")}</span></Row>)}
+              : shown.map((job) => <Row key={job.id} label={`${job.company} · ${jobTitleOf(job)}`} busy={opening === job.id} disabled={!!opening} onClick={() => void open(job)}><span className="shrink-0 text-[12px] text-muted">{[job.entry ? "신입" : job.years && `경력 ${job.years}년+`, job.place].filter(Boolean).join(" · ")}</span></Row>)}
           </Group>
         )}
         {real.isError && <p className="px-3 text-[13px] text-fg-2">실제 공고를 불러오지 못했어요. <button type="button" className="font-medium text-primary hover:underline" onClick={() => void real.refetch()}>다시 시도</button></p>}

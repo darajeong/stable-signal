@@ -305,6 +305,7 @@ class Store:
         return self._all(
             select(runs.c.session_id, runs.c.user_id, runs.c.job_id, runs.c.version, runs.c.status)
             .join(sessions, sessions.c.id == runs.c.session_id)
+            .join(applications, (applications.c.session_id == runs.c.session_id) & (applications.c.user_id == runs.c.user_id) & (applications.c.job_id == runs.c.job_id))  # 알림을 끄면 빠진다
             .where(sessions.c.account_id.is_not(None), runs.c.job_id.startswith("R-", autoescape=True), runs.c.created_at >= since)
             .order_by(runs.c.created_at)
         )
@@ -434,6 +435,11 @@ class Store:
         except IntegrityError:
             return False
         return True
+
+    def drop_application(self, session_id: str, user_id: str, job_id: str) -> None:
+        """관심 공고에서 뺀다. 그 공고를 판단한 기록은 지우지 않는다."""
+        with self.engine.begin() as db:
+            db.execute(delete(applications).filter_by(session_id=session_id, user_id=user_id, job_id=job_id))
 
     def set_application_status(self, session_id: str, user_id: str, job_id: str, status: str) -> None:
         with self.engine.begin() as db:

@@ -82,7 +82,31 @@ describe("링크 읽기", () => {
 
   it("깃허브가 막으면 저절로 다시 읽는다고 알린다", async () => {
     web(() => new Response("", { status: 403 }));
-    expect(await readGithub("https://github.com/me")).toMatchObject({ ok: false, reason: expect.stringContaining("저절로") });
+    expect(await readGithub("https://github.com/me")).toMatchObject({ ok: false, reason: expect.stringContaining("저절로"), waitUntil: expect.any(String) });
+    // 언제 풀리는지는 깃허브가 알려 준다
+    const reset = Math.floor(Date.now() / 1000) + 600;
+    web(() => new Response("", { status: 403, headers: { "x-ratelimit-reset": String(reset) } }));
+    expect(await readGithub("https://github.com/me")).toMatchObject({ ok: false, waitUntil: new Date(reset * 1000 + 60_000).toISOString() });
+  });
+
+  it("도중에 막혀도 가져온 저장소는 읽고, 다음에는 못 가져온 것만 가져온다", async () => {
+    let open = 0;
+    const answer = (url: string) => url.includes("/users/") ? Response.json([repo("one"), repo("two")])
+      : url.includes("api.github.com") && url.includes("/two") && !open ? new Response("", { status: 403 })
+      : url.includes("/git/trees/") ? Response.json({ tree: [{ path: "README.md", type: "blob", size: 900 }] })
+      : url.includes("/commits?") ? Response.json([commit("만들기")]) : new Response("# 글\n충분히 긴 소개글");
+    const fetch = web(answer), first = await readGithub("https://github.com/me");
+    if (!first.ok || "same" in first) throw new Error("읽지 못함");
+    expect([first.parts?.length, first.marks, first.stamp, first.left, !!first.waitUntil]).toEqual([1, ["me/one@2026-12-20T00:00:00Z"], "me/one@2026-12-20T00:00:00Z", 1, true]);
+    open = 1; fetch.mockClear();
+    const next = await readGithub("https://github.com/me", first.stamp);
+    if (!next.ok || "same" in next) throw new Error("읽지 못함");
+    expect([next.marks, next.left]).toEqual([["me/two@2026-12-20T00:00:00Z"], undefined]);
+    expect(fetch.mock.calls.some(([url]) => String(url).includes("/one/"))).toBe(false);
+    // AI가 막혀서 다시 읽을 때는 방금 가져온 글을 또 가져오지 않는다
+    fetch.mockClear();
+    expect(await readGithub("https://github.com/me", first.stamp)).toEqual(next);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("없는 저장소와 막힌 사이트는 이유를 알려 준다", async () => {

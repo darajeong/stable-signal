@@ -32,7 +32,7 @@ describe("AI 매니저: 화면별 맥락", () => {
     const m = respond("최근 분석한 공고 정리해줘", contextFromPath("/jobs/history"), data({}), "정다라")!;
     expect(m.text).toContain("아직 분석한 공고가 없어요");
   });
-  it("추천 직무: 추천 직무 탭과 같은 순서로 답하고, 경험이 없으면 무엇을 올릴지 알려 준다", () => {
+  it("추천 직무: 공고 검색과 같은 순서로 답하고, 경험이 없으면 무엇을 올릴지 알려 준다", () => {
     const home = contextFromPath("/dashboard");
     const q = "내 경험과 맞는 추천 직무 뭐 있어?";
     expect(suggestions(home)).toContain(q);

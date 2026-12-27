@@ -1,6 +1,7 @@
 import type { RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
 import type { RealJob } from "./boards";
+import { jobGroupOf } from "./groups";
 
 export type RealFilters = {
   q?: string;
@@ -12,8 +13,14 @@ export type RealFilters = {
   remote: string[];
   /** 요구 경력이 이 햇수 이하인 공고 */
   yearsMax?: number;
-  /** 이 직무의 공고만 */
+  /** 이 직무의 공고만 (내 추천 직무) */
   roles?: string[];
+  /** 직무 묶음 (groups.ts) */
+  groups?: string[];
+  /** 고용 형태. 정규직·계약직·인턴 */
+  type?: string[];
+  /** 올라온 지 이 날수 안의 공고 */
+  days?: number;
 };
 
 /** "PM"이 "Development"에 걸리지 않게 짧은 영어는 낱말 단위로 찾는다 */
@@ -22,7 +29,7 @@ function has(text: string, word: string) {
   return text.includes(word) || text.replace(/\s/g, "").includes(word);
 }
 
-export function searchRealJobs(jobs: RealJob[], f: RealFilters, top: RoleKey[] = []) {
+export function searchRealJobs(jobs: RealJob[], f: RealFilters, top: RoleKey[] = [], now = Date.now()) {
   const words = (f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const list = jobs.filter((job) => {
     if (f.company && job.company !== f.company) return false;
@@ -32,6 +39,9 @@ export function searchRealJobs(jobs: RealJob[], f: RealFilters, top: RoleKey[] =
     if (f.segment === "신입" && !job.entry) return false;
     if (f.segment === "경력" && !job.years) return false;
     if (f.yearsMax !== undefined && !(job.entry || (job.years !== undefined && job.years <= f.yearsMax))) return false;
+    if (f.type?.length && !(job.type && f.type.includes(job.type))) return false;
+    if (f.groups?.length && !f.groups.includes(jobGroupOf(job.title))) return false;
+    if (f.days && now - Date.parse(job.on) > f.days * 86_400_000) return false;
     if (f.roles && !(job.role && f.roles.includes(job.role))) return false;
     if (!words.length) return true;
     const role = job.role ? `${ROLES[job.role].name} ${ROLES[job.role].titles.join(" ")}` : "";

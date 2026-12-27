@@ -9,7 +9,7 @@ import { historyLines, recentFirst, sameRow, type RowKey } from "@/features/care
 import { sameFact } from "@/features/profile-facts";
 import { hashString } from "@/lib/utils";
 
-export interface SavedHistory extends HistoryAi { /** 어떤 자료로 찾았는지 */ from: string; at: string; /** 자료마다 다른 값을 사용자가 보고 저장한 칸 */ checked?: RowKey[]; /** 비어 있던 자격증·활동·기술을 찾은 것으로 한 번 채웠는지 */ filled?: boolean }
+export interface SavedHistory extends HistoryAi { /** 어떤 자료로 찾았는지 */ from: string; at: string; /** 자료마다 다른 값을 사용자가 보고 저장한 칸 */ checked?: RowKey[]; /** 예전 표시: 자격증·활동·기술을 한 번 채웠는지. 지금은 filledFacts에 칸마다 적는다 */ filled?: boolean }
 
 /** 이력이 적히는 자료. 앞에 있을수록 그 자료의 표현을 먼저 쓴다. 교육 자료·기획서·깃허브에는 이력이 없어서 보내지 않는다 */
 const ORDER: DocKind[] = ["경력기술서", "이력서", "기타", "자기소개서", "포트폴리오", "자격증", "Notion 링크"];
@@ -41,12 +41,10 @@ export function sourcesOf(key: RowKey | "skillGroups", line: string, docs: Pick<
   return [...new Set(docs.filter((x) => x.aiFacts?.[key]?.some((y) => sameFact(key, line, y))).map((x) => x.title ?? x.name))];
 }
 
-type Tail = Pick<CareerProfile, "certificates" | "activities" | "skillGroups">;
-/** 비어 있는 자격증·활동·기술을 자료에서 찾은 것으로 채운다. 이미 적은 칸은 건드리지 않는다. 채울 것이 없으면 null */
-export function fillTail(profile: Tail, h: HistoryAi): Partial<Tail> | null {
-  const lines = historyLines(h);
-  const patch = Object.fromEntries((["certificates", "activities", "skillGroups"] as const).flatMap((key) => { const found = lines[key].filter((x) => !x.ask).map((x) => x.value); return profile[key]?.length || !found.length ? [] : [[key, found]]; }));
-  return Object.keys(patch).length ? patch : null;
+/** 찾기는 했지만 확실하지 않아서 저절로 넣지 않은 줄 수 */
+export function unsure(part: string, h?: HistoryAi): number {
+  const key = part === "skills" ? "skillGroups" : part;
+  return h ? (historyLines(h) as Partial<Record<string, { ask?: boolean }[]>>)[key]?.filter((x) => x.ask).length ?? 0 : 0;
 }
 
 type Rows = Pick<CareerProfile, "education" | "work" | "learned">;

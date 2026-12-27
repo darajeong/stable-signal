@@ -217,7 +217,7 @@ def test_without_picking_every_posting_in_the_mail_is_shown(p):
     p.case.check()
     got = p.call("GET", "/mails").json()
     (mail,) = got["mails"]
-    assert (mail["source"], mail["mail"], got["read"]) == ("링크드인", "https://mail.google.com/mail/#all/m1", 1)
+    assert (mail["source"], mail["mail"], got["read"]) == ("링크드인", "https://mail.google.com/mail/?authuser=me%40example.com#all/m1", 1)
     assert [(row["company"], row["title"], row["place"]) for row in mail["postings"]] == [(item.company, item.title, item.place) for item in ITEMS]
     assert mail["postings"][0] == {"company": "가상상점", "title": "서비스 기획자", "place": "서울(재택대면혼합근무)", "career": "", "deadline": "", "day": None,
                                    "link": "https://www.linkedin.com/jobs/view/4000000001", "found": None}

@@ -2,6 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { BOARDS, type Board, type RealJob } from "@/features/real-jobs/boards";
 import { readBoard, readBoards, roleOf, summaryOf, yearsOf } from "@/features/real-jobs/read";
 import { pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
+import { jobGroupOf } from "@/features/real-jobs/groups";
+import { jobTitleOf, realRecord, savedRecord } from "@/features/real-jobs/record";
+import { flipCompare } from "@/components/jobs/compare";
 import { parseJobUrl } from "@/features/job-import/parse";
 import { parseJD } from "@/features/analysis";
 
@@ -112,4 +115,33 @@ it("우대 사항 뒤의 복지 안내는 섞지 않고, 글머리표 없이 적
   expect(split.required.map((x) => x.text)).toEqual(["경력 3년 이상인 분", "협업을 잘하는 분"]);
   const plain = parseJD("[가나] PM\n자격 요건\n경력 3년 이상인 분\n협업을 잘하는 분");
   expect(plain.required.map((x) => x.text)).toEqual(["경력 3년 이상인 분", "협업을 잘하는 분"]);
+});
+
+const posting = (id: string, more: Partial<RealJob> = {}): RealJob => ({ id, company: "가나", slug: "gana", industry: "AI", color: "#111", title: "서비스 기획자", url: `https://example.com/${id}`, importUrl: `https://example.com/${id}`, place: "서울", on: "2026-12-28T00:00:00Z", source: "Greenhouse", ...more });
+
+it("제목을 보고 직무 묶음을 나눈다. 앞에 붙은 회사·부서 이름에는 속지 않는다", () => {
+  const groups = { "[가나 디자인] 백엔드 개발자": "개발", "Senior Product Manager": "기획·PM", "[마케팅본부] 퍼포먼스 마케터 (계약직)": "마케팅·콘텐츠", "Staff Data Scientist": "데이터·AI", "Product Designer": "디자인", "Enterprise Account Executive": "영업·제휴", "물류센터 운영 관리자": "운영·물류", "회계 담당자": "재무·법무", "HR Business Partner": "인사·총무", "고객 상담 지원": "고객 지원", "Firmware Engineer": "연구·하드웨어", "통번역사": "그 밖" };
+  for (const [title, group] of Object.entries(groups)) expect([title, jobGroupOf(title)]).toEqual([title, group]);
+});
+
+it("직무 묶음·고용 형태·올라온 때로 거른다. 적혀 있지 않은 공고는 빠진다", () => {
+  const list = [posting("a", { type: "정규직" }), posting("b", { title: "마케터", type: "인턴", on: "2026-12-20T00:00:00Z" }), posting("c", { on: "2026-11-01T00:00:00Z" })];
+  const base: RealFilters = { segment: "전체", sort: "최신순", industry: [], place: [], remote: [] }, now = Date.parse("2026-12-28T12:00:00Z");
+  const ids = (more: Partial<RealFilters>) => searchRealJobs(list, { ...base, ...more }, [], now).map((j) => j.id);
+  expect([ids({}), ids({ groups: ["기획·PM"] }), ids({ groups: ["기획·PM", "마케팅·콘텐츠"] })]).toEqual([["a", "b", "c"], ["a", "c"], ["a", "b", "c"]]);
+  expect([ids({ type: ["정규직", "인턴"] }), ids({ days: 1 }), ids({ days: 30 })]).toEqual([["a", "b"], ["a"], ["a", "b"]]);
+});
+
+it("저장한 공고는 본문까지 남기고, 분석한 때는 비워 둔다", () => {
+  const job = posting("a", { title: "[가나] 서비스 기획자", years: 3 }), me = { userId: "u", projects: [], profile: { segment: "경력", skills: [], certificates: [], languages: [], awards: [] } } as unknown as Parameters<typeof realRecord>[0];
+  const record = realRecord(me, job, { source: "Greenhouse", company: "가나", text: "서비스 기획자\n주요 업무\n- 서비스를 기획해요\n자격 요건\n- 기획 경력 3년 이상" });
+  expect(record).toMatchObject({ companyName: "가나", title: "서비스 기획자", segment: "경력", at: "", source: { url: job.url } });
+  expect(record.text).toContain("자격 요건");
+  expect(jobTitleOf(posting("x", { title: "[가나]" }))).toBe("[가나]");
+  expect([savedRecord([{ ...record, saved: true }], job)?.id, savedRecord([{ ...record, saved: false }], job), savedRecord(undefined, job)]).toEqual([record.id, undefined, undefined]);
+});
+
+it("비교함은 세 개까지만 담고, 다시 누르면 뺀다", () => {
+  const flip = (list: string[], id: string) => flipCompare(list, id, (x) => x === id);
+  expect([flip(["a"], "b"), flip(["a", "b"], "a"), flip(["a", "b", "c"], "d")]).toEqual([["a", "b"], ["b"], ["a", "b", "c"]]);
 });

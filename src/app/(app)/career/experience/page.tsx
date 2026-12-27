@@ -16,7 +16,6 @@ import { ProjectForm } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
 import { linesOf, missingFormat, periodText, sheetOf } from "@/features/project-format";
 import { Materials } from "@/components/career/materials";
-import { RecommendPanel } from "@/components/career/recommend-panel";
 import { DRAFT_TAG, SOURCE_LABEL, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
 const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "", end: "" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
@@ -58,9 +57,6 @@ function ExperienceInner() {
   const remove = useData((s) => s.removeProject);
   const sp = useSearchParams();
   const router = useRouter();
-  // 두 번째 탭은 주소(?tab=recommend)로 정한다 → 공고 검색에서 바로 열 수 있게
-  const tab: "projects" | "recommend" = sp.get("tab") === "recommend" ? "recommend" : "projects";
-  const setTab = (t: "projects" | "recommend") => router.replace(t === "recommend" ? "/career/experience?tab=recommend" : "/career/experience", { scroll: false });
   const [view, setView] = React.useState<"card" | "list">("card");
   const [q, setQ] = React.useState("");
   const [source, setSource] = React.useState<ProjectSource | "all">("all");
@@ -159,30 +155,18 @@ function ExperienceInner() {
       </div>
 
       {!d.documents.some(doc => !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
-        경력기술서를 올리면 바로 분석해요. 끝나면 프로젝트 보관함에서 핵심성과와 담당 역할이 맞는지 확인하세요. 파일 없이도 직접 추가할 수 있어요.
+        경력기술서를 올리면 바로 분석해요. 끝나면 아래 프로젝트에서 핵심성과와 담당 역할이 맞는지 확인하세요. 파일 없이도 직접 추가할 수 있어요.
       </Callout>}
       <Materials />
 
-      {/* 내 경험 안의 두 번째 탭 줄: 프로젝트 보관함 / 추천 직무 (직무 탐색 › 공고의 '직무 체험·적합도 분석'처럼) */}
-      <div id="project-archive" className="flex scroll-mt-24 flex-wrap gap-1 border-b border-border">
-        <div className="flex gap-1" role="tablist" aria-label="내 경험 보기">
-        {([["projects", "프로젝트 보관함"], ["recommend", "추천 직무"]] as const).map(([k, l]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-            className={cn("-mb-px inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-[14px] font-medium transition", tab === k ? "border-fg text-fg" : "border-transparent text-muted hover:text-fg")}>
-            {l}{k === "projects" && freshCount > 0 && <span className="rounded-full bg-success px-1.5 text-[10.5px] font-semibold text-white">NEW</span>}
-          </button>
-        ))}
+      <Card id="project-archive" className="scroll-mt-24 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
+          <div className="flex gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
+            {d.projects.some((p) => !p.archived) && <Link href="/studio/resume/write" className={buttonVariants({ size: "sm" })}><PenLine />경력기술서 쓰기</Link>}
+          </div>
         </div>
-        {tab === "projects" && <div className="mb-1.5 ml-auto flex gap-2 self-center">
-          <Button size="sm" variant="secondary" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
-          {d.projects.some((p) => !p.archived) && <Link href="/studio/resume/write" className={buttonVariants({ size: "sm" })}><PenLine />경력기술서 쓰기</Link>}
-        </div>}
-      </div>
-
-      {tab === "recommend" && <RecommendPanel />}
-      {tab === "projects" && (<>
-      <Card className="p-5">
-        <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
         <p className="mt-1 text-[12px] text-muted">프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); runAsk(ask); }}>
           <Input type="search" value={ask} onChange={(e) => { setAsk(e.target.value); if (!e.target.value.trim()) setAsked(null); }} maxLength={120} placeholder="예: SQL을 쓴 경험" aria-label="찾을 내용" />
@@ -309,8 +293,6 @@ function ExperienceInner() {
             <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>{menu(p)}</td>
           </tr>)}</tbody></table></Card>
       )}
-
-      </>)}
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => {

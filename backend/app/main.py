@@ -44,6 +44,7 @@ class AddApplication(BaseModel):
 class AddReal(BaseModel):
     user_id: str
     url: str = Field(min_length=8, max_length=2000)
+    watch: bool = False  # 변경 알림 켜기: 등록하고 바로 지켜본다(app/recheck.py)
 
 
 class AccountLogin(BaseModel):
@@ -520,9 +521,12 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     # 실제 공고 (app/real_postings.py). 돌려준 event_id를 /events로 보내면 시그가 판단한다.
     @app.post("/postings/real")
-    def add_real_posting(body: AddReal, service: ServiceDep, access: AccessDep):
-        """Greenhouse·Lever·Ashby 채용 주소의 공고를 읽어 관심 공고로 등록한다. 이미 등록한 공고면 달라졌는지 본다."""
-        user_id = access.user(body.user_id)
+    def add_real_posting(body: AddReal, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep):
+        """Greenhouse·Lever·Ashby 채용 주소의 공고를 읽어 관심 공고로 등록한다. 이미 등록한 공고면 달라졌는지 본다.
+
+        watch: 공고 검색의 '변경 알림'. 매일 아침 다시 읽는 것은 로그인한 사람의 공고뿐이라 게스트에게는 켜 주지 않는다.
+        """
+        user_id = access.account() if body.watch else access.user(body.user_id)
         try:
             real_postings.parse_url(body.url)
         except real_postings.BadUrl:
@@ -530,12 +534,23 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if not ai_limit.use(access.session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
-            return service.add_real(access.session_id, user_id, body.url)
+            made = service.add_real(access.session_id, user_id, body.url)
         except real_postings.Gone:
             raise HTTPException(404, "공고를 찾지 못했어요. 마감됐거나 주소가 다를 수 있어요.") from None
         except Exception as error:  # noqa: BLE001 - 바깥 사이트 오류는 종류만 남긴다
             log.warning("실제 공고 읽기 실패: %s", type(error).__name__)
             raise HTTPException(502, "채용 사이트에서 공고를 읽지 못했어요. 잠시 뒤 다시 해 주세요.") from None
+        if body.watch:  # 아침 확인은 판단한 기록이 있는 공고를 다시 읽는다. 알림을 켠 것이라 체험 횟수에서 빼지 않는다
+            tasks.add_task(service.execute, service.start(access.session_id, user_id, made["event_id"], counted=False)["id"])
+        return made
+
+    @app.delete("/postings/real")
+    def drop_real_posting(job_id: str, service: ServiceDep, access: AccessDep):
+        """지켜보기를 그만둔다. 이미 준비한 글과 기록은 남고, 매일 아침 다시 읽지 않는다."""
+        if not data.is_real(job_id):
+            raise HTTPException(404, "없는 공고입니다.")
+        service.store.drop_application(access.session_id, access.account(), job_id)
+        return {"ok": True}
 
     @app.get("/slack/check")
     def check_slack(_: SessionDep, x_demo_key: Annotated[str | None, Header()] = None):

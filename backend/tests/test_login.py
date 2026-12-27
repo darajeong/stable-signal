@@ -263,3 +263,24 @@ def test_verify_asks_supabase_with_both_headers(login_settings, monkeypatch):
     monkeypatch.setattr(auth.httpx, "get", broken_get)
     with pytest.raises(auth.LoginDown):
         auth.verify(login_settings, "token-abc")
+
+
+def test_watching_a_real_posting_can_be_turned_on_and_off(client):
+    """공고 검색의 변경 알림: 켜면 매일 아침 다시 읽을 공고가 되고, 끄면 빠진다. 체험 횟수는 줄지 않는다."""
+    from tests.test_real_postings import SOURCE, URL, Board, job
+
+    service, me = client.app.state.service, login(client)
+    service.real.fetch = Board(job())
+    guest = {"Authorization": f"Bearer {client.post('/sessions').json()['session_id']}"}
+    assert client.post("/postings/real", json={"user_id": "U1", "url": URL, "watch": True}, headers=guest).status_code == 403
+    body = {"user_id": DARA, "url": URL, "watch": True}
+    kept = lambda: [run["job_id"] for run in service.store.kept_real_runs("")]
+    made = client.post("/postings/real", json=body, headers=me).json()
+    state = client.get("/state", params={"user_id": DARA}, headers=me).json()
+    assert kept() == [SOURCE.job_id] and [row["job_id"] for row in state["real_postings"]] == [made["job_id"]] and state["runs_used"] == 0
+    assert client.delete("/postings/real", params={"job_id": SOURCE.job_id}, headers=guest).status_code == 403
+    assert client.delete("/postings/real", params={"job_id": "JOB-010"}, headers=me).status_code == 404
+    assert client.delete("/postings/real", params={"job_id": SOURCE.job_id}, headers=me).json() == {"ok": True}
+    assert kept() == [] and client.get("/state", params={"user_id": DARA}, headers=me).json()["real_postings"] == []
+    client.post("/postings/real", json=body, headers=me)  # 다시 켜면 다시 지켜본다
+    assert set(kept()) == {SOURCE.job_id}
