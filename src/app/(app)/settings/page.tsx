@@ -35,7 +35,9 @@ export default function SettingsPage() {
   const set = (patch: Partial<Settings>) => update((dd) => ({ settings: { ...dd.settings, ...patch } }));
   const [active, setActive] = React.useState("account");
   const refs = React.useRef<Record<string, HTMLElement | null>>({});
-  const go = (k: string) => { setActive(INSIDE[k] ?? k); (refs.current[k] ?? document.getElementById(k))?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  const menu = React.useRef<HTMLElement>(null);
+  const picked = React.useRef(false); // 눌러서 고른 메뉴는 직접 스크롤하기 전까지 그대로 둔다
+  const go = (k: string) => { picked.current = true; setActive(INSIDE[k] ?? k); (refs.current[k] ?? document.getElementById(k))?.scrollIntoView({ behavior: "smooth", block: "start" }); };
   React.useEffect(() => {
     const readHash = () => { const key = window.location.hash.slice(1); if (refs.current[key] || INSIDE[key]) go(key); };
     // 이미 그 #에 있으면 링크를 눌러도 주소가 그대로라 hashchange가 오지 않는다. 그때도 그 자리로 옮긴다
@@ -48,12 +50,49 @@ export default function SettingsPage() {
     document.addEventListener("click", sameHash);
     return () => { window.removeEventListener("hashchange", readHash); document.removeEventListener("click", sameHash); };
   }, []);
+  // 스크롤하면 지금 보는 묶음을 메뉴에 표시한다
+  React.useEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      if (picked.current) return;
+      const seen = SECTIONS.map(([k]) => k).filter((k) => refs.current[k]);
+      const end = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      const now = end ? seen.at(-1) : seen.filter((k) => refs.current[k]!.getBoundingClientRect().top <= 180).at(-1) ?? seen[0];
+      if (now) setActive(now);
+    };
+    const onScroll = () => { frame ||= requestAnimationFrame(read); };
+    const release = () => { picked.current = false; };
+    const by = ["wheel", "touchmove", "keydown", "mousedown"] as const;
+    window.addEventListener("scroll", onScroll, { passive: true });
+    by.forEach((name) => window.addEventListener(name, release, { passive: true }));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+      by.forEach((name) => window.removeEventListener(name, release));
+    };
+  }, []);
+  // 좁은 화면의 한 줄 메뉴: 지금 보는 항목이 줄 안에 보이게 옆으로 민다
+  React.useEffect(() => {
+    const row = menu.current, on = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && on && row.scrollWidth > row.clientWidth) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
+  }, [active]);
   const exportData = () => { const { chat, ...rest } = d; downloadText(JSON.stringify({ exportedAt: new Date().toISOString(), user: { id: user.id, name: user.name, email: user.email }, data: { ...rest, chatCount: chat.length } }, null, 2), `stable-signal_${user.id}_export.json`, "application/json"); toast.success("내 데이터를 JSON으로 내보냈어요."); };
   return (
     <div>
       <PageHeader title="환경설정" desc="계정, 알림, AI 동작 범위, 연동, 개인정보를 관리해요." />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <nav className="h-fit space-y-0.5 lg:sticky lg:top-24" aria-label="설정 메뉴">{SECTIONS.map(([k, l, Icon]) => <button key={k} onClick={() => { window.history.replaceState(null, "", `#${k}`); go(k); }} className={cn("flex w-full items-center gap-2.5 rounded-[9px] px-3 py-2 text-left text-[14px]", active === k ? "bg-surface-2 font-medium text-fg" : "text-fg-2 hover:bg-surface-2")}><Icon className="size-4 text-muted" />{l}</button>)}</nav>
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
+        {/* 넓은 화면: 왼쪽 세로 메뉴. 좁은 화면: 위에 붙어 옆으로 미는 한 줄 메뉴 (공고 상세의 항목 바로가기와 같은 모양) */}
+        <nav ref={menu} aria-label="설정 메뉴" className="sticky top-[var(--app-header)] z-20 -mx-1 mb-4 flex gap-1.5 overflow-x-auto border-b border-border bg-bg/90 px-1 py-2.5 backdrop-blur-md [scrollbar-width:none] lg:top-24 lg:z-auto lg:mx-0 lg:mb-0 lg:block lg:h-fit lg:space-y-0.5 lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+          {SECTIONS.map(([k, l, Icon]) => (
+            <button key={k} type="button" aria-current={active === k ? "true" : undefined}
+              onClick={() => { window.history.replaceState(null, "", `#${k}`); go(k); }}
+              className={cn("flex shrink-0 items-center gap-2.5 rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap lg:w-full lg:rounded-[9px] lg:py-2 lg:text-left lg:text-[14px]",
+                active === k ? "bg-fg font-medium text-bg lg:bg-surface-2 lg:text-fg" : "text-fg-2 hover:bg-surface-2")}>
+              <Icon className="hidden size-4 text-muted lg:block" />{l}
+            </button>
+          ))}
+        </nav>
         <div className="space-y-5">
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.account = el; }}>
             <div className="py-4 text-[16px] font-semibold">회원 정보</div>
