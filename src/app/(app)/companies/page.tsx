@@ -1,10 +1,13 @@
 "use client";
 import * as React from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowRight, LoaderCircle, Search, Star } from "lucide-react";
 import { COMPANIES } from "@/mocks/companies";
-import { DART_INDEX, dartSummary, pctText, ratios, shortWon, type DartSummary } from "@/features/dart/data";
+import { DART_INDEX, dartSummary, isCorpCode, pctText, ratios, shortWon, type DartSummary } from "@/features/dart/data";
+import { useCompanySearch } from "@/features/dart/use-dart";
 import { JOBS } from "@/mocks/jobs";
+import { useUserData } from "@/stores/data";
 import { FavoriteStar } from "@/components/companies/favorite-star";
 import { Badge, Card, Chip, CompanyMark, Input, PageHeader, Segmented, SourceBadge } from "@/components/ui/primitives";
 import { cn, fmtDate } from "@/lib/utils";
@@ -37,19 +40,50 @@ function RevenueSpark({ years }: { years: DartSummary["years"] }) {
   );
 }
 
+/** 갖춰 둔 회사 말고도, DART에 자료를 낸 회사는 모두 이름으로 찾아 연다. shown: 위에 이미 나온 회사 */
+function FromDart({ q, shown }: { q: string; shown: string[] }) {
+  const { on, companies, loading, failed, retry } = useCompanySearch(q);
+  if (!on) return q.trim() ? <p className="mt-6 text-[13px] text-muted">두 글자 이상 적으면 DART에서도 찾아요.</p> : null;
+  const list = (companies ?? []).filter((x) => !shown.includes(x.id));
+  return (
+    <section aria-labelledby="dart-found" className="mt-8">
+      <h2 id="dart-found" className="flex items-center gap-2 text-[16px] font-semibold">DART에서 찾은 회사{loading && <LoaderCircle className="size-4 animate-spin text-primary" aria-label="찾는 중" />}</h2>
+      <p className="mt-0.5 mb-3 text-[13px] text-fg-2">누르면 5년치 재무제표와 공시를 지금 바로 불러와요. 이름이 같은 회사가 있으면 상장한 회사를 먼저 보여 드려요.</p>
+      {failed ? <p role="status" className="text-[14px] text-fg-2">지금은 DART에서 찾지 못했어요. <button type="button" onClick={retry} className="font-medium text-primary hover:underline">다시 찾기</button></p>
+        : !companies ? <p role="status" className="text-[14px] text-fg-2">DART에서 찾고 있어요. 처음 찾을 때는 10초쯤 걸려요.</p>
+        : !list.length ? !loading && <p role="status" className="text-[14px] text-fg-2">{shown.length ? "이 이름으로 찾은 다른 회사는 없어요." : "이 이름으로 찾은 회사가 없어요. 앱이나 서비스 이름이라면 그것을 만든 회사 이름으로 찾아보세요."}</p>
+        : <Card><ul className="divide-y divide-border">{list.map((x) => (
+          <li key={x.id}><Link href={`/companies/${x.id}`} className="group flex items-center gap-3 px-5 py-3 hover:bg-surface-2/50">
+            <CompanyMark name={x.name} color="var(--chart-1)" size={32} className="rounded-[8px]" />
+            <span className="min-w-0 flex-1 truncate text-[14px] font-medium group-hover:text-primary">{x.name}</span>
+            <Badge size="sm" tone={x.stockCode ? "primary" : "outline"}>{x.stockCode ? `상장 ${x.stockCode}` : "비상장"}</Badge>
+            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+          </Link></li>
+        ))}</ul></Card>}
+    </section>
+  );
+}
+
 export default function CompaniesPage() {
-  const [q, setQ] = React.useState("");
+  return <React.Suspense><Companies /></React.Suspense>;
+}
+
+function Companies() {
+  const { d } = useUserData();
+  const [q, setQ] = React.useState(useSearchParams().get("q") ?? "");
   const [ind, setInd] = React.useState<string | null>(null);
   const [view, setView] = React.useState<"card" | "table">("card");
   const inds = [...new Set(COMPANIES.map((c) => c.industry))];
   const found = COMPANIES.map((c) => ({ ...c, dart: dartSummary(c.id)! })).filter((c) => c.dart);
+  const starred = d.favoriteCompanies.filter(isCorpCode).map((id) => ({ id, name: d.companyNames?.[id] ?? "" })).filter((x) => x.name);
   const list = found.filter((c) => (!q || (c.name + c.nameEn + c.dart.products.join()).toLowerCase().includes(q.toLowerCase())) && (!ind || c.industry === ind));
   return (
     <div>
-      <PageHeader title="기업 검색" desc="5개년 재무, 사업부, 공시, 채용 의도를 한 화면에서 분석해요." eyebrow={<SourceBadge label={`금융감독원 DART 재무·공시 · ${fmtDate(DART_INDEX[0].fetchedAt)} 기준`} />} actions={<Segmented value={view} onChange={setView} options={[{ value: "card", label: "카드" }, { value: "table", label: "표" }]} />} />
-      <div className="relative mb-3"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="기업명, 제품, 서비스" className="pl-10" aria-label="기업 검색" /></div>
+      <PageHeader title="기업 검색" desc="5개년 재무, 사업부, 공시, 채용 의도를 한 화면에서 분석해요. 아래에 없는 회사도 이름으로 찾으면 DART에서 바로 불러와요." eyebrow={<SourceBadge label={`금융감독원 DART 재무·공시 · ${fmtDate(DART_INDEX[0].fetchedAt)} 기준`} />} actions={<Segmented value={view} onChange={setView} options={[{ value: "card", label: "카드" }, { value: "table", label: "표" }]} />} />
+      <div className="relative mb-3"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="회사 이름으로 찾기 (예: 크래프톤, 삼성SDS)" className="pl-10" aria-label="기업 검색" /></div>
       <div className="mb-5 flex flex-wrap gap-1.5"><Chip active={!ind} onClick={() => setInd(null)}>전체</Chip>{inds.map((i) => <Chip key={i} active={ind === i} onClick={() => setInd(i)}>{i}</Chip>)}</div>
-      {view === "card" ? (
+      {starred.length > 0 && !q && <p className="-mt-2 mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]"><span className="inline-flex items-center gap-1 text-muted"><Star className="size-3.5 fill-warning text-warning" aria-hidden />별표한 회사</span>{starred.map((x) => <Link key={x.id} href={`/companies/${x.id}`} className="font-medium text-primary hover:underline">{x.name}</Link>)}</p>}
+      {!list.length ? null : view === "card" ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map((c) => {
             const y = c.dart.years.at(-1)!; const r = ratios(y, c.dart.years.at(-2));
@@ -79,6 +113,7 @@ export default function CompaniesPage() {
           </table>
         </Card>
       )}
+      <FromDart q={q} shown={list.map((c) => c.id)} />
     </div>
   );
 }

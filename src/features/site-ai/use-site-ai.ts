@@ -22,6 +22,9 @@ function save(key: string, data: unknown) {
 const SHAPE: Partial<Record<SiteAiTask, number>> = { posting: 3 };
 export const siteAiKey = (task: SiteAiTask, json: string) => `${task}${SHAPE[task] ?? ""}-${hashString(json).toString(36)}-${json.length}`;
 
+/** 이 브라우저에 저장해 둔 결과가 있는지 */
+export const hasSavedAi = (task: SiteAiTask, body: unknown, day = "") => !!read()[siteAiKey(task, JSON.stringify(body)) + day];
+
 // 같은 요청이 동시에 두 번 나가지 않게 한다
 const running = new Map<string, Promise<unknown>>();
 

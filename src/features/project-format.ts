@@ -36,6 +36,26 @@ export function periodText(period: Project["period"], now = new Date()): string 
   return `${from.text} ~ ${ym(period.end)?.text ?? (period.end === "현재" ? "현재" : "(끝난 달 입력 필요)")}${months ? ` (${months}개월)` : ""}`;
 }
 
+/** 내 경험 목록의 순서. 처음에는 이름순(가나다, 그다음 ABC)이다 (12/28 다라가 정함) */
+export const PROJECT_SORTS = ["이름순", "기간순", "최신순", "성과 많은 순"] as const;
+export type ProjectSort = (typeof PROJECT_SORTS)[number];
+const names = new Intl.Collator("ko", { numeric: true, ignorePunctuation: true });
+const byName = (a: Project, b: Project) => names.compare(a.name, b.name);
+/** 끝난 달. 하는 중이면 가장 늦은 것으로, 끝난 달을 모르면 시작한 달로 본다. 둘 다 모르면 빈 글 */
+const lastMonth = ({ start, end }: Project["period"]) => (end === "현재" ? "9999-12" : ym(end) ? end : ym(start) ? start : "");
+
+/** 기간순: 하는 중, 최근에 끝난 것 순. 기간을 모르는 프로젝트는 맨 뒤에 모은다. 최신순: 최근에 넣거나 고친 순. 같으면 이름순 */
+export function sortProjects(list: Project[], sort: ProjectSort): Project[] {
+  const later = (a: string, b: string) => (a === b ? 0 : !a ? 1 : !b ? -1 : a < b ? 1 : -1);
+  const order: Record<ProjectSort, (a: Project, b: Project) => number> = {
+    "이름순": byName,
+    "기간순": (a, b) => later(lastMonth(a.period), lastMonth(b.period)) || later(a.period.start, b.period.start),
+    "최신순": (a, b) => later(a.updatedAt, b.updatedAt),
+    "성과 많은 순": (a, b) => b.quantitative.length - a.quantitative.length,
+  };
+  return [...list].sort((a, b) => order[sort](a, b) || byName(a, b));
+}
+
 /** 본인이 한 일. 형식이 생기기 전에 만든 프로젝트는 적어 둔 역할 한 줄을 그대로 보여 준다 */
 export const rolesOf = (p: Pick<Project, "roles" | "role">): { kind?: string; text: string }[] => p.roles?.length ? p.roles : p.role.trim() ? [{ text: p.role }] : [];
 

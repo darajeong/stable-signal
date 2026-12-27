@@ -20,6 +20,9 @@ export function MailLink({ href, className }: { href: string; className?: string
   return <a href={href} target="_blank" rel="noreferrer" className={cn("inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary hover:underline", className)}>{mailLabel(href)}<ExternalLink className="size-3.5" aria-hidden /></a>;
 }
 
+/** 고르는 기준. 이 목록과 홈의 시그가 고른 공고 아래에 똑같이 적는다 */
+export const PICK_RULE = "채용 메일 한 통마다, 그 안의 공고를 내 프로젝트와 희망 조건에 비교해 가장 잘 맞는 하나를 골라요. 맞는 것이 없으면 고르지 않아요.";
+
 /** 시그가 고른 공고 목록과, 조용히 넘긴 메일의 이유 */
 export function PickedPostings({ pick, account }: { pick: MailPicks; account: string }) {
   const [all, setAll] = React.useState(false);
@@ -27,7 +30,7 @@ export function PickedPostings({ pick, account }: { pick: MailPicks; account: st
   return (
     <section aria-labelledby="picked-heading">
       <h2 id="picked-heading" className="text-[17px] font-semibold">시그가 고른 공고 <span className="num text-primary">{picks.length}</span></h2>
-      <p className="mt-1 mb-3 text-[13px] text-fg-2">채용 메일 한 통마다, 그 안의 공고를 내 프로젝트와 희망 조건에 비교해 가장 잘 맞는 하나를 골라요. 맞는 것이 없으면 고르지 않아요.</p>
+      <p className="mt-1 mb-3 text-[13px] text-fg-2">{PICK_RULE}</p>
       {pick.working && <p role="status" className="flex items-center gap-2 pb-3 text-[13px] text-primary"><Loader2 className="size-4 animate-spin" aria-hidden />메일 속 공고를 내 경력과 비교하고 있어요.</p>}
       {picks.length > 0 && !pick.slack && <p className="pb-3 text-[13px] text-fg-2">슬랙을 연결하면 고를 때마다 바로 알려 드려요. <Link href="/settings#slack" className="font-medium text-primary hover:underline">내 슬랙 연결하기</Link></p>}
       {picks.length > 0 && (

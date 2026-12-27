@@ -8,7 +8,8 @@ import type { UserData } from "@/stores/data";
 import { linesOf } from "@/features/project-format";
 import { withoutPersonal } from "@/features/career-intro";
 import type { ChatContext } from "@/features/ai-chat";
-import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
+import { COMPANIES } from "@/mocks/companies";
+import { dartSummary, eokText, pctText, ratios } from "@/features/dart/data";
 import { JOBS } from "@/mocks/jobs";
 import { latestVersion } from "@/features/agent/engine";
 import { dday } from "@/lib/utils";
@@ -81,15 +82,14 @@ export function jobDoc(jobId: string, data: Pick<UserData, "jobVersions" | "know
 export function companyDoc(companyId: string, pin = false): RagDoc | null {
   const co = COMPANIES.find((c) => c.id === companyId);
   if (!co) return null;
-  const years = FINANCIALS[co.id]?.years ?? [];
-  const now = years[years.length - 1], prev = years[years.length - 2];
-  const r = now && ratios(now, prev);
-  return { ...doc(`company:${co.id}`, "기업", `${co.name} (모의 데이터)`, [
-    line("소개", co.summary),
-    line("사업", co.businessModel),
-    now && r ? line(`${now.year}년 실적(모의 데이터)`, `매출 ${now.revenue.toLocaleString()}억원, 전년 대비 ${r.growth.toFixed(1)}%, 영업이익률 ${r.opMargin.toFixed(1)}%, 부채비율 ${r.debtRatio.toFixed(0)}%`) : "",
+  const dart = dartSummary(co.id);
+  const now = dart?.years.at(-1), r = now && ratios(now, dart?.years.at(-2));
+  return { ...doc(`company:${co.id}`, "기업", `${co.name} (실적 DART · 해석 예시)`, [
+    line("소개", dart?.summary || co.summary),
+    line("제품·서비스", dart?.products ?? co.products),
+    now && r ? line(`${now.year}년 실적(금융감독원 DART 연결 재무제표)`, `매출 ${eokText(now.revenue)}원, 전년 대비 ${pctText(r.growth, 1, true)}, 영업이익 ${eokText(now.operatingIncome)}원, 영업이익률 ${pctText(r.opMargin)}, 부채비율 ${pctText(r.debtRatio, 0)}`) : "",
     ...co.hiringThemes.map((h) => line("채용 배경(모의 데이터에서 추론)", `${h.change} → ${h.need}. 지원 전략: ${h.strategy} (${h.source})`)),
-    line("강점", co.moat), line("위험", co.risks), line("전략", co.strategy),
+    line("강점(모의 데이터)", co.moat), line("위험(모의 데이터)", co.risks), line("전략(모의 데이터)", co.strategy),
   ], 3000), pin };
 }
 

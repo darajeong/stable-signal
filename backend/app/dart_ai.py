@@ -5,6 +5,7 @@
 - LangSmith에는 남기지 않는다.
 """
 import re
+from concurrent.futures import ThreadPoolExecutor
 from typing import Literal
 
 from langchain_core.language_models import BaseChatModel
@@ -12,7 +13,7 @@ from langsmith import tracing_context
 from pydantic import BaseModel, Field
 
 from .career_rag import unknown_numbers
-from .dart import EOK, Dart, plain, sections
+from .dart import EOK, Dart, plain, read_rnd, sections
 from .usage import track
 
 READ = 60_000  # 한 번에 보여 주는 원문 글자 수
@@ -148,7 +149,7 @@ def company_note(name: str, report: str, text: str, jobs: list[dict], model: Bas
         size = sum(len(made[key]) for key in ("strengths", "weaknesses", "opportunities", "threats", "strategy", "risks", "hiring"))
         if best is None or size > best[0]:
             best = (size, made)
-        if size >= 16 and made["summary"]:
+        if size >= (16 if jobs else 9) and made["summary"]:
             break
     return in_eok(best[1])
 
@@ -198,3 +199,21 @@ def filing_note(name: str, filing: dict, text: str, model: BaseChatModel, limit:
 
 def read_filing(api: Dart, name: str, filing: dict, model: BaseChatModel, limit: int = 0) -> dict:
     return filing_note(name, filing, filing_text(api.document(filing["no"]), filing["kind"]), model, limit)
+
+
+def read_company(api: Dart, company: str, model: BaseChatModel, limit: int = 0) -> dict | None:
+    """처음부터 갖춰 두지 않은 회사: 가장 최근 사업보고서(없으면 감사보고서)를 읽고 기업 분석과 사업부 매출을 쓴다. 읽을 보고서가 없으면 None."""
+    overview, finance = api.overview(company), api.finance(company)
+    report = overview["report"]
+    if report is None:
+        return None
+    revenue = {year["year"]: year["revenue"] for year in (finance["연결"]["years"] or finance["별도"]["years"])}
+    xml = api.document(report["no"])
+    with ThreadPoolExecutor(2) as pool:
+        note = pool.submit(company_note, overview["profile"]["corpName"], report["title"], business_text(xml), [], model, limit)
+        table = pool.submit(segment_table, xml, revenue, model, limit) if revenue else None
+        try:
+            segments = table.result() if table else None
+        except Exception:  # noqa: BLE001 - 사업부 표는 없어도 된다
+            segments = None
+        return {"no": report["no"], "note": note.result(), "segments": segments, "rnd": read_rnd(xml, revenue) if revenue else []}

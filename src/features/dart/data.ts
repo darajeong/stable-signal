@@ -3,9 +3,11 @@
  * - src/data/dart/*.json: backend/scripts/build_dart.py가 DART에서 받아 저장한 재무·공시와, ChatGPT가 공시 원문을 읽고 쓴 글.
  * - 화면은 저장한 자료를 먼저 보여 주고, 서버에 DART 키가 있으면 지금 받은 자료로 바꾼다(use-dart.ts).
  * - DART에 없는 값은 null이다. 화면에서는 '-'로 보여 주거나 그 칸을 뺀다.
- * 다른 화면(공고·지원 건·면접·시그)의 회사 자료는 src/mocks/companies.ts 예시 그대로다.
+ * - 갖춰 둔 12곳 말고 다른 회사는 기업 검색에서 이름으로 찾아 DART 고유번호 8자리로 연다. 글은 단추를 눌렀을 때 AI가 보고서를 읽고 쓴다.
+ * 지원 건·면접 준비·첫 화면·시그가 보는 12곳의 숫자도 여기 것을 쓴다. 예시 공고의 채용 배경처럼 해석한 글만 src/mocks/companies.ts 예시다.
  */
 import index from "@/data/dart/index.json";
+import type { Company } from "@/types";
 
 export type Basis = "연결" | "별도";
 type N = number | null;
@@ -30,13 +32,20 @@ export interface FilingNote { summary: string; points: Point[]; job: string; int
 export interface Segments { kind: "사업부문" | "서비스" | "품목"; years: number[]; rows: { name: string; values: number[] }[] }
 export interface DartOverview {
   fetchedAt: string;
-  profile: { corpName: string; stockCode: string; market: string; ceo: string; address: string; homepage: string; founded: string; fiscalMonth: number };
+  profile: { corpName: string; stockCode: string; market: string; ceo: string; address: string; homepage: string; founded: string; fiscalMonth: number; nameEn?: string; industry?: string };
   employees: { year: number; count: number; salary: number | null } | null;
   disclosures: DartFiling[];
+  /** 한 해를 정리한 가장 최근 보고서. 사업보고서도 감사보고서도 없는 회사는 null */
+  report?: ReportRef | null;
+  /** 다른 사람이 이미 AI로 정리해 둔 것 */
+  read?: CompanyReading | null;
 }
+export interface ReportRef { no: string; title: string; date: string }
+/** AI가 보고서 하나를 읽고 정리한 것 (backend/app/dart_ai.py read_company) */
+export interface CompanyReading { no: string; note: CompanyNote; segments: Segments | null; rnd: { year: number; value: number }[] }
 export type DartFinance = Record<Basis, DartStatement>;
 export interface DartCompany extends DartOverview {
-  id: string; finance: DartFinance; report: { no: string; title: string; date: string };
+  id: string; finance: DartFinance; report: ReportRef | null; /** AI가 쓴 글이 아직 없으면 false. 그때 note는 빈 글이다 */ noted?: boolean;
   rnd: { year: number; value: number }[]; segments: Segments | null; note: CompanyNote; filings: Record<string, FilingNote>;
 }
 export interface DartSummary {
@@ -46,7 +55,30 @@ export interface DartSummary {
 
 export const DART_INDEX = index as DartSummary[];
 export const dartSummary = (id: string) => DART_INDEX.find((row) => row.id === id);
-export const loadDart = async (id: string): Promise<DartCompany> => (await import(`../../data/dart/${id}.json`)).default as DartCompany;
+export const loadDart = async (id: string): Promise<DartCompany & { report: ReportRef }> => (await import(`../../data/dart/${id}.json`)).default as DartCompany & { report: ReportRef };
+
+/** DART 고유번호. 갖춰 두지 않은 회사는 이 번호가 주소다 (/companies/00760971) */
+export const isCorpCode = (id: string) => /^\d{8}$/.test(id);
+export const bareName = (name: string) => name.replace(/주식회사|유한책임회사|유한회사|\(주\)|\(유\)|㈜/g, "").trim();
+const COLORS = ["#1F4E79", "#6D3FA0", "#0F6B63", "#9A3412", "#475569", "#9D174D"];
+/** 갖춰 두지 않은 회사를 화면이 쓰는 회사 모양으로. DART에 없는 것은 비워 둔다 */
+export function companyFrom(id: string, profile: DartOverview["profile"]): Company {
+  return {
+    id, name: bareName(profile.corpName) || "이름 없는 회사", nameEn: profile.nameEn ?? "", ticker: profile.stockCode, market: profile.market as Company["market"], industry: (profile.industry ?? "") as Company["industry"],
+    founded: Number(profile.founded.slice(0, 4)) || 0, employees: 0, hq: profile.address, ceo: profile.ceo, color: COLORS[Number(id) % COLORS.length], summary: "", businessModel: "",
+    products: [], customers: [], segments: [], markets: [], moat: [], risks: [], strategy: [], competitors: [], competitorNames: [], culture: [], hiringThemes: [], swot: { s: [], w: [], o: [], t: [] },
+  };
+}
+export const NO_NOTE: CompanyNote = {
+  summary: "", business: "", market: "", products: [], customers: [], regions: [], strengths: [], weaknesses: [], opportunities: [], threats: [], strategy: [], risks: [], hiring: [], interview: [], questions: [],
+};
+/** 재무제표 숫자를 찾지 못한 회사 */
+export const NO_YEAR: DartYear = {
+  year: 0, revenue: 0, operatingIncome: 0, totalAssets: 0, totalLiabilities: 0, equity: 0, cogs: null, grossProfit: null, sga: null, opex: null, pretaxIncome: null, tax: null, netIncome: null,
+  currentAssets: null, cash: null, currentLiabilities: null, cfo: null, cfi: null, cff: null, capex: null,
+};
+/** 자회사가 없어 연결 재무제표를 만들지 않는 회사는 별도 재무제표를 본다 */
+export const mainStatement = (finance: DartFinance) => (finance["연결"].years.length ? finance["연결"] : finance["별도"]);
 
 /** DART 공시 원문 화면 */
 export const filingUrl = (no: string) => `https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(no)}`;

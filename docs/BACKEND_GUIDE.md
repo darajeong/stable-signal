@@ -13,7 +13,7 @@
 | 채용공고 수집·검색 | Mock Adapter 36건 | 사람인 API, 잡코리아 API, 기업 채용 페이지 크롤러 | `JobService.searchJobs/getJob` |
 | URL로 공고 원문 가져오기 | 미연결 안내 | 서버 측 fetch + 파서 | `JobService.analyzeJob({url})` |
 | 공고 버전 비교 | 엔진 내 비교 | 공고 스냅샷 DB(버전 테이블) | `JobService.compareVersions` |
-| 재무제표 | 기업 분석 화면은 OpenDART 연결(12/23), 그 밖의 화면은 가상 원장 | `backend/app/dart.py` `GET /dart/{company}/finance` | `src/features/dart` |
+| 재무제표 | 회사 재무 숫자는 모두 OpenDART(12/28부터 지원 건·면접 준비·첫 화면·AI 매니저도) | `backend/app/dart.py` `GET /dart/{company}/finance` | `src/features/dart` |
 | 공시 목록·원문 | 기업 분석 화면은 OpenDART 연결(12/23), 알림 시연은 가상 공시 41건 | `GET /dart/{company}`, 원문 정리는 `POST /ai/filing` | `src/features/dart`, 시연은 `DartService` |
 | 직무 분석·적합도 | 규칙 기반 | LLM + RAG(경력 자료 임베딩) | `JobService.analyzeJob`, `CareerService.match` |
 | 경력기술서·자소서 생성 | 규칙 기반 | LLM (근거 인용 강제, 금지 규칙) | `features/resume.ts`, `features/cover-letter.ts` → `ResumeService` |
@@ -57,3 +57,5 @@ Job Analyst → Company Researcher → Career Matcher → Resume Editor → appr
 ## 4. DART 연결 (12/23 연결함)
 
 화면 → `/api/backend/dart/{company}` → `backend/app/dart.py` → OpenDART 순서로 부릅니다. 인증키는 `backend/.env`(배포는 Render 환경변수)의 `OPENDART_API_KEY`에만 두고, 오류와 기록에 주소가 남지 않게 합니다. 화면은 `src/data/dart`에 저장한 자료를 먼저 보여 주고, 서버에 키가 있으면 지금 받은 자료로 바꿉니다. 저장한 자료를 새로 만들 때는 `backend/scripts/build_dart.py`를 씁니다.
+
+저장해 둔 12개 밖의 회사는 `GET /dart/search`로 찾아 DART 고유번호(8자리)로 엽니다. 이때는 저장한 자료가 없으니 서버에 키가 꼭 있어야 하고, 분석 글은 사용자가 단추를 누를 때 `POST /ai/company`가 보고서를 읽어 만듭니다. DART에 숫자가 없는 회사(은행·보험, 작은 비상장사 가운데 일부)는 지어내지 않고 비워 둡니다.

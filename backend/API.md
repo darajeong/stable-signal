@@ -228,12 +228,14 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 
 ## 6-2. 기업 분석 (금융감독원 DART)
 
-`OPENDART_API_KEY`가 있어야 켜진다. 없으면 503이고 화면은 저장해 둔 자료(`src/data/dart`)를 보여 준다. 화면의 12개 회사만 받고, 결과는 6시간 다시 쓴다. 세션이 필요 없다(요약만 필요).
+`OPENDART_API_KEY`가 있어야 켜진다. 없으면 503이고 화면은 저장해 둔 자료(`src/data/dart`)를 보여 준다. `{company}`는 화면의 12개 회사 이름표(`samsung`)나 DART 고유번호 8자리(`00126186`)다. 고유번호 명단에 없으면 404, 하루에 새로 부를 수 있는 회사 수를 넘으면 429. 결과는 6시간 다시 쓴다. AI가 읽는 것만 세션이 필요하다.
 
 | 주소 | 하는 일 |
 | --- | --- |
 | `GET /dart/{company}` | 기업개황, 직원 현황, 최근 공시 목록 `{"fetchedAt", "profile", "employees", "disclosures"}` |
+| `GET /dart/search?q=` | DART에 등록된 모든 회사를 이름이나 종목코드로 찾기. 두 글자부터, 12개까지, 상장사 먼저. `삼성SDS`처럼 영문 약자로 적어도 찾는다 |
 | `GET /dart/{company}/finance` | `{"연결": {"years", "quarters", "sources"}, "별도": {...}}`. 단위 억원. DART에 없는 값은 null |
+| `POST /ai/company` `{"company"}` | 12개 밖의 회사(고유번호만)의 최근 사업보고서나 감사보고서를 AI가 읽고 정리: 소개, 강점과 약점, 전략, 사업부 매출. 같은 보고서는 한 번만 읽고 모두에게 같은 결과를 준다. 읽을 보고서가 없으면 404 |
 | `POST /ai/filing` `{"company", "name", "no"}` | 공시 하나의 원문을 AI가 읽고 정리 `{"ai", "summary", "points", "job", "interview"}`. 원문에 없는 근거와 숫자는 서버가 버린다 |
 
 ## 7. 로그인 계정 (Supabase Auth)

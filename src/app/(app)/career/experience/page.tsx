@@ -14,7 +14,7 @@ import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProjectForm } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
-import { linesOf, missingFormat, periodText, sheetOf } from "@/features/project-format";
+import { linesOf, missingFormat, periodText, PROJECT_SORTS, sheetOf, sortProjects, type ProjectSort } from "@/features/project-format";
 import { Materials } from "@/components/career/materials";
 import { useIngest } from "@/components/career/use-ingest";
 import { DRAFT_TAG, SOURCE_LABEL, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
@@ -72,7 +72,7 @@ function ExperienceInner() {
   const [q, setQ] = React.useState("");
   const [source, setSource] = React.useState<ProjectSource | "all">("all");
   const [comp, setComp] = React.useState<CompetencyKey | "">("");
-  const [sort, setSort] = React.useState<"최신순" | "성과 많은 순" | "이름순">("최신순");
+  const [sort, setSort] = React.useState<ProjectSort>("이름순");
   const [showHidden, setShowHidden] = React.useState(false);
   // NEW를 누르면 새로 만든 프로젝트만
   const [onlyNew, setOnlyNew] = React.useState(false);
@@ -102,12 +102,7 @@ function ExperienceInner() {
   const inSource = all.filter((p) => source === "all" || src(p) === source);
   const isNew = (p: Project) => !!p.fresh || seen.includes(p.id);
   const freshCount = applied.filter((p) => p.fresh).length;
-  let list = inSource.filter((p) => (!onlyNew || isNew(p)) && (showHidden || !p.archived || offNow.includes(p.id)) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
-  list = [...list].sort((a, b) => {
-    const nf = Number(isNew(b)) - Number(isNew(a));
-    if (nf) return nf;
-    return sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : (b.period.end || b.updatedAt).localeCompare(a.period.end || a.updatedAt);
-  });
+  const list = sortProjects(inSource.filter((p) => (!onlyNew || isNew(p)) && (showHidden || !p.archived || offNow.includes(p.id)) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp))), sort);
 
   const shownCount = list.filter((p) => !p.archived).length, faintCount = list.length - shownCount;
   const hiddenCount = inSource.filter((p) => p.archived).length;
@@ -217,7 +212,7 @@ function ExperienceInner() {
         <div className="flex flex-col gap-2 md:flex-row">
           <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트명, 기술, 태그 검색" className="pl-10" aria-label="프로젝트 검색" /></div>
           <NativeSelect value={comp} onChange={(e) => setComp(e.target.value as CompetencyKey)} className="md:w-[200px]" aria-label="역량 필터"><option value="">모든 역량</option>{COMPETENCY_KEYS.map((k) => <option key={k} value={k}>{COMPETENCIES[k].label}</option>)}</NativeSelect>
-          <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="md:w-[150px]" aria-label="정렬"><option>최신순</option><option>성과 많은 순</option><option>이름순</option></NativeSelect>
+          <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as ProjectSort)} className="md:w-[150px]" aria-label="정렬">{PROJECT_SORTS.map((x) => <option key={x}>{x}</option>)}</NativeSelect>
           <Segmented value={view} onChange={setView} options={[{ value: "card", label: <><LayoutGrid />카드</> }, { value: "list", label: <><List />리스트</> }]} />
         </div>
       </div>
@@ -247,7 +242,7 @@ function ExperienceInner() {
             const miss = p.aiTags.includes(DRAFT_TAG) ? missingFormat(p) : [];
             const docs = p.evidence.map((id) => d.documents.find((x) => x.id === id)).filter(Boolean) as typeof d.documents;
             return (
-              <Card key={p.id} id={`project-${p.id}`} style={{ "--o": places[p.id] } as React.CSSProperties} className={cn("relative p-4 transition md:order-(--o)", open && "md:col-span-2", p.archived && "border-dashed opacity-55", p.fresh && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
+              <Card key={p.id} id={`project-${p.id}`} style={{ "--o": places[p.id] } as React.CSSProperties} className={cn("relative p-4 transition md:order-(--o)", open && "md:col-span-2", p.archived && "border-dashed opacity-55")}>
                 {tick(p, "absolute top-2 left-2")}
                 <div className="absolute top-3 right-3">{menu(p)}</div>
                 <button onClick={() => toggleOpen(p)} className="flex w-full items-start gap-3 pr-[44px] pl-8 text-left" aria-expanded={open}>

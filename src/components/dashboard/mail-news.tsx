@@ -14,7 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Inbox, Loader2, Mail, Search, Target, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
-import { MailLink } from "@/components/jobs/picked-postings";
+import { MailLink, PICK_RULE } from "@/components/jobs/picked-postings";
 import { AddPostingDialog, type MailJob } from "@/components/jobs/start-posting";
 import { Badge, Card, CardHeader, Chip, Input, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -77,7 +77,7 @@ function News({ account }: { account: string }) {
       {data.apply?.on && <ApplyMailsCard apply={data.apply} />}
       <Card id="mail-news" className="scroll-mt-24">
         <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고"
-          desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요."}${last}`}
+          desc={`채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요.${last}`}
           action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
         {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
         {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}{boxesOf(data).naver.error && <> <Link href="/settings#mails" className="whitespace-nowrap font-medium underline">다시 연결하기</Link></>}</p>}
@@ -225,19 +225,22 @@ function Invite() {
   );
 }
 
-/** 시그가 고른 공고는 '공고별 지원 준비'에 모아 두고, 홈에는 몇 개인지와 최근 것만 한 줄로 알린다 */
+/** 시그가 고른 공고는 '공고별 지원 준비'에 모아 두고, 홈에는 몇 개인지와 최근 것, 고르는 기준만 알린다 */
 function PickLine({ pick }: { pick: MailPicks }) {
   const open = pick.picks.filter((p) => !p.best?.day || p.best.day >= seoulDay());
   return (
     <>
       {pick.working && <p role="status" className="flex items-center gap-2 px-5 pb-3 text-[13px] text-primary"><Loader2 className="size-4 animate-spin" aria-hidden />메일 속 공고를 내 경력과 비교하고 있어요.</p>}
-      {open.length > 0 && (
-        <Link href="/applications/prepare" className="group mx-5 mb-4 flex items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
-          <Target className="size-4 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1"><b className="font-semibold">시그가 고른 공고 <span className="num text-primary">{open.length}</span></b><span className="block truncate text-fg-2">최근: {nameOf(open[0].best!)}</span></span>
-          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary group-hover:underline">보러 가기<ArrowRight className="size-4" aria-hidden /></span>
+      {open.length > 0 ? (
+        <Link href="/applications/prepare" className="group mx-5 mb-4 block rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
+          <span className="flex items-center gap-3">
+            <Target className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1"><b className="font-semibold">시그가 고른 공고 <span className="num text-primary">{open.length}</span></b><span className="block truncate text-fg-2">최근: {nameOf(open[0].best!)}</span></span>
+            <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary group-hover:underline">보러 가기<ArrowRight className="size-4" aria-hidden /></span>
+          </span>
+          <span className="mt-2 block text-[12px] leading-relaxed text-muted sm:pl-7">{PICK_RULE}</span>
         </Link>
-      )}
+      ) : <p className="px-5 pb-4 text-[12px] leading-relaxed text-muted">{PICK_RULE}</p>}
     </>
   );
 }

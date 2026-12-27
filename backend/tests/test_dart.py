@@ -133,6 +133,54 @@ def test_segments_must_add_up_to_the_reported_revenue():
     assert dart_ai.segment_table(xml, {2025: 300.0}, fake(table, table)) is None
 
 
+NAMES = [  # (이름, 영어 이름, 고유번호, 종목코드)
+    ("삼성에스디에스", "SAMSUNG SDS CO.,LTD", "90000001", "018260"), ("삼성전자", "SAMSUNG ELECTRONICS CO,.LTD", "00126380", "005930"), ("삼성에스디에스협력", "", "90000002", " "),
+    ("크래프톤", "KRAFTON, Inc.", "90000003", "259960"), ("크래프톤정글", "", "90000004", " "), ("SK하이닉스", "SK hynix Inc.", "00164779", "000660"), ("컬리", "Kurly Corp.", "90000005", " "), ("케이티앤지", "KT&amp;G", "90000006", "033780"),
+]
+
+
+def names_file(rows=NAMES):
+    return packed(CORPCODE="<result>" + "".join(f"<list>\n<corp_code>{code}</corp_code>\n<corp_name>{name}</corp_name>\n<corp_eng_name>{english}</corp_eng_name>\n<stock_code>{stock}</stock_code>\n<modify_date>20260101</modify_date>\n</list>" for name, english, code, stock in rows) + "</result>")
+
+
+def test_any_company_is_found_by_the_name_people_use():
+    client = api(lambda path, p: names_file() if path == "corpCode.xml" else None)
+    found = {word: [row["name"] for row in client.search(word)] for word in ("삼성SDS", "삼성 sds", "크래프톤", "(주)크래프톤", "krafton", "KT&G", "마켓컬리", "하이닉스", "없는회사", "", "S")}
+    assert found == {"삼성SDS": ["삼성에스디에스", "삼성에스디에스협력"], "삼성 sds": ["삼성에스디에스", "삼성에스디에스협력"], "크래프톤": ["크래프톤", "크래프톤정글"], "(주)크래프톤": ["크래프톤", "크래프톤정글"],
+                     "krafton": ["크래프톤"], "KT&G": ["케이티앤지"], "마켓컬리": ["컬리"], "하이닉스": ["SK하이닉스"], "없는회사": [], "": [], "S": []}
+    assert client.search("삼성")[0] == {"id": "samsung", "name": "삼성전자", "stockCode": "005930"}  # 갖춰 둔 회사는 화면의 id로. 상장한 회사가 먼저
+    assert (client.known("90000003"), client.known("99999999"), client.known("lg")) == (True, False, True)
+
+
+def test_only_real_companies_open_and_one_reading_serves_everyone(tmp_path, monkeypatch):
+    report = {"rcept_no": "20260301000001", "report_nm": "사업보고서 (2025.12)", "rcept_dt": "20260301", "flr_nm": "크래프톤"}
+    notice = {**report, "rcept_no": "20260501000001", "report_nm": "단일판매ㆍ공급계약체결", "rcept_dt": "20260501"}
+
+    def answers(path, p):
+        if path == "corpCode.xml":
+            return names_file()
+        if path == "company.json":
+            return {"status": "000", "corp_name": "(주)크래프톤", "corp_name_eng": "KRAFTON, Inc.", "corp_cls": "Y", "stock_code": "259960", "induty_code": "58211", "est_dt": "20070326", "acc_mt": "12"}
+        if path == "list.json" and p.get("pblntf_ty") in ("A", "I"):
+            return {"status": "000", "list": [report if p["pblntf_ty"] == "A" else notice]}
+        return None
+    monkeypatch.setattr(dart, "_download", lambda path, params: api(answers).fetch(path, params))
+    monkeypatch.setattr(dart.Dart.__init__, "__defaults__", (dart._download,))
+    wrote = Mock(return_value={"no": report["rcept_no"], "note": {"summary": "게임을 만들어요."}, "segments": None, "rnd": []})
+    monkeypatch.setattr(dart_ai, "read_company", wrote)
+    with TestClient(create_app(Settings(database_url=f"sqlite:///{(tmp_path / 'a.db').as_posix()}", model="", opendart_api_key=KEY), model=Mock())) as http:
+        assert [row["id"] for row in http.get("/dart/search", params={"q": "크래프톤"}).json()["companies"]] == ["90000003", "90000004"]
+        assert [http.get(f"/dart/{code}").status_code for code in ("99999999", "1234", "nope")] == [404, 404, 404]
+        made = http.get("/dart/90000003").json()
+        assert (made["profile"]["industry"], made["profile"]["nameEn"], made["report"]["title"], made["read"]) == ("게임", "KRAFTON, Inc.", "사업보고서 (2025.12)", None)
+        assert http.get("/dart/90000003/finance").json()["연결"]["years"] == []  # 재무제표가 없는 회사도 열린다
+        head = {"Authorization": f"Bearer {http.post('/sessions').json()['session_id']}"}
+        first, second = (http.post("/ai/company", json={"company": "90000003"}, headers=head).json() for _ in range(2))
+        assert first == second and first["ai"] and wrote.call_count == 1
+        assert http.get("/dart/90000003").json()["read"]["note"] == {"summary": "게임을 만들어요."}
+        assert http.post("/ai/company", json={"company": "lg"}, headers=head).status_code == 422
+
+
 def test_endpoints_need_a_key_and_a_known_company(tmp_path, monkeypatch):
     def client(key):
         return TestClient(create_app(Settings(database_url=f"sqlite:///{(tmp_path / 'a.db').as_posix()}", model="", opendart_api_key=key)))

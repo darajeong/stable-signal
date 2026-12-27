@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DART_INDEX, loadDart, pctText, quoteText, ratios, shortWon, type DartYear } from "@/features/dart/data";
+import { companyFrom, DART_INDEX, isCorpCode, loadDart, mainStatement, NO_NOTE, pctText, quoteText, ratios, shortWon, type DartCompany, type DartYear } from "@/features/dart/data";
 import { buildReport, projectFor, reportToText } from "@/features/report";
 import { COMPANIES } from "@/mocks/companies";
 import { PROJECTS } from "@/mocks/users";
@@ -96,5 +96,33 @@ describe("기업 리포트", () => {
   });
   it("필요한 역량과 겹치는 낱말이 없으면 내 경험을 억지로 잇지 않는다", () => {
     expect(projectFor("반도체 공정 설계", PROJECTS.filter((p) => !p.name.includes("반도체")).slice(0, 1))).toBeUndefined();
+  });
+});
+
+describe("기업 검색에서 찾은 다른 회사", () => {
+  const profile = { corpName: "(주)가상게임즈", stockCode: "", market: "비상장", ceo: "김가상", address: "서울", homepage: "", founded: "2015-03-02", fiscalMonth: 12, nameEn: "GASANG GAMES", industry: "게임" };
+  const empty = (basis: "연결" | "별도") => ({ basis, years: [], quarters: [], sources: [] });
+  const outside = async (over: Partial<DartCompany>): Promise<DartCompany> => {
+    const { finance } = await loadDart("lg");
+    return { id: "90000001", fetchedAt: "2026-12-28", profile, employees: null, disclosures: [], finance: { 연결: empty("연결"), 별도: finance["별도"] }, report: { no: "20260301000001", title: "감사보고서 (2025.12)", date: "2026-03-01" },
+      noted: true, note: { ...NO_NOTE, summary: "게임을 만들어요.", interview: ["새 게임을 말해요"], questions: ["팀은 어떻게 일하나요?"] }, segments: null, rnd: [], filings: {}, ...over };
+  };
+  it("고유번호로 열고, DART에 없는 것은 비워 둔다", () => {
+    expect([isCorpCode("90000001"), isCorpCode("lg"), isCorpCode("123")]).toEqual([true, false, false]);
+    expect(companyFrom("90000001", profile)).toMatchObject({ name: "가상게임즈", nameEn: "GASANG GAMES", industry: "게임", competitors: [], hiringThemes: [], summary: "" });
+  });
+  it("연결 재무제표가 없는 회사는 별도 재무제표로 리포트를 만든다", async () => {
+    const dart = await outside({});
+    expect(mainStatement(dart.finance).basis).toBe("별도");
+    const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, PROJECTS), text = reportToText(c, pages);
+    expect(text).toContain("별도 기준");
+    expect(pages.some((p) => p.id === "s11" || p.id === "x4" || p.id === "s7")).toBe(false); // 예시 공고와 비교 회사가 없다
+    expect(text).not.toMatch(/undefined|null|NaN|예제 공고/);
+  });
+  it("재무제표 숫자가 하나도 없으면 숫자를 쓰는 쪽을 만들지 않는다", async () => {
+    const dart = await outside({ finance: { 연결: empty("연결"), 별도: empty("별도") } });
+    const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, []);
+    expect(pages.some((p) => p.id.startsWith("s5"))).toBe(false);
+    expect(reportToText(c, pages)).not.toMatch(/undefined|null|NaN|0년|매출액/);
   });
 });

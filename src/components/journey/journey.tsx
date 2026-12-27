@@ -15,6 +15,7 @@ import { Badge, Card, CompanyMark } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { useRecordSave } from "@/components/jobs/job-records";
 import { companyUses, journeyFor, withJob, type Journey } from "@/features/job-journey";
+import { isCorpCode } from "@/features/dart/data";
 import { recordId } from "@/features/job-history";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS, currentVersion } from "@/mocks/jobs";
@@ -262,7 +263,12 @@ export function JobPicker() {
 }
 
 /** 기업 화면 맨 아래 (주소를 읽으므로 스스로 Suspense) */
-export function CompanyNextStepFor({ companyId }: { companyId: string }) {
+export function CompanyNextStepFor({ companyId, name }: { companyId: string; name?: string }) {
+  if (isCorpCode(companyId)) return ( // DART에서 찾은 회사에는 예제 공고가 없다. 본인이 찾은 공고를 넣게 한다
+    <NextBox className="mt-8" title={`${name} 공고가 있나요?`} desc="공고 링크나 글을 넣으면 내 경험과 비교하고, 지원서와 면접 준비까지 이어서 할 수 있어요.">
+      <Link href="/jobs/analyze"><Button size="sm">공고 넣기<ArrowRight /></Button></Link>
+    </NextBox>
+  );
   return <React.Suspense fallback={null}><CompanyNextStepInner companyId={companyId} /></React.Suspense>;
 }
 function CompanyNextStepInner({ companyId }: { companyId: string }) {

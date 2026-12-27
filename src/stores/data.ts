@@ -67,6 +67,8 @@ export interface UserData extends EngineState {
   favoriteJobs: string[];
   excludedRecommendationJobs?: string[];
   favoriteCompanies: string[];
+  /** DART에서 찾아 별표한 회사의 이름. 고유번호 → 이름 */
+  companyNames?: Record<string, string>;
   monitoredJobs: string[];
   compareJobs: string[];
   /** 경력기술서에서 한 번이라도 차 있던 칸. 일부러 지운 칸을 다시 채우지 않는다 (features/profile-facts.ts) */

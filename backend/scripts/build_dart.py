@@ -40,9 +40,8 @@ def build(api: dart.Dart, company: str, info: dict, model, fetch_ai: bool) -> di
     made = {"id": company, **overview, "finance": {basis: finance[basis] for basis in dart.BASIS}}
     revenue = {year["year"]: year["revenue"] for year in finance["연결"]["years"]}
     rows = overview["disclosures"]
-    annual = next((r for r in rows if "사업보고서" in r["title"]), None) or next(r for r in rows if "연결감사보고서" in r["title"])
+    annual = made["report"]
     xml = api.document(annual["no"])
-    made["report"] = {key: annual[key] for key in ("no", "title", "date")}
     made["rnd"] = dart.read_rnd(xml, revenue)
     if not fetch_ai:
         return {**made, **{key: old.get(key) for key in ("segments", "note")}, "filings": old.get("filings", {})}
