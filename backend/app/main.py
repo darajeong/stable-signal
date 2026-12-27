@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, apply_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, apply_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_career, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -207,6 +207,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
         app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
+        app.state.career = my_career.MyCareer(settings, app.state.service.store.engine)
         app.state.notion = my_notion.MyNotion(settings, app.state.service.store.engine)
         app.state.daily = daily.Daily(app.state.service, slack=app.state.slack)
         app.state.daily.start()
@@ -690,6 +691,33 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def unlink_slack(request: Request, access: AccessDep):
         request.app.state.slack.disconnect(access.account())
         request.app.state.daily.forget(access.account())
+        return {"ok": True}
+
+    # 내 경험을 계정에 저장 (app/my_career.py)
+    @app.get("/my/career")
+    def read_my_career(request: Request, access: AccessDep, rev: int = 0):
+        """계정에 저장한 내 경험. rev가 지금 판과 같으면 내용은 빼고 준다."""
+        return request.app.state.career.read(access.account(), rev)
+
+    @app.put("/my/career")
+    def save_my_career(body: my_career.Career, request: Request, access: AccessDep, first: bool = False):
+        """first는 본인이 동의하고 켤 때만. 409: 다른 기기가 먼저 저장했다(받아서 합친 뒤 다시). 404: 꺼져 있다."""
+        owner, career = access.account(), request.app.state.career
+        if not career.ready:
+            raise HTTPException(503, "계정에 저장하기는 아직 준비 중이에요.")
+        try:
+            return career.save(owner, body, first)
+        except my_career.Conflict:
+            raise HTTPException(409, "다른 기기에서 먼저 저장했어요.") from None
+        except my_career.Off:
+            raise HTTPException(404, "계정에 저장하기가 꺼져 있어요.") from None
+        except my_career.TooBig:
+            raise HTTPException(413, "내용이 너무 많아서 저장하지 못했어요.") from None
+
+    @app.delete("/my/career")
+    def forget_my_career(request: Request, access: AccessDep):
+        """끄기. 계정에 저장한 것을 바로 지운다. 기기에 있는 것은 그대로다."""
+        request.app.state.career.stop(access.account())
         return {"ok": True}
 
     # 내 노션 읽기와 쓰기 (app/my_notion.py)

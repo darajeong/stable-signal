@@ -8,6 +8,8 @@ import { useUI, type Theme } from "@/stores/ui";
 import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { AccountPrivacy } from "@/components/account/account-privacy";
+import { CareerSaveButton, useSaved } from "@/components/career/career-save";
+import { pauseCareer } from "@/features/backend/career-sync";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { AlertSettings } from "@/components/settings/alert-settings";
 import { ModelSettings } from "@/components/settings/model-settings";
@@ -18,10 +20,10 @@ import { toast } from "sonner";
 
 const SECTIONS = [["account", "회원 정보", User], ["notify", "알림", Bell], ["interest", "공고 알림 조건", Building2], ["ai", "AI·문서 스타일", Bot], ["theme", "화면", Moon], ["integrations", "연동", Link2], ["history", "승인 및 실행 이력", History], ["privacy", "개인정보", ShieldAlert], ["billing", "구독 관리", CreditCard]] as const;
 /** 알림 묶음 안의 자리. 주소의 #로 바로 갈 수 있다 */
-const INSIDE: Record<string, string> = { reminders: "notify", channels: "notify", mails: "notify", "mail-pick": "notify", "mail-apply": "notify", slack: "notify" };
+const INSIDE: Record<string, string> = { reminders: "notify", channels: "notify", mails: "notify", "mail-pick": "notify", "mail-apply": "notify", slack: "notify", "career-save": "privacy" };
 
-function Row({ title, desc, children }: { title: string; desc?: string; children: React.ReactNode }) {
-  return <div className="flex flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-[14px] font-medium">{title}</div>{desc && <div className="mt-0.5 text-[12px] text-muted">{desc}</div>}</div><div className="shrink-0">{children}</div></div>;
+function Row({ title, desc, id, children }: { title: string; desc?: string; id?: string; children: React.ReactNode }) {
+  return <div id={id} className="flex scroll-mt-32 flex-col gap-3 border-b border-border py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"><div><div className="text-[14px] font-medium">{title}</div>{desc && <div className="mt-0.5 text-[12px] text-muted">{desc}</div>}</div><div className="shrink-0">{children}</div></div>;
 }
 
 export default function SettingsPage() {
@@ -31,6 +33,7 @@ export default function SettingsPage() {
   const resetUser = useData((s) => s.resetUser);
   const isGuest = useData((s) => s.isGuest);
   const { theme, setTheme } = useUI();
+  const { account: accountId, on: saved } = useSaved();
   const s = d.settings;
   const set = (patch: Partial<Settings>) => update((dd) => ({ settings: { ...dd.settings, ...patch } }));
   const [active, setActive] = React.useState("account");
@@ -138,10 +141,11 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.privacy = el; }}>
             <div className="py-4 text-[16px] font-semibold">개인정보</div>
-            <Callout tone="info" className="mb-2">{mine ? "이 설정과 적은 자료·작업 기록은 이 브라우저에만 저장돼요. 다른 기기에서 로그인하면 보이지 않아요." : "이 설정과 데모 작업 기록은 브라우저에 사용자별로 저장돼요."} 별도 서버 기능은 해당 화면에서 전송 내용을 안내해요.</Callout>
+            <Callout tone="info" className="mb-2">{mine ? saved ? "내 경험, 내 프로필, 경력기술서는 계정에도 저장해요. 그 밖의 설정과 작업 기록은 이 브라우저에만 있어요." : "이 설정과 적은 자료·작업 기록은 이 브라우저에만 저장돼요. 다른 기기에서 로그인하면 보이지 않아요." : "이 설정과 데모 작업 기록은 브라우저에 사용자별로 저장돼요."} 별도 서버 기능은 해당 화면에서 전송 내용을 안내해요.</Callout>
             <AccountPrivacy />
+            {mine && accountId && <Row id="career-save" title="내 경험을 계정에 저장" desc={saved ? "로그인한 기기마다 똑같이 보여요. 끄면 계정에 저장한 것을 바로 지워요." : "휴대폰에서도 내 경험을 볼 수 있어요. 켜기 전에 무엇을 저장하는지 보여 드려요."}><CareerSaveButton /></Row>}
             <Row title="개인정보 내보내기" desc="현재 사용자의 데이터를 파일로 받아요."><Button size="xs" variant="secondary" onClick={exportData}><Download />내보내기</Button></Row>
-            <Row title={mine ? "이 브라우저 자료만 삭제" : "개인정보 삭제"} desc={mine ? "이 브라우저에 저장된 내 자료를 모두 지우고 빈 상태로 되돌려요." : "현재 사용자의 데이터를 모두 지우고 데모 초기 상태로 되돌려요."}><Button size="xs" variant="danger-soft" onClick={() => { if (window.confirm(`${user.name}의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.`)) { resetUser(); toast("데이터를 삭제하고 초기 상태로 되돌렸어요."); } }}><Trash2 />삭제</Button></Row>
+            <Row title={mine ? "이 브라우저 자료만 삭제" : "개인정보 삭제"} desc={mine ? `이 브라우저에 저장된 내 자료를 모두 지우고 빈 상태로 되돌려요.${saved ? " 계정에 저장한 내 경험은 지우지 않아요." : ""}` : "현재 사용자의 데이터를 모두 지우고 데모 초기 상태로 되돌려요."}><Button size="xs" variant="danger-soft" onClick={() => { if (window.confirm(`${user.name}의 모든 데이터를 삭제할까요? 되돌릴 수 없어요.`)) { if (mine && accountId) pauseCareer(accountId); resetUser(); toast("데이터를 삭제하고 초기 상태로 되돌렸어요."); } }}><Trash2 />삭제</Button></Row>
             {!mine && <Row title="게스트 초기화" desc="네 데모 사용자의 체험 데이터를 모두 지우고 처음부터 시작해요."><Button size="xs" variant="secondary" onClick={() => { if (!window.confirm("네 데모 사용자의 체험 데이터를 모두 지울까요? 되돌릴 수 없어요.")) return; useData.getState().resetAll(); useData.setState({ loggedIn: false }); toast("게스트 데이터를 초기화했어요."); router.push("/"); }}><RefreshCw />초기화</Button></Row>}
             <DeleteAccount />
           </Card>

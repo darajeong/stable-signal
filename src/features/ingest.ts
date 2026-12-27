@@ -190,8 +190,8 @@ const SOON = HOUR / 12;
 
 /** 분석을 마친 자료인지 */
 export const isRead = (doc: CareerDocument) => doc.status === "분석 완료" || !!doc.readAt;
-/** 분석할 수 있는 자료: 링크이거나(예시 계정의 링크는 진짜가 아니라 뺀다), 읽어 둔 본문이 있거나, 이 브라우저에 읽을 수 있는 원본이 있다 */
-export const canAnalyze = (doc: CareerDocument) => (!!doc.url && !doc.simulated) || !!doc.extractedText?.trim() || (!doc.simulated && canRead(doc.name, doc.mime));
+/** 분석할 수 있는 자료(다른 기기에서 넣은 자료는 그 기기가 읽는다): 링크이거나(예시 계정의 링크는 진짜가 아니라 뺀다), 읽어 둔 본문이 있거나, 이 브라우저에 읽을 수 있는 원본이 있다 */
+export const canAnalyze = (doc: CareerDocument) => !doc.away && ((!!doc.url && !doc.simulated) || !!doc.extractedText?.trim() || (!doc.simulated && canRead(doc.name, doc.mime)));
 /**
  * 지금 읽을 자료인지. 단추 없이 저절로 읽으므로 여기서 정한다.
  * - 새 자료와, 예전 방식으로 읽은 자료: 바로

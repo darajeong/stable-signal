@@ -207,7 +207,7 @@ function scopedUpdate(set: (fn: (s: DataState) => Partial<DataState>) => void): 
   return update;
 }
 
-const STORAGE_KEY = "ss-data-v1";
+export const STORAGE_KEY = "ss-data-v1";
 
 /** 예전에 저장한 LG전자 공고 마감(12/23)을 새 날짜로 옮긴다. 승인·지원서·기록은 그대로 둔다 */
 function moveLgDeadline(d: UserData): UserData {

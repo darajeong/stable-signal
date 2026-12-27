@@ -244,6 +244,16 @@ export function useIngest() {
       if (!current()) break;
       if (f.size > 20e6) { toast.error(`${f.name}: 20MB 이하 파일만 올릴 수 있어요.`); continue; }
       const dup = findDuplicate(current()?.documents ?? [], f.name, f.size);
+      if (dup?.away) { // 다른 기기에서 넣은 자료를 여기에도 올렸다. 프로젝트는 이미 있으니 원본과 본문만 이 기기에 둔다
+        try {
+          await idbSet(`ss-file-${ud.userId}-${dup.id}`, f);
+          const text = canRead(f.name, f.type) ? await extractTextFromFile(f).catch(() => "") : "";
+          setDoc(dup.id, { away: undefined, ...(text.trim() && { extractedText: text.slice(0, MAX_TEXT) }) });
+          toast(`${f.name}: 이 기기에도 원본을 넣었어요.`, { description: "만들어 둔 프로젝트는 그대로예요." });
+        } catch { toast.error("브라우저에 원본을 저장하지 못했어요.", { description: f.name }); }
+        ids.push(dup.id);
+        continue;
+      }
       if (dup) { toast(fixJosa(`${f.name}은(는) 이미 올린 자료예요.`), { description: "내용이 바뀌었으면 이름을 바꿔 올려 주세요." }); ids.push(dup.id); continue; }
       const id = uid("doc");
       const doc: CareerDocument = { id, userId: ud.userId, name: f.name, kind: guessKind(f.name), size: f.size, mime: f.type || "application/octet-stream", uploadedAt: new Date().toISOString(), status: "분석 중", inUse: true, simulated: false };
@@ -293,11 +303,13 @@ export function useIngest() {
     if (!kind) { toast.error("노션과 깃허브 링크만 읽을 수 있어요.", { description: "다른 사이트는 밖에서 읽지 못하게 막혀 있어요. PDF로 저장해서 위에 올려 주세요." }); return null; }
     const ud = current();
     if (!ud) return null;
-    if (findDuplicate(ud.documents, v, 0)) { toast("이미 넣은 링크예요."); return null; }
+    const dup = findDuplicate(ud.documents, v, 0);
+    if (dup?.away) { setDoc(dup.id, { away: undefined }); toast("이제 이 기기에서도 이 링크를 읽어요."); return dup.id; } // 처음 넣은 기기를 더 쓰지 않을 때
+    if (dup) { toast("이미 넣은 링크예요."); return null; }
     const id = uid("doc");
     update((dd) => ({ documents: [{ id, userId: dd.userId, name: v, kind: KIND[kind], size: 0, mime: "text/uri-list", uploadedAt: new Date().toISOString(), status: "링크", inUse: true, simulated: false, url: v }, ...dd.documents] }));
     return id;
-  }, [update, current]);
+  }, [update, current, setDoc]);
 
   /** 이 자료에서만 온 프로젝트인지. 다른 자료에서도 나온 프로젝트는 그 자료가 남아 있으면 빼지 않는다 */
   const onlyFrom = React.useCallback((docId: string) => {

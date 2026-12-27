@@ -56,6 +56,7 @@ def fill(client, head, user_id) -> list[str]:  # noqa: F811
         db.execute(st.insert(st.meta.tables["slack_links"]).values(owner=user_id, box=SECRET, created_at=st.now()))
         db.execute(st.insert(st.meta.tables["naver_links"]).values(owner=user_id, name="sample_user", box=SECRET, created_at=st.now()))
         db.execute(st.insert(st.meta.tables["notion_links"]).values(owner=user_id, box=SECRET, name="내 노션", created_at=st.now()))
+        db.execute(st.insert(st.meta.tables["career_boxes"]).values(owner=user_id, box=SECRET, rev=1, agreed_at=st.now(), saved_at=st.now()))
         db.execute(st.insert(st.meta.tables["slack_alerts"]).values(owner=user_id, agreed_at=st.now()))
         db.execute(st.insert(st.meta.tables["alert_watches"]).values(id=f"me:{user_id}:browser", body={"past": SECRET}, updated_at=st.now()))
         db.execute(st.insert(st.meta.tables["alerts"]).values(id=f"a-{user_id[:8]}", person=f"me:{user_id}", kind="deadline", text=SECRET, detail={}, status="보냄", created_at=st.now()))

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Chip, Input, Label, Progress } from "@/components/ui/primitives";
 import { ensureSeed, useData } from "@/stores/data";
 import { callName, isMyWorkspace, LOCAL_WORKSPACE, looksLikeId, suggestedName } from "@/lib/my-workspace";
+import { useCareerSave, useCareerSync } from "@/features/backend/career-sync";
 import { settleWorkspace } from "@/features/backend/sign-in";
 import { CompanyPicker } from "@/components/ui/company-picker";
 import { RolePicker } from "@/components/ui/role-picker";
@@ -49,6 +50,16 @@ function Onboarding() {
   const [f, setF] = React.useState({ name: null as string | null, years: "", status: "" as CareerStatus | "", industries: [] as string[], roles: [] as string[], companies: [] as string[], regions: [] as string[], salary: "", size: [] as string[], work: [] as string[], culture: [] as string[], values: [] as string[] });
   React.useEffect(() => { setMounted(true); }, []);
   React.useEffect(() => { if (hydrated) { settleWorkspace(); ensureSeed(); } }, [hydrated]);
+  // 다른 기기에서 내 경험을 계정에 저장해 둔 사람은 이미 답한 것이라, 불러오면 묻지 않고 보던 곳으로 보낸다. 벌써 답하는 중이면 그대로 둔다
+  useCareerSync();
+  const loaded = useCareerSave((s) => s.on && !s.paused), fresh = useData((s) => { const d = s.byUser[s.currentUserId]; return !!d && (!d.onboarded || d.profile.name === undefined); });
+  const arrived = mine && loaded && fresh && step === 0;
+  React.useEffect(() => {
+    if (!arrived) return;
+    setProfile({ name: known.trim() }); // 이름을 비워 둔 사람도 물어본 것으로 남긴다. 그러지 않으면 앱이 이 화면으로 다시 보낸다
+    update(() => ({ onboarded: true }));
+    router.replace(destination ?? "/dashboard");
+  }, [arrived, known, setProfile, update, router, destination]);
   if (!mounted || !hydrated) return null;
   const tog = (k: "industries" | "regions" | "size" | "work" | "culture" | "values", v: string) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
   const saveName = () => { if (mine) setProfile({ name: (f.name ?? known).trim() }); }; // 적지 않아도 물어본 것으로 남겨, 들어가서 또 묻지 않는다

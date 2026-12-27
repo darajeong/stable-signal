@@ -23,7 +23,7 @@
 | Notion 내보내기 | 모의 생성 | Notion API (OAuth) | `NotionExport` 승인 이후 |
 | 이메일 | 모의 발송함 | 이메일 API (발송은 승인 이후만) | `approve()` 이후 outbox 처리기 |
 | 인증 | 시뮬레이션 | Supabase Auth / NextAuth (Google·Kakao·Naver) | `/login`, `useData.login` |
-| 저장소 | localStorage·IndexedDB | Supabase/PostgreSQL + 객체 스토리지 | `stores/data.ts` → TanStack Query mutation |
+| 저장소 | localStorage·IndexedDB. 내 경험은 본인이 켜면 계정에도(`features/backend/career-sync.ts` ↔ `backend/app/my_career.py`) | Supabase/PostgreSQL + 객체 스토리지 | `stores/data.ts` → TanStack Query mutation |
 | 음성 인식 | 브라우저 Web Speech | 서버 STT | `/interview/practice` |
 | 결제 | 미연결 | PG사 | `/pricing`, 설정 > 구독 |
 

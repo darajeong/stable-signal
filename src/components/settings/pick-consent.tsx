@@ -36,7 +36,7 @@ export function PickConsent({ account, slack, open, onOpenChange }: { account: s
           <div className="space-y-2 text-[13px] leading-relaxed text-fg-2">
             <p>{d.projects.length ? "저장한 프로젝트를 모두 숨겨 두었어요. 내 경험에서 비교에 쓸 프로젝트의 체크를 풀어 주세요." : "이 계정에는 아직 저장한 경험이 없어요. 이력서나 포트폴리오를 PDF나 Word로 올리면 AI가 프로젝트로 정리해요."}</p>
             <p>채용 사이트에 설정해 둔 조건은 다시 적지 않아도 돼요. 희망 직무는 적어 두면 더 잘 골라요.</p>
-            {!d.projects.length && <p className="text-muted">경험은 넣은 브라우저에만 저장돼요. 다른 컴퓨터나 데모 화면에서 본 경험은 여기에 없어요.</p>}
+            {!d.projects.length && <p className="text-muted">경험은 넣은 브라우저에만 저장돼요. 다른 기기에 있으면 그 기기의 내 경험에서 ‘계정에 저장하기’를 눌러 주세요.</p>}
           </div>
         </DialogContent>
       ) : (

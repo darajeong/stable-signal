@@ -37,6 +37,7 @@ const ALLOWED = [
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
   /^slack\/(link|test)$/, // 내 슬랙 연결과 시험 알림 (backend/app/my_slack.py)
+  /^my\/career$/, // 내 경험을 계정에 저장 (backend/app/my_career.py)
   /^notion\/(link|read|pages|write)$/, // 내 노션 연결, 읽기, 새 페이지 넣기 (backend/app/my_notion.py)
   /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
   /^alerts\/(watch|now)$/,
