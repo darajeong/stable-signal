@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { findDuplicate, isDue, joinAi, READ_FORMAT, readDocument, recoChanged, sameProject, splitText } from "@/features/ingest";
+import { findDuplicate, isDue, joinAi, READ_FORMAT, readDocument, sameProject, splitText } from "@/features/ingest";
+import { BackendError } from "@/features/backend/client";
+import { readPart } from "@/components/career/use-ingest";
 import { DRAFT_TAG } from "@/features/projects-from-docs";
 import type { ReadAi } from "@/features/site-ai/client";
 import { topRecommended } from "@/features/job-recommend";
@@ -40,15 +42,12 @@ it("TXT 파일의 본문을 브라우저 추출 경로에서 읽고 초안에 �
 });
 
 describe("자료를 올리면 바로 읽는다", () => {
-  it("읽으면 프로젝트를 만들고 NEW로 표시하며, 결과 카드에 수를 남긴다", () => {
+  it("읽으면 프로젝트를 만들고 NEW로 표시하며, 읽은 때를 남긴다", () => {
     const doc = txt("새_경력기술서.txt", BODY);
     const r = readDocument(dara, doc, NOW);
     expect(r.projects.length).toBeGreaterThan(0);
     expect(r.projects.every((p) => p.fresh && p.evidence.includes(doc.id))).toBe(true);
-    expect(r.result.projectIds).toEqual(r.projects.map((p) => p.id));
-    expect(r.result.docName).toBe("새_경력기술서.txt");
-    expect(r.result.seen).toBe(false);
-    expect(r.result.profileCount).toBeGreaterThan(0); // SQLD·Braze 등 프로필에 없는 값
+    expect(r.result).toEqual({ docId: doc.id, at: NOW.toISOString() });
   });
 
   it("같은 자료를 다시 읽어도 이미 만든 프로젝트는 다시 만들지 않는다", () => {
@@ -71,9 +70,7 @@ describe("자료를 올리면 바로 읽는다", () => {
     expect(findDuplicate(docs, "없는.pdf", 1)).toBeUndefined();
   });
 
-  it("추천 직무 상위 목록이 바뀌었는지 알려 준다", () => {
-    expect(recoChanged({ recoBefore: ["A", "B"], recoAfter: ["B", "A"] })).toBe(false);
-    expect(recoChanged({ recoBefore: ["A", "B"], recoAfter: ["A", "C"] })).toBe(true);
+  it("추천 직무는 많아야 세 개다", () => {
     expect(topRecommended(dara.projects).length).toBeLessThanOrEqual(3);
     expect(topRecommended([])).toEqual([]);
   });
@@ -96,6 +93,21 @@ describe("자료를 나중에 더 넣으면", () => {
     expect([file, link, { ...readFile, format: undefined, checkedAt: undefined }, { ...readLink, checkedAt: ago(61) }, { ...link, failed: "막힘", checkedAt: ago(61) }, { ...file, status: "분석 중" as const, uploadedAt: ago(6) }].map(due)).toEqual(Array(6).fill(true));
     expect([readFile, { ...readLink, checkedAt: ago(59) }, { ...link, failed: "막힘", checkedAt: ago(59) }, { ...link, simulated: true }, { ...file, inUse: false }, { ...file, extractedText: undefined, failed: "글자가 없음" },
       { ...file, extractedText: undefined, name: "사진.png", mime: "image/png" }, { ...file, status: "분석 중" as const, uploadedAt: ago(1) }, { ...link, url: "https://me.example.com", failed: "막힘" }].map(due)).toEqual(Array(9).fill(false));
+    // AI가 막혀 덜 읽은 자료는 5분 뒤에 이어서 읽고, 세 번 안 되면 한 시간에 한 번만 해 본다
+    const part = (tries: number, minutes: number) => due({ ...readFile, failed: "일부", tries, checkedAt: ago(minutes) });
+    expect([part(1, 4), part(1, 6), part(2, 6), part(3, 6), part(3, 61)]).toEqual([false, true, true, false, true]);
+  });
+
+  it("한 부분이 막히면 반으로 나눠 바로 다시 읽고, 오늘 횟수를 다 썼으면 멈춘다", async () => {
+    const long = Array.from({ length: 40 }, (_, i) => `${i}번째로 한 일을 적은 줄 ${"가".repeat(60)}`).join("\n"), sent: number[] = [];
+    const slow = async (text: string) => { sent.push(text.length); if (text.length > 2000) throw new BackendError(502, "늦음"); return ai(found({ name: `경험 ${sent.length}` })); };
+    expect((await readPart(long, slow))?.projects).toHaveLength(2);
+    expect(sent).toHaveLength(3);
+    let calls = 0;
+    await expect(readPart(long, async () => { calls++; throw new BackendError(429, "오늘 횟수를 다 썼어요."); })).rejects.toThrow("오늘 횟수");
+    expect(calls).toBe(1);
+    await expect(readPart("짧은 글", async () => { calls++; throw new BackendError(502, "막힘"); }, 2, 0)).rejects.toThrow("막힘");
+    expect(calls).toBe(4);
   });
 
   it("같은 자료를 다시 읽으면 AI가 쓴 칸은 새 글로 바꾸고, 내가 고친 칸은 그대로 둔다", () => {
@@ -127,7 +139,6 @@ describe("자료를 나중에 더 넣으면", () => {
     const again = readDocument({ ...blank, projects: [mine] }, txt("경력기술서.pdf", "글"), NOW, ai(found({ name: "해지 방어를 위한 구독 고객 캠페인", org: "가상미디어", tools: ["SQL", "Braze"] })));
     expect(again.projects).toEqual([]);
     expect(again.merged[0]).toMatchObject({ id: mine.id, name: mine.name, outcome: "내가 고친 성과", org: "가상미디어", tools: ["SQL", "Braze"], knowledge: ["고객 세분화"], evidence: ["d-이력서.pdf", "d-경력기술서.pdf"] });
-    expect(again.result.mergedIds).toEqual([mine.id]);
   });
 
   it("새 자료에만 있는 숫자와 한 일은 덧붙이고, 같은 자료를 다시 읽으면 덧붙이지 않는다", () => {
@@ -171,10 +182,10 @@ describe("자료를 나중에 더 넣으면", () => {
     expect(cut.map((part) => part.match(/## 프로젝트 \d/g))).toEqual([["## 프로젝트 1"], ["## 프로젝트 2"], ["## 프로젝트 3"]]);
     expect(cut[1].startsWith("(앞 제목: 가상회사)\n## 프로젝트 2")).toBe(true);
     expect(joinAi([{ kind: "기타", projects: [], profile: EMPTY }, { kind: "이력서", projects: [], profile: EMPTY }]).kind).toBe("이력서");
-    const part = (kind: ReadAi["kind"], learned?: string[]): ReadAi => ({ kind, projects: [], profile: { ...EMPTY, ...(learned && { education: [], learned }) } });
+    const part = (kind: ReadAi["kind"], strengths?: string[]): ReadAi => ({ kind, projects: [], profile: { ...EMPTY, ...(strengths && { strengths }) } });
     expect(joinAi([part("이력서"), part("교육 자료"), part("교육 자료")]).kind).toBe("교육 자료");
-    expect(joinAi([part("교육 자료", ["통계: 가설 검정"]), part("교육 자료", ["SQL: 집계"])]).profile).toMatchObject({ education: [], learned: ["통계: 가설 검정", "SQL: 집계"] });
-    expect("learned" in joinAi([part("교육 자료")]).profile).toBe(false); // 예전 서버의 답은 못 찾은 것이 아니라 아직 모르는 것
+    expect(joinAi([part("이력서", ["협업: 일정 조율"]), part("이력서", ["분석: SQL"])]).profile.strengths).toEqual(["협업: 일정 조율", "분석: SQL"]);
+    expect("strengths" in joinAi([part("교육 자료")]).profile).toBe(false); // 예전 서버의 답은 못 찾은 것이 아니라 아직 모르는 것
   });
 
   it("교육 자료라고 직접 고른 자료는 프로젝트를 만들지 않는다. AI가 고른 것이면 팀 프로젝트를 살린다", () => {

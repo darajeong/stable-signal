@@ -33,7 +33,7 @@ export interface CoverAi { answer: string; unverified: string[]; unsupported: st
 export interface ReadAi {
   /** 내용을 보고 고른 자료 종류. 12/27에 생겼다 */ kind?: DocKind;
   projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string; /** 12/27에 생겼다. 서버가 아직 옛 버전이면 없다 */ roles?: RoleLine[]; knowledge?: string[]; /** 보낸 이름 목록에서 같은 경험의 순서(0부터), 없으면 -1 */ same?: number; /** same이 가리키는 내 프로젝트 */ sameId?: string })[];
-  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work">;
+  profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "strengths">;
 }
 export interface QuestionAi {
   question: string; type: InterviewType; interviewer: Interviewer; intent: string; about: "공고" | "기업" | "자기소개서" | "경력" | "프로필"; basis: string;
@@ -51,12 +51,19 @@ export interface SheetAi {
   questions: { about: string; question: string }[]; tips: { kind: string; text: string }[];
   /** 내 자료에서 확인하지 못한 말 */ doubt: string[];
 }
+/** 여러 자료에서 찾아 하나로 정리한 이력. differs는 자료마다 다르게 적힌 값, check는 넣기 전에 사용자에게 물을 말 */
+interface HistoryRow { name: string; start: string; end: string; sources: string[]; differs: { field: string; values: string[] }[]; check: string }
+export interface HistoryAi {
+  schools: (HistoryRow & { level: string; major: string; gpa: string; scale: string })[];
+  companies: (HistoryRow & { team: string })[];
+  courses: (HistoryRow & { status: string })[];
+}
 /** 그림이나 스캔 PDF에서 읽은 글자 */
 export interface OcrAi { text: string }
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune" | "kpi" | "sheet";
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune" | "kpi" | "sheet" | "history";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */
@@ -69,8 +76,8 @@ const post = <T>(task: SiteAiTask, body: unknown) => {
   return api<Reply<T>>(task === "fortune" ? "fortune" : `ai/${task}`, { method: "POST", body, headers: styleHeader(task, s.byUser[s.currentUserId]?.settings.writingStyle) });
 };
 
-/** AI 결과. 모델이 꺼져 있으면 null */
-export async function siteAi<T>(task: SiteAiTask, body: unknown, onWaking?: () => void): Promise<T | null> {
+/** AI 결과. 모델이 꺼져 있으면 null. again이 false면 서버를 깨우기만 하고 오류를 그대로 알린다(부르는 쪽이 글을 나눠 다시 보낼 때) */
+export async function siteAi<T>(task: SiteAiTask, body: unknown, onWaking?: () => void, again = true): Promise<T | null> {
   let reply: Reply<T>;
   try {
     reply = await post<T>(task, body);
@@ -78,6 +85,7 @@ export async function siteAi<T>(task: SiteAiTask, body: unknown, onWaking?: () =
     // 502는 '서버가 자는 중'일 수도, 'AI가 완성하지 못함'일 수도 있다. 서버가 깨어 있으면 바로 한 번만 다시 부르게 된다
     if (!(error instanceof BackendError) || (error.status !== 502 && error.status !== 504)) throw error;
     await wakeBackend(onWaking);
+    if (!again) throw error;
     reply = await post<T>(task, body);
   }
   return reply.ai ? reply : null;

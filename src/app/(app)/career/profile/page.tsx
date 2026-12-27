@@ -2,10 +2,12 @@
 /**
  * MY 커리어 › 내 프로필
  * - 나에 대한 정보: 직접 적는다. 기술·자격증은 자동완성, 어학은 시험·등급 고르기. [자료에서 불러오기] 모달로 자료에서 골라 넣을 수 있다.
+ *   이름·학력·회사·강점처럼 경력기술서에만 쓰는 것은 경력기술서 쓰기(components/studio/intro-edit.tsx)에서 고친다.
  * - 알림 받을 공고: AI 알림(새 공고·공고 변경)이 공고를 알릴지, 조용히 넘길지 거르는 조건. 저장 전 값으로 미리보기를 바로 계산한다.
  * - 이직 계획: 알림과 상관없이 다른 화면에서 쓰는 값 (마감 카드, 처우 협의, 모의 면접).
  */
 import * as React from "react";
+import Link from "next/link";
 import { useForm, Controller, useWatch, type Control } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -24,14 +26,13 @@ import { RolePicker } from "@/components/ui/role-picker";
 import { REGIONS } from "@/mocks/job-options";
 import { LanguageInput } from "@/components/ui/language-input";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
+import { PROFILE_FACTS } from "@/features/profile-facts";
 import { certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
 import { judgePosting, previewPrefs } from "@/features/preferences";
 import { doubtfulSkills } from "@/features/skill-noise";
 import { cn } from "@/lib/utils";
 
 const schema = z.object({
-  headline: z.string().max(80, "한 줄 소개는 80자까지 적을 수 있어요."),
-  name: z.string().trim().max(20, "이름은 20자까지 적을 수 있어요.").optional(),
   status: z.enum(["", "신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"]),
   segment: z.enum(["", "신입", "경력"]),
   totalYears: z.coerce.number().min(0).max(45),
@@ -41,13 +42,11 @@ const schema = z.object({
   locations: z.array(z.string()), companySize: z.array(z.string()), workStyle: z.array(z.string()),
   moveTiming: z.string(), moveReason: z.string().max(400), mustHaves: z.array(z.string()), interestCompanies: z.array(z.string()),
   skills: z.array(z.string()), certificates: z.array(z.string()), languages: z.array(z.string()), awards: z.array(z.string()),
-  education: z.array(z.string()), learned: z.array(z.string()), strengths: z.array(z.string()), work: z.array(z.string()),
-  resumeBirth: z.string(), gender: z.enum(["", "여성", "남성"]),
 });
 type F = z.infer<typeof schema>;
 
 /** 아직 적지 않은 숫자는 0 대신 빈칸으로 보여 준다 (저장할 때는 다시 0이 된다) */
-const formValues = (p: Partial<F>) => ({ ...p, education: p.education ?? [], learned: p.learned ?? [], strengths: p.strengths ?? [], work: p.work ?? [], resumeBirth: p.resumeBirth ?? "", gender: p.gender ?? "", totalYears: p.totalYears || "", desiredSalary: p.desiredSalary || "", currentSalary: p.currentSalary || "" }) as unknown as F;
+const formValues = (p: Partial<F>) => ({ ...p, totalYears: p.totalYears || "", desiredSalary: p.desiredSalary || "", currentSalary: p.currentSalary || "" }) as unknown as F;
 
 /** 칸 이름 + 이 칸이 쓰이는 곳 */
 function FieldLabel({ htmlFor, children, uses }: { htmlFor?: string; children: React.ReactNode; uses?: string }) {
@@ -156,13 +155,12 @@ function ProfileInner() {
   const sp = useSearchParams();
   const setProfile = useData((s) => s.setProfile);
   const p = d.profile;
-  const shown = mine ? { ...p, name: user.name } : p;
-  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: formValues(shown) });
+  const { register, handleSubmit, control, reset, setValue, getValues, formState: { errors, isDirty } } = useForm<F>({ resolver: zodResolver(schema) as never, defaultValues: formValues(p) });
   // 처음 로그인한 사람이 인사 창에서 적은 값도 바로 보이게, 창을 마쳤을 때 한 번 더 채운다
   const asked = p.name !== undefined;
-  React.useEffect(() => { reset(formValues(shown)); }, [d.userId, asked]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => { reset(formValues(p)); }, [d.userId, asked]); // eslint-disable-line react-hooks/exhaustive-deps
   const appliedJobIds = React.useMemo(() => d.applications.filter((a) => a.stage !== "지원 철회").map((a) => a.jobId), [d.applications]);
-  // 내 경험의 'AI가 방금 읽었어요' 카드에서 [확인하기]로 오면 불러오기 창을 바로 연다
+  // 다른 화면에서 ?import=1로 오면 불러오기 창을 바로 연다
   const [importOpen, setImportOpen] = React.useState(sp.get("import") === "1");
 
   const applyImport = (patch: FactsPatch, n: number) => {
@@ -171,11 +169,7 @@ function ProfileInner() {
   };
 
   const tags = (name: keyof F, suggestions: string[] = []) => <Controller control={control} name={name} render={({ field }) => <TagInput value={field.value as string[]} onChange={field.onChange} suggestions={suggestions} limit={REGIONS.length} id={String(name)} />} />;
-  /** 한 줄에 하나씩 적는 칸. 학력이나 강점은 길어서 꼬리표 대신 줄로 보여 준다 */
-  const rows = (name: "education" | "learned" | "strengths" | "work", placeholder: string) => <Controller control={control} name={name} render={({ field }) => <Textarea id={name} rows={Math.min(8, Math.max(2, field.value.length + 1))} value={field.value.join("\n")} onChange={(e) => field.onChange(e.target.value.split("\n"))} placeholder={placeholder} />} />;
-  const written = (lines: string[]) => lines.map((x) => x.trim()).filter(Boolean);
-  const onSubmit = (raw: F) => {
-    const v = { ...raw, education: written(raw.education), learned: written(raw.learned), strengths: written(raw.strengths), work: written(raw.work) };
+  const onSubmit = (v: F) => {
     setProfile(v); reset(formValues(v));
     toast.success("프로필을 저장했어요.", { description: "알림 받을 공고 조건은 다음 새 공고·공고 변경부터 반영돼요." });
   };
@@ -184,13 +178,11 @@ function ProfileInner() {
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
-      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(shown))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
+      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(p))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
-        <Card className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center">
+        <Card className="flex items-center gap-4 p-6">
           <Avatar name={user.name} color={user.avatarColor} size={64} />
-          <div className="flex-1"><div className="text-[20px] font-bold">{user.name} {!mine && <Badge size="sm" tone="warning">데모용 가상 프로필</Badge>}</div><div className="text-[13px] text-muted">{user.email}</div></div>
-          {mine && <div className="w-full sm:w-[160px]"><Label htmlFor="name">이름</Label><Input id="name" autoComplete="name" {...register("name")} placeholder="예: 김시그" />{errors.name && <p className="mt-1 text-[12px] text-error">{errors.name.message}</p>}</div>}
-          <div className="w-full sm:w-[360px]"><Label htmlFor="headline">한 줄 소개</Label><Input id="headline" {...register("headline")} placeholder="예: 제휴 마케팅 6년, 데이터 분석가로 이직 준비 중" />{errors.headline && <p className="mt-1 text-[12px] text-error">{errors.headline.message}</p>}</div>
+          <div className="min-w-0 flex-1"><div className="text-[20px] font-bold">{user.name} {!mine && <Badge size="sm" tone="warning">데모용 가상 프로필</Badge>}</div><div className="text-[13px] text-muted">{user.email}</div></div>
         </Card>
 
         <Section id="facts" title="나에 대한 정보" desc="직접 적거나, 내 경험에서 추출한 항목을 확인하고 선택해 불러올 수 있어요."
@@ -198,7 +190,7 @@ function ProfileInner() {
           {blankFacts && (
             <button type="button" onClick={() => setImportOpen(true)} className="flex items-center gap-3 rounded-[12px] border border-dashed border-primary/40 bg-primary-surface/30 px-4 py-3 text-left text-[13px] transition hover:bg-primary-surface/60 sm:col-span-2">
               <UploadCloud className="size-5 shrink-0 text-primary" />
-              <span className="flex-1"><b className="font-semibold">경력기술서나 이력서가 있으면 불러오세요.</b> <span className="text-fg-2">학력, 강점, 회사, 기술, 자격증, 어학을 찾아 드려요. 넣을 것만 골라요.</span></span>
+              <span className="flex-1"><b className="font-semibold">경력기술서나 이력서가 있으면 불러오세요.</b> <span className="text-fg-2">경력, 회사, 기술, 자격증, 어학을 찾아 드려요. 넣을 것만 골라요.</span></span>
             </button>
           )}
           <div><FieldLabel htmlFor="status" uses="공고 분석의 기본 관점">현재 상태</FieldLabel><NativeSelect id="status" placeholder="선택해 주세요" {...register("status")}>{["신입", "경력", "이직 준비", "직무 전환", "커리어 탐색 중"].map((x) => <option key={x}>{x}</option>)}</NativeSelect></div>
@@ -214,17 +206,10 @@ function ProfileInner() {
             <Controller control={control} name="certificates" render={({ field }) => <CatalogTagInput id="certificates" value={field.value} onChange={field.onChange} list={CERTIFICATES} label={certLabel} describe={(c) => [c.group, c.issuer].filter(Boolean).join(" · ")} placeholder="예: ADsP, 컴활, SQLD" />} /></div>
           <div className="sm:col-span-2"><FieldLabel htmlFor="languages" uses="경력기술서 초안 Languages">어학</FieldLabel>
             <Controller control={control} name="languages" render={({ field }) => <LanguageInput id="languages" value={field.value} onChange={field.onChange} />} /></div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="awards" uses="받은 상만 적어요 · 들은 교육은 위의 교육 과정에">수상</FieldLabel>{tags("awards")}</div>
+          <div className="sm:col-span-2"><FieldLabel htmlFor="awards" uses="받은 상만 적어요">수상</FieldLabel>{tags("awards")}</div>
         </Section>
 
-        <Section id="intro" title="경력기술서 맨 위에 넣을 내용" desc="프로젝트보다 먼저 나와요. 한 줄에 하나씩 적고, 비워 둔 것은 문서에 나오지 않아요.">
-          <div><FieldLabel htmlFor="resumeBirth" uses="필요한 회사에만 · AI에게 보내지 않아요">생년월일 (선택)</FieldLabel><Input id="resumeBirth" type="date" min="1930-01-01" max="2015-12-31" {...register("resumeBirth")} /></div>
-          <div><FieldLabel htmlFor="gender" uses="필요한 회사에만 · AI에게 보내지 않아요">성별 (선택)</FieldLabel><NativeSelect id="gender" {...register("gender")}><option value="">적지 않음</option><option>여성</option><option>남성</option></NativeSelect></div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="education" uses="Education · 세로줄( | ) 뒤에 적은 전공과 학점은 다음 줄에 나와요">학력</FieldLabel>{rows("education", "예: 가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)")}</div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="learned" uses="Professional Development · 학교 밖에서 들은 과정과 배운 내용">교육 과정</FieldLabel>{rows("learned", "예: 가나과학원 데이터 분석 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, 회귀 분석, SQL")}</div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="strengths" uses="Strengths · 3~5개가 알맞아요">강점</FieldLabel>{rows("strengths", "예: 데이터 분석: SQL로 고객을 나누고 캠페인 대상을 정함")}</div>
-          <div className="sm:col-span-2"><FieldLabel htmlFor="work" uses="Experience · 최근 회사부터">다닌 회사</FieldLabel>{rows("work", "예: 가나미디어 (2018.04 ~ 2024.06) | 광고 분석팀 매니저")}</div>
-        </Section>
+        <p className="rounded-[12px] bg-surface-2 px-4 py-3 text-[13px] text-fg-2">이름, 학력, 다닌 회사, 강점은 <Link href="/studio/resume/write" className="font-medium text-primary hover:underline">경력기술서 쓰기</Link>에서 고쳐요.</p>
 
         <Section id="prefs" title="알림 받을 공고" desc="새 공고나 공고 변경이 생겼을 때, 이 조건에 맞는 공고만 알려 드려요. 맞지 않으면 조용히 넘기고 기록만 남겨요.">
           <PrefPreviewCard control={control} appliedJobIds={appliedJobIds} watchedJobIds={d.monitoredJobs} />
@@ -247,8 +232,9 @@ function ProfileInner() {
       </div>
       <div className="sticky bottom-20 mt-6 flex justify-end pr-16 lg:bottom-6">{isDirty && <Button type="submit" className="shadow-pop"><Save />변경사항 저장</Button>}</div>
     </form>
-    <ImportFactsDialog key={importOpen ? "open" : "closed"} open={importOpen} onOpenChange={setImportOpen} onApply={applyImport}
-      current={{ segment: getValues("segment"), totalYears: Number(getValues("totalYears")) || 0, currentCompany: getValues("currentCompany"), currentRole: getValues("currentRole"), skills: getValues("skills"), certificates: getValues("certificates"), languages: getValues("languages"), awards: getValues("awards"), education: written(getValues("education")), learned: written(getValues("learned")), strengths: written(getValues("strengths")), work: written(getValues("work")), resumeBirth: getValues("resumeBirth"), gender: getValues("gender") }} />
+    <ImportFactsDialog key={importOpen ? "open" : "closed"} open={importOpen} onOpenChange={setImportOpen} onApply={applyImport} keys={PROFILE_FACTS}
+      desc="내 경험에 올린 자료에서 찾은 정보예요. 넣을 것만 체크하고, 넣은 뒤 [저장]을 눌러야 반영돼요."
+      current={{ segment: getValues("segment"), totalYears: Number(getValues("totalYears")) || 0, currentCompany: getValues("currentCompany"), currentRole: getValues("currentRole"), skills: getValues("skills"), certificates: getValues("certificates"), languages: getValues("languages"), awards: getValues("awards") }} />
     </>
   );
 }

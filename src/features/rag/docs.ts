@@ -50,7 +50,7 @@ export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로�
   line("어학", p.languages.length ? p.languages : "등록한 어학 성적 없음"),
   line("수상·교육", p.awards),
   line("학력", p.education),
-  line("교육 과정·배운 내용", p.learned),
+  line("교육 과정", p.learned),
   line("다닌 회사", p.work),
   line("강점", p.strengths),
 ], 2600);

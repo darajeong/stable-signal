@@ -38,7 +38,7 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
 /** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다 */
 const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
   { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 직무", href: "/career/experience?tab=recommend" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 점 세 개(•••)를 눌러 제외하세요." },
-  { what: "학력·교육·강점·기술·자격증이", where: [{ name: "내 프로필", href: "/career/profile?import=1" }, { name: "경력기술서", href: "/studio/resume/write" }], note: "내 프로필에서 확인하고 저장하면 경력기술서에도 들어가요." },
+  { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }], note: "저절로 넣지 않아요. ‘자료에서 불러오기’를 눌러 맞는 것만 고르세요." },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
 const COLS = "lg:grid lg:grid-cols-[minmax(0,2.6fr)_minmax(136px,1.2fr)_minmax(116px,1fr)_minmax(84px,.8fr)_minmax(56px,.5fr)_minmax(76px,.7fr)_68px] lg:gap-x-5";
@@ -69,8 +69,15 @@ export function Materials() {
   const blocked = waiting.filter(locked).length;
   // 새로 넣은 자료, 바뀌었는지 볼 때가 된 링크를 저절로 읽는다. 노션 연결을 아직 모르면 기다린다
   React.useEffect(() => {
-    const due = d.documents.filter((x) => isDue(x) && !(docSource(x) === "notion" && !notion.on));
-    if (due.length) void analyze(due.map((x) => x.id));
+    const go = () => {
+      const due = d.documents.filter((x) => isDue(x) && !(docSource(x) === "notion" && !notion.on));
+      if (due.length) void analyze(due.map((x) => x.id));
+    };
+    go();
+    // 덜 읽힌 자료가 있으면 화면을 열어 둔 채로도 때가 되면 이어서 읽는다
+    if (!d.documents.some((x) => x.inUse && x.failed && x.tries)) return;
+    const timer = setInterval(go, 60_000);
+    return () => clearInterval(timer);
   }, [d.documents, notion.on, analyze]);
   const [opened, setOpenList] = React.useState<boolean | null>(null);
   const openList = opened ?? (!!focusDoc || waiting.length > 0 || unread > 0); // 직접 여닫기 전에는 볼 자료나 아직 분석하지 않은 자료가 있으면 펼쳐 둔다
@@ -178,7 +185,7 @@ export function Materials() {
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
             <div className="border-t border-border">
-              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 제외되고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않고 배운 내용만 찾아요.</p>
+              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 제외되고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
               <div className={cn("mt-2 hidden border-b border-border px-4 pb-2 text-[12px] text-muted", COLS)} aria-hidden>{["자료", "자료 종류", "올린 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <span key={h}>{h}</span>)}</div>
               <ul className="divide-y divide-border">{d.documents.map((doc) => {
                 const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
@@ -193,7 +200,7 @@ export function Materials() {
                         <div className="flex items-center gap-2"><span className="truncate font-medium" title={nameOf(doc)}>{nameOf(doc)}</span>{doc.simulated && <SimBadge label="샘플" />}<Badge size="sm" tone={state.tone} className="shrink-0 lg:hidden">{state.label}</Badge></div>
                         <div className="mt-0.5 text-[12px] text-muted">{about}<span className="lg:hidden">{about && " · "}{fmtDateTime(doc.uploadedAt)}{doc.size > 0 && ` · ${size(doc.size)}`}</span></div>
                         {doc.more && done && !working && <p className="mt-1 text-[12px] text-fg-2">페이지가 많아서 앞에서부터 읽었어요. 꼭 넣을 페이지는 그 링크를 따로 넣어 주세요.</p>}
-                        {doc.failed && !working && <p className="mt-1 text-[12px] text-error">{doc.failed}{retry && <> <button type="button" onClick={() => void analyze([doc.id])} className="font-medium text-primary hover:underline">지금 다시 읽기</button></>}{locked(doc) && notion.signedIn && <> <button type="button" onClick={() => setConnecting(true)} className="font-medium text-primary hover:underline">노션 연결하기</button></>}</p>}
+                        {doc.failed && !working && <p className="mt-1 text-[12px] text-error">{doc.failed}{retry && <> <button type="button" onClick={() => void analyze([doc.id])} className="font-medium text-primary hover:underline">{isRead(doc) ? "지금 이어서 읽기" : "지금 다시 읽기"}</button></>}{locked(doc) && notion.signedIn && <> <button type="button" onClick={() => setConnecting(true)} className="font-medium text-primary hover:underline">노션 연결하기</button></>}</p>}
                         {doc.failed === NOT_SHARED && !working && !locked(doc) && <p className="mt-0.5 text-[12px] leading-relaxed text-fg-2"><a href={doc.url} target="_blank" rel="noreferrer" className="font-medium text-primary hover:underline">이 페이지를 노션에서 열고</a> 오른쪽 위 <b className="font-semibold">•••</b> → <b className="font-semibold">연결</b>에서 내가 만든 연결을 고른 다음, &lsquo;지금 다시 읽기&rsquo;를 눌러 주세요.</p>}
                       </div>
                     </div>

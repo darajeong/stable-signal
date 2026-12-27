@@ -2,14 +2,14 @@
  * 경력기술서에서 프로젝트가 아닌 부분 (12/27 다라가 준 형식).
  *   맨 위: Personal Information / Education / Professional Development / Strengths / Experience
  *   맨 뒤: Certificates & Languages / Awards
- * 내용은 모두 내 프로필에서 온다. 비어 있는 부분은 넣지 않는다.
+ * 경력기술서 쓰기에서 고치고(components/studio/intro-edit.tsx), 자격증·어학·수상만 내 프로필에서 고친다. 비어 있는 부분은 넣지 않는다.
  */
 import type { CareerProfile } from "@/types";
 
 export const INTRO_PARTS = [
   { key: "personal", label: "인적 사항", empty: "생년월일, 성별" },
   { key: "education", label: "학력", empty: "학교, 전공, 학점" },
-  { key: "learned", label: "교육 과정", empty: "학교 밖에서 들은 과정" },
+  { key: "learned", label: "교육 과정", empty: "없으면 비워 두세요" },
   { key: "strengths", label: "강점", empty: "내세울 역량 3~5개" },
   { key: "work", label: "회사 경력", empty: "회사와 재직 기간" },
   { key: "extra", label: "자격증·어학·수상", empty: "자격증, 어학 점수" },

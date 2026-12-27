@@ -1,6 +1,6 @@
 /**
  * 추천 직무: 적용한 프로젝트의 역량으로 직무 후보별 적합도를 계산한다.
- * MY 커리어 › 추천 직무, 공고 검색의 '내 추천 직무만' 칩, 내 경험의 'AI가 방금 읽었어요' 카드가 같이 쓴다.
+ * MY 커리어 › 추천 직무, 공고 검색의 '내 추천 직무만' 칩이 같이 쓴다.
  */
 import type { CompetencyKey, Project, RoleKey } from "@/types";
 import { ROLES } from "@/mocks/roles";
