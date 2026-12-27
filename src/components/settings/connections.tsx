@@ -55,6 +55,8 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
   const client = useQueryClient();
   const account = useAccountId();
   const connect = () => run(() => startGoogle(), "구글 연결을 시작하지 못했어요.");
+  // 구글이 끊은 연결을 새로 맺는다. 서버는 열쇠만 바꾸므로 예약한 알림과 공고 소식은 남는다. 켜 둔 메일 읽기 권한도 다시 묻는다
+  const reconnect = () => run(() => startGoogle("/settings#channels", !!links?.google.mail), "구글 연결을 시작하지 못했어요.");
   const disconnect = () => {
     if (!window.confirm(`구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.${links?.google.mail ? " 알림 메일 읽기도 꺼지고, 찾아 둔 공고 소식도 지워요." : ""}`)) return;
     void run(async () => { await disconnectGoogle(); await load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
@@ -72,7 +74,15 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
     <>
       <Line icon={<Mail />} title="Gmail" desc={g?.gmail ? `${g.email} · 예약한 알림을 내 메일로 보내요.` : "예약한 알림을 내 메일로 받아요. 이 연결로는 메일을 읽지 않아요."}>{google(g?.gmail)}</Line>
       <Line icon={<CalendarDays />} title="Google Calendar" desc={g?.calendar ? `${g.email} · 내 일정이 홈 캘린더에 보이고, 예약하면 일정이 바로 들어가고 휴대폰으로 알려요.` : "내 일정을 홈 캘린더에서 함께 봐요. 예약하면 내 캘린더에 일정이 들어가고, 그 시각에 휴대폰으로 알려요."}>{google(g?.calendar)}</Line>
-      {g?.email && <div className="border-b border-border py-2 text-right"><Button size="xs" variant="ghost" onClick={disconnect} disabled={busy}>구글 연결 끊기</Button></div>}
+      {g?.email && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border py-3">
+          <p className="min-w-0 flex-1 basis-64 text-[12px] text-muted">구글 비밀번호를 바꾸거나 6개월 동안 쓰지 않으면 구글이 연결을 끊어요. 알림이나 메일 소식이 오지 않으면 &lsquo;다시 연결&rsquo;을 눌러 주세요. 예약한 알림과 공고 소식은 지워지지 않아요.</p>
+          <div className="flex shrink-0 gap-1.5">
+            <Button size="xs" variant="secondary" onClick={reconnect} disabled={busy}>다시 연결</Button>
+            <Button size="xs" variant="ghost" onClick={disconnect} disabled={busy}>구글 연결 끊기</Button>
+          </div>
+        </div>
+      )}
       <Line icon={<MessageSquare />} title="Slack" desc={links?.slack ? "팀 슬랙 채널로 보내요." : "팀 시연 키가 있는 브라우저에서만 팀 채널로 보낼 수 있어요."}>
         <Badge tone={links?.slack ? "success" : "outline"}>{state || (links?.slack ? "연결됨" : "연결 안 됨")}</Badge>
       </Line>
