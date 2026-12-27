@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowRight, ExternalLink, FileText, Lightbulb, ShieldAlert, Target } from "lucide-react";
 import { COMPANIES } from "@/mocks/companies";
-import { dartSummary, eokText, filingUrl, NO_YEAR, pctText, quoteText, ratios, sourceLine, type Point } from "@/features/dart/data";
+import { dartSummary, eokText, isSaved, filingUrl, NO_YEAR, pctText, quoteText, ratios, sourceLine, type Point } from "@/features/dart/data";
+import { rememberCompany } from "@/features/dart/cards";
 import { statementOf, useCompany } from "@/features/dart/use-dart";
 import { latestVersion } from "@/features/agent/engine";
 import { withJob } from "@/features/job-journey";
 import { JOBS, currentVersion } from "@/mocks/jobs";
-import { useUserData } from "@/stores/data";
+import { useData, useUserData } from "@/stores/data";
 import { CompanyWait, ReadReport } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { AiBadge, JumpBar, Sec, SrcBadge, type SecDef } from "@/components/jobs/sections";
@@ -38,6 +39,13 @@ function Inner() {
   const state = useCompany(id);
   const { c, data: dart, live } = state;
   const [theme, setTheme] = React.useState<number | null>(null);
+  // 찾아서 연 회사는 기업 검색 목록에 카드로 남긴다
+  const update = useData((s) => s.update);
+  const settled = c && dart && !isSaved(c.id) ? dart : null;
+  React.useEffect(() => {
+    if (c && settled) update((dd) => { const next = rememberCompany(dd.foundCompanies, c, settled); return next === dd.foundCompanies ? {} : { foundCompanies: next }; });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- c와 settled는 그릴 때마다 새로 만들어진다. 내용이 바뀔 때만 적는다
+  }, [c?.id, settled?.fetchedAt, settled?.noted, update]);
   if (!c || !dart) return <CompanyWait state={state} />;
   const { note, noted, profile, employees, segments, rnd, report } = dart;
   const fs = statementOf(dart), hasFs = fs.years.length > 0;

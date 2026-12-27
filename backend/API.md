@@ -170,7 +170,7 @@
 
 - `POST /alerts/watch` `{"id", "watch", "check", "agree"}`: 지켜볼 마감일, 면접일, 희망 직무, 지난 지원 사유를 저장한다. `check: true`면 시간과 상관없이 바로 확인한다. 내 슬랙이면 본인이 켤 때 `agree: true`를 보내고, 켠 적이 없는 계정이면 저장하지 않고 `{"ok": false}`를 준다.
 - `DELETE /alerts/watch/{id}`: 저장한 정보를 지운다(자동 알림 끄기). 내 슬랙이면 모든 브라우저가 맡긴 것을 지운다.
-- `GET /alerts?id=`: 보낸 소식 20건. 내 슬랙이면 그 계정에 보낸 것이고, 맡긴 공고가 바뀐 소식(`change`)과 메일로 온 관심 공고(`mail`)도 있다(`app/my_alerts.py`). 재도전이면 `detail.strategy`에 전략이 있다.
+- `GET /alerts?id=`: 슬랙으로 보낸 알림을 새것부터 40건. 내 슬랙이면 그 계정에 보낸 것 전부다: 맡긴 공고가 바뀐 소식(`change`), 메일로 온 관심 공고(`mail`), 메일에서 고른 공고(`pick`), 지원 결과·면접 메일(`apply`), 예약한 알림(`reminder`)까지. 열어 볼 곳이 있으면 `detail.url`에 있고 `/`로 시작하면 사이트 안 주소다. 재도전이면 `detail.strategy`에 전략이 있다.
 - `POST /alerts/now` `{"id", "name", "kind": "passed" | "ready", "company", "ref"}`: 서류 합격, 지원 준비 끝을 바로 알린다. 같은 `ref`는 한 번만.
 - `POST /alerts/run`: 오늘 소식을 확인해 보내고 건수를 돌려준다. 한국 시간 8시 전에는 하지 않는다.
 
@@ -235,7 +235,7 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `GET /dart/{company}` | 기업개황, 직원 현황, 최근 공시 목록 `{"fetchedAt", "profile", "employees", "disclosures"}` |
 | `GET /dart/search?q=` | DART에 등록된 모든 회사를 이름이나 종목코드로 찾기. 두 글자부터, 12개까지, 상장사 먼저. `삼성SDS`처럼 영문 약자로 적어도 찾는다 |
 | `GET /dart/{company}/finance` | `{"연결": {"years", "quarters", "sources"}, "별도": {...}}`. 단위 억원. DART에 없는 값은 null |
-| `POST /ai/company` `{"company"}` | 12개 밖의 회사(고유번호만)의 최근 사업보고서나 감사보고서를 AI가 읽고 정리: 소개, 강점과 약점, 전략, 사업부 매출. 같은 보고서는 한 번만 읽고 모두에게 같은 결과를 준다. 읽을 보고서가 없으면 404 |
+| `POST /ai/company` `{"company"}` | 갖춰 두지 않은 회사(고유번호만)의 최근 사업보고서나 감사보고서를 AI가 읽고 정리: 소개, 강점과 약점, 전략, 사업부 매출. 같은 보고서는 한 번만 읽어 DB(`company_readings`)에 두고 모두에게 같은 결과를 준다. 읽을 보고서가 없으면 404 |
 | `POST /ai/filing` `{"company", "name", "no"}` | 공시 하나의 원문을 AI가 읽고 정리 `{"ai", "summary", "points", "job", "interview"}`. 원문에 없는 근거와 숫자는 서버가 버린다 |
 
 ## 7. 로그인 계정 (Supabase Auth)
@@ -253,9 +253,9 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `PUT /careers/{doc_id}` `{"title", "body"}` | 저장(있으면 바꿈). doc_id는 영문·숫자·`_ . -` 80자, 본문 20,000자, 문서 30개까지 |
 | `DELETE /careers/{doc_id}` | 삭제 |
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
-| `GET /my/career?rev=` | 계정에 저장한 내 경험 `{"ready", "on", "rev", "saved_at", "data"}`. 화면이 가진 판(`rev`)과 같으면 `data`는 null. 켠 적이 없으면 `on`이 false. 서버에 암호화 열쇠가 없으면 `ready`가 false. 합치는 일은 화면이 한다(`src/features/backend/career-box.ts`) |
-| `PUT /my/career` `{"rev", "data"}` | 저장. `?first=true`는 동의하고 켤 때, 없으면 이미 켠 사람이 바꿀 때. 답은 `{"rev", "saved_at"}`. 그사이 다른 기기가 저장했으면 409(새로 받아 합친 뒤 다시), 켜지 않았으면 404, 4MB를 넘으면 413. 생년월일·성별·연봉·전화번호 칸은 보내도 버리고, 나머지는 암호화해 둔다 |
-| `DELETE /my/career` | 끄기. 저장한 것을 바로 지운다 |
+| `GET /my/career?rev=` | 계정에 저장한 내 경험 `{"ready", "on", "off", "rev", "saved_at", "data"}`. 화면이 가진 판(`rev`)과 같으면 `data`는 null. 저장한 적이 없으면 `on`이 false, 본인이 저장하지 않기로 했으면 `off`가 true(화면이 다시 켜지 않는다). 서버에 암호화 열쇠가 없으면 `ready`가 false. 합치는 일은 화면이 한다(`src/features/backend/career-box.ts`) |
+| `PUT /my/career` `{"rev", "data"}` | 저장. `?first=true`는 화면이 저장한다고 알린 뒤 처음 저장할 때(`off`도 풀린다), 없으면 이미 저장하는 사람이 바꿀 때. 답은 `{"rev", "saved_at"}`. 그사이 다른 기기가 저장했으면 409(새로 받아 합친 뒤 다시), 켜지 않았으면 404, 4MB를 넘으면 413. 생년월일·성별·연봉·전화번호 칸은 보내도 버리고, 나머지는 암호화해 둔다 |
+| `DELETE /my/career` | 끄기. 저장한 것을 바로 지우고, 저장하지 않기로 했다고 적어 둔다. 저장한 적이 없어도 부를 수 있다 |
 | `GET /mails` | 채용 사이트 알림 메일에서 고른 소식 `{"ready", "on", "sites", "checked_at", "error", "boxes", "items", "mails", "read", "email", "checking", "pick"}`. 읽어 둔 것을 바로 돌려주고, 마지막 확인이 10분보다 오래됐으면 새 메일을 뒤에서 읽는다(`checking`이 true인 동안 화면이 다시 묻는다). `boxes`는 메일함마다의 상태 `{"gmail", "naver"}`이고 하나는 `{"ready", "on", "email", "error"}`다: `ready`는 서버가 켤 수 있는지(Gmail은 `GOOGLE_MAIL_READ=1`과 구글 키, 네이버는 `GOOGLE_CLIENT_SECRET`), `on`은 이 계정이 이었는지, `error`는 다시 이어야 하는 이유. 바깥의 `ready`와 `on`은 둘 가운데 하나라도 그런지. `items`는 최근 2주: `kind`(`바뀜`/`마감 임박`/`새 공고`), `company`, `title`, `change`(메일에 없으면 빈 글자), `link`(공고 주소, 없으면 null), `found`(회사 채용 목록에서 찾은 같은 공고 `{"url", "title"}`, 없으면 null), `source`, `received_at`, `mail`(그 메일을 여는 주소. 네이버는 메일함). `mails`는 공고가 든 메일마다 `{"source", "received_at", "mail", "postings"}`이고, `postings`에는 추천까지 모두 있다: `company`, `title`, `place`, `career`, `deadline`, `day`(마감 날짜, 없으면 null), `link`, `found`. `read`는 최근 2주에 읽은 채용 사이트 메일 수, `email`은 읽는 주소(둘이면 쉼표로 잇는다). `mails`, `read`, `email`, `checking`은 켠 계정에만 있다 |
 | (`apply`) | 지원한 회사가 보낸 메일 `{"ready", "on", "items"}`. 최근 2주에 온 것 가운데 지난 면접과 기한은 빼고, 먼저 챙길 것부터다. 하나는 `{"id", "kind", "company", "role", "when", "when_day", "place", "bring", "due", "due_day", "note", "received_at", "slack", "mail"}`. `kind`는 `결과`/`면접`/`답장 필요`/`제출 필요`/`입사 안내`/`제안`, `when_day`와 `due_day`는 날짜를 알 수 있을 때만(없으면 null). 결과가 합격인지는 어디에도 없다 |
 | (`pick`) | 메일마다 내 경력과 비교해 고른 결과 `{"ready", "on", "saved_at", "working", "slack", "picks", "quiet", "empty"}`. `on`은 동의하고 켰는지, `working`은 뒤에서 비교하는 중인지(화면이 다시 묻는다), `slack`은 내 슬랙을 연결했는지, `empty`는 공고가 없던 메일 수. `picks`(고름)와 `quiet`(조용히)의 한 줄은 `GET /mails/picks/{id}`와 같다 |

@@ -7,16 +7,16 @@ const NOW = new Date("2026-12-27T00:00:00+09:00");
 const project: Project = { id: "p", userId: "u", name: "반복 문의 줄이기", originalName: "", period: { start: "2024-01", end: "2024-06" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "VOC 분석을 통해 반복 문의 20% 감소", quantitative: [], qualitative: [], tools: ["SQL"], knowledge: ["VOC 분석"], roles: [{ kind: "문제 해결", text: "반복 문의 원인 분류" }], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: "" };
 
 describe("내 경험의 순서", () => {
-  const make = (name: string, start: string, end: string, updatedAt: string, wins = 0) => ({ ...project, id: name, name, period: { start, end }, updatedAt, quantitative: Array.from({ length: wins }, (_, n) => `${n}%`) });
+  const make = (name: string, start: string, end: string, updatedAt: string) => ({ ...project, id: name, name, period: { start, end }, updatedAt });
   const list = [
     make("하늘 지도", "", "", "2026-12-20"), make("Beta 앱", "2023-01", "2024-03", "2026-12-28"), make("가계부 10", "2025-02", "현재", "2026-12-01"),
-    make("가계부 2", "2024-01", "2024-03", "2026-12-02", 3), make("나무 기록", "2025-06", "", "2026-12-03"), make("다시 읽기", "", "", "2026-12-27"),
+    make("가계부 2", "2024-01", "2024-03", "2026-12-02"), make("나무 기록", "2025-06", "", "2026-12-03"), make("다시 읽기", "", "", "2026-12-27"),
   ];
   const names = (sort: Parameters<typeof sortProjects>[1]) => sortProjects(list, sort).map((p) => p.name);
-  it("이름순은 가나다, 그다음 ABC이고 숫자는 크기대로다", () => expect(names("이름순")).toEqual(["가계부 2", "가계부 10", "나무 기록", "다시 읽기", "하늘 지도", "Beta 앱"]));
-  it("기간순은 하는 중인 것부터이고, 기간을 모르는 것은 맨 뒤다", () => expect(names("기간순")).toEqual(["가계부 10", "나무 기록", "가계부 2", "Beta 앱", "다시 읽기", "하늘 지도"]));
-  it("최신순은 최근에 넣거나 고친 순이다", () => expect(names("최신순").slice(0, 2)).toEqual(["Beta 앱", "다시 읽기"]));
-  it("원래 목록은 바꾸지 않는다", () => { names("성과 많은 순"); expect(list[0].name).toBe("하늘 지도"); });
+  it("프로젝트 이름순은 가나다, 그다음 ABC이고 숫자는 크기대로다", () => expect(names("프로젝트 이름순")).toEqual(["가계부 2", "가계부 10", "나무 기록", "다시 읽기", "하늘 지도", "Beta 앱"]));
+  it("프로젝트 기간순은 하는 중인 것부터이고, 기간을 모르는 것은 맨 뒤다", () => expect(names("프로젝트 기간순")).toEqual(["가계부 10", "나무 기록", "가계부 2", "Beta 앱", "다시 읽기", "하늘 지도"]));
+  it("입력 최신순은 최근에 넣거나 고친 순이다", () => expect(names("입력 최신순").slice(0, 2)).toEqual(["Beta 앱", "다시 읽기"]));
+  it("원래 목록은 바꾸지 않는다", () => { names("입력 최신순"); expect(list[0].name).toBe("하늘 지도"); });
 });
 
 describe("프로젝트 형식", () => {

@@ -178,7 +178,7 @@ function ProfileInner() {
   return (
     <>
     <form onSubmit={handleSubmit(onSubmit)}>
-      <PageHeader title="내 프로필" desc="이 브라우저에 프로필을 저장하고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(p))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
+      <PageHeader title="내 프로필" desc="내 프로필을 적고, 관심 직무와 알림 받을 공고 조건을 설정할 수 있어요." actions={<><Button type="button" variant="secondary" size="sm" onClick={() => reset(formValues(p))} disabled={!isDirty}><RotateCcw />되돌리기</Button><Button type="submit" size="sm" disabled={!isDirty}><Save />저장</Button></>} />
       <div className="space-y-4">
         <Card className="flex items-center gap-4 p-6">
           <Avatar name={user.name} color={user.avatarColor} size={64} />

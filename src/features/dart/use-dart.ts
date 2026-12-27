@@ -2,9 +2,9 @@
 import * as React from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { COMPANIES } from "@/mocks/companies";
-import { useSiteAi, hasSavedAi, type SiteAi } from "@/features/site-ai/use-site-ai";
+import { useSiteAi, type SiteAi } from "@/features/site-ai/use-site-ai";
 import type { Company } from "@/types";
-import { companyFrom, isCorpCode, loadDart, mainStatement, NO_NOTE, type CompanyReading, type DartCompany, type DartFinance, type DartOverview } from "./data";
+import { companyFrom, isCorpCode, isSaved, loadDart, mainStatement, NO_NOTE, type CompanyReading, type DartCompany, type DartFinance, type DartOverview } from "./data";
 
 async function live<T>(path: string): Promise<T> {
   const response = await fetch(`/api/backend/dart/${path}`, { cache: "no-store" });
@@ -19,43 +19,40 @@ export interface CompanyState {
   /** 이름과 색 같은 기본 정보. 갖춰 두지 않은 회사는 DART의 답이 온 뒤에 생긴다 */ c?: Company;
   /** DART에 없는 회사 */ missing: boolean;
   data?: DartCompany; failed: boolean; /** 못 불러온 까닭 */ why?: string; /** 지금 DART에서 받은 자료인지 */ live: boolean; retry: () => void;
-  /** 갖춰 두지 않은 회사의 보고서를 AI가 읽는 일. 갖춰 둔 회사는 이미 정리해 두어서 쓰지 않는다 */ ai: SiteAi<CompanyReading>; asked: boolean; read: () => void;
+  /** 갖춰 두지 않은 회사의 보고서를 AI가 읽는 일. 갖춰 둔 회사는 이미 정리해 두어서 쓰지 않는다 */ ai: SiteAi<CompanyReading>;
 }
 
 /**
  * 기업 분석 화면의 회사 하나.
- * 갖춰 둔 12곳은 저장한 자료를 먼저 보여 주고, DART에서 지금 받은 공시와 재무가 오면 바꾼다. 그 밖의 회사(DART 고유번호)는 모두 지금 받는다.
+ * 갖춰 둔 회사는 저장한 자료를 먼저 보여 주고, DART에서 지금 받은 공시와 재무가 오면 바꾼다. 그 밖의 회사(DART 고유번호)는 모두 지금 받는다.
  */
 export function useCompany(id: string): CompanyState {
-  const ours = COMPANIES.find((x) => x.id === id), outside = !ours && isCorpCode(id), known = !!ours || outside;
-  const saved = useQuery({ queryKey: ["dart", id], queryFn: () => loadDart(id), enabled: !!ours, staleTime: Infinity });
+  const ours = COMPANIES.find((x) => x.id === id), kept = isSaved(id), outside = !kept && isCorpCode(id), known = kept || outside;
+  const saved = useQuery({ queryKey: ["dart", id], queryFn: () => loadDart(id), enabled: kept, staleTime: Infinity });
   const now = useQuery({ queryKey: ["dart-now", id], queryFn: () => live<DartOverview>(id), enabled: known, ...again });
   const finance = useQuery({ queryKey: ["dart-finance", id], queryFn: () => live<DartFinance>(`${id}/finance`), enabled: known, ...again });
 
-  // AI가 정리한 글: 다른 사람이 이미 정리했거나 이 브라우저에 있으면 바로, 아니면 단추를 눌렀을 때
-  const [pressed, setPressed] = React.useState(false);
+  // AI가 정리한 글: 다른 사람이 이미 정리했으면 그것을, 아니면 여는 대로 읽는다. 갖춰 둔 회사와 똑같이 보이게 단추를 두지 않는다
   const report = outside ? now.data?.report : null, shared = now.data?.read;
-  const body = { company: id };
-  const asked = !!report && !shared && (pressed || hasSavedAi("company", body, report.no));
-  const ai = useSiteAi<CompanyReading>("company", asked ? body : null, 0, report?.no);
+  const ai = useSiteAi<CompanyReading>("company", report && !shared ? { company: id } : null, 0, report?.no);
 
-  const years = finance.data?.["연결"]?.years.length ?? 0;
+  const count = (found?: DartFinance) => (found ? found["연결"].years.length + found["별도"].years.length : 0);
   let data: DartCompany | undefined;
-  if (ours) data = saved.data && {
+  if (kept) data = saved.data && {
     ...saved.data, noted: true,
     ...(now.data && { fetchedAt: now.data.fetchedAt, profile: now.data.profile, employees: now.data.employees ?? saved.data.employees, disclosures: now.data.disclosures }),
-    ...(finance.data && years >= saved.data.finance["연결"].years.length && { finance: finance.data }),
+    ...(finance.data && count(finance.data) >= count(saved.data.finance) && { finance: finance.data }),
   };
   else if (now.data && finance.data) {
     const made = shared ?? ai.data;
     data = { id, ...now.data, report: now.data.report ?? null, finance: finance.data, noted: !!made, note: made?.note ?? NO_NOTE, segments: made?.segments ?? null, rnd: made?.rnd ?? [], filings: {} };
   }
-  const error = outside ? now.error ?? finance.error : null;
+  const profile = (now.data ?? saved.data)?.profile, error = outside ? now.error ?? finance.error : null;
   return {
-    c: ours ?? (now.data ? companyFrom(id, now.data.profile) : undefined), missing: !known || error?.message === "404",
+    c: ours ?? (profile && companyFrom(id, profile)), missing: !known || error?.message === "404",
     data, failed: outside ? !!error : saved.isError, why: error ? WHY[error.message] : undefined, live: !!now.data,
     retry: () => void (outside ? Promise.all([now.isError && now.refetch(), finance.isError && finance.refetch()]) : saved.refetch()),
-    ai, asked, read: () => setPressed(true),
+    ai,
   };
 }
 

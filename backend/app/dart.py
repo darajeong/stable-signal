@@ -169,6 +169,8 @@ def read_statement(xml: str) -> list[dict]:
     years = []
     for n in (0, 1):
         year = {key: (round(got[key][n] * scale / EOK, 2) if key in got else None) for key in ACCOUNTS}
+        if year["tax"] and not _adds_up(year) and _adds_up(turned := {**year, "tax": -year["tax"]}):
+            year = turned  # 빼는 돈이라 세금을 괄호로 적은 회사(CJ올리브영)
         if not _balanced(year) or not (_adds_up(year) or "중단영업" in xml):
             return []
         years.append(_finish(year))

@@ -89,7 +89,7 @@ function Picked({ p, sample }: { p: MailPick; sample?: boolean }) {
         </Card>
       )}
 
-      {away && <Callout tone="info" title="내 경험이 아직 이 기기에 없어요">내 경험을 넣어 둔 컴퓨터에서 내 경험을 열고 &lsquo;계정에 저장하기&rsquo;를 누르면 여기에서도 경력기술서까지 이어 쓸 수 있어요. 저장하지 않으려면 그 컴퓨터에서 지원 관리 › 공고별 지원 준비를 열어 주세요. 이 공고가 거기에도 있어요.</Callout>}
+      {away && <Callout tone="info" title="내 경험이 아직 이 기기에 없어요">내 경험을 넣어 둔 컴퓨터에서 이 사이트를 한 번 열면 계정에 저장돼서, 여기에서도 경력기술서까지 이어 쓸 수 있어요. 저장하지 않으려면 그 컴퓨터에서 지원 관리 › 공고별 지원 준비를 열어 주세요. 이 공고가 거기에도 있어요.</Callout>}
 
       <div ref={start} className="scroll-mt-24" inert={sample}>
         {chosen && <Prepare key={`${chosen.company} ${chosen.title}`} job={{ posting: chosen, source: p.source, mail: p.mail }} reasons={isBest ? p.reasons : undefined} other={!isBest} away={away} />}

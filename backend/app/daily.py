@@ -67,6 +67,7 @@ agreed = Table(
     Column("agreed_at", String(40), nullable=False),
 )
 SENDING, SENT = "보내는 중", "보냄"
+LISTED = 40  # 시그 레이더 › 내 알림에 보일 만큼
 
 
 class Item(BaseModel):
@@ -353,7 +354,7 @@ class Daily:
         person = my_slack.mark(owner) if owner else (body or {}).get("name") or watch_id
         query = select(alerts.c.id, alerts.c.kind, alerts.c.text, alerts.c.detail, alerts.c.status, alerts.c.created_at)
         with self.engine.connect() as db:
-            rows = db.execute(query.where(alerts.c.person == person, alerts.c.text != "").order_by(alerts.c.created_at.desc()).limit(20)).mappings()
+            rows = db.execute(query.where(alerts.c.person == person, alerts.c.text != "").order_by(alerts.c.created_at.desc()).limit(LISTED)).mappings()
             return [dict(row) for row in rows]
 
     # 보내기

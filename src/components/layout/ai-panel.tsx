@@ -94,7 +94,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <div className="flex gap-2.5">
               <Sig size={28} mood="happy" className="mt-0.5 shrink-0" />
               <div className="max-w-[85%] rounded-[14px] border border-border bg-surface-2 px-3.5 py-2.5 text-[13.5px] leading-relaxed">
-                안녕하세요, {callName(user.name)}님! 무엇을 도와드릴까요?{readsScreen && <> 지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 내용도 함께 보고 답할게요.</>}
+                안녕하세요, {callName(user.name)}님!<br />무엇을 도와드릴까요?{readsScreen && <> 지금 보고 있는 <b className="font-semibold">{ctx.label}</b> 내용도 함께 보고 답할게요.</>}
               </div>
             </div>
             <div className="mt-4 pl-[38px]">

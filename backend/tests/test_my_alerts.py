@@ -6,7 +6,8 @@ import pytest
 from sqlalchemy import insert, literal, select
 
 from app import daily, my_alerts, notify, real_postings as real, recheck
-from app.alert_mails import Item, notes
+from app.alert_mails import Item, Items, notes
+from app.apply_mails import Letter
 from app.my_slack import links, mark
 from tests.test_alert_mails import Case, case, make  # noqa: F401 - pytest가 쓰는 준비물
 from tests.test_login import DARA, OTHER
@@ -312,3 +313,36 @@ def test_change_lines():
                {"kind": "마감 바뀜", "before": "2026-12-31 23:59", "after": "상시 (공고에 마감일이 없고, 지금 올라와 있음)"}, {"kind": "필수 요건 바뀜", "before": "2년", "after": "3년"},
                {"kind": "필수 삭제", "before": "Python", "after": None}]
     assert notify.change_lines(changes) == ["마감: 12월 31일 → 상시채용", "우대에서 필수로: SQL 경험", "필수 요건: 2년 → 3년", "빠진 필수 요건: Python", "새 우대 요건: 영어"]
+
+
+# 시그 레이더 › 내 알림
+def test_radar_lists_everything_sent_to_my_slack_newest_first(me):
+    """매일 아침 소식, 메일에서 고른 공고, 지원 결과·면접 메일, 예약 알림이 한 목록에 모인다. 다른 계정에는 보이지 않는다."""
+    from tests.test_apply_mails import INTERVIEW, LETTER, SENDER, SUBJECT
+
+    me.on()
+    me.mail()
+    me.check()
+    me.save(deadlines=[due()])
+    pick, deadline = me.sent
+    pairs = {Letter: lambda messages: LETTER, Items: me.read}
+    me.service.model.with_structured_output.side_effect = lambda schema: type("Writer", (), {"invoke": staticmethod(pairs.get(schema, me.compare))})
+    assert me.call("PUT", "/mails/apply").status_code == 200
+    me.skip_minute()
+    me.case.gmail.put("a1", sender=SENDER, subject=SUBJECT, plain=INTERVIEW, at=datetime.now(UTC) + timedelta(seconds=5))
+    me.check()
+    at = datetime.now(UTC) + timedelta(hours=1)
+    me.call("POST", "/reminders", json={"title": "가상상점 제출", "at": at.isoformat(), "channels": ["slack"]})
+    me.call("POST", "/reminders", json={"title": "아직 오지 않은 알림", "at": (at + timedelta(days=1)).isoformat(), "channels": ["slack"]})
+    me.case.client.app.state.reminders.run(at + timedelta(minutes=1))
+
+    got = me.call("GET", f"/alerts?id={ID}").json()["alerts"]
+    kinds = {row["kind"]: row for row in got}
+    assert len(got) == 4 and got[0]["kind"] == "reminder" and {row["status"] for row in got} == {"보냄"}
+    assert [row["created_at"] for row in got] == sorted((row["created_at"] for row in got), key=datetime.fromisoformat, reverse=True)
+    assert kinds["pick"]["text"] == "📬 링크드인 메일 속 공고 4개 중 1개를 골랐어요\n가상상점 · 서비스 기획자" and kinds["pick"]["detail"]["url"] == button(pick)[1].removeprefix(SITE)
+    assert "가상상점 지원 마감이 3일 남았어요" in kinds["deadline"]["text"] and "가상상점" in words(deadline)
+    assert "가상전자 면접 안내가 왔어요" in kinds["apply"]["text"] and "남았어요" not in kinds["apply"]["text"] and kinds["apply"]["detail"]["title"] == "메일 보기"
+    assert kinds["reminder"]["text"] == "🔔 가상상점 제출"
+    for place in (me.picks, me.case.client.app.state.apply, me.case.client.app.state.reminders):
+        assert place.sent(OTHER, 40) == []

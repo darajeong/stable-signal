@@ -14,6 +14,8 @@ import { useUI } from "@/stores/ui";
 import { ensureSeed, useData, useMe } from "@/stores/data";
 import { ReminderClock } from "@/components/reminders/reminder-clock";
 import { useAlertSync } from "@/features/backend/alerts";
+import { FeatureTour } from "@/components/tour/feature-tour";
+import { CareerSaveNotice } from "@/components/career/career-save";
 import { useCareerSync } from "@/features/backend/career-sync";
 import { usePickSync } from "@/features/backend/mail-pick";
 import { settleWorkspace } from "@/features/backend/sign-in";
@@ -81,7 +83,7 @@ function MobileDrawer() {
   );
 }
 
-/** 화면을 그리지 않고, 매일 아침 알림과 공고 고르기에 쓸 정보, 계정에 저장하기로 한 내 경험을 서버와 맞춘다 */
+/** 화면을 그리지 않고, 매일 아침 알림과 공고 고르기에 쓸 정보, 계정에 저장하는 내 경험을 서버와 맞춘다 */
 function AlertSync() { useAlertSync(); usePickSync(); useCareerSync(); return null; }
 
 /**
@@ -140,6 +142,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <MobileNav />
       <MobileDrawer />
       <AccountSheet />
+      <CareerSaveNotice />
+      <FeatureTour />
     </div>
   );
 }
