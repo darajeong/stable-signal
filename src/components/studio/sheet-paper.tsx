@@ -19,11 +19,13 @@ import { birthOf, editEntry, editSkills, genderOf, listOf, periodOf, yearsOf } f
 import { useData, useUserData } from "@/stores/data";
 import { cn } from "@/lib/utils";
 
+/** 바로 가기 메뉴(sheet-nav.tsx)가 찾아가는 자리 */
+export const partId = (key: string) => `sheet-part-${key}`;
 const PROSE = "ss-prose break-words [&>:first-child]:mt-0!";
 const saved = (undo: () => void) => toast.success("고친 글을 저장했어요.", { id: "paper", description: undefined, action: { label: "되돌리기", onClick: undo } });
 const wrong = (how: string) => toast.error("고치기 전으로 되돌렸어요.", { id: "paper", description: how, action: undefined });
 
-export function SheetPaper({ parts, projects, sheet, target, looking, open, onOpen, onPaste }: { parts: FinalPart[]; projects: Project[]; sheet: CareerSheet; target?: SheetTarget; /** 자료에서 자격증과 활동을 찾는 중인지 */ looking: boolean; /** AI에게 부탁하는 칸이 펼쳐진 프로젝트 */ open: string | null; onOpen: (id: string | null) => void; /** 자격증과 활동이 모두 비어 있을 때 맨 끝에 보여 줄 단추. 없으면 보여 주지 않는다 */ onPaste?: () => void }) {
+export function SheetPaper({ parts, projects, sheet, target, looking, open, onOpen, onWrite, onCompare, onPaste }: { parts: FinalPart[]; projects: Project[]; sheet: CareerSheet; target?: SheetTarget; /** 자료에서 자격증과 활동을 찾는 중인지 */ looking: boolean; /** AI에게 부탁하는 칸이 펼쳐진 프로젝트 */ open: string | null; onOpen: (id: string | null) => void; onWrite: (id: string, ask?: { text: string; mine: boolean }) => void; onCompare: (id: string) => void; /** 자격증과 활동이 모두 비어 있을 때 맨 끝에 보여 줄 단추. 없으면 보여 주지 않는다 */ onPaste?: () => void }) {
   const { d, user, mine } = useUserData();
   const setProfile = useData((s) => s.setProfile), p = d.profile;
   const save = (patch: Partial<CareerProfile>) => {
@@ -76,13 +78,13 @@ export function SheetPaper({ parts, projects, sheet, target, looking, open, onOp
     <div className="force-light rounded-[14px] border border-border bg-white px-2 py-6 text-fg sm:px-7 sm:py-8">
       {parts.map((part, i) => {
         const id = part.key.startsWith("project:") ? part.key.slice(8) : null, project = id && projects.find((x) => x.id === id);
-        if (!project) return <section key={part.key} className={cn("px-3", i > 0 && "mt-6")}><div className={PROSE}>{intro[part.key as IntroPart]?.()}</div></section>;
+        if (!project) return <section key={part.key} id={partId(part.key)} className={cn("scroll-mt-28 px-3", i > 0 && "mt-6")}><div className={PROSE}>{intro[part.key as IntroPart]?.()}</div></section>;
         const item = sheet.items[project.id], status = statusOf(project, item), on = open === project.id, busy = sheet.isBusy(project.id);
         return (
-          <section key={part.key} id={`sheet-${project.id}`} onFocus={(e) => focus(project.id, e.currentTarget)} className={cn("relative mt-3 scroll-mt-24 rounded-[12px] px-3 py-2.5", on && "ring-2 ring-primary/40")}>
+          <section key={part.key} id={`sheet-${project.id}`} onFocus={(e) => focus(project.id, e.currentTarget)} className={cn("relative mt-3 scroll-mt-28 rounded-[12px] px-3 py-2.5", on && "ring-2 ring-primary/40")}>
             <ProjectText project={project} item={item} sheet={sheet} busy={busy} />
             <Badge size="sm" tone={busy ? "primary" : STATUS_TONE[status]} className="absolute top-2.5 right-3">{busy ? "쓰는 중" : STATUS_NAME[status]}</Badge>
-            {on && <ProjectTools project={project} sheet={sheet} hasPosting={!!target?.posting} onClose={() => { (document.activeElement as HTMLElement | null)?.blur(); onOpen(null); }} />}
+            {on && <ProjectTools project={project} sheet={sheet} hasPosting={!!target?.posting} onWrite={(ask) => onWrite(project.id, ask)} onCompare={() => onCompare(project.id)} onClose={() => { (document.activeElement as HTMLElement | null)?.blur(); onOpen(null); }} />}
           </section>
         );
       })}

@@ -11,37 +11,23 @@ import { Sig } from "@/components/brand/sig";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card, Chip, CompanyMark, Empty, Input, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
 import { topRecommended } from "@/features/job-recommend";
-import type { ImportedJob } from "@/features/job-import/parse";
-import type { RealJob, RealJobs } from "@/features/real-jobs/boards";
+import type { RealJob } from "@/features/real-jobs/boards";
+import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
 import { pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
 import { cn, fmtDateTime, fromNow } from "@/lib/utils";
-import { COMPANIES } from "@/mocks/companies";
 import { ROLES } from "@/mocks/roles";
 import { useUserData } from "@/stores/data";
 
 const PER = 9;
 const START: RealFilters = { segment: "전체", sort: "추천순", industry: [], place: [], remote: [] };
 
-async function load(): Promise<RealJobs> {
-  const response = await fetch("/api/real-jobs");
-  if (!response.ok) throw new Error(String(response.status));
-  return response.json();
-}
-
 /** 같은 화면이 열려 있어도 새 분석이 시작되게 때를 붙인다 */
 const newAnalysis = () => `/jobs/analyze?t=${Date.now()}`;
-
-/** Lever·Ashby는 회사 이름 대신 영어 주소를 준다. 읽기 좋은 이름으로 바꿔 분석에 넘긴다 */
-function withName(posting: ImportedJob, job: RealJob) {
-  if (posting.source === "Greenhouse") return posting;
-  const company = COMPANIES.find((c) => c.name === job.company)?.nameEn ?? job.company;
-  return { ...posting, company, text: posting.text.replace(/^\[[^\]]*\]/, `[${company}]`) };
-}
 
 export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const { d } = useUserData();
   const router = useRouter();
-  const { data, isLoading, isError, refetch } = useQuery({ queryKey: ["real-jobs"], queryFn: load, staleTime: 10 * 60_000, retry: 1 });
+  const { data, isLoading, isError, refetch } = useQuery(REAL_JOBS);
   const top = React.useMemo(() => topRecommended(d.projects, 3, d.profile.desiredRoles[0]), [d.projects, d.profile.desiredRoles]);
   const [q, setQ] = React.useState("");
   const [f, setF] = React.useState<RealFilters>(START);
@@ -65,19 +51,15 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const analyze = async (job: RealJob) => {
     if (opening) return;
     setOpening(job.id);
-    const original = { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") };
     try {
-      const response = await fetch(`/api/job-import?url=${encodeURIComponent(job.importUrl)}`);
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) { toast.error(body.detail ?? "공고를 불러오지 못했어요.", { action: original }); return; }
-      const posting = withName(body as ImportedJob, job);
+      const posting = await importRealJob(job);
       sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({
         text: posting.text, segment: job.entry ? "신입" : job.years ? "경력" : d.profile.segment || "경력",
         source: { source: posting.source, url: job.url, company: posting.company },
       }));
       router.push(newAnalysis());
-    } catch {
-      toast.error("공고를 불러오지 못했어요. 잠시 후 다시 눌러 주세요.", { action: original });
+    } catch (error) {
+      toast.error((error as Error).message, { action: { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") } });
     } finally { setOpening(null); }
   };
 

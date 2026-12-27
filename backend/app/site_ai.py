@@ -17,7 +17,7 @@ from langsmith import tracing_context
 from pydantic import BaseModel, Field, model_validator
 
 from .career_history import HistoryBody, history
-from .career_rag import CHECK_PROMPT, LABEL, Checked, Doc, _check, _show, chunks, unknown_numbers
+from .career_rag import CHECK_PROMPT, LABEL, Checked, Doc, _check, _numbers, _show, chunks, unknown_numbers
 from .usage import track
 
 REWRITE_BEFORE = 18  # 초. 이보다 오래 걸렸으면 다시 쓰지 않는다(화면 중계가 55초에 끊는다)
@@ -815,6 +815,7 @@ class SheetBody(BaseModel):
     kpis: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=8)
     notes: list[SheetNote] = Field(default=[], max_length=16)  # 추가 질문에 지원자가 직접 적은 답
     wants: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=8)  # 공고가 찾는 것 (match의 points)
+    source: str = Field(default="", max_length=6000)  # 올린 자료에서 이 프로젝트가 나오는 부분. 읽을 때 빠진 숫자를 여기서 찾는다
     ask: str = Field(default="", max_length=300)  # 지금 글을 이렇게 고쳐 달라는 부탁
     said: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=5)  # 전에 부탁하면서 직접 적은 말. 거기 적은 사실을 다시 쓸 때 잃지 않게 한다
     now: str = Field(default="", max_length=6000)  # 부탁할 때 화면에 보이던 글
@@ -832,7 +833,7 @@ class SheetTip(BaseModel):
 
 class SheetOutcome(BaseModel):
     how: str = Field(description="HOW. 그 결과를 낳은 결정적인 행동·방법·전략. 한 일을 모두 늘어놓지 않는다. '~을 통해', '~해'처럼 뒤에 결과가 이어지게 끝낸다. 70자 이내. 예: 'TV·디지털 예산 배분을 타겟별로 다시 짠 미디어믹스 전략을 통해'")
-    result: str = Field(description="RESULT. 그래서 무엇이 얼마나 달라졌는지. 명사로 끝낸다. 80자 이내. 예: '통합 광고 효과 전년 동기 대비 약 5%p 개선'")
+    result: str = Field(description="RESULT. 그래서 무엇이 얼마나 달라졌는지. 명사로 끝낸다. 자료에 숫자가 있으면 꼭 넣는다. 80자 이내. 예: '통합 광고 효과 전년 동기 대비 약 5%p 개선'")
 
 
 class Sheet(BaseModel):
@@ -848,9 +849,23 @@ class Sheet(BaseModel):
     tips: list[SheetTip] = Field(description="더 좋아지게 할 제안 1~4개. questions와 같은 말을 되풀이하지 않는다")
 
 
+# 날짜가 아닌 숫자와 단위. 'GA4', 'B2B' 같은 이름에 든 숫자는 뺀다
+DATE = re.compile(r"(?:19|20)\d{2}\s?(?:년(?:\s?\d{1,2}월)?|[.\-/]\s?\d{1,2}(?!\d)(?:[.\-/]\s?\d{1,2})?)|\d{1,2}월(?:\s?\d{1,2}일)?|(?<!\d)(?:19|20)\d{2}(?!\d)")
+FIGURE = re.compile(r"(?<![A-Za-z\d.])\d[\d,]*(?:\.\d+)?\s?(?:%p|%|배|[만천백억]*\s?[원건명개곳회위점시분초일주달])")
+
+
+def _figures(text: str) -> list[str]:
+    """성과로 쓸 만한 숫자(단위까지). 날짜와, 목표로만 적은 숫자는 뺀다"""
+    done = "\n".join(line for line in text.splitlines() if not re.search(r"목표|예상|예정|계획", line) or re.search(r"달성|초과|대비", line))
+    return list(dict.fromkeys(found.strip() for found in FIGURE.findall(DATE.sub(" ", done))))
+
+
 SHEET_PROMPT = """너는 경력기술서를 다듬는 채용 전문가다. 프로젝트 하나를 성과와 본인의 기여가 드러나게 쓴다.
-- '프로젝트 자료'와 '지원자가 직접 적은 답'에 있는 사실만 쓴다. 없는 경험, 숫자, 기술, 협업 상대를 만들지 않는다. 모자란 것은 questions로 묻고, 권하는 것은 tips에만 쓴다.
-- 핵심성과는 HOW와 RESULT를 나눠 쓴다. 둘을 이으면 자연스러운 한 문장이 되어야 한다. 결과마다 그 결과를 낳은 방법을 따로 적는다.
+- '프로젝트 자료', '자료 원문', '지원자가 직접 적은 답'에 있는 사실만 쓴다. 없는 경험, 숫자, 기술, 협업 상대를 만들지 않는다. 모자란 것은 questions로 묻고, 권하는 것은 tips에만 쓴다.
+- 핵심성과는 HOW와 RESULT를 나눠 쓴다. 둘을 이으면 자연스러운 한 문장이 되어야 한다. HOW는 '진행', '수행' 같은 명사로 끝내지 않는다. 여러 결과가 같은 방법에서 나왔으면 첫 문장에만 자세히 쓰고, 다음 문장의 HOW에는 그 결과와 바로 이어지는 행동만 짧게 써서 같은 말을 되풀이하지 않는다.
+- 핵심성과에는 자료에 있는 숫자를 꼭 살린다. 달라진 정도(비율, 금액, 시간, 건수, 순위)가 먼저고, 그런 숫자가 없으면 일의 크기를 보여 주는 숫자(다룬 건수, 인원, 제휴사 수, 예산, 횟수)를 쓴다. 전과 뒤의 숫자가 다 있으면 둘 다 쓴다.
+- 숫자는 적힌 값과 단위를 그대로 옮긴다. 계산하거나 어림하지 않는다. 이루지 못한 목표나 예상 숫자는 어디에도 쓰지 않는다. 날짜와 기간은 성과가 아니다. 숫자가 없으면 숫자 없이 쓰고 questions에서 '지표'로 묻는다.
+- '자료 원문'에는 다른 프로젝트의 이야기가 섞여 있을 수 있다. 이 프로젝트의 것이 분명한 사실과 숫자만 가져온다.
 - 담당 역할은 업무 이름이 아니라 본인이 한 행동으로 자세히 쓴다. 자료에 적힌 도구, 대상, 방법, 기준, 숫자, 함께한 팀을 줄여 없애지 않는다. 팀이 한 일을 혼자 한 것처럼 쓰지 않는다.
 - 자료에 없는 역할 유형을 억지로 채우지 않는다.
 - '공고가 찾는 것'이 있으면 그것과 이어지는 사실을 앞에 두고 더 자세히 쓰며, 같은 일이면 공고가 쓰는 말로 부른다. 자료에 없으면 공고에 있어도 쓰지 않는다.
@@ -862,10 +877,16 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     p = body.project
     notes = "\n".join(f"- {n.question} → {n.answer.strip()}" for n in body.notes if n.answer.strip())
     notes = "\n".join([notes, *[f"- (전에 부탁하며 적은 말) {text.strip()}" for text in body.said if text.strip()]]).strip()
-    source = "\n".join([p.show(), notes, body.ask])
+    source = "\n".join([p.show(), notes, body.source, body.ask])
+    # 성과라고 적어 둔 곳의 숫자는 핵심성과에 남아야 한다
+    results = _figures("\n".join([p.outcome, *p.quantitative, *[n.answer for n in body.notes if n.about in ("지표", "전후 변화")]]))
+    spare = [] if results else _figures(f"{p.process}\n{' '.join(p.roles)}\n{notes}\n{body.source}")
+    # 처음부터 알려 주면 숫자를 빠뜨려 다시 쓰는 일이 줄어든다
+    figures = f"\n\n핵심성과에 살릴 숫자: {', '.join(results[:8])}" if results else f"\n\n자료에 있는 숫자(이 프로젝트의 결과나 일의 크기를 보여 주는 것이면 핵심성과에 쓴다): {', '.join(spare[:8])}" if spare else ""
     wants = "\n".join(f"- {w}" for w in body.wants if w.strip())
     human = (f"지원 직무: {body.target or '(정하지 않음)'}\n지원 직무의 KPI: {', '.join(body.kpis) or '(없음)'}\n\n프로젝트 자료\n{p.show()}"
-             + (f"\n\n지원자가 직접 적은 답\n{notes}" if notes else "") + (f"\n\n공고가 찾는 것(지원자의 자료가 아니다)\n{wants}" if wants else "")
+             + (f"\n\n자료 원문(이 프로젝트가 나오는 부분)\n{body.source}" if body.source.strip() else "")
+             + (f"\n\n지원자가 직접 적은 답\n{notes}" if notes else "") + ("" if body.ask.strip() else figures) + (f"\n\n공고가 찾는 것(지원자의 자료가 아니다)\n{wants}" if wants else "")
              + (f"\n\n지금 글\n{body.now}\n\n부탁: {body.ask}" if body.ask.strip() else ""))
     docs = [Doc(id=f"project{at}", title=p.name[:200] or "프로젝트", text=source[at:at + 6000]) for at in range(0, min(len(source), 18_000), 6000)]
     doubted: dict[str, list[str]] = {}
@@ -884,6 +905,13 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
         found = _numbers_note(text, source)
         if not body.ask.strip() and len(sentences(made)) < min(written_results, 4):
             found.append(f"자료의 성과는 {written_results}가지인데 핵심성과를 {len(sentences(made))}개만 썼다. 합치지 말고 하나씩 나눠 쓴다.")
+        if not body.ask.strip():
+            shown = "\n".join(line for line, _ in sentences(made))
+            lost = [x for x in results if not _numbers(x) <= _numbers(shown)]
+            if lost and len(results) - len(lost) < 4:
+                found.append(f"자료의 성과에 적힌 숫자 {', '.join(lost[:4])}이(가) 핵심성과에 없다. 그 숫자가 보여 주는 결과를 핵심성과에 넣는다.")
+            elif spare and not _figures(shown):
+                found.append(f"핵심성과에 숫자가 없다. 자료에 {', '.join(spare[:6])}이(가) 있다. 이 프로젝트의 결과나 일의 크기를 보여 주는 것이면 핵심성과에 넣고, 아니면 숫자 없이 둔다.")
         doubted[text] = _unsupported(model, docs, text)
         return found + [f"'{phrase}'은(는) 자료에 없다. 빼거나 자료에 있는 말로 바꾼다." for phrase in doubted[text]]
 

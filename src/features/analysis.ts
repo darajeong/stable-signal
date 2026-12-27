@@ -75,9 +75,9 @@ export function parseJD(text: string): ParsedJD {
     if (isNotice(raw)) { section = "notice"; continue; }
     if (raw.length < 30 && !isItem(raw) && H_INTRO.test(bare(raw))) { section = "intro"; continue; }
     // '[회사] 가나다컴퍼니', '회사명: 가나다컴퍼니', '[포지션] 파트너십 매니저', '모집 직무: …' 같은 이름표 줄
-    const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/);
+    const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/) ?? raw.match(/^\s*company(?:\s*name)?\s*[:：]\s*(.+)$/i);
     if (co && !companyName) { companyName = co[1].trim(); continue; }
-    const pos = raw.match(/^\s*\[?\s*(?:포지션|모집\s*직무|직무명|직무|공고명|채용\s*포지션)\s*\]?\s*[:：]?\s*(.+)$/);
+    const pos = raw.match(/^\s*\[?\s*(?:포지션|모집\s*직무|직무명|직무|공고명|채용\s*포지션)\s*\]?\s*[:：]?\s*(.+)$/) ?? raw.match(/^\s*(?:job\s*title|position|role)\s*[:：]\s*(.+)$/i);
     if (pos && !title) { title = pos[1].trim(); continue; }
     const m = raw.match(/^\[(.+?)\]\s*(.+)$/);
     if (!title && m && !H_RESP.test(raw) && !H_REQ.test(raw) && !H_PREF.test(raw) && !H_DOC.test(raw)) { companyName = companyName ?? m[1]; title = m[2]; continue; }

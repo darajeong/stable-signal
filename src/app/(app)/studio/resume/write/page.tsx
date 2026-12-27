@@ -1,7 +1,8 @@
 "use client";
 /**
  * 경력기술서 (한 화면)
- * - 위: 지원할 공고. 새 공고를 넣으면 맞는 프로젝트를 고르고 그 공고에 맞춰 쓴다. 공고 없이 쓰는 기본 경력기술서도 있다
+ * - 위: 낼 공고. 공고 검색, 링크·본문, PDF·그림으로 넣으면 맞는 프로젝트를 고르고, 다듬기 창에서 전과 뒤를 견줘 본다. 공고 없이 쓰는 기본 경력기술서도 있다
+ * - 바로 가기 메뉴: 문서의 부분으로 바로 가고, 지금 보는 부분을 알려 준다
  * - 왼쪽: 문서에 넣을 것과 순서. 처음에는 모두 켜져 있다
  * - 오른쪽: 내려받을 문서 그대로. 글을 누르면 그 자리에서 바로 고친다. 프로젝트를 누르면 아래에 AI에게 부탁하는 칸이 펼쳐진다. 질문과 제안은 문서에 들어가지 않는다
  * - 내보내기: PDF, Word, 내 노션, 복사, 문서 보관함
@@ -20,6 +21,8 @@ import { NotionSend } from "@/components/career/notion-send";
 import { useFillTail, useHistory } from "@/components/career/use-history";
 import { IntroEditDialog } from "@/components/studio/intro-edit";
 import { PostingBar } from "@/components/studio/posting-bar";
+import { RefineDialog, type RefineAsk } from "@/components/studio/refine-dialog";
+import { SheetNav } from "@/components/studio/sheet-nav";
 import { SheetOutline } from "@/components/studio/sheet-outline";
 import { SheetPaper } from "@/components/studio/sheet-paper";
 import { useCareerSheet } from "@/components/studio/use-career-sheet";
@@ -52,8 +55,7 @@ function CareerSheet() {
   const [importing, setImporting] = React.useState(false);
   const [notion, setNotion] = React.useState(false);
   const [saving, setSaving] = React.useState("");
-  /** 방금 넣은 공고. 고르기가 끝나면 이어서 쓴다 */
-  const [fresh, setFresh] = React.useState("");
+  const [refine, setRefine] = React.useState<RefineAsk | null>(null);
   const paper = React.useRef<HTMLDivElement>(null);
   // 이 화면을 열면 자료에서 학력과 회사를 미리 찾아 둔다. 불러오기 창을 열었을 때 기다리지 않게 한다
   const { looking } = useHistory();
@@ -70,12 +72,12 @@ function CareerSheet() {
   const sheet = useCareerSheet(target, kpis);
   const { plan, items, match, matching, noMatch, run } = sheet;
 
-  // 공고를 처음 고르면 저절로 읽고 맞는 프로젝트를 고른다. 쓰는 것은 방금 넣은 공고일 때만 이어서 한다
+  // 공고를 처음 고르면 저절로 읽고 맞는 프로젝트를 고른다. 다듬는 것은 창에서 골라 시작한다
   const read = !!target?.posting && !plan.match && !matching && !noMatch && !run;
   React.useEffect(() => {
     if (!read) return;
-    void match({ thenWrite: fresh === target?.key });
-  }, [read, match, fresh, target?.key]);
+    void match();
+  }, [read, match]);
 
   const projects = sortProjects(d.projects.filter((p) => !p.archived), plan), shown = projects.filter((p) => isOn(plan, p.id));
   const left = shown.filter((p) => !plan.items[p.id]).map((p) => p.id);
@@ -88,9 +90,12 @@ function CareerSheet() {
   const pick = (key: string) => {
     setOpen(null);
     update(() => ({ careerTarget: key }));
+    // 처음 고른 공고면 맞는 프로젝트를 고르는 것부터 창에서 이어 보여 준다
+    if ((key.startsWith("job:") || key.startsWith("record:")) && !d.careerSheets?.[key]?.match) setRefine({ view: "pick" });
     if (asked) router.replace(path, { scroll: false });
   };
   const show = (id: string) => { setOpen(id); setTimeout(() => document.getElementById(`sheet-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
+  const write = (id: string, ask?: { text: string; mine: boolean }) => { setRefine({ view: "result", ids: [id] }); void sheet.write([id], ask); };
   const next = () => { const at = unread.findIndex((p) => p.id === open); show(unread[(at + 1) % unread.length].id); };
 
   const takeFacts = (patch: FactsPatch, count: number) => {
@@ -144,14 +149,16 @@ function CareerSheet() {
           </DropdownContent>
         </Dropdown>
       } />
-      <PostingBar targets={targets} target={target} sheet={sheet} left={left} shown={shown.length} onPick={pick} onAdd={(key) => { setFresh(key); pick(key); }} />
+      <PostingBar targets={targets} target={target} sheet={sheet} left={left} shown={shown.length} made={shown.filter((p) => plan.items[p.id]?.madeAt).length} onPick={pick} onRefine={setRefine} />
+      <SheetNav parts={parts} />
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
         <SheetOutline projects={projects} sheet={sheet} hasPosting={!!target?.posting} looking={looking} onEdit={setEditing} onImport={() => setImporting(true)} onOpen={show} />
         <div className="min-w-0 space-y-3">
           {unread.length > 0 && shown.length > 0 && <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-fg-2"><span>내기 전에 읽어 볼 프로젝트가 <b className="num font-semibold text-fg">{unread.length}</b>개 있어요.</span><button type="button" className="font-medium text-primary hover:underline" onClick={next}>{open ? "다음 것 보기" : "하나씩 보기"}</button></p>}
-          <SheetPaper parts={parts} projects={shown} sheet={sheet} target={target} looking={looking} open={open} onOpen={setOpen} onPaste={(["certificates", "activities"] as const).every((x) => !d.profile[x]?.length && !hide.includes(x)) ? () => setEditing("paste") : undefined} />
+          <SheetPaper parts={parts} projects={shown} sheet={sheet} target={target} looking={looking} open={open} onOpen={setOpen} onWrite={write} onCompare={(id) => setRefine({ view: "result", ids: [id] })} onPaste={(["certificates", "activities"] as const).every((x) => !d.profile[x]?.length && !hide.includes(x)) ? () => setEditing("paste") : undefined} />
         </div>
       </div>
+      <RefineDialog ask={refine} onAsk={setRefine} projects={projects} sheet={sheet} target={target} onShow={show} />
       <IntroEditDialog part={editing} onPart={setEditing} />
       <ImportFactsDialog key={importing ? "open" : "closed"} open={importing} onOpenChange={setImporting} keys={RESUME_FACTS} current={d.profile} onApply={takeFacts} desc="내 경험에 올린 자료를 모두 견줘 보고 찾았어요. 경력기술서에 넣을 것만 골라 주세요." />
       <NotionSend open={notion} onOpenChange={setNotion} title={title.replaceAll("_", " ")} lines={lines.slice(1)} />
