@@ -20,7 +20,7 @@ from .config import Settings
 
 log = logging.getLogger(__name__)
 HOOK = re.compile(r"https://hooks\.slack\.com/services/T[A-Z0-9]{2,20}/B[A-Z0-9]{2,20}/[A-Za-z0-9]{8,80}")
-HELLO = "연결됐어요! 앞으로 메일 속 공고 가운데 내 경력과 가장 잘 맞는 하나를 여기로 알려 드릴게요."
+HELLO = "연결됐어요! 앞으로 시그가 보내는 알림은 여기로 와요."
 DEAD = {403, 404, 410}  # 슬랙에서 앱이나 채널을 지웠을 때. 다시 보내도 안 된다
 
 links = Table(
@@ -45,6 +45,21 @@ def safe(text: str) -> str:
     """메일에서 온 글이 <!channel>처럼 모두를 부르거나 링크·굵은 글씨가 되지 않게 한다."""
     text = re.sub(r"[*`]", "", text).replace("~", "∼")
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def mark(owner: str) -> str:
+    """alert_watches와 alerts(app/daily.py)에서 이 계정의 줄 앞에 붙는 표시. 브라우저가 보내는 id에는 ':'를 쓸 수 없어서 남의 것을 흉내 낼 수 없다."""
+    return f"me:{owner}"
+
+
+def card(head: str, parts: list[str], buttons: list[tuple[str, str]]) -> dict:
+    """알림 하나의 모양: 제목, 본문 몇 덩이(safe를 거친 글), 누르면 사이트나 공고가 열리는 단추."""
+    blocks = [{"type": "header", "text": {"type": "plain_text", "text": head[:150], "emoji": True}}]
+    blocks += [{"type": "section", "text": {"type": "mrkdwn", "text": part[:2900]}} for part in parts if part]
+    blocks.append({"type": "actions", "elements": [
+        {"type": "button", "text": {"type": "plain_text", "text": text}, "url": url, "action_id": f"open{n}"} | ({} if n else {"style": "primary"})
+        for n, (text, url) in enumerate(buttons)]})
+    return {"text": "\n".join([safe(head), *parts[:1]]), "blocks": blocks, "unfurl_links": False}
 
 
 class MySlack:

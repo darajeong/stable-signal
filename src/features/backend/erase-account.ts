@@ -6,7 +6,8 @@ import { delMany, keys } from "idb-keyval";
 import { workspaceIdOf } from "@/lib/my-workspace";
 import { useData } from "@/stores/data";
 import { currentAccount, readAccount } from "./account";
-import { alertsOn, dropAlertWatch } from "./alerts";
+import { alertsOn } from "./alert-way";
+import { dropAlertWatch } from "./alerts";
 import { api, BackendError, wakeBackend, withoutRenewal } from "./client";
 import { signOut } from "./sign-in";
 

@@ -4,18 +4,18 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useMe } from "@/stores/data";
-import { hasDemoKey } from "@/features/backend/client";
-import { alertsOn, checkAlerts, readAlerts, type AlertRow } from "@/features/backend/alerts";
+import { useAlertWay } from "@/features/backend/alert-way";
+import { checkAlerts, readAlerts, type AlertRow } from "@/features/backend/alerts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card } from "@/components/ui/primitives";
 
 const when = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 매일 아침 자동 슬랙 알림: 보낸 소식과 재도전 전략. 켜고 끄기는 환경설정 › 알림. 팀 시연 키가 있는 브라우저에서만 보인다. */
+/** 매일 아침 자동 슬랙 알림: 보낸 소식과 재도전 전략. 켜고 끄기는 환경설정 › 알림. 내 슬랙을 연결했거나 팀 시연 키가 있을 때만 보인다. */
 export function AutoAlerts() {
   const { user } = useMe();
-  const [on] = React.useState(alertsOn);
+  const { to, on } = useAlertWay();
   const [rows, setRows] = React.useState<AlertRow[] | null>(null);
   const [note, setNote] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -24,16 +24,16 @@ export function AutoAlerts() {
     try {
       const r = await readAlerts();
       setRows(r.alerts);
-      setNote(r.slack ? "" : "서버의 슬랙 설정이 꺼져 있어서 지금은 알림이 가지 않아요.");
+      setNote(r.slack ? "" : to === "mine" ? "슬랙이 알림을 받지 않고 있어요. 알림 설정에서 내 슬랙을 다시 연결해 주세요." : "서버의 슬랙 설정이 꺼져 있어서 지금은 알림이 가지 않아요.");
       return r.alerts;
     } catch {
       setNote("알림 기록을 불러오지 못했어요.");
       return null;
     }
-  }, []);
-  React.useEffect(() => { if (alertsOn()) void Promise.resolve().then(load); }, [load]);
+  }, [to]);
+  React.useEffect(() => { if (on) void Promise.resolve().then(load); }, [on, load]);
 
-  if (!hasDemoKey()) return null;
+  if (to === "none") return null;
 
   const check = async () => {
     setBusy(true);
@@ -57,8 +57,8 @@ export function AutoAlerts() {
     <Card className="mb-5 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-[15px] font-semibold">실제 슬랙 알림<Badge size="sm" tone={on ? "success" : "outline"}>{on ? "켜짐" : "꺼짐"}</Badge></div>
-          <p className="mt-1 text-[13px] text-muted">실제 채용 공고와 내 일정을 매일 아침 확인해서 슬랙으로 보내요. 서류 합격과 지원 준비 완료는 바로 알려요.</p>
+          <div className="flex items-center gap-2 text-[15px] font-semibold">{to === "mine" ? "내 슬랙 알림" : "실제 슬랙 알림"}<Badge size="sm" tone={on ? "success" : "outline"}>{on ? "켜짐" : "꺼짐"}</Badge></div>
+          <p className="mt-1 text-[13px] text-muted">실제 채용 공고와 내 일정을 매일 아침 확인해서 {to === "mine" ? "내 슬랙으로만" : "슬랙으로"} 보내요. 서류 합격과 지원 준비 완료는 바로 알려요.</p>
         </div>
         <div className="flex gap-2">
           {on && <Button size="sm" variant="secondary" disabled={busy} onClick={check}>{busy ? "확인 중…" : "지금 확인하기"}</Button>}

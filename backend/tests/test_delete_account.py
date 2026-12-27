@@ -51,14 +51,17 @@ def fill(client, head, user_id) -> list[str]:  # noqa: F811
         db.execute(st.insert(st.meta.tables["pick_profiles"]).values(owner=user_id, box=SECRET, agreed_at=st.now(), saved_at=st.now()))
         db.execute(st.insert(st.meta.tables["mail_picks"]).values(id=f"p-{user_id[:8]}", owner=user_id, mail_id="m1", source="사람인", received_at=st.now(), created_at=st.now(), total=1, decision="고름", result={"why": SECRET}))
         db.execute(st.insert(st.meta.tables["slack_links"]).values(owner=user_id, box=SECRET, created_at=st.now()))
+        db.execute(st.insert(st.meta.tables["slack_alerts"]).values(owner=user_id, agreed_at=st.now()))
+        db.execute(st.insert(st.meta.tables["alert_watches"]).values(id=f"me:{user_id}:browser", body={"past": SECRET}, updated_at=st.now()))
+        db.execute(st.insert(st.meta.tables["alerts"]).values(id=f"a-{user_id[:8]}", person=f"me:{user_id}", kind="deadline", text=SECRET, detail={}, status="보냄", created_at=st.now()))
         db.execute(st.insert(st.meta.tables["reminders"]).values(id=f"r-{user_id[:8]}", owner=user_id, title=SECRET, at="2099-01-01T00:00:00+00:00", channels=["gmail"], results={}, status="대기", created_at=st.now()))
     return [user_id, session, run["id"]]
 
 
 def test_every_table_has_a_delete_rule():
-    rules = [erase.BY_RUN, erase.BY_SESSION, erase.BY_ACCOUNT, erase.NOT_BY_ACCOUNT]
+    rules = [erase.BY_RUN, erase.BY_SESSION, erase.BY_ACCOUNT, erase.BY_MARK, erase.NOT_BY_ACCOUNT]
     assert sorted(name for rule in rules for name in rule) == sorted(st.meta.tables), "새 표를 어떻게 지울지 app/erase.py에 적어 주세요."
-    for rule in rules[:3]:
+    for rule in rules[:4]:
         assert all(column in st.meta.tables[name].c for name, column in rule.items())
 
 
@@ -68,7 +71,7 @@ def test_delete_leaves_nothing_and_touches_no_one_else(client):  # noqa: F811
     engine = client.app.state.service.store.engine
     before = dump(engine)
     tables = {line for line in before.splitlines() if line in st.meta.tables or line.startswith("checkpoint") or line == "writes"}
-    assert tables >= {*erase.BY_RUN, *erase.BY_SESSION, *erase.BY_ACCOUNT, "checkpoints"}  # 표마다 지울 것이 실제로 있었다
+    assert tables >= {*erase.BY_RUN, *erase.BY_SESSION, *erase.BY_ACCOUNT, *erase.BY_MARK, "checkpoints"}  # 표마다 지울 것이 실제로 있었다
     assert all(word in before for word in mine)
 
     assert client.delete("/account", headers=phone).json() == {"ok": True, "left": ["login"]}  # SQLite에는 Supabase 로그인 표가 없다
