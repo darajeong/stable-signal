@@ -9,7 +9,7 @@ import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
 export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean; /** 알림 메일 읽기(mails.ts). 옛 서버에는 없을 수 있다 */ mail_ready?: boolean; mail?: boolean }; slack: boolean }
-export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; channels: ReminderChannel[]; ask: string | null }
+export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; /** 할 일의 때만 말해서 두 시간 앞당겼다. 옛 서버에는 없을 수 있다 */ early?: boolean; channels: ReminderChannel[]; ask: string | null }
 export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
 
 export const CHANNELS: { id: ReminderChannel; label: string }[] = [
@@ -121,7 +121,7 @@ export const assistant = (text: string, extra?: Partial<ChatMessage>): ChatMessa
 
 export function parsedReply(p: Parsed, replaces?: string): ChatMessage {
   if (!p.at) return assistant(p.ask ?? "언제 알려 드릴까요?", { asksTime: true });
-  return assistant(replaces ? "이렇게 바꿀까요?" : "이렇게 예약할까요?", { reminder: { title: p.title, at: p.at, channels: p.channels, state: "확인", replaces } });
+  return assistant(replaces ? "이렇게 바꿀까요?" : p.early ? "준비할 시간이 있게 2시간 전으로 잡았어요. 이렇게 예약할까요?" : "이렇게 예약할까요?", { reminder: { title: p.title, at: p.at, channels: p.channels, state: "확인", replaces } });
 }
 export function listReply(reminders: Reminder[] = [], now = Date.now()): ChatMessage {
   const coming = reminders.filter((r) => !r.shown && Date.parse(r.at) > now).sort((a, b) => a.at.localeCompare(b.at));

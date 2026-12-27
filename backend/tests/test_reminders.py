@@ -73,7 +73,7 @@ def case(tmp_path, monkeypatch):
 
 
 def asked(**changes):
-    return reminders.Asked(**({"action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "day": "2026-12-23", "time": "13:00", "channels": []} | changes))
+    return reminders.Asked(**({"action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "day": "2026-12-23", "time": "13:00", "prepare": False, "channels": []} | changes))
 
 
 def read(answer, text="내일 LG전자 자소서 제출해야해. 오후 1시에 알림 오도록 설정해줘.", booked=()):
@@ -84,7 +84,7 @@ def read(answer, text="내일 LG전자 자소서 제출해야해. 오후 1시에
 
 def test_parse_with_model():
     got, model = read(asked())
-    assert got == {"wants": True, "action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "at": "2026-12-23T13:00:00+09:00", "channels": [], "ask": None}
+    assert got == {"wants": True, "action": "new", "targets": [], "title": "LG전자 자기소개서 제출", "at": "2026-12-23T13:00:00+09:00", "early": False, "channels": [], "ask": None}
     human = model.with_structured_output.return_value.invoke.call_args[0][0][1][1]
     assert "지금: 2026-12-22 (화) 16:00" in human
     assert read(asked(time=""))[0]["at"] is None and "언제" in read(asked(time=""))[0]["ask"]
@@ -100,6 +100,37 @@ def test_parse_with_model():
 ])
 def test_parse_without_model(text, at):
     assert reminders.parse(reminders.ParseBody(text=text), None, 0, NOW)["at"] == at
+
+
+def test_prepare_is_two_hours_before_the_start():
+    got, model = read(asked(title="면접 준비", time="15:00", prepare=True), "내일 면접 3시니까 준비하라고 알려줘")
+    assert (got["at"], got["early"], got["ask"]) == ("2026-12-23T13:00:00+09:00", True, None)
+    assert "prepare를 true" in model.with_structured_output.return_value.invoke.call_args[0][0][0][1]
+    assert read(asked(time="01:00", prepare=True))[0]["at"] == "2026-12-22T23:00:00+09:00"  # 자정을 넘으면 전날
+    soon = read(asked(day="2026-12-22", time="17:30", prepare=True))[0]  # 지금은 16:00
+    assert (soon["at"], soon["early"]) == (None, False) and "두 시간" in soon["ask"]
+    assert "지난" in read(asked(day="2026-12-22", time="13:00", prepare=True))[0]["ask"]
+    moved = read(asked(action="change", targets=[2], time="15:00", prepare=True), "카카오 3시로 바꿔줘", BOOKED)[0]
+    assert (moved["at"], moved["early"]) == ("2026-12-23T15:00:00+09:00", False)  # 바꿀 때는 말한 시각 그대로
+
+
+@pytest.mark.parametrize(("text", "at", "title"), [
+    ("내일 면접 3시니까 준비하라고 알려줘", "2026-12-23T13:00:00+09:00", "면접 준비"),
+    ("내일 오후 3시에 면접이 있으니까 준비하라고 알려줘", "2026-12-23T13:00:00+09:00", "면접 준비"),
+    ("모레 오전 10시 반 카카오 면접이니까 준비하게 알려줘", "2026-12-24T08:30:00+09:00", "카카오 면접 준비"),
+])
+def test_prepare_without_model(text, at, title):
+    got = reminders.parse(reminders.ParseBody(text=text), None, 0, NOW)
+    assert (got["at"], got["early"], got["title"]) == (at, True, title)
+
+
+@pytest.mark.parametrize(("text", "at"), [
+    ("내일 3시에 면접 준비하라고 알려줘", "2026-12-23T15:00:00+09:00"),
+    ("모레 오전 10시 반에 카카오 면접 준비 캘린더에 넣어줘", "2026-12-24T10:30:00+09:00"),
+])
+def test_said_time_is_kept_without_model(text, at):
+    got = reminders.parse(reminders.ParseBody(text=text), None, 0, NOW)
+    assert (got["at"], got["early"]) == (at, False)
 
 
 def test_parse_without_model_title_and_other_talk():
