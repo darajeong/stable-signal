@@ -225,13 +225,22 @@ def test_without_picking_every_posting_in_the_mail_is_shown(p):
     assert got["pick"] | {"ready": True} == {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False} and p.asked == []
 
 
-def test_old_mails_are_shown_but_not_sent(p):
+def test_turning_it_on_sends_only_the_latest_pick(p):
     p.mail(at=datetime.now(UTC) - timedelta(days=2))
     p.case.check()
-    p.on()  # 켜자마자 이미 읽어 둔 메일부터 비교한다
+    p.on(slack=False)  # 켜자마자 이미 읽어 둔 메일부터 비교한다
     (row,) = p.listed()["picks"]
-    assert row["slack"] is None and p.sent == []
-    assert p.call("POST", f"/mails/picks/{row['id']}/slack").json() == {"slack": "보냄"} and len(p.sent) == 1
+    assert row["slack"] is None
+    with p.picks.engine.begin() as db:  # 그보다 먼저 온 메일에서 고른 것
+        kept = dict(db.execute(select(mail_pick.picks)).mappings().one())
+        db.execute(insert(mail_pick.picks).values(**kept | {"id": "older", "mail_id": "m0", "received_at": (datetime.now(UTC) - timedelta(days=3)).isoformat()}))
+    p.call("PUT", "/slack/link", json={"url": HOOK})
+    owner, now = kept["owner"], datetime.now(UTC)
+    p.picks.run(owner, now)
+    assert p.sent == []  # 켜기 전에 온 메일을 한꺼번에 보내지 않는다
+    p.picks.run(owner, now, before=lambda owner: None)
+    p.picks.run(owner, now, before=lambda owner: None)
+    assert len(p.sent) == 1 and {x["id"]: x["slack"] for x in p.listed()["picks"]} == {row["id"]: "보냄", "older": None}
     assert p.call("POST", f"/mails/picks/{row['id']}/slack").json() == {"slack": "보냄"} and len(p.sent) == 1
 
 

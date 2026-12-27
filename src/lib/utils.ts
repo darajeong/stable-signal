@@ -50,6 +50,8 @@ export function fmtDateTime(d: string | Date) {
 export function fromNow(d: string | Date, now = new Date()) {
   return formatDistanceStrict(toDate(d), now, { locale: ko, addSuffix: true });
 }
+/** 목록을 언제 읽었는지: 1분이 안 됐으면 "방금" */
+export const readAgo = (d: string | Date, now = new Date()) => (now.getTime() - toDate(d).getTime() < 60_000 ? "방금" : fromNow(d, now));
 export function dday(d: string | Date, now = new Date()) {
   const diff = daysLeft(d, now);
   if (diff === 0) return "D-Day";

@@ -36,7 +36,7 @@ const ALLOWED = [
   /^state$/,
   /^events$/,
   /^slack\/check$/, // 시연 키와 슬랙 설정 확인 (backend/app/notify.py)
-  /^slack\/link$/, // 내 슬랙 연결 (backend/app/my_slack.py)
+  /^slack\/(link|test)$/, // 내 슬랙 연결과 시험 알림 (backend/app/my_slack.py)
   /^notion\/(link|read|pages|write)$/, // 내 노션 연결, 읽기, 새 페이지 넣기 (backend/app/my_notion.py)
   /^alerts$/, // 매일 아침 자동 알림 (backend/app/daily.py). alerts/run은 GitHub Actions가 백엔드를 직접 부른다
   /^alerts\/(watch|now)$/,
@@ -50,6 +50,7 @@ const ALLOWED = [
   /^mails\/check$/,
   /^mails\/naver$/, // 네이버 메일 연결 (backend/app/naver_mail.py)
   /^mails\/profile$/, // 메일 속 공고에서 하나 고르기 (backend/app/mail_pick.py)
+  /^mails\/apply$/, // 지원한 회사가 보낸 메일 (backend/app/apply_mails.py)
   /^mails\/picks\/[0-9a-f-]{36}(\/slack)?$/,
   /^models$/, // 고를 수 있는 모델 (backend/app/models.py)
   /^reminders$/,

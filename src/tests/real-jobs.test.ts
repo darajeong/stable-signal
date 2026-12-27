@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { BOARDS, type Board, type RealJob } from "@/features/real-jobs/boards";
 import { readBoard, readBoards, roleOf, summaryOf, yearsOf } from "@/features/real-jobs/read";
-import { pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
+import { newToday, pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
 import { jobGroupOf } from "@/features/real-jobs/groups";
+import { askJobsAgainIn } from "@/features/real-jobs/client";
+import { placeOf } from "@/features/real-jobs/places";
 import { jobTitleOf, realRecord, savedRecord } from "@/features/real-jobs/record";
 import { flipCompare } from "@/components/jobs/compare";
 import { parseJobUrl } from "@/features/job-import/parse";
@@ -52,11 +54,44 @@ it("Ashby·Lever: 근무 형태와 고용 형태를 읽고, 분석이 알아보�
     ? { jobs: [{ id, title: "Marketing Intern", location: "Tokyo", secondaryLocations: [{ location: "Seoul" }], workplaceType: "Hybrid", employmentType: "Intern", publishedAt: "2026-12-01T00:00:00Z", jobUrl: `https://jobs.ashbyhq.com/gana/${id}`, descriptionHtml: "<p>소개</p>" }] }
     : [{ id, text: "기획자", hostedUrl: `https://jobs.lever.co/gana/${id}`, createdAt: 1797313219413, workplaceType: "onsite", categories: { commitment: "Regular(Full-time)", location: "GANA" }, lists: [] }]);
   const [a] = await readBoard(board("ashby"), soon());
-  const [l] = await readBoard(board("lever", { only: "GANA", place: "경기" }), soon());
+  const [l] = await readBoard(board("lever", { only: ["GANA"], place: "경기" }), soon());
   expect(a).toMatchObject({ remote: "하이브리드", type: "인턴", entry: true, place: "서울" });
   expect(l).toMatchObject({ remote: "출근", type: "정규직", place: "경기", role: "service-planner" });
   expect(parseJobUrl(a.importUrl)?.kind).toBe("ashby");
   expect(parseJobUrl(l.importUrl)?.kind).toBe("lever");
+});
+
+it("SmartRecruiters: 한국 공고만 달라고 하고, 같은 자리를 두 번 올린 것은 하나만 남긴다", async () => {
+  const row = (id: string, name: string, more = {}) => ({ id, name, releasedDate: "2026-12-27T04:46:55.916Z", company: { identifier: "GanaGroup" }, location: { city: "Hanam-si", region: "Gyeonggi-do", hybrid: true }, typeOfEmployment: { label: "Part-time" }, ...more });
+  const asked: string[] = [];
+  answer((url) => { asked.push(url); return url.includes("?country=kr") ? { content: [row("1", "매장 직원"), row("2", "매장 직원"), row("3", "인재풀 등록")] } : { jobAd: { sections: { jobDescription: { title: "주요 업무", text: "<ul><li>매장에서 손님을 도와요</li></ul>" } } } }; });
+  const jobs = await readBoard(board("smart"), soon());
+  expect(jobs).toHaveLength(1);
+  expect(jobs[0]).toMatchObject({ place: "경기", type: "파트타임", remote: "하이브리드", source: "SmartRecruiters", url: "https://jobs.smartrecruiters.com/GanaGroup/1", summary: "매장에서 손님을 도와요" });
+  expect(parseJobUrl("https://jobs.smartrecruiters.com/GanaGroup/744000001")).toEqual({ kind: "smart", company: "GanaGroup", id: "744000001" });
+  expect(asked).toHaveLength(2);
+});
+
+it("Lever: 근무지가 여럿이면 한국이 첫 번째인 공고만", async () => {
+  const row = (id: string, location: string) => ({ id, text: "기획자", hostedUrl: `https://jobs.lever.co/gana/${id}`, createdAt: 1797313219413, categories: { location } });
+  const asked: string[] = [];
+  answer((url) => { asked.push(url); return [row("a", "Seoul"), row("b", "Beijing"), row("c", "Gangnam District, Seoul")]; });
+  expect((await readBoard(board("lever", { only: ["Seoul", "Gangnam District, Seoul"] }), soon())).map((j) => j.place)).toEqual(["서울", "서울"]);
+  expect(asked[0]).toContain("&location=Seoul&location=Gangnam%20District%2C%20Seoul");
+});
+
+it("근무지를 시·도로 모은다. 근무지에 없으면 제목에서 찾고, 헷갈리면 비워 둔다", () => {
+  const cases: [string, string, string][] = [
+    ["Seoul, South Korea", "", "서울"], ["Yongin, ", "", "경기"], ["Seo-gu, Daejeon", "", "대전"], ["Eumseong-gun, Chungcheongbuk-do", "", "충북"], ["Gwangju-si, Gyeonggi-do", "", "경기"], ["Busan, ", "서울 본사 영업", "부산"],
+    ["South Korea", "물류센터 관리자 (인천4센터)", "인천"], ["South Korea", "설비 관리자 (이천 2센터)", "경기"], ["South Korea", "설비 관리자 (목천1센터)", "충남"], ["South Korea", "재무기획 (전라광주2)", "광주"], ["South Korea", "공정 관리자 (광주 1센터)", "한국"], ["South Korea", "Account Executive", "한국"],
+  ];
+  for (const [location, title, place] of cases) expect([location, title, placeOf(location, title)]).toEqual([location, title, place]);
+});
+
+it("오래된 목록을 받으면 새 목록이 올 때까지 몇 번만 다시 묻는다", () => {
+  const now = Date.parse("2026-12-28T12:00:00Z"), data = (minutes: number) => ({ jobs: [], companies: 0, failed: [], at: new Date(now - minutes * 60_000).toISOString() });
+  expect([askJobsAgainIn(undefined, 0, now), askJobsAgainIn(data(30), 1, now), askJobsAgainIn(data(90), 1, now), askJobsAgainIn(data(90), 4, now)]).toEqual([false, false, 40_000, false]);
+  expect(newToday([job("a", { on: "2026-12-28T00:00:00Z" }), job("b", { on: "2026-12-26T00:00:00Z" })], now)).toBe(1);
 });
 
 it("한 회사를 못 읽어도 나머지는 보여 주고, 못 읽은 곳을 알려 준다", async () => {
@@ -120,7 +155,7 @@ it("우대 사항 뒤의 복지 안내는 섞지 않고, 글머리표 없이 적
 const posting = (id: string, more: Partial<RealJob> = {}): RealJob => ({ id, company: "가나", slug: "gana", industry: "AI", color: "#111", title: "서비스 기획자", url: `https://example.com/${id}`, importUrl: `https://example.com/${id}`, place: "서울", on: "2026-12-28T00:00:00Z", source: "Greenhouse", ...more });
 
 it("제목을 보고 직무 묶음을 나눈다. 앞에 붙은 회사·부서 이름에는 속지 않는다", () => {
-  const groups = { "[가나 디자인] 백엔드 개발자": "개발", "Senior Product Manager": "기획·PM", "[마케팅본부] 퍼포먼스 마케터 (계약직)": "마케팅·콘텐츠", "Staff Data Scientist": "데이터·AI", "Product Designer": "디자인", "Enterprise Account Executive": "영업·제휴", "물류센터 운영 관리자": "운영·물류", "회계 담당자": "재무·법무", "HR Business Partner": "인사·총무", "고객 상담 지원": "고객 지원", "Firmware Engineer": "연구·하드웨어", "통번역사": "그 밖" };
+  const groups = { "[가나 디자인] 백엔드 개발자": "소프트웨어 개발", "Senior Product Manager": "서비스 기획·PM", "[마케팅본부] 퍼포먼스 마케터 (계약직)": "마케팅·홍보", "Staff Data Scientist": "데이터 분석", "Machine Learning Engineer": "AI·머신러닝", "Product Designer": "디자인", "Enterprise Account Executive": "영업", "성수점 Sales Advisor": "매장·현장 서비스", "물류센터 재고 담당자": "물류·구매", "공정거래 변호사": "법무·준법", "공정 관리자": "생산·품질·안전", "회계 담당자": "회계·재무", "HR Business Partner": "인사·총무", "고객 상담 지원": "고객 상담·지원", "Firmware Engineer": "반도체·하드웨어", "통번역사": "콘텐츠·미디어", "Security Engineer": "인프라·보안", "Medical Science Liaison": "의료·제약", "마사지 관리사": "그 밖" };
   for (const [title, group] of Object.entries(groups)) expect([title, jobGroupOf(title)]).toEqual([title, group]);
 });
 
@@ -128,7 +163,7 @@ it("직무 묶음·고용 형태·올라온 때로 거른다. 적혀 있지 않�
   const list = [posting("a", { type: "정규직" }), posting("b", { title: "마케터", type: "인턴", on: "2026-12-20T00:00:00Z" }), posting("c", { on: "2026-11-01T00:00:00Z" })];
   const base: RealFilters = { segment: "전체", sort: "최신순", industry: [], place: [], remote: [] }, now = Date.parse("2026-12-28T12:00:00Z");
   const ids = (more: Partial<RealFilters>) => searchRealJobs(list, { ...base, ...more }, [], now).map((j) => j.id);
-  expect([ids({}), ids({ groups: ["기획·PM"] }), ids({ groups: ["기획·PM", "마케팅·콘텐츠"] })]).toEqual([["a", "b", "c"], ["a", "c"], ["a", "b", "c"]]);
+  expect([ids({}), ids({ groups: ["서비스 기획·PM"] }), ids({ groups: ["서비스 기획·PM", "마케팅·홍보"] })]).toEqual([["a", "b", "c"], ["a", "c"], ["a", "b", "c"]]);
   expect([ids({ type: ["정규직", "인턴"] }), ids({ days: 1 }), ids({ days: 30 })]).toEqual([["a", "b"], ["a"], ["a", "b"]]);
 });
 

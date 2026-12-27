@@ -1,4 +1,5 @@
 /** 채용 사이트가 보낸 알림 메일에서 고른 공고 소식 (backend/app/alert_mails.py). 로그인한 사람이 따로 켰을 때만 읽는다 */
+import { seoulDay, seoulDaysBetween } from "@/lib/schedule";
 import { api, LAST_MAILS_KEY, wakeBackend } from "./client";
 import { call } from "./reminders";
 
@@ -6,6 +7,8 @@ export interface MailNews {
   kind: "바뀜" | "마감 임박" | "새 공고"; company: string; title: string;
   /** 메일에 적힌 달라진 점이나 마감일. 메일에 없으면 빈 글 */
   change: string;
+  /** 마감 날짜(YYYY-MM-DD). 메일에서 알 수 없으면 null */
+  day?: string | null;
   /** 채용 사이트의 공고 주소. 메일에서 공고 번호를 찾지 못하면 null */
   link: string | null;
   /** 회사 채용 목록에서 찾은 같은 공고. 시그가 직접 지켜볼 수 있다 */
@@ -39,9 +42,19 @@ export interface MailPick {
   why: string; mail: string;
 }
 export interface MailPicks { ready: boolean; /** 내가 동의하고 켰는지 */ on: boolean; saved_at: string | null; /** 아직 비교하는 중 */ working: boolean; /** 내 슬랙을 연결했는지 */ slack: boolean; picks: MailPick[]; quiet: MailPick[]; /** 공고가 들어 있지 않던 메일 수 */ empty: number }
+/** 지원한 회사가 보낸 메일에서 고른 것 (backend/app/apply_mails.py). 메일에 적힌 글자 그대로이고, 없으면 빈 글 */
+export interface ApplyMail {
+  id: string; kind: "결과" | "면접" | "답장 필요" | "제출 필요" | "입사 안내" | "제안"; company: string; role: string;
+  when: string; place: string; bring: string[]; due: string;
+  /** 날짜(YYYY-MM-DD). 알 수 없으면 null */
+  when_day: string | null; due_day: string | null;
+  /** 메일에서 직접 확인할 것 */
+  note: string; received_at: string; slack: string | null; mail: string;
+}
+export interface ApplyMails { ready: boolean; /** 내가 동의하고 켰는지 */ on: boolean; /** 내 슬랙을 연결했는지 */ slack: boolean; items: ApplyMail[] }
 /** 이어 둔 메일함. email은 읽는 주소, error는 다시 이어야 하는 이유 */
 export interface MailBox { ready: boolean; on: boolean; email: string | null; error: string | null }
-export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[]; /** 옛 서버에는 없다 */ pick?: MailPicks;
+export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[]; /** 옛 서버에는 없다 */ pick?: MailPicks; /** 옛 서버에는 없다 */ apply?: ApplyMails;
   /** 뒤에서 새 메일을 읽는 중 */ checking?: boolean; /** 최근 2주에 온 메일과 그 안의 공고. 새 메일부터. 옛 서버에는 없다 */ mails?: MailGroup[];
   /** 최근 2주에 읽은 채용 사이트 메일 수 */ read?: number; /** 읽는 주소. 둘이면 쉼표로 잇는다 */ email?: string | null;
   /** 메일함마다의 상태. 옛 서버에는 없다 */ boxes?: { gmail: MailBox; naver: MailBox } }
@@ -73,6 +86,28 @@ export const mailLabel = (url: string) => (url.startsWith("https://mail.naver.co
 export const readPick = (id: string) => call<MailPick>(`mails/picks/${id}`);
 export const sendPick = (id: string) => api<{ slack: string }>(`mails/picks/${id}/slack`, { method: "POST" });
 
+/** 지원한 회사가 보낸 메일도 읽게 켠다. 최근 메일은 서버가 뒤에서 읽는다(checking) */
+export async function startApply() {
+  await wakeBackend();
+  return api<Mails>("mails/apply", { method: "PUT" });
+}
+export const stopApply = () => call<{ ok: boolean }>("mails/apply", { method: "DELETE" });
+
+export const APPLY_HEADS: Record<ApplyMail["kind"], string> = {
+  결과: "지원 결과가 나왔어요", 면접: "면접 안내가 왔어요", "답장 필요": "메일에 답장이 필요해요", "제출 필요": "제출 안내가 왔어요", "입사 안내": "입사 안내가 왔어요", 제안: "제안이 왔어요",
+};
+/** 일시·장소·기한처럼 이름과 값으로 보여 줄 것. left: 며칠 남았는지, soon: 이틀 안인지 */
+export function applyFacts(m: ApplyMail, today = seoulDay()): { name: string; value: string; left?: string; soon?: boolean }[] {
+  const dated = (name: string, value: string, day: string | null) => {
+    const left = day ? seoulDaysBetween(today, day) : -1;
+    return { name, value, ...(left >= 0 && { left: left ? `D-${left}` : "오늘", soon: left <= 2 }) };
+  };
+  return [
+    dated(m.kind === "입사 안내" ? "입사일" : "일시", m.when, m.when_day), { name: "장소", value: m.place }, { name: "준비할 것", value: m.bring.join(", ") },
+    dated(m.kind === "제출 필요" ? "제출 기한" : "답장 기한", m.due, m.due_day),
+  ].filter((fact) => fact.value);
+}
+
 const WORKING_MS = 4_000, IDLE_MS = 5 * 60_000;
 /** 읽거나 비교하는 동안에는 자주, 아니면 5분마다 다시 묻는다. 화면을 보고 있을 때만 묻는다 */
 export const askAgainIn = (mails?: Mails) => (mails?.checking || mails?.pick?.working ? WORKING_MS : mails?.on ? IDLE_MS : false);
@@ -98,16 +133,30 @@ export function whyEmpty(mails: Mails): string {
   return `${email ?? "연결한 메일함"}에는 최근에 채용 사이트가 보낸 메일이 없어요. ${naver.ready && !naver.on ? "공고 알림을 네이버로 받고 있다면 네이버 메일도 연결해 주세요." : "공고 알림을 어느 주소로 받고 있는지 확인해 주세요."}`;
 }
 
-const ORDER: MailNews["kind"][] = ["바뀜", "마감 임박", "새 공고"];
-/** 바뀐 것, 마감, 새 공고 순서로. 같은 종류는 최근 메일부터 */
-export const sortNews = (items: MailNews[]) =>
-  [...items].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || Date.parse(b.received_at) - Date.parse(a.received_at));
+/** 홈의 '마감 임박': 오늘부터 3일 뒤까지 마감되는 관심 공고 */
+export const DUE_DAYS = 3;
+const recent = (a: MailNews, b: MailNews) => Date.parse(b.received_at) - Date.parse(a.received_at);
+/** 마감이 빠른 것부터. 지난 마감은 빼고, 메일에 날짜가 없으면 받은 지 3일까지만 둔다 */
+export function dueSoon(items: MailNews[], today = seoulDay()): MailNews[] {
+  const near = (item: MailNews) => {
+    const left = item.day ? seoulDaysBetween(today, item.day) : DUE_DAYS + seoulDaysBetween(today, item.received_at);
+    return left >= 0 && left <= DUE_DAYS;
+  };
+  return items.filter((item) => item.kind === "마감 임박" && near(item)).sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999") || recent(a, b));
+}
+/** 내용이 바뀐 관심 공고. 마감이 지난 것은 뺀다 */
+export const changedOf = (items: MailNews[], today = seoulDay()) => items.filter((item) => item.kind === "바뀜" && !(item.day && item.day < today)).sort(recent);
 
+/** 소식 앞에 붙는 말. 날짜를 알면 며칠 남았는지 */
+export function newsBadge(news: MailNews, today = seoulDay()): string {
+  const left = news.kind === "마감 임박" && news.day ? seoulDaysBetween(today, news.day) : -1;
+  return left < 0 ? news.kind : left ? `D-${left}` : "오늘 마감";
+}
+const dateText = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.slice(8, 10))}일`;
 /** 소식 아래에 붙는 한 줄 */
 export function newsNote(news: MailNews): string {
-  if (news.change) return news.change;
-  if (news.kind === "바뀜") return "무엇이 바뀌었는지는 메일에 없어요. 공고를 열어 확인해 주세요.";
-  return news.kind === "마감 임박" ? "마감이 가까워요." : "관심 기업이나 저장한 조건에 맞는 새 공고예요.";
+  if (news.kind === "마감 임박") return news.day ? `${dateText(news.day)}에 마감돼요.` : news.change || "마감이 가까워요. 날짜는 메일에 없어서 공고에서 확인해 주세요.";
+  return news.change || "무엇이 바뀌었는지는 메일에 없어요. 공고를 열어 확인해 주세요.";
 }
 
 export const nameOf = (p: { company: string; title: string }) => [p.company, p.title].filter(Boolean).join(" · ");

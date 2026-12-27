@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, apply_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, naver_mail, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -189,6 +189,7 @@ def get_access(service: ServiceDep, session_id: SessionDep) -> Access:
 AccessDep = Annotated[Access, Depends(get_access)]
 
 NAVER_TRIES, NAVER_TRIES_ALL = 10, 300  # 하루에 네이버 연결을 해 볼 수 있는 횟수(계정마다, 모두). 남의 비밀번호를 맞혀 보는 데 쓰이지 않게 한다
+SLACK_TESTS, SLACK_TESTS_ALL = 10, 300  # 하루에 보낼 수 있는 시험 알림(계정마다, 모두)
 STREAM_SECONDS = 50  # 화면 중계(Vercel) 한 번 요청 한도 60초보다 짧게
 STREAM_POLL = 0.5
 
@@ -209,6 +210,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.mails = alert_mails.AlertMails(app.state.service)
         app.state.mails.tell = partial(my_alerts.tell_mails, app.state.daily)
         app.state.picks = app.state.mails.picks = mail_pick.Picks(app.state.service, app.state.slack)
+        app.state.apply = app.state.mails.apply = apply_mails.ApplyMails(app.state.service, app.state.slack)
         app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.rounds,), tell=partial(my_alerts.tell_change, app.state.daily))  # 맡긴 실제 공고와 알림 메일을 스스로 확인한다
         app.state.recheck.start()
         app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google, app.state.slack)
@@ -352,6 +354,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
 
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
     naver_limit = career_rag.DailyLimit(NAVER_TRIES, NAVER_TRIES_ALL)
+    slack_test_limit = career_rag.DailyLimit(SLACK_TESTS, SLACK_TESTS_ALL)
 
     # 기업 분석: 금융감독원 DART (app/dart.py). 화면의 12개 회사만, 받은 자료는 6시간 다시 쓴다
     filings = dart.Dart(settings.opendart_api_key)
@@ -522,7 +525,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     # 실제 공고 (app/real_postings.py). 돌려준 event_id를 /events로 보내면 시그가 판단한다.
     @app.post("/postings/real")
     def add_real_posting(body: AddReal, tasks: BackgroundTasks, service: ServiceDep, access: AccessDep):
-        """Greenhouse·Lever·Ashby 채용 주소의 공고를 읽어 관심 공고로 등록한다. 이미 등록한 공고면 달라졌는지 본다.
+        """Greenhouse·Lever·Ashby·SmartRecruiters 채용 주소의 공고를 읽어 관심 공고로 등록한다. 이미 등록한 공고면 달라졌는지 본다.
 
         watch: 공고 검색의 '변경 알림'. 매일 아침 다시 읽는 것은 로그인한 사람의 공고뿐이라 게스트에게는 켜 주지 않는다.
         """
@@ -530,7 +533,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         try:
             real_postings.parse_url(body.url)
         except real_postings.BadUrl:
-            raise HTTPException(422, "Greenhouse·Lever·Ashby 채용 페이지 주소만 읽을 수 있어요.") from None
+            raise HTTPException(422, "Greenhouse·Lever·Ashby·SmartRecruiters 채용 페이지 주소만 읽을 수 있어요.") from None
         if not ai_limit.use(access.session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
@@ -618,6 +621,18 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             return request.app.state.slack.connect(access.account(), body.url)
         except my_slack.SlackError as error:
             raise HTTPException(422, str(error)) from None
+
+    @app.post("/slack/test")
+    def test_slack(request: Request, access: AccessDep):
+        """내 슬랙으로 시험 알림 하나. 메일에서 고른 공고가 오는 모양 그대로 보낸다."""
+        owner = access.account()
+        if not request.app.state.slack.status(owner)["on"]:
+            raise HTTPException(409, "슬랙이 연결되어 있지 않아요. 먼저 내 슬랙을 연결해 주세요.")
+        if not slack_test_limit.use(owner):
+            raise HTTPException(429, "오늘은 시험 알림을 더 보낼 수 없어요. 내일 다시 해 주세요.")
+        if request.app.state.slack.send(owner, mail_pick.sample(settings.site_url)):
+            raise HTTPException(502, "슬랙으로 보내지 못했어요. 연결 상태를 확인하고 다시 해 주세요.")
+        return {"ok": True}
 
     @app.delete("/slack/link")
     def unlink_slack(request: Request, access: AccessDep):
@@ -708,11 +723,13 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if on := bool(request.app.state.mails.boxes(owner)):
             return {"ok": True, "on": on}
         request.app.state.picks.stop(owner)
+        request.app.state.apply.stop(owner)
         return {"ok": True, "on": False}
 
     def mails_shown(request: Request, owner: str) -> dict:
-        """pick: 내 경력과 비교해 고른 결과(app/mail_pick.py)."""
-        return request.app.state.mails.listed(owner) | {"pick": request.app.state.picks.listed(owner) | {"slack": request.app.state.slack.status(owner)["on"]}}
+        """pick: 내 경력과 비교해 고른 결과(app/mail_pick.py). apply: 지원한 회사가 보낸 메일(app/apply_mails.py)."""
+        slack = {"slack": request.app.state.slack.status(owner)["on"]}
+        return request.app.state.mails.listed(owner) | {"pick": request.app.state.picks.listed(owner) | slack, "apply": request.app.state.apply.listed(owner) | slack}
 
     @app.get("/mails")
     def list_mails(request: Request, access: AccessDep, tasks: BackgroundTasks):
@@ -797,6 +814,26 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def remove_profile(request: Request, access: AccessDep):
         """끄기. 맡긴 경력 요약과 고른 기록을 바로 지운다. 공고 소식 읽기는 그대로다."""
         request.app.state.picks.stop(access.account())
+        return {"ok": True}
+
+    # 지원한 회사가 보낸 메일 (app/apply_mails.py)
+    @app.put("/mails/apply")
+    def start_apply(request: Request, access: AccessDep, tasks: BackgroundTasks):
+        """본인이 동의하고 켰다. 최근 메일부터 뒤에서 읽는다(checking)."""
+        owner, mails, apply = access.account(), request.app.state.mails, request.app.state.apply
+        if not apply.ready:
+            raise HTTPException(503, "지원 결과·면접 메일 읽기는 아직 준비 중이에요.")
+        if not mails.boxes(owner):
+            raise HTTPException(409, "읽을 메일함을 먼저 연결해 주세요.")
+        apply.start(owner)
+        mails.fresh.add(owner)
+        tasks.add_task(mails.first, owner)
+        return mails_shown(request, owner) | {"checking": True}
+
+    @app.delete("/mails/apply")
+    def stop_apply(request: Request, access: AccessDep):
+        """끄기. 찾아 둔 것을 바로 지운다. 채용 사이트 소식은 그대로다."""
+        request.app.state.apply.stop(access.account())
         return {"ok": True}
 
     @app.get("/mails/picks/{pick_id}")

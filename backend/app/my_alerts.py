@@ -14,7 +14,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 
 from . import data, notify
-from .alert_mails import key_of, last_day, notes
+from .alert_mails import due_of, key_of, notes
 from .daily import KST, Daily
 from .mail_pick import FRESH, name_of
 from .my_slack import card, mark, safe
@@ -62,12 +62,6 @@ def tell_change(daily: Daily, owner: str, run: dict, now: datetime | None = None
 
 
 # 메일로 온 관심 공고
-def _due(item: dict, received: date) -> date | None:
-    """마감일. 따로 적혀 있지 않으면 '마감일 12/31 → 1/10'처럼 달라진 점의 마지막 날짜에서 찾는다."""
-    change = item.get("change") or ""
-    return last_day(item.get("deadline") or "", received) or (last_day(re.split(r"→|->|⇒|➔", change)[-1], received) if re.search(r"마감|D-", change) else None)
-
-
 def _lines(item: dict, due: date | None, today: date) -> list[str]:
     lines = []
     if item["kind"] == "바뀜":
@@ -83,7 +77,7 @@ def _mail(mail: dict, kinds: set[str], today: date, site: str) -> tuple[str, dic
     """(사이트에 남길 글, 자세한 것, 슬랙 글). 알릴 공고가 없으면 None."""
     received, found = datetime.fromisoformat(mail["received_at"]).astimezone(KST).date(), {}
     for item in mail["items"]:
-        due = _due(item, received)
+        due = due_of(item, received)
         if item["kind"] in kinds and not (item["kind"] == "마감 임박" and due and due < today):
             found.setdefault(key_of(item), (item, _lines(item, due, today)))
     if not found:

@@ -3,20 +3,24 @@
  * 홈: 채용 사이트 알림 메일에서 찾은 소식. 환경설정에서 메일 읽기를 켠 사람에게 보인다.
  * - 공고 고르기를 켰으면 메일마다 내 경력과 가장 잘 맞는 하나(backend/app/mail_pick.py)와, 조용히 넘긴 메일의 이유
  * - 고르기를 켜지 않았으면 메일마다 그 안의 공고를 모두
- * - 지켜보던 공고가 바뀌었거나 마감이 가까운 소식(backend/app/alert_mails.py)
+ * - 마감 임박: 관심 공고 가운데 오늘부터 3일 안에 마감되는 것. 지난 마감은 보이지 않는다. 바뀐 공고는 있을 때만 (backend/app/alert_mails.py)
+ * - 지원한 회사가 보낸 메일을 켰으면 그 메일에서 챙길 것을 맨 위에(apply-mails.tsx)
  * 서버의 답을 기다리는 동안에는 지난번에 본 목록을 보여 준다. 다른 칸보다 늦게 끼어들어 화면을 밀지 않게 자리도 먼저 잡는다
  */
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Loader2, Mail, MessageSquare, Target, X } from "lucide-react";
+import { ArrowRight, Check, Inbox, Loader2, Mail, MessageSquare, Target, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Badge, Card, CardHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
-import { checkMails, factsOf, boxesOf, mailLabel, mailsKey, nameOf, newsNote, sendPick, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type MailPosting, type Mails } from "@/features/backend/mails";
+import { ApplyMailsCard } from "@/components/dashboard/apply-mails";
+import { ApplyConsent } from "@/components/settings/apply-consent";
+import { PickConsent } from "@/components/settings/pick-consent";
+import { boxesOf, changedOf, checkMails, DUE_DAYS, dueSoon, factsOf, mailLabel, mailsKey, nameOf, newsBadge, newsNote, sendPick, slackState, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type MailPosting, type Mails } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useMails } from "@/features/backend/use-mails";
@@ -26,7 +30,7 @@ import { cn } from "@/lib/utils";
 
 const FEW = 5, FEW_PICKS = 3;
 const FEW_MAILS = 3, MORE_MAILS = 9, FEW_POSTINGS = 3; // 넓은 화면에서 한 줄에 메일 세 통
-const HIDE_KEY = "ss-mail-invite-hidden";
+const HIDE_KEY = "ss-mail-invite-hidden", HIDE_APPLY_KEY = "ss-mail-apply-hidden";
 const reason = (e: unknown) => ({ description: e instanceof Error && e.message ? e.message : undefined });
 
 export function MailNewsCard() {
@@ -39,7 +43,8 @@ function News({ account }: { account: string }) {
   const queryKey = mailsKey(account);
   const { data, isError, waiting, refetch } = useMails(account);
   const [busy, setBusy] = React.useState(false);
-  const [all, setAll] = React.useState(false);
+  const [asking, setAsking] = React.useState<"pick" | "apply" | null>(null);
+  const [noApply, setNoApply] = React.useState(() => window.localStorage.getItem(HIDE_APPLY_KEY) === "1");
   const shown = !!data?.on;
   React.useEffect(() => { // 슬랙의 '이어서 준비하기'로 들어왔으면, 이 칸이 생긴 뒤에 자리로 옮긴다
     if (shown && window.location.hash === "#mail-news") document.getElementById("mail-news")?.scrollIntoView();
@@ -58,37 +63,60 @@ function News({ account }: { account: string }) {
   const pick = data.pick?.on ? data.pick : null;
   const groups = pick ? [] : data.mails ?? [];
   // 새 공고는 고른 결과나 메일별 목록에 있다. 같은 공고를 두 번 늘어놓지 않는다
-  const news = sortNews(data.items).filter((item) => (!pick && !data.mails) || item.kind !== "새 공고");
+  const due = dueSoon(data.items), changed = changedOf(data.items);
   const looking = busy || waiting || !!data.checking;
-  const nothing = news.length === 0 && !groups.length && !pick?.picks.length && !pick?.quiet.length && !pick?.working;
+  const nothing = !due.length && !changed.length && !groups.length && !pick?.picks.length && !pick?.quiet.length && !pick?.working;
   const last = data.checked_at ? ` 마지막 확인 ${checkedAt(data)}` : "";
   return (
-    <Card id="mail-news" className="scroll-mt-24">
-      <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고"
-        desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요."}${last}`}
-        action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
-      {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
-      {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}{boxesOf(data).naver.error && <> <Link href="/settings#mails" className="whitespace-nowrap font-medium underline">다시 연결하기</Link></>}</p>}
-      {data.pick?.ready && !data.pick.on && (
-        <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
-          <Target className="size-4 shrink-0 text-primary" aria-hidden />
-          <span className="min-w-0 flex-1 basis-[220px]">공고가 많아도 내 경력과 가장 잘 맞는 하나만 골라 이유와 함께 알려 드릴 수 있어요.</span>
-          <Link href="/settings#mail-pick" className={buttonVariants({ size: "xs" })}>켜기</Link>
-        </div>
-      )}
-      {pick && <Picks pick={pick} queryKey={queryKey} />}
-      {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{whyEmpty(data)} <Link href="/settings#mails" className="whitespace-nowrap font-medium text-primary hover:underline">읽는 곳 보기</Link></p>}
-      {news.length > 0 && (
-        <section className={cn(pick && "border-t border-border pt-3")} aria-label="공고 소식">
-          {(pick || groups.length > 0) && <h3 className="px-5 text-[13px] font-semibold">바뀐 공고와 마감 <span className="num text-primary">{news.length}</span></h3>}
-          <ul className="divide-y divide-border px-5 pb-3">
-            {(all ? news : news.slice(0, FEW)).map((item) => <Row key={`${item.mail} ${item.received_at} ${item.kind} ${item.title}`} item={item} />)}
-          </ul>
-        </section>
-      )}
-      {news.length > FEW && <button type="button" onClick={() => setAll(!all)} className="px-5 pb-4 text-[13px] text-primary hover:underline">{all ? "접기" : `나머지 ${news.length - FEW}건 더 보기`}</button>}
-      {groups.length > 0 && <Groups groups={groups} titled={news.length > 0} />}
-    </Card>
+    <>
+      {data.apply?.on && <ApplyMailsCard apply={data.apply} />}
+      <Card id="mail-news" className="scroll-mt-24">
+        <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고"
+          desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요."}${last}`}
+          action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
+        {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
+        {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}{boxesOf(data).naver.error && <> <Link href="/settings#mails" className="whitespace-nowrap font-medium underline">다시 연결하기</Link></>}</p>}
+        {data.pick?.ready && !data.pick.on && (
+          <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
+            <Target className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1 basis-[170px]">공고가 많아도 내 경력과 가장 잘 맞는 하나만 골라 이유와 함께 알려 드릴 수 있어요.</span>
+            <Button size="xs" onClick={() => setAsking("pick")}>켜기</Button>
+          </div>
+        )}
+        {pick && data.apply?.ready && !data.apply.on && !noApply && (
+          <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-surface-2 px-4 py-3 text-[13px]">
+            <Inbox className="size-4 shrink-0 text-primary" aria-hidden />
+            <span className="min-w-0 flex-1 basis-[170px]">지원한 회사가 보낸 면접 안내, 결과, 답장할 메일도 놓치지 않게 알려 드릴 수 있어요.</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <Button size="xs" onClick={() => setAsking("apply")}>켜기</Button>
+              <button type="button" onClick={() => { window.localStorage.setItem(HIDE_APPLY_KEY, "1"); setNoApply(true); }} aria-label="이 안내 닫기" className="rounded-[8px] p-1.5 text-muted hover:bg-surface-3 hover:text-fg"><X className="size-4" /></button>
+            </span>
+          </div>
+        )}
+        {pick && <Picks pick={pick} queryKey={queryKey} />}
+        {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{whyEmpty(data)} <Link href="/settings#mails" className="whitespace-nowrap font-medium text-primary hover:underline">읽는 곳 보기</Link></p>}
+        <Section title="마감 임박" note={`${DUE_DAYS}일 안에 마감되는 관심 공고예요.`} items={due} />
+        <Section title="바뀐 공고" note="저장한 공고의 내용이 바뀌었어요." items={changed} />
+        {groups.length > 0 && <Groups groups={groups} titled={due.length + changed.length > 0} />}
+        <PickConsent account={account} slack={!!data.pick?.slack} open={asking === "pick"} onOpenChange={(open) => setAsking(open ? "pick" : null)} />
+        <ApplyConsent account={account} slack={!!data.apply?.slack} open={asking === "apply"} onOpenChange={(open) => setAsking(open ? "apply" : null)} />
+      </Card>
+    </>
+  );
+}
+
+/** 같은 종류의 소식 묶음. 없으면 제목도 보이지 않는다 */
+function Section({ title, note, items }: { title: string; note: string; items: MailNews[] }) {
+  const [all, setAll] = React.useState(false);
+  if (!items.length) return null;
+  return (
+    <section aria-label={title} className="border-t border-border px-5 pt-3.5 pb-3">
+      <h3 className="text-[14px] font-semibold">{title} <span className="num text-primary">{items.length}</span> <span className="ml-1 text-[12px] font-normal text-muted">{note}</span></h3>
+      <ul className="divide-y divide-border">
+        {(all ? items : items.slice(0, FEW)).map((item) => <Row key={`${item.mail} ${item.received_at} ${item.title}`} item={item} />)}
+      </ul>
+      {items.length > FEW && <button type="button" onClick={() => setAll(!all)} className="pb-1 text-[13px] text-primary hover:underline">{all ? "접기" : `나머지 ${items.length - FEW}건 더 보기`}</button>}
+    </section>
   );
 }
 
@@ -108,7 +136,7 @@ function Groups({ groups, titled }: { groups: MailGroup[]; /** 위에 다른 소
   const [count, setCount] = React.useState(FEW_MAILS);
   return (
     <section aria-label="메일 속 공고">
-      {titled && <h3 className="px-5 pt-1 pb-2.5 text-[13px] font-semibold">메일 속 공고 <span className="num text-primary">{groups.reduce((sum, group) => sum + group.postings.length, 0)}</span></h3>}
+      {titled && <h3 className="border-t border-border px-5 pt-3.5 pb-2.5 text-[14px] font-semibold">메일 속 공고 <span className="num text-primary">{groups.reduce((sum, group) => sum + group.postings.length, 0)}</span></h3>}
       <ul className="grid items-start gap-3 px-5 pb-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))]">
         {groups.slice(0, count).map((group) => <Group key={`${group.mail} ${group.received_at} ${group.source}`} group={group} />)}
       </ul>
@@ -260,8 +288,8 @@ function Row({ item }: { item: MailNews }) {
   const { opening, open } = useOpenFound();
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
-      <Badge tone={item.kind === "새 공고" ? "primary" : "warning"} size="sm" className="shrink-0">{item.kind}</Badge>
-      <span className="min-w-0 flex-1 basis-[200px]">
+      <Badge tone="warning" size="sm" className="num w-[62px] shrink-0 justify-center">{newsBadge(item)}</Badge>
+      <span className="min-w-0 flex-1 basis-[150px]">
         <a href={item.link ?? item.mail} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium hover:text-primary">{nameOf(item)}</a>
         <span className="block truncate text-[12px] text-muted" title={newsNote(item)}>{newsNote(item)}</span>
         <span className="block text-[12px] text-muted">

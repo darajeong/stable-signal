@@ -62,6 +62,9 @@ export function searchRealJobs(jobs: RealJob[], f: RealFilters, top: RoleKey[] =
   }).sort((a, b) => { const k = a.order.findIndex((v, n) => v !== b.order[n]); return k < 0 ? 0 : a.order[k] - b.order[k]; }).map(({ job }) => job);
 }
 
+/** 하루 안에 올라온 공고 수 */
+export const newToday = (jobs: RealJob[], now = Date.now()) => jobs.filter((job) => now - Date.parse(job.on) <= 86_400_000).length;
+
 /** 쪽 번호: 처음·끝과 지금 쪽 둘레만. 0은 '…' */
 export function pageNumbers(page: number, pages: number) {
   const keep = [...new Set([1, page - 1, page, page + 1, pages])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);

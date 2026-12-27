@@ -252,12 +252,16 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `DELETE /careers/{doc_id}` | 삭제 |
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
 | `GET /mails` | 채용 사이트 알림 메일에서 고른 소식 `{"ready", "on", "sites", "checked_at", "error", "boxes", "items", "mails", "read", "email", "checking", "pick"}`. 읽어 둔 것을 바로 돌려주고, 마지막 확인이 10분보다 오래됐으면 새 메일을 뒤에서 읽는다(`checking`이 true인 동안 화면이 다시 묻는다). `boxes`는 메일함마다의 상태 `{"gmail", "naver"}`이고 하나는 `{"ready", "on", "email", "error"}`다: `ready`는 서버가 켤 수 있는지(Gmail은 `GOOGLE_MAIL_READ=1`과 구글 키, 네이버는 `GOOGLE_CLIENT_SECRET`), `on`은 이 계정이 이었는지, `error`는 다시 이어야 하는 이유. 바깥의 `ready`와 `on`은 둘 가운데 하나라도 그런지. `items`는 최근 2주: `kind`(`바뀜`/`마감 임박`/`새 공고`), `company`, `title`, `change`(메일에 없으면 빈 글자), `link`(공고 주소, 없으면 null), `found`(회사 채용 목록에서 찾은 같은 공고 `{"url", "title"}`, 없으면 null), `source`, `received_at`, `mail`(그 메일을 여는 주소. 네이버는 메일함). `mails`는 공고가 든 메일마다 `{"source", "received_at", "mail", "postings"}`이고, `postings`에는 추천까지 모두 있다: `company`, `title`, `place`, `career`, `deadline`, `day`(마감 날짜, 없으면 null), `link`, `found`. `read`는 최근 2주에 읽은 채용 사이트 메일 수, `email`은 읽는 주소(둘이면 쉼표로 잇는다). `mails`, `read`, `email`, `checking`은 켠 계정에만 있다 |
+| (`apply`) | 지원한 회사가 보낸 메일 `{"ready", "on", "items"}`. 최근 2주에 온 것 가운데 지난 면접과 기한은 빼고, 먼저 챙길 것부터다. 하나는 `{"id", "kind", "company", "role", "when", "when_day", "place", "bring", "due", "due_day", "note", "received_at", "slack", "mail"}`. `kind`는 `결과`/`면접`/`답장 필요`/`제출 필요`/`입사 안내`/`제안`, `when_day`와 `due_day`는 날짜를 알 수 있을 때만(없으면 null). 결과가 합격인지는 어디에도 없다 |
 | (`pick`) | 메일마다 내 경력과 비교해 고른 결과 `{"ready", "on", "saved_at", "working", "slack", "picks", "quiet", "empty"}`. `on`은 동의하고 켰는지, `working`은 뒤에서 비교하는 중인지(화면이 다시 묻는다), `slack`은 내 슬랙을 연결했는지, `empty`는 공고가 없던 메일 수. `picks`(고름)와 `quiet`(조용히)의 한 줄은 `GET /mails/picks/{id}`와 같다 |
 | `PUT /mails/profile` `{"roles", "years", "places", "styles", "skills", "experiences": [{"title", "text"}]}` | 비교에 쓸 경력 요약을 맡긴다. `?first=true`는 동의하고 켤 때(최근 7일 메일부터 비교), 없으면 이미 켠 사람이 내용만 바꿀 때. 답은 `GET /mails`와 같다. 메일 읽기가 꺼져 있거나 켜지 않고 바꾸려 하면 409, 희망 직무와 경험이 모두 비면 422 |
 | `DELETE /mails/profile` | 고르기 끄기. 맡긴 요약과 고른 결과를 바로 지운다 `{"ok": true}` |
+| `PUT /mails/apply` | 지원한 회사가 보낸 메일도 읽기(동의하고 켤 때). 답은 `GET /mails`와 같고, 메일은 뒤에서 읽는다(`checking`). 이어 둔 메일함이 없으면 409 |
+| `DELETE /mails/apply` | 끄기. 찾아 둔 것을 바로 지운다 `{"ok": true}` |
 | `GET /mails/picks/{id}` | 메일 한 통의 결과 `{"id", "source", "received_at", "total", "decision", "slack", "best", "reasons", "checks", "others", "why", "mail"}`. `decision`은 `고름`/`조용히`/`실패`, `slack`은 null/`보내는 중`/`보냄`/`보내지 못함(…)`. 내 것이 아니거나 60일이 지났으면 404 |
 | `POST /mails/picks/{id}/slack` | 고른 공고를 내 슬랙으로 보낸다 `{"slack"}`. 이미 보냈거나 보내는 중이면 다시 보내지 않는다. 슬랙이 없으면 409 |
 | `PUT /slack/link` `{"url"}` | 내 슬랙 웹훅 주소를 넣는다. 확인 메시지를 보내 보고 슬랙이 받아 준 주소만 잠가서 저장한다. 답에 주소는 없다. 틀리면 422 |
+| `POST /slack/test` | 내 슬랙으로 시험 알림 하나. 메일에서 고른 공고가 오는 모양 그대로, 지어낸 공고로 보낸다 `{"ok": true}`. 연결이 없으면 409, 하루 10번을 넘기면 429, 슬랙이 받지 않으면 502 |
 | `DELETE /slack/link` | 저장한 주소와 알림에 맡긴 정보, 보낸 기록을 지운다 `{"ok": true}` |
 | `GET /notion/link` | 내 노션 연결 상태 `{"ready", "on", "name"}`. 토큰은 돌려주지 않는다 |
 | `PUT /notion/link` `{"token"}` | 사용자가 만든 노션 연결의 토큰을 넣는다. 노션이 받아 준 토큰만 잠가서 저장한다. 틀리면 422 |

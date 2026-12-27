@@ -181,7 +181,7 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData): ChatMessa
     if (/프로젝트를? (빼|제외)/.test(t)) {
       const weak = applied.filter((p) => (!p.quantitative.length && !p.evidence.length) || (!p.role && !p.outcome));
       return msg(weak.length
-        ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n내 경험에서 '제외하기'를 눌러도 지워지지 않고, 언제든 다시 넣을 수 있어요.`
+        ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n내 경험에서 스위치를 꺼도 지워지지 않고, 언제든 다시 켤 수 있어요.`
         : "지금 쓰는 프로젝트는 모두 근거나 성과가 있어요. 굳이 뺄 프로젝트는 없어 보여요.", { tone: "솔직한 전문가", evidence: toProjects });
     }
   }

@@ -328,7 +328,8 @@ def test_reading_is_off_until_the_person_turns_it_on(case):
     assert case.connect().json()["mail"] is False
     assert case.listed() == {"ready": True, "on": False, "sites": ["사람인", "잡코리아", "원티드", "인크루트", "리멤버", "잡플래닛", "링크드인", "캐치"], "checked_at": None, "error": None, "items": [],
                              "boxes": {name: {"ready": True, "on": False, "email": None, "error": None} for name in ("gmail", "naver")},
-                             "pick": {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False}}
+                             "pick": {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False},
+                             "apply": {"ready": True, "on": False, "items": [], "slack": False}}
 
 
 def test_server_switch(make):

@@ -117,7 +117,7 @@ real_postings = Table(
     "real_postings", meta,
     Column("job_id", String(40), primary_key=True),  # "R-" + 공고 주소로 만든 12글자
     Column("version", Integer, primary_key=True),
-    Column("kind", String(12), nullable=False),  # greenhouse, lever, ashby
+    Column("kind", String(12), nullable=False),  # greenhouse, lever, ashby, smart
     Column("board", String(63), nullable=False),
     Column("number", String(40), nullable=False),
     Column("url", Text, nullable=False),
