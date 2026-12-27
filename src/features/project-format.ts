@@ -50,18 +50,20 @@ export function missingFormat(p: Project): string[] {
 export interface SheetText { name: string; period: string; outcome: string; roles: { kind?: string; text: string }[]; tools: string[]; knowledge: string[] }
 export const sheetOf = (p: Project): SheetText => ({ name: p.name, period: periodText(p.period), outcome: outcomeOf(p), roles: rolesOf(p), tools: p.tools, knowledge: p.knowledge ?? [] });
 
+/** 비어 있는 칸에 넣는 말 */
+export const NONE = "(입력 필요)";
 /** 문서에 넣을 줄. 번호와 순서를 꼭 지킨다. 비어 있는 칸은 '(입력 필요)'로 남겨 채워야 한다는 것을 보인다 */
 export function sheetLines(s: SheetText): { tag: "h3" | "p" | "li"; text: string }[] {
-  const none = "(입력 필요)", li = (text: string) => ({ tag: "li" as const, text });
+  const li = (text: string) => ({ tag: "li" as const, text });
   const results = linesOf(s.outcome).map(li);
   const roles = s.roles.map((r) => li(r.text));
   const skills = [s.tools.length && li(`활용 기술·도구: ${s.tools.join(", ")}`), s.knowledge.length && li(`업무 지식·프로세스: ${s.knowledge.join(", ")}`)].filter((x) => !!x);
   return [
     { tag: "h3", text: s.name },
-    { tag: "p", text: `1. 기간: ${s.period || none}` },
-    { tag: "p", text: results.length ? "2. 핵심성과" : `2. 핵심성과: ${none}` }, ...results,
-    { tag: "p", text: roles.length ? "3. 담당 역할" : `3. 담당 역할: ${none}` }, ...roles,
-    { tag: "p", text: skills.length ? "4. 기술" : `4. 기술: ${none}` }, ...skills,
+    { tag: "p", text: `1. 기간: ${s.period || NONE}` },
+    { tag: "p", text: results.length ? "2. 핵심성과" : `2. 핵심성과: ${NONE}` }, ...results,
+    { tag: "p", text: roles.length ? "3. 담당 역할" : `3. 담당 역할: ${NONE}` }, ...roles,
+    { tag: "p", text: skills.length ? "4. 기술" : `4. 기술: ${NONE}` }, ...skills,
   ];
 }
 

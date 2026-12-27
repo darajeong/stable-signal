@@ -3,7 +3,7 @@
  * 경력기술서 (한 화면)
  * - 위: 지원할 공고. 새 공고를 넣으면 맞는 프로젝트를 고르고 그 공고에 맞춰 쓴다. 공고 없이 쓰는 기본 경력기술서도 있다
  * - 왼쪽: 문서에 넣을 것과 순서. 처음에는 모두 켜져 있다
- * - 오른쪽: 내려받을 문서 그대로. 글을 누르면 그 자리에서 고치거나 AI에게 부탁한다. 질문과 제안은 문서에 들어가지 않는다
+ * - 오른쪽: 내려받을 문서 그대로. 글을 누르면 그 자리에서 바로 고친다. 프로젝트를 누르면 아래에 AI에게 부탁하는 칸이 펼쳐진다. 질문과 제안은 문서에 들어가지 않는다
  * - 내보내기: PDF, Word, 내 노션, 복사, 문서 보관함
  */
 import * as React from "react";
@@ -17,7 +17,7 @@ import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTri
 import { Sig } from "@/components/brand/sig";
 import { ImportFactsDialog, type FactsPatch } from "@/components/career/import-facts-dialog";
 import { NotionSend } from "@/components/career/notion-send";
-import { useHistory } from "@/components/career/use-history";
+import { useFillTail, useHistory } from "@/components/career/use-history";
 import { IntroEditDialog } from "@/components/studio/intro-edit";
 import { PostingBar } from "@/components/studio/posting-bar";
 import { SheetOutline } from "@/components/studio/sheet-outline";
@@ -48,7 +48,7 @@ function CareerSheet() {
   const update = useData((s) => s.update), saveResume = useData((s) => s.saveResume), setProfile = useData((s) => s.setProfile);
   const sp = useSearchParams(), path = usePathname(), router = useRouter();
   const [open, setOpen] = React.useState<string | null>(null);
-  const [editing, setEditing] = React.useState<IntroPart | null>(null);
+  const [editing, setEditing] = React.useState<IntroPart | "paste" | null>(null);
   const [importing, setImporting] = React.useState(false);
   const [notion, setNotion] = React.useState(false);
   const [saving, setSaving] = React.useState("");
@@ -57,6 +57,7 @@ function CareerSheet() {
   const paper = React.useRef<HTMLDivElement>(null);
   // 이 화면을 열면 자료에서 학력과 회사를 미리 찾아 둔다. 불러오기 창을 열었을 때 기다리지 않게 한다
   const { looking } = useHistory();
+  useFillTail();
 
   React.useEffect(() => { if (adoptRolePlan(useData.getState().byUser[d.userId] ?? {})) update((u) => adoptRolePlan(u) ?? {}); }, [d.userId, update]);
 
@@ -78,7 +79,8 @@ function CareerSheet() {
 
   const projects = sortProjects(d.projects.filter((p) => !p.archived), plan), shown = projects.filter((p) => isOn(plan, p.id));
   const left = shown.filter((p) => !plan.items[p.id]).map((p) => p.id);
-  const parts = finalParts({ name: user.name, target, totalYears: d.profile.totalYears, projects: shown, items, facts: d.profile, hide: hiddenParts(plan) });
+  const hide = hiddenParts(plan);
+  const parts = finalParts({ name: user.name, target, totalYears: d.profile.totalYears, projects: shown, items, facts: d.profile, hide });
   const lines = parts.flatMap((part) => part.lines), html = blocksToHtml(lines);
   const title = [user.name, target?.label, "경력기술서"].filter(Boolean).join("_").replace(/[\\/:*?"<>|·\s]+/g, "_");
   const unread = shown.filter((p) => statusOf(p, items[p.id]) !== "작성 완료");
@@ -129,7 +131,7 @@ function CareerSheet() {
   );
   return (
     <div>
-      <PageHeader title="경력기술서" desc="내 경험에 넣은 자료로 써요. 글을 누르면 그 자리에서 고칠 수 있어요." actions={
+      <PageHeader title="경력기술서" desc="내 경험에 넣은 자료로 써요. 글을 누르면 바로 고칠 수 있고, 다른 곳을 누르면 저장돼요." actions={
         <Dropdown>
           <DropdownTrigger asChild><Button loading={!!saving} disabled={!!saving}>{!saving && <Download />}내보내기<ChevronDown /></Button></DropdownTrigger>
           <DropdownContent>
@@ -147,10 +149,10 @@ function CareerSheet() {
         <SheetOutline projects={projects} sheet={sheet} hasPosting={!!target?.posting} looking={looking} onEdit={setEditing} onImport={() => setImporting(true)} onOpen={show} />
         <div className="min-w-0 space-y-3">
           {unread.length > 0 && shown.length > 0 && <p className="flex flex-wrap items-center gap-x-2 px-1 text-[13px] text-fg-2"><span>내기 전에 읽어 볼 프로젝트가 <b className="num font-semibold text-fg">{unread.length}</b>개 있어요.</span><button type="button" className="font-medium text-primary hover:underline" onClick={next}>{open ? "다음 것 보기" : "하나씩 보기"}</button></p>}
-          <SheetPaper parts={parts} projects={shown} sheet={sheet} hasPosting={!!target?.posting} open={open} onOpen={setOpen} onEdit={setEditing} />
+          <SheetPaper parts={parts} projects={shown} sheet={sheet} target={target} looking={looking} open={open} onOpen={setOpen} onPaste={(["certificates", "activities"] as const).every((x) => !d.profile[x]?.length && !hide.includes(x)) ? () => setEditing("paste") : undefined} />
         </div>
       </div>
-      <IntroEditDialog part={editing} onClose={() => setEditing(null)} />
+      <IntroEditDialog part={editing} onPart={setEditing} />
       <ImportFactsDialog key={importing ? "open" : "closed"} open={importing} onOpenChange={setImporting} keys={RESUME_FACTS} current={d.profile} onApply={takeFacts} desc="내 경험에 올린 자료를 모두 견줘 보고 찾았어요. 경력기술서에 넣을 것만 골라 주세요." />
       <NotionSend open={notion} onOpenChange={setNotion} title={title.replaceAll("_", " ")} lines={lines.slice(1)} />
       <div className="pointer-events-none fixed top-0 -left-[10000px]" aria-hidden><div ref={paper} className="force-light ss-prose w-[794px] bg-white p-12" dangerouslySetInnerHTML={{ __html: html }} /></div>

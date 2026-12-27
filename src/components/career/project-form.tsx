@@ -8,11 +8,10 @@ import { Chip, Input, Label, NativeSelect, Textarea } from "@/components/ui/prim
 import { Button } from "@/components/ui/button";
 import { TagInput } from "@/components/ui/tag-input";
 import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
-import { cn } from "@/lib/utils";
 import { cleanRoles, linesOf, MAX_ROLES, monthsOf, ROLE_HINT, ROLE_KINDS } from "@/features/project-format";
 
 /** 핵심성과. 한 줄에 하나씩 여러 개 적는다. 경력기술서 작성에서도 쓴다 */
-export function OutcomeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function OutcomeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const id = React.useId();
   return (
     <div>
@@ -35,8 +34,8 @@ function RoleKindInput({ value, onChange, label }: { value: string; onChange: (v
   );
 }
 
-/** 담당 역할 줄 고치기. 경력기술서에서는 유형을 적지 않으므로 kinds를 끈다 */
-export function RoleRows({ value, onChange, kinds = true }: { value: RoleLine[]; onChange: (v: RoleLine[]) => void; kinds?: boolean }) {
+/** 담당 역할 줄 고치기 */
+function RoleRows({ value, onChange }: { value: RoleLine[]; onChange: (v: RoleLine[]) => void }) {
   // 줄을 지워도 다른 줄의 입력 칸 상태가 섞이지 않게 줄마다 번호를 붙인다
   const [ids, setIds] = React.useState(() => value.map((_, i) => i));
   const set = (i: number, patch: Partial<RoleLine>) => onChange(value.map((r, n) => (n === i ? { ...r, ...patch } : r)));
@@ -44,8 +43,8 @@ export function RoleRows({ value, onChange, kinds = true }: { value: RoleLine[];
     <div className="space-y-2">
       {value.map((r, i) => (
         <div key={ids[i] ?? i} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
-          {kinds && <RoleKindInput value={r.kind} onChange={(kind) => set(i, { kind })} label={`담당 역할 ${i + 1} 유형`} />}
-          <Textarea rows={2} value={r.text} onChange={(e) => set(i, { text: e.target.value.replace(/\n/g, " ") })} placeholder={ROLE_HINT[r.kind] ?? "무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지"} className={cn("field-sizing-content min-h-[64px] min-w-0 flex-1", kinds && "order-last basis-full sm:order-none sm:basis-0")} aria-label={`담당 역할 ${i + 1}`} maxLength={450} />
+          <RoleKindInput value={r.kind} onChange={(kind) => set(i, { kind })} label={`담당 역할 ${i + 1} 유형`} />
+          <Textarea rows={2} value={r.text} onChange={(e) => set(i, { text: e.target.value.replace(/\n/g, " ") })} placeholder={ROLE_HINT[r.kind] ?? "무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지"} className="order-last field-sizing-content min-h-[64px] min-w-0 flex-1 basis-full sm:order-none sm:basis-0" aria-label={`담당 역할 ${i + 1}`} maxLength={450} />
           <Button type="button" size="icon-sm" variant="ghost" className="mt-1 ml-auto sm:ml-0" onClick={() => { setIds(ids.filter((_, n) => n !== i)); onChange(value.filter((_, n) => n !== i)); }} aria-label={`담당 역할 ${i + 1} 지우기`}><X /></Button>
         </div>
       ))}

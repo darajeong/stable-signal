@@ -40,6 +40,7 @@ export interface CareerProfile {
   mustHaves: string[];
   interestCompanies: ID[];
   skills: string[];
+  /** 자격증. 한 줄에 하나: 'ADsP – 발급 기관 (2021.05.29)'. 이름만 적은 것도 있다 */
   certificates: string[];
   languages: string[];
   awards: string[];
@@ -51,6 +52,10 @@ export interface CareerProfile {
   strengths?: string[];
   /** 다닌 회사. 한 줄에 하나: '회사 (2018.04 ~ 2024.06) | 부서와 직책' */
   work?: string[];
+  /** 대외활동. 한 줄에 하나: '가나 봉사단 (2011.03 – 2012.02)' */
+  activities?: string[];
+  /** 경력기술서에 묶어서 적을 기술. 한 줄에 한 묶음: 'Data Analysis: SQL, Python' */
+  skillGroups?: string[];
   /** 경력기술서 맨 위에 넣을 생년월일(YYYY-MM-DD)과 성별. AI와 서버에 보내지 않는다. 운세용 birthDate와 따로 둔다 */
   resumeBirth?: string;
   gender?: "" | "여성" | "남성";

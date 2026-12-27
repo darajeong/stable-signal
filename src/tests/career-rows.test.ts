@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { historyDocs, historyKey, replaceOldImports } from "@/features/career-history";
-import { companyLine, courseLine, parseCompany, parseCourse, parseSchool, recentFirst, sameRow, schoolLine } from "@/features/career-rows";
+import { fillTail, historyDocs, historyKey, replaceOldImports, sameDocs, sourcesOf } from "@/features/career-history";
+import { activityLine, certLine, certName, companyLine, courseLine, parseActivity, parseCert, parseCompany, parseCourse, parseSchool, parseSkills, recentFirst, sameRow, schoolLine, skillsLine } from "@/features/career-rows";
+import { sameFact } from "@/features/profile-facts";
 import type { HistoryAi } from "@/features/site-ai/client";
 import type { CareerDocument } from "@/types";
 
@@ -9,6 +10,22 @@ describe("학력·회사·교육 과정 줄 ↔ 칸", () => {
     for (const line of ["가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)", "가나대학교 (2023.03 ~ 현재) | 통계학 석사", "가나대학교 (2016.02) | 경영학과", "Gana University (US) (2011.03 ~ 2015.02) | B.A. in History (3.6 / 4)", "다라고등학교", "가나대학교 | (3.8 / 4.5)"]) expect(schoolLine(parseSchool(line))).toBe(line);
     for (const line of ["가나미디어 (2018.04 ~ 2024.06) | 광고 분석팀 / 매니저", "가나미디어 (2018.04 ~ 현재)", "가나미디어 (2018.04 ~)", "가나미디어"]) expect(companyLine(parseCompany(line))).toBe(line);
     for (const line of ["가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료): 통계, SQL", "가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수강 중)", "가나과학원 데이터 과정 (수료)", "가나과학원 데이터 과정"]) expect(courseLine(parseCourse(line))).toBe(line);
+  });
+
+  it("자격증·활동·기술도 나눴다가 합치면 그대로다", () => {
+    for (const line of ["ADsP – 한국데이터산업진흥원 (2021.05.29)", "가나 자격 2급 (2020.11)", "ADsP(데이터분석 준전문가)", "MOS Excel 2016", "다라 면허 – 가나청 (2009)"]) expect(certLine(parseCert(line))).toBe(line);
+    for (const line of ["가나 봉사단 (2011.03 – 2012.02)", "Campus Guide (2011.03 – 현재)", "학생회"]) expect(activityLine(parseActivity(line))).toBe(line);
+    for (const line of ["Data Analysis: SQL, Python (pandas, NumPy)", "SQL, Word"]) expect(skillsLine(parseSkills(line))).toBe(line);
+    expect(parseCert("가나 자격 2급 - 다라협회, 2020년 11월 30일 취득")).toEqual({ name: "가나 자격 2급", issuer: "다라협회", date: "2020.11.30" });
+    expect(certName("ADsP – 한국데이터산업진흥원 (2021.05.29)")).toBe("ADsP");
+    expect(skillsLine({ name: "빈 묶음", items: [] })).toBe("");
+  });
+
+  it("같은 자격증인지는 이름으로 보고, 다시 딴 것은 따로 본다", () => {
+    expect(sameFact("certificates", "ADsP", "데이터 ADsP – 가나원 (2021.05.29)")).toBe(true);
+    expect(sameFact("certificates", "ADsP(데이터분석 준전문가)", "ADsP – 가나원 (2021.05.29)")).toBe(true);
+    expect(sameFact("certificates", "가나 인증 – 다라 (2019.02)", "가나 인증 – 다라 (2021.05.29)")).toBe(false);
+    expect(sameFact("certificates", "가나 자격 1급", "가나 자격 2급")).toBe(false);
   });
 
   it("칸마다 알맞은 값이 들어간다", () => {
@@ -66,5 +83,20 @@ describe("전에 잘못 넣은 줄 정리", () => {
   it("직접 적은 것뿐이거나 새로 찾은 것이 없으면 건드리지 않는다", () => {
     expect(replaceOldImports({ education: ["직접 적은 학교"], work: [], learned: [] }, [{ aiFacts }], found)).toBeNull();
     expect(replaceOldImports({ education: aiFacts.education }, [{ aiFacts }], { schools: [], companies: [], courses: [] })).toBeNull();
+  });
+});
+
+describe("자격증·활동·기술 채우기", () => {
+  const row = { sources: ["이력서"], differs: [], check: "" };
+  const found: HistoryAi = {
+    schools: [], companies: [], courses: [], certificates: [{ ...row, name: "ADsP", issuer: "가나원", date: "2021-05-29" }],
+    activities: [{ ...row, name: "가나 봉사단", start: "2011-03", end: "2012-02" }], skills: [{ name: "Data Analysis", items: ["SQL", "Python"], sources: ["이력서"] }, { name: "", items: ["Word"], sources: ["이력서"] }],
+  };
+  it("비어 있는 칸만 채우고 이미 적은 칸은 건드리지 않는다", () => {
+    expect(fillTail({ certificates: [] }, found)).toEqual({ certificates: ["ADsP – 가나원 (2021.05.29)"], activities: ["가나 봉사단 (2011.03 – 2012.02)"], skillGroups: ["Data Analysis: SQL, Python", "Microsoft: Word"] });
+    expect(fillTail({ certificates: ["내가 적은 것"], activities: ["내 활동"], skillGroups: ["A: b"] }, found)).toBeNull();
+    expect(fillTail({ certificates: [] }, { schools: [], companies: [], courses: [] })).toBeNull(); // 전에 찾아 둔 것에는 자격증이 없다
+    expect(sourcesOf("certificates", "ADsP – 가나원 (2021.05.29)", [], found)).toEqual(["이력서"]);
+    expect([sameDocs("2.abc", "abc"), sameDocs("2.abc", "2.abd"), sameDocs("", "2.abc")]).toEqual([true, false, false]);
   });
 });

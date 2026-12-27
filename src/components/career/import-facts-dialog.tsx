@@ -17,13 +17,16 @@ import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Button } from "@/components/ui/button";
 import { checkFacts, FACT_LABEL, findProfileFacts, sameFact, TAG_FACTS, type FactKey, type TagFact } from "@/features/profile-facts";
 import { canonical, certLabel, CERTIFICATES, SKILLS } from "@/mocks/catalog";
+import { certName } from "@/features/career-rows";
 import { cn } from "@/lib/utils";
 
 type Facts = Pick<CareerProfile, FactKey>;
 export type FactsPatch = Partial<Facts>;
 
-/** 목록에 있는 이름이면 정식 이름으로 (기술 'pandas' → 'Python (pandas)', 자격증 'ADsP' → 'ADsP(데이터분석 준전문가)') */
-const tidy = (k: TagFact, v: string) => (k === "skills" ? canonical(SKILLS, v) : k === "certificates" ? canonical(CERTIFICATES, v, certLabel) : null) ?? v;
+/** 목록에 있는 이름이면 정식 이름으로 (기술 'pandas' → 'Python (pandas)', 자격증 'ADsP' → 'ADsP(데이터분석 준전문가)'). 기관이나 딴 날이 적힌 자격증은 그대로 둔다 */
+const tidy = (k: TagFact, v: string) => (k === "skills" ? canonical(SKILLS, v) : k === "certificates" && certName(v) === v ? canonical(CERTIFICATES, v, certLabel) : null) ?? v;
+/** 한 줄이 길어서 줄마다 보여 줄 칸 */
+const LONG: FactKey[] = ["education", "work", "learned", "strengths", "certificates", "activities", "skillGroups"];
 
 export function ImportFactsDialog({ open, onOpenChange, keys, current: given, onApply, desc }: { open: boolean; onOpenChange: (o: boolean) => void; /** 이 창에서 다룰 칸 */ keys: FactKey[]; current: Partial<Facts>; onApply: (patch: FactsPatch, count: number) => void; desc: string }) {
   const { d } = useUserData();
@@ -113,8 +116,7 @@ export function ImportFactsDialog({ open, onOpenChange, keys, current: given, on
                 {rows.map((r) => {
                   if (r.tag) {
                     if (!r.fresh.length && !r.already) return null;
-                    const long = r.key === "education" || r.key === "work" || r.key === "learned" || r.key === "strengths";
-                    if (long) return (
+                    if (LONG.includes(r.key)) return (
                       <li key={r.key} className="px-4 py-3">
                         <div className="flex items-baseline gap-2 text-[12.5px] font-semibold text-fg-2">{FACT_LABEL[r.key]}{r.already > 0 && <span className="text-[11.5px] font-normal text-muted">이미 있음 {r.already}개</span>}</div>
                         <ul className="mt-1.5 space-y-1.5">

@@ -5,6 +5,7 @@ import { ROLES } from "@/mocks/roles";
 import { findHype } from "./resume";
 import { applyHeadlineAt, currentHeadline, paragraphHeadlines, splitParagraphs, joinParagraphs } from "./headlines";
 import { QUESTION_KINDS, type QuestionKind } from "./cover-letter-questions";
+import { certName } from "@/features/career-rows";
 
 export type Basis = "withSpace" | "withoutSpace";
 /** 글자 수 (공백 포함 / 공백 제외) */
@@ -156,7 +157,7 @@ export function draftAnswer(args: DraftArgs & { kind: QuestionKind }) {
   const resp = role?.responsibilities[0] ? `입사 후에는 ${role.responsibilities[0].text} 같은 업무가 중심이 될 것이라 생각합니다.` : "";
   const kpi = role?.kpis[0] ? `앞으로 ${role.kpis[0].name}처럼 숫자로 확인되는 성과를 꾸준히 끌어올리겠습니다.` : "";
   const t1 = co.known ? co.themes[1] : undefined;
-  const certs = prof?.certificates.length ? `업무 역량을 넓히기 위해 ${prof.certificates.slice(0, 3).join(", ")} 등을 취득하며 꾸준히 학습해 왔습니다.` : "";
+  const certs = prof?.certificates.length ? `업무 역량을 넓히기 위해 ${prof.certificates.slice(0, 3).map(certName).join(", ")} 등을 취득하며 꾸준히 학습해 왔습니다.` : "";
   const years = prof?.totalYears && prof.currentRole ? `지난 ${Math.floor(prof.totalYears)}년간 ${prof.currentRole}(으)로 일하며 실무의 기반을 다져 왔습니다.` : "";
   const resp2 = role?.responsibilities[1] ? `${role.responsibilities[1].text}에서도 같은 방식으로 성과를 만들겠습니다.` : "";
   const kpi2 = role?.kpis[1] ? `${role.kpis[1].name} 같은 지표도 꾸준히 확인하며 개선하겠습니다.` : "";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addNotes, adoptRolePlan, applyMatch, checksOf, EMPTY_PLAN, emptyYears, finalBlocks, hiddenParts, isOn, itemOf, matchBody, plainText, questionsOf, roleTarget, setOn, sheetBody, sheetTargets, sortProjects, sourceOf, statusOf, wantsOf, yearsText, type SheetItem, type SheetPlan } from "@/features/career-sheet";
 import { inDocument } from "@/features/resume-focus";
-import { withoutPersonal } from "@/features/career-intro";
+import { introLines, withoutPersonal, type IntroPart } from "@/features/career-intro";
 import { blocksToHtml, htmlToBlocks, projectBlock } from "@/features/resume";
 import { projectLines } from "@/features/agent/signals";
 import { recordId, type JobRecord } from "@/features/job-history";
@@ -70,22 +70,31 @@ describe("경력기술서 쓰기", () => {
   it("소개는 프로젝트 앞에, 자격증과 수상은 맨 뒤에 있는 것만 넣고 끈 것은 뺀다", () => {
     const facts = {
       resumeBirth: "1990-01-02", gender: "여성" as const, education: ["가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)"], learned: ["가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, SQL"],
-      strengths: ["협업: 디자이너와 일정 조율"], work: ["가나미디어 (2018.04 ~ 2024.06)"], certificates: ["ADsP"], languages: [], awards: ["사내 혁신상", "다라 교육 과정 수료"],
+      strengths: ["협업: 디자이너와 일정 조율"], work: ["가나미디어 (2018.04 ~ 2024.06)"], certificates: ["ADsP – 한국데이터산업진흥원 (2021.05.29)"], languages: [], awards: ["사내 혁신상", "다라 교육 과정 수료"],
+      activities: ["가나 봉사단 (2011.03 – 2012.02)"], skillGroups: ["Data Analysis: SQL, Python (pandas, NumPy)", "Microsoft: Word"], skills: ["Figma"],
     };
-    const lines = (hide?: ("personal" | "work" | "extra")[]) => finalBlocks({ name: "가상인", totalYears: 0, projects: [], items: {}, facts, hide }).map((b) => `${b.tag} ${b.text}`);
+    const lines = (hide?: IntroPart[]) => finalBlocks({ name: "가상인", totalYears: 0, projects: [], items: {}, facts, hide }).map((b) => `${b.tag} ${b.text}`);
     expect(lines()).toEqual([
       "h1 가상인 · 경력기술서", "h2 Personal Information", "p DOB : 1990.01.02", "p Gender : Female",
       "h2 Education", "h3 가나대학교 (2012.03 ~ 2016.02)", "p 경영학과 학사 (3.8 / 4.5)",
       "h2 Professional Development", "h3 가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료)", "p 가설 검정, SQL", "h3 다라 교육 과정 수료",
       "h2 Strengths", "li 협업: 디자이너와 일정 조율", "h2 Experience", "h3 가나미디어 (2018.04 ~ 2024.06)", "h2 Project Experience",
-      "h2 Certificates & Languages", "li ADsP", "h2 Awards", "li 사내 혁신상",
+      "h2 Certificates", "li ADsP – 한국데이터산업진흥원 (2021.05.29)", "h2 Activities", "li 가나 봉사단 (2011.03 – 2012.02)", "h2 Awards", "li 사내 혁신상",
+      "h2 Skills", "h3 Data Analysis", "li SQL", "li Python (pandas, NumPy)", "h3 Microsoft", "li Word",
     ]);
-    expect(lines(["personal", "work", "extra"]).filter((x) => x.startsWith("h2"))).toEqual(["h2 Education", "h2 Professional Development", "h2 Strengths", "h2 Project Experience"]);
-    expect(hiddenParts({ facts: false })).toHaveLength(6); // 예전에 '학력·자격증 넣기'를 꺼 둔 사람
+    // 자격증·어학·수상을 한 칸으로 끄던 때에 꺼 둔 것은 꺼진 채로 둔다
+    expect(lines(hiddenParts({ hide: ["personal", "work", "extra"] })).filter((x) => x.startsWith("h2"))).toEqual(["h2 Education", "h2 Professional Development", "h2 Strengths", "h2 Project Experience", "h2 Skills"]);
+    expect(hiddenParts({ facts: false })).toHaveLength(8); // 예전에 '학력·자격증 넣기'를 꺼 둔 사람
     expect(hiddenParts({ facts: false, hide: ["work"] })).toEqual(["work"]);
     const html = withoutPersonal(blocksToHtml(finalBlocks({ name: "가상인", totalYears: 0, projects: [], items: {}, facts }).map((b, i) => ({ ...b, id: `${i}`, section: "" }))));
     expect(html).not.toMatch(/1990|Female|Personal/);
     expect(html).toContain("가나대학교");
+  });
+
+  it("기술을 따로 묶지 않았으면 내 프로필의 보유 기술을 분야별로 묶어 보여 준다", () => {
+    const skills = (x: Parameters<typeof introLines>[0]) => introLines(x).skills.map((b) => `${b.tag} ${b.text}`);
+    expect(skills({ skills: ["Salesforce", "엑셀", "SQL", "Google Sheets", "가나툴", "Python 기초"] })).toEqual(["h2 Skills", "h3 Data Analysis", "li SQL", "li Python 기초", "h3 Microsoft", "li 엑셀", "h3 Google Suite", "li Google Sheets", "h3 CRM Tool", "li Salesforce", "h3 Tools", "li 가나툴"]);
+    expect(skills({ skills: ["SQL"], skillGroups: [] })).toEqual([]); // 모두 지웠으면 다시 채우지 않는다
   });
 
   it("문서로 저장해도 어느 프로젝트인지 알아본다", () => {

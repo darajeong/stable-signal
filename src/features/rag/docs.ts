@@ -53,6 +53,7 @@ export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로�
   line("교육 과정", p.learned),
   line("다닌 회사", p.work),
   line("강점", p.strengths),
+  line("활동", p.activities),
 ], 2600);
 
 /** 적용한 프로젝트 + 프로필 */

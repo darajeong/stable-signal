@@ -59,6 +59,10 @@ export interface HistoryAi {
   schools: (HistoryRow & { level: string; major: string; gpa: string; scale: string })[];
   companies: (HistoryRow & { team: string })[];
   courses: (HistoryRow & { status: string })[];
+  /** 자격증·활동·기술. 전에 찾아 둔 것에는 없다 */
+  certificates?: (Omit<HistoryRow, "start" | "end"> & { issuer: string; date: string })[];
+  activities?: HistoryRow[];
+  skills?: { name: string; items: string[]; sources: string[] }[];
 }
 /** 그림이나 스캔 PDF에서 읽은 글자 */
 export interface OcrAi { text: string }

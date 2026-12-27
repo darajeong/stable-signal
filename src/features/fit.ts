@@ -6,6 +6,7 @@
 import type { CareerProfile, CompetencyKey, MatchResult, Project, RoleKey } from "@/types";
 import { compLabel } from "@/mocks/competencies";
 import { COMP_PREP, ROLE_PROFILE } from "@/mocks/role-insight";
+import { certName } from "@/features/career-rows";
 
 type Status = MatchResult["required"][number]["status"];
 export type Verdict = "지금 지원 가능" | "1~2년 준비 후 도전";
@@ -87,7 +88,7 @@ export function objectiveItems(args: { roleKey: RoleKey; competencies: { key: Co
   }
   if (/자격|자격증|SQLD|ADsP|정보처리/.test(texts)) {
     const auto = profile.certificates.length ? 3 : 1;
-    out.push({ id: "cert", name: "자격증", group: "경력·어학·자격", need: 3, auto, current: levels.cert ?? auto, note: profile.certificates.length ? profile.certificates.join(", ") : "자격증이 없어요" });
+    out.push({ id: "cert", name: "자격증", group: "경력·어학·자격", need: 3, auto, current: levels.cert ?? auto, note: profile.certificates.length ? profile.certificates.map(certName).join(", ") : "자격증이 없어요" });
   }
   return out;
 }

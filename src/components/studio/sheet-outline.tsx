@@ -32,7 +32,7 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
   const years = hasPosting ? [] : emptyYears(on, d.profile.totalYears);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   /** 자료마다 값이 달라서 사용자가 봐야 할 줄 수. 고치기를 눌러 저장하면 사라진다 */
-  const toCheck = (key: IntroPart) => { const k = (["education", "work", "learned"] as const).find((x) => x === key); return k && !d.history?.checked?.includes(k) ? differing(k, d.profile[k] ?? [], d.history).length : 0; };
+  const toCheck = (key: IntroPart) => { const k = (["education", "work", "learned", "certificates", "activities"] as const).find((x) => x === key); return k && !d.history?.checked?.includes(k) ? differing(k, d.profile[k] ?? [], d.history).length : 0; };
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     const ids = [...on, ...off].map((p) => p.id);

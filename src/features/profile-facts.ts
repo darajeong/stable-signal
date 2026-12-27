@@ -1,26 +1,26 @@
 /**
  * 등록한 자료 → 내 프로필 '나에 대한 정보' 자동 채우기.
  * 근거는 세 가지뿐이다: 자료 본문(텍스트를 뽑은 파일)과 자료에서 만든 프로젝트(기간·소속·도구), 자격증 파일 이름.
- * 학력·다닌 회사·교육 과정은 여러 자료를 한꺼번에 보고 정리한 이력(features/career-history.ts)에서만 온다. 자료마다 따로 찾으면 겹치고 섞인다.
+ * 학력·다닌 회사·교육 과정·활동·분야별 기술은 여러 자료를 한꺼번에 보고 정리한 이력(features/career-history.ts)에서만 온다. 자료마다 따로 찾으면 겹치고 섞인다.
  * 찾은 값마다 출처(자료 이름 또는 '프로젝트 n개')를 함께 돌려준다. 못 찾은 칸은 비워 둔다 (지어내지 않는다).
  */
 import type { CareerDocument, CareerProfile, Project } from "@/types";
 import type { HistoryAi } from "@/features/site-ai/client";
-import { historyLines, sameRow } from "@/features/career-rows";
+import { certName, historyLines, parseCert, sameRow } from "@/features/career-rows";
 import { isAward, realTool } from "@/features/skill-noise";
 
-export type FactKey = "segment" | "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work" | "resumeBirth" | "gender";
+export type FactKey = "segment" | "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work" | "activities" | "skillGroups" | "resumeBirth" | "gender";
 export const FACT_LABEL: Record<FactKey, string> = {
   segment: "신입 / 경력", totalYears: "총 경력", currentCompany: "현재 회사", currentRole: "현재 직무",
-  skills: "보유 기술", certificates: "자격증", languages: "어학", awards: "수상", education: "학력", learned: "교육 과정", strengths: "강점", work: "다닌 회사", resumeBirth: "생년월일", gender: "성별",
+  skills: "보유 기술", certificates: "자격증", languages: "어학", awards: "수상", education: "학력", learned: "교육 과정", strengths: "강점", work: "다닌 회사", activities: "활동", skillGroups: "분야별 기술", resumeBirth: "생년월일", gender: "성별",
 };
-export const TAG_FACTS = ["education", "learned", "strengths", "work", "skills", "certificates", "languages", "awards"] as const;
+export const TAG_FACTS = ["education", "learned", "strengths", "work", "skills", "certificates", "languages", "activities", "awards", "skillGroups"] as const;
 export type TagFact = (typeof TAG_FACTS)[number];
 /** 자료를 하나씩 읽을 때 AI가 찾는 칸 */
 const READ_TAGS = ["strengths", "skills", "certificates", "languages", "awards"] as const;
 /** 내 프로필에서 채우는 칸과, 경력기술서에서 채우는 칸 */
 export const PROFILE_FACTS: FactKey[] = ["segment", "totalYears", "currentCompany", "currentRole", "skills", "certificates", "languages", "awards"];
-export const RESUME_FACTS: FactKey[] = ["resumeBirth", "gender", "education", "learned", "strengths", "work"];
+export const RESUME_FACTS: FactKey[] = ["resumeBirth", "gender", "education", "learned", "strengths", "work", "certificates", "languages", "activities", "awards", "skillGroups"];
 
 /** note: 넣기 전에 볼 말. ask면 처음에는 고르지 않는다 */
 export interface Found<T> { value: T; sources: string[]; note?: string; ask?: boolean }
@@ -38,6 +38,8 @@ export interface ProfileFinds {
   learned: Found<string>[];
   strengths: Found<string>[];
   work: Found<string>[];
+  activities: Found<string>[];
+  skillGroups: Found<string>[];
   resumeBirth?: Found<string>;
   gender?: Found<string>;
   /** 읽은 자료 수 (본문이 있는 자료 + 프로젝트) */
@@ -52,7 +54,7 @@ const LANG_RE = /(OPIc\s?(?:AL|IH|IM\d?|IL|NH)|TOEIC\s?Speaking\s?(?:AL|IH|IM\d?
 const BIRTH_RE = /(?:DOB|Date of Birth|생년월일)\s*[:：]?\s*((?:19|20)\d{2})\s?[.\-/년]\s?(\d{1,2})\s?[.\-/월]\s?(\d{1,2})/i;
 const GENDER_RE = /(?:Gender|성별)\s*[:：]\s*(Female|Male|여|남)/i;
 /** 칸마다 받는 글자 수 */
-const LONGEST: Partial<Record<TagFact, number>> = { strengths: 400 };
+const LONGEST: Partial<Record<TagFact, number>> = { strengths: 400, certificates: 80 };
 
 /** 비교용: 괄호·공백을 빼고 소문자로 */
 export const norm = (s: string) => s.replace(/\(.*?\)/g, "").replace(/\s+/g, "").toLowerCase();
@@ -61,8 +63,10 @@ export const sameTag = (a: string, b: string) => { const x = norm(a), y = norm(b
 
 /** 같은 정보인지. 강점은 '이름: 설명'에서 이름이 같으면 같은 것으로 본다 */
 export const sameFact = (key: TagFact, a: string, b: string) => {
-  if (key === "education" || key === "work" || key === "learned") return sameRow(key, a, b);
-  const name = (s: string) => (key === "strengths" ? s.split(/[:：]/)[0] : s);
+  if (key === "education" || key === "work" || key === "learned" || key === "activities") return sameRow(key, a, b);
+  // 'ADsP'와 '데이터 ADsP – 기관 (날짜)'는 같은 자격증이다. 딴 때가 다르면 다시 딴 것으로 본다
+  if (key === "certificates") { const x = norm(certName(a)), y = norm(certName(b)); return !!x && !!y && (sameRow(key, a, b) || (x.includes(y) || y.includes(x)) && !(parseCert(a).date && parseCert(b).date)); }
+  const name = (s: string) => (key === "strengths" || key === "skillGroups" ? s.split(/[:：]/)[0] : s);
   return sameTag(name(a), name(b));
 };
 
@@ -88,14 +92,15 @@ function addTag(list: Found<string>[], value: string, source: string, key: TagFa
 }
 
 export function findProfileFacts(docs: CareerDocument[], projects: Project[], now = new Date(), history?: HistoryAi): ProfileFinds {
-  const out: ProfileFinds = { skills: [], certificates: [], languages: [], awards: [], strengths: [], ...(history ? historyLines(history) : { education: [], learned: [], work: [] }), scanned: { docs: docs.length, withText: 0, projects: 0 } };
+  // 자격증은 여러 자료를 견줘 기관과 날짜까지 찾은 것을 먼저 쓴다
+  const out: ProfileFinds = { skills: [], languages: [], awards: [], strengths: [], ...(history ? historyLines(history) : { education: [], learned: [], work: [], certificates: [], activities: [], skillGroups: [] }), scanned: { docs: docs.length, withText: 0, projects: 0 } };
   const usable = projects.filter((p) => !p.archived);
   out.scanned.projects = usable.length;
 
   // 1. 자료 본문
   for (const doc of docs) {
     const t = doc.extractedText, from = doc.title ?? doc.name; // 링크는 긴 주소 대신 읽어 온 제목을 출처로 보여 준다
-    if (doc.kind === "자격증") addTag(out.certificates, doc.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_\s-]*(합격증|자격증|증명서|사본)$/, "").replace(/_/g, " "), from);
+    if (doc.kind === "자격증") addTag(out.certificates, doc.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_\s-]*(합격증|자격증|증명서|사본)$/, "").replace(/_/g, " "), from, "certificates");
     if (!t) continue;
     out.scanned.withText += 1;
     const birth = doc.url && !doc.kindByMe && /github\.com/.test(doc.url) ? null : t.match(BIRTH_RE);
@@ -119,7 +124,7 @@ export function findProfileFacts(docs: CareerDocument[], projects: Project[], no
     if (company && !out.currentCompany) out.currentCompany = { value: company[1].trim(), sources: [from] };
     const role = t.match(/(?:현재\s*직무|직무|직책|포지션)\s*[:：]\s*([^\n,|]{2,30})/);
     if (role && !out.currentRole) out.currentRole = { value: role[1].trim(), sources: [from] };
-    for (const m of t.matchAll(CERT_RE)) addTag(out.certificates, m[1], from);
+    for (const m of t.matchAll(CERT_RE)) addTag(out.certificates, m[1], from, "certificates");
     for (const m of t.matchAll(LANG_RE)) addTag(out.languages, m[1].replace(/\s+/g, " "), from);
     for (const w of SKILL_WORDS) if (new RegExp(`(^|[^A-Za-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z]|$)`).test(t)) addTag(out.skills, w, from);
     for (const line of t.split(/\n+/)) { const l = line.replace(/^[\s•\-*·]+/, "").trim(); if (isAward(l) && l.length <= 40) addTag(out.awards, l, from); }
