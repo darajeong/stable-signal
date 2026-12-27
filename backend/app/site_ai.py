@@ -537,6 +537,20 @@ def cover(body: CoverBody, model: BaseChatModel) -> dict:
 DETAIL = "무엇을, 어떤 자료·도구·방법으로, 누구와, 어디까지 했는지가 드러나는 구체적인 문장"
 KNOWLEDGE = "업무 지식과 프로세스 2~5개. 이 프로젝트에서 실제로 한 일에서만 고르고, 채용공고에 쓰는 일반적인 이름으로 12자 이내로 적는다. 예: 데이터 분석, VOC 분석, 고객 세분화, 요구사항 정의, 서비스 기획, 일정 관리"
 RoleKind = Literal["문제 해결", "생산성 향상", "의사소통"]
+TOOLS = "자료에 이름이 적힌 것만. 채용공고의 자격요건에 적을 만한 언어, 프레임워크, 서비스, 업무 프로그램만 고른다. IP 주소, 포트, 파일 이름, 파일 형식(JSON, CSV), 설치 도구(npm, pip, dotenv), 운영체제와 터미널은 적지 않는다. 예: SQL, Figma"
+# 화면의 src/features/skill-noise.ts와 같은 기준
+NOT_TOOL = re.compile(r"^[\d.:/\s-]+$|^v?\d+(\.\d+)+$|://|@|^www\.|^localhost|^[./~](?!net\b)|\.(?:py|tsx?|json|md|env|ya?ml|csv|xlsx?|ipynb|txt|toml|sh|html?)$", re.I)
+MINOR = {"json", "csv", "markdown", "npm", "npx", "yarn", "pnpm", "pip", "venv", "dotenv", "pythondotenv", "windows", "macos", "powershell", "cmd", "terminal", "터미널", "notebook", "datatables", "gptweb", "chrome", "브라우저"}
+
+
+def _tools(values: list[str], source: str, most: int) -> list[str]:
+    """자료에 적힌 기술만. 주소나 파일 이름처럼 기술이 아닌 것과 이력서에 적지 않는 자잘한 것은 뺀다."""
+    flat, out = re.sub(r"\s+", "", source).casefold(), {}
+    for value in (v.strip() for v in values):
+        key = re.sub(r"[\s-]+", "", value).casefold()
+        if value and re.sub(r"\s+", "", value).casefold() in flat and not NOT_TOOL.search(value) and key not in MINOR:
+            out.setdefault(key, value[:30])
+    return list(out.values())[:most]
 
 
 class RoleLine(BaseModel):
@@ -566,20 +580,25 @@ class ReadProject(BaseModel):
     outcomes: list[str] = Field(description="핵심성과 5개까지. 자료에 적힌 성과를 하나도 빠뜨리지 않고 하나에 한 문장씩. '무엇을 어떻게 해서(HOW) 무엇이 얼마나 달라졌는지(RESULT)'가 드러나게 쓰고 명사로 끝낸다. "
                                 "자료에 문장으로 적혀 있으면 줄이지 말고 표현을 살린다. 방법이 성과 줄에 없으면 같은 프로젝트의 한 일에서 가져와 잇는다. 숫자가 없으면 숫자 없이 쓴다. 자료에 결과가 없으면 빈 목록. 각 200자 이내")
     quantitative: list[str] = Field(description="숫자로 된 성과만, 자료에 적힌 표현 그대로. 예: 해지율 12% → 8%")
-    tools: list[str] = Field(description="활용 기술과 도구. 자료에 이름이 적힌 것만. 예: SQL, Figma")
+    tools: list[str] = Field(description=f"활용 기술과 도구. {TOOLS}")
     knowledge: list[str] = Field(description=KNOWLEDGE)
 
 
 class ReadProfile(BaseModel):
     totalYears: float = Field(description="자료에 총 경력이 적혀 있으면 그 햇수, 없으면 0")
-    currentCompany: str
-    currentRole: str
-    skills: list[str]
-    certificates: list[str]
+    currentCompany: str = Field(description="지금 다니는 회사. 퇴사한 때가 적혀 있으면 빈 글")
+    currentRole: str = Field(description="지금 회사에서 맡은 직무. 지금 다니는 회사가 없으면 빈 글")
+    skills: list[str] = Field(description=f"보유 기술. {TOOLS}")
+    certificates: list[str] = Field(description="본인이 딴 자격증. 준비하거나 공부 중인 것은 넣지 않는다")
     languages: list[str] = Field(description="어학 시험과 점수·등급")
-    awards: list[str] = Field(description="수상, 교육 수료")
-    education: list[str] = Field(description="학력. 학교 하나에 한 줄. '학교 전공 학위 (입학 ~ 졸업)' 순서로 자료에 적힌 것만. 60자 이내. 예: '가나대학교 경영학과 학사 (2012.03 ~ 2016.02)'. 학위가 적혀 있지 않으면 '졸업'처럼 적힌 말을 그대로 쓴다. 학교가 아닌 곳의 교육 과정은 넣지 않는다")
-    learned: list[str] = Field(description="수업, 강의, 교육 과정, 책에서 배운 내용. 과정이나 과목 하나에 한 줄로 '과정 이름: 배운 주제와 도구'. 배운 주제가 적혀 있을 때만 쓰고 중요한 것부터 8개까지. 120자 이내. 예: '데이터 분석 입문 과정: 가설 검정, 회귀 분석, SQL 집계'")
+    awards: list[str] = Field(description="본인이 받은 상과 장학금, 우등 표창. 상 이름이 적혀 있을 때만. 교육 수료는 learned에 넣는다")
+    education: list[str] = Field(description="학력. 학교와 학위 하나에 한 줄. '학교 (입학 ~ 졸업) | 학위와 전공 (학점)' 모양으로 자료에 적힌 것만, 적힌 언어 그대로 쓴다. 120자 이내. 예: '가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)'. "
+                                             "학위가 적혀 있지 않으면 '졸업'처럼 적힌 말을 그대로 쓴다. 학교가 아닌 곳의 교육 과정은 넣지 않는다")
+    learned: list[str] = Field(description="학교 밖 교육 과정, 수업, 강의, 책에서 배운 것. '교육', '교육 이수', 'Professional Development' 제목 아래에 적힌 과정은 배운 주제가 적혀 있지 않거나 아직 듣는 중이어도 하나도 빠뜨리지 않는다. 과정이나 과목 하나에 한 줄로 '과정 이름 (기간, 수료 여부): 배운 주제와 도구'. 기간이나 배운 주제가 적혀 있지 않으면 그 부분을 뺀다. 과정 이름에 있는 말을 배운 주제로 되풀이하지 않는다. 과정 이름 앞에 기관 이름을 붙인다. 중요한 것부터 8개까지. 150자 이내. "
+                                           "예: '가나과학원 데이터 분석 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, 회귀 분석, SQL 집계'")
+    strengths: list[str] = Field(description="본인의 강점, 핵심 역량으로 적어 둔 글. 'Strengths', '강점', '핵심 역량' 같은 제목 아래에 적힌 것만 한 항목에 한 줄로, 줄이거나 바꾸지 않고 그대로 옮긴다. 6개까지. 그런 글이 없으면 빈 목록. 지어내지 않는다")
+    work: list[str] = Field(description="다닌 회사. 회사 하나에 한 줄. '회사 (입사 ~ 퇴사) | 부서와 직책' 모양으로 자료에 적힌 것만. 다니는 중이면 끝을 '현재'로 쓴다. 부서와 직책이 없으면 회사와 기간만 쓴다. 프로젝트 기간이나 교육 기간은 재직 기간이 아니다. 10개까지. "
+                                        "예: '가나미디어 (2018.04 ~ 2024.06) | 광고 분석팀 매니저'")
 
 
 DocKind = Literal["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료", "기타"]
@@ -609,7 +628,9 @@ REPO_RULES = """
 - roles는 '본인이 올린 작업 기록'을 가장 먼저 보고, 그 기록이 무엇을 만든 것인지 코드와 문서에서 확인해 구체적으로 쓴다. 비슷한 기록은 하나로 묶고, 문구나 여백 같은 작은 수정보다 핵심 기능을 만든 일을 앞에 쓴다. '커밋', '저장소', '파일' 같은 말은 쓰지 않는다.
 - '다른 사람도 함께 만든 저장소'면 본인이 올린 작업 기록에 있는 일만 본인의 일로 쓴다. 코드와 문서에만 있는 기능은 팀이 만든 것이니 roles와 outcomes에 본인이 한 것처럼 쓰지 않는다.
 - outcomes에는 완성해서 돌아가는 것, 배포한 것, 문서에 적힌 결과만 쓴다. 커밋 수, 코드 줄 수, 별 수, 파일 크기, 아직 끝내지 못한 일, '문서에 적었다'는 사실은 성과가 아니다. 사용자 수나 매출처럼 자료에 없는 결과를 짐작하지 않는다.
-- tools는 실제로 불러 쓰는 언어, 프레임워크, 서비스 가운데 중요한 것만 적는다."""
+- tools는 실제로 불러 쓰는 언어, 프레임워크, 서비스 가운데 중요한 것만 적는다.
+- org는 회사나 학교 이름이 문서에 적혀 있을 때만 쓴다. 저장소 이름과 제품 이름은 소속이 아니다.
+- 저장소에 적힌 사용자 이야기, 화면 문구, 할 일, 예시 자료는 만든 사람의 이력이 아니다. profile에는 skills만 채우고 나머지는 비운다."""
 
 
 def _names(values: list[str], most: int = 6) -> list[str]:
@@ -622,12 +643,14 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
 - 프로젝트는 '목표를 두고 직접 무언가를 해서 끝낸 일'이다. 학교에서 한 과제나 공모전도 한 일이 적혀 있으면 프로젝트다.
 - 학력, 전공, 수강 과목, 자격증, 어학, 수상 이력, 재직 기간만 적힌 줄, 회사 소개, 인사말, 채용공고, 면접 질문은 프로젝트가 아니다. 프로필에 해당하는 것만 profile에 옮긴다.
 - 배운 것은 프로젝트가 아니다. 강의 정리, 수업 필기, 개념 설명, 책 요약, 과목 소개, 예제를 따라 한 실습은 projects에 넣지 않고 무엇을 배웠는지만 profile.learned에 옮긴다. 수업에서 한 일은 스스로 문제를 정해 결과물을 만들었고 본인이 한 일이 적혀 있을 때만 프로젝트다.
+- 이력서나 경력기술서이면 학력, 교육 과정, 강점, 다닌 회사, 자격증, 어학, 수상이 적혀 있는지 하나씩 살펴 적힌 것을 모두 profile에 옮긴다.
 - 하나의 프로젝트가 여러 문단에 걸쳐 있으면 하나로 합친다.
 - roles와 outcomes는 요약하지 않는다. 자료에 여러 줄로 자세히 적혀 있으면 그만큼 자세히 옮기고, 자료에 짧게 적혀 있으면 짧게 둔다. 없는 내용을 붙여 늘리지 않는다.
 - '담당 역할', '한 일'에 적힌 것은 roles에, '핵심 성과', '결과'에 적힌 것은 outcomes에 넣는다. 배경이나 문제는 problem에 넣는다.
 - 팀 프로젝트라고 적혀 있고 본인이 맡은 몫이 적혀 있지 않으면 roles를 비운다.
 - 기간은 재직 기간이 아니라 그 프로젝트를 한 기간이다. 프로젝트 기간이 없으면 비운다.
-- 이름, 전화번호, 이메일, 주소 같은 개인정보는 옮기지 않는다.""" + (REPO_RULES if body.kind == "GitHub 링크" else ""),
+- profile에는 이 자료를 쓴 본인의 이력만 옮긴다. 제품 설명, 기획서의 '대상 사용자', 채용공고, 다른 사람의 이야기, 개념 설명에 나온 말은 이력이 아니다.
+- 이름, 전화번호, 이메일, 주소, 생년월일, 성별 같은 개인정보는 옮기지 않는다.""" + (REPO_RULES if body.kind == "GitHub 링크" else ""),
                     f"자료 이름: {body.name}" + (f"\n자료 유형: {body.kind}" if body.kind else "")
                     + ("\n\n이미 등록한 프로젝트\n" + "\n".join(f"{n}. {name}" for n, name in enumerate(body.known, 1)) if body.known else "") + f"\n\n자료\n{body.text}")
     flat = re.sub(r"\s+", "", body.text).casefold()
@@ -640,29 +663,38 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
         return bool(words) and not unknown_numbers(value, body.text) and sum(w.casefold() in flat for w in words) >= 0.8 * len(words)
 
     def school(value: str) -> str:  # 자료에 없는 학위 이름은 지운다. '졸업'만 적힌 학교를 '학사'로 바꿔 쓰지 않는다
-        return " ".join(w for w in value.split() if w not in ("학사", "석사", "박사", "전문학사") or w in flat)[:100]
+        return " ".join(w for w in value.split() if w not in ("학사", "석사", "박사", "전문학사") or w in flat).rstrip("| ")[:200]
+
+    def span(value: str) -> str:  # '2018.04 – 2024.06'를 '2018.04 ~ 2024.06'로
+        return re.sub(r"(?<=\d)\s*[–—-]\s*(?=(?:19|20)\d{2}|현재)", " ~ ", value).strip()
+
+    def course(value: str) -> str:  # '… AI 트랙: AI'처럼 과정 이름을 되풀이한 주제는 뺀다
+        head, _, topics = span(value).partition(": ")
+        fresh = [w for w in re.findall(r"\w+", topics) if w.casefold() not in head.casefold() and w.casefold() not in ("track", "과정")]
+        return (f"{head}: {topics}" if fresh else head).rstrip(": ")[:200]
 
     def month(value: str) -> str:
         if value.strip() == "현재":
             return "현재"
         return value if re.fullmatch(r"(?:19|20)\d{2}-(?:0[1-9]|1[0-2])", value) and value[:4] in flat else ""
 
-    projects = []
+    repo, projects = body.kind == "GitHub 링크", []
     for p in result.projects[:8]:
         if not p.name.strip():
             continue
         facts = {key: "" if unknown_numbers(getattr(p, key), body.text) else getattr(p, key) for key in ("purpose", "problem", "process", "role")}
-        projects.append({"name": p.name[:48], **facts, "outcome": _lines(p.outcomes, body.text, 5), "org": p.org if written(p.org) else "", "start": month(p.start), "end": month(p.end),
+        projects.append({"name": p.name[:48], **facts, "outcome": _lines(p.outcomes, body.text, 5), "org": p.org if written(p.org) and not (repo and f"/{p.org.strip()}".casefold() in flat) else "", "start": month(p.start), "end": month(p.end),
                          "quantitative": [q for q in p.quantitative if re.search(r"\d", q) and not unknown_numbers(q, body.text)][:5],
                          "same": p.same - 1 if 1 <= p.same <= len(body.known) else -1, "roles": _roles(p.roles, body.text, 8),
-                         "tools": [t for t in p.tools if written(t)][:10], "knowledge": _names(p.knowledge)})
+                         "tools": _tools(p.tools, body.text, 10), "knowledge": _names(p.knowledge)})
     f = result.profile
     years = f.totalYears if 0 < f.totalYears <= 60 and re.search(rf"(?<![\d.]){f.totalYears:g}\s*년", body.text) else 0
     return {"kind": result.kind, "projects": projects, "profile": {
         "totalYears": years, "currentCompany": f.currentCompany if written(f.currentCompany) else "", "currentRole": f.currentRole if written(f.currentRole) else "",
-        "skills": [v for v in f.skills if written(v)][:15],
+        "skills": _tools(f.skills, body.text, 15),
         **{key: [v for v in getattr(f, key) if written(v) or backed(v)][:15] for key in ("certificates", "languages", "awards")},  # 'ADsP (2023.06)'처럼 괄호를 붙여 적어도 받는다
-        "education": [v for v in map(school, f.education) if backed(v)][:6], "learned": [v.strip()[:160] for v in f.learned if backed(v)][:8]}}
+        "education": [span(v) for v in map(school, f.education) if backed(v)][:6], "learned": [course(v) for v in f.learned if backed(v)][:8],
+        "strengths": [" ".join(v.split())[:400] for v in f.strengths if backed(v)][:6], "work": [span(v).rstrip("| ")[:160] for v in f.work if backed(v)][:10]}}
 
 
 # 6-1. 경력기술서: 직무 KPI 찾기, 프로젝트마다 한 장 쓰기 ---------------------------
@@ -753,7 +785,7 @@ class Sheet(BaseModel):
     name: str = Field(description="프로젝트의 목적과 한 일이 드러나는 제목. 단순 업무명이 아니다. 40자 이내의 명사")
     outcomes: list[SheetOutcome] = Field(description="핵심성과 1~4개. 서로 다른 결과마다 하나씩 나눠 쓴다. 자료의 '성과'가 여러 줄이면 그 줄 수만큼 쓰고, 두 결과를 한 문장에 합치지 않는다. 지원 직무의 KPI와 이어지는 것, 숫자가 있는 것을 앞에 둔다. 자료에 결과가 없으면 빈 목록")
     roles: list[RoleLine] = Field(description="담당 역할 3~5개. 자료에 있는 일만. 지원 직무와 가까운 일을 앞에 두고, 5개가 넘으면 비슷한 일을 한 문장으로 묶는다. 모자라면 적게 쓰고 questions에서 묻는다")
-    tools: list[str] = Field(description="활용 기술과 도구. 자료에 이름이 적힌 것만")
+    tools: list[str] = Field(description=f"활용 기술과 도구. {TOOLS}")
     knowledge: list[str] = Field(description=KNOWLEDGE)
     kpi: str = Field(description="성과와 이어지는 직무 KPI 이름 하나. 주어진 목록에서 그대로 고르고, 없으면 빈 글")
     fit: Literal["높음", "보통", "낮음"] = Field(description="이 경험이 지원 직무와 얼마나 가까운지. 지원 직무가 없으면 보통")
@@ -798,7 +830,6 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
 
     made = _write(model, Sheet, SHEET_PROMPT, human, problems)
     doubt = doubted.get(written(made), [])
-    flat = re.sub(r"\s+", "", source).casefold()
     # 이미 적혀 있거나 답한 것은 다시 묻지 않는다
     known = {n.about for n in body.notes} | {about for about, value in (
         ("배경", p.purpose), ("문제", p.problem), ("지표", p.quantitative), ("기술", p.tools), ("역할", p.role and p.roles)) if value}
@@ -811,7 +842,7 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
         "outcome": outcome, "result": "\n".join(result for _, result in good),
         # 대조 검사에서 자료에 없다고 나온 말이 든 역할은 버린다
         "roles": [r for r in _roles(made.roles, source, 5) if not any(phrase in r["text"] for phrase in doubt)],
-        "tools": [t for t in _names(made.tools, 12) if re.sub(r"\s+", "", t).casefold() in flat], "knowledge": _names(made.knowledge),
+        "tools": _tools(made.tools, source, 12), "knowledge": _names(made.knowledge),
         "kpi": made.kpi if made.kpi in body.kpis else "", "fit": made.fit if body.target else "보통", "fit_note": made.fit_note if body.target else "",
         "questions": [{"about": about, "question": text} for about, text in reversed(questions.items())][:4],
         "tips": [t.model_dump() for t in made.tips if t.text.strip()][:4],

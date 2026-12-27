@@ -1,6 +1,7 @@
 import { fixJosa } from "@/lib/josa";
 import { lgRevision } from "@/features/lg-tvod";
 import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
+import { introLines } from "@/features/career-intro";
 import { linesOf, sheetLines, sheetOf } from "@/features/project-format";
 import { compLabel } from "@/mocks/competencies";
 import { currentVersion } from "@/mocks/jobs";
@@ -27,8 +28,8 @@ export function projectBlock(p: Project, opts?: { lead?: string }): Omit<Block, 
   return lines;
 }
 
-/** 원본 경력기술서 (사용자가 등록한 기존 문서를 재구성한 형태). written을 주면 프로젝트 자리에 그 글을 그대로 넣는다 */
-export function buildBaseResumeHtml(profile: CareerProfile, name: string, projects: Project[], written?: Omit<Block, "id" | "section">[][]) {
+/** 원본 경력기술서 (사용자가 등록한 기존 문서를 재구성한 형태). */
+export function buildBaseResumeHtml(profile: CareerProfile, name: string, projects: Project[]) {
   const ordered = [...projects].filter((p) => !p.archived && p.role).sort((a, b) => {
     // 원본은 캠페인·제휴 중심 순서 (사용자 기존 문서 기준)
     const pri = (p: Project) => (p.competencies.includes("campaign") ? 0 : p.competencies.includes("partnership") ? 1 : 2);
@@ -46,22 +47,23 @@ export function buildBaseResumeHtml(profile: CareerProfile, name: string, projec
   if (!dara && !profile.skills.length) h.push("<p></p>");
   else if (!dara) h.push(`<ul>${profile.skills.map(skill => `<li><p>${esc(skill)}</p></li>`).join("")}</ul>`);
   else h.push(`<ul><li><p>제휴마케팅</p></li><li><p>캠페인 기획·운영</p></li><li><p>파트너 커뮤니케이션</p></li><li><p>성과 리포트 작성</p></li></ul>`);
+  const intro = introLines(dara ? {} : profile);
+  if (intro.strengths.length) h.push(blocksToHtml(intro.strengths));
   h.push(`<h2>Work Experience</h2>`);
   const work = [profile.currentCompany, profile.currentRole].filter(Boolean).join(" · ");
-  if (work) h.push(`<h3>${esc(work)}${dara ? " (2020.09 – 현재)" : ""}</h3>`);
+  if (intro.work.length) h.push(blocksToHtml(intro.work.slice(1)));
+  else if (work) h.push(`<h3>${esc(work)}${dara ? " (2020.09 – 현재)" : ""}</h3>`);
   if (dara) h.push(`<ul><li><p>OTT·TVOD 콘텐츠 제휴 프로모션 기획 및 운영</p></li><li><p>카드사·통신사 제휴 혜택 운영 및 정산 관리</p></li><li><p>마케팅 성과 리포트 작성</p></li></ul>`);
   h.push(`<h2>Project Experience</h2>`);
-  for (const b of written ?? ordered.map((p) => projectBlock(p))) {
-    h.push(blocksToHtml(b));
-  }
+  for (const p of ordered) h.push(blocksToHtml(projectBlock(p)));
   if (dara) h.push(`<h2>Education</h2><p>OO대학교 경영학과 졸업 (2016)</p><p>KAIST 기업 분석 과정 수료 (2025)</p>`);
-  else if (profile.education?.length) h.push(`<h2>Education</h2><ul>${profile.education.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
+  else h.push(blocksToHtml(intro.education));
   if (profile.certificates.length) h.push(`<h2>Certificates</h2><ul>${profile.certificates.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
   h.push(`<h2>Skills</h2><p>${esc(profile.skills.join(" · "))}</p>`);
   // 내 프로필의 어학·수상 (자료에서 채웠거나 직접 적은 값). 비어 있으면 넣지 않는다
   if (profile.languages?.length) h.push(`<h2>Languages</h2><ul>${profile.languages.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
-  const training = [...(profile.awards ?? []), ...(profile.learned ?? [])];
-  if (training.length) h.push(`<h2>Awards &amp; Training</h2><ul>${training.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
+  if (profile.awards?.length) h.push(`<h2>Awards &amp; Training</h2><ul>${profile.awards.map((c) => `<li><p>${esc(c)}</p></li>`).join("")}</ul>`);
+  if (profile.learned?.length) h.push(blocksToHtml(introLines({ learned: profile.learned }).learned));
   return h.join("");
 }
 

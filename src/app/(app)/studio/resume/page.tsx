@@ -33,6 +33,7 @@ import { applyChanges, blocksToHtml, buildBaseResumeHtml, blocksToMarkdown, find
 import { matchJob } from "@/features/analysis";
 import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, insertProjects } from "@/features/resume-focus";
 import { SheetTabs } from "@/components/studio/sheet-tabs";
+import { PERSONAL } from "@/features/career-intro";
 import { ResumeTarget, type Target } from "@/components/studio/resume-target";
 import { ResumeImport } from "@/components/studio/resume-import";
 import { FOCUS_NO, ResumeFocusPanel } from "@/components/studio/resume-focus-panel";
@@ -376,7 +377,7 @@ function Workspace({ doc, job, html, blocks, onEdit, onCommit, onPickJob, onFill
   // AI에게 보낼 글은 제안을 새로 만들 때만 바꾼다 (직접 고치는 동안 글자마다 부르지 않게)
   const request = () => (job && version && blocks.length ? {
     posting: postingOf({ companyName: companyNameOf(job), title: version.title || job.title, version, companyId: job.companyId, text: doc.custom?.jdText }),
-    documents: careerDocs(d.projects, d.profile), blocks: blocks.slice(0, 300).map((b) => ({ id: b.id, tag: b.tag, section: b.section.slice(0, 200), text: b.text.slice(0, 3000) })),
+    documents: careerDocs(d.projects, d.profile), blocks: blocks.filter((b) => b.section !== PERSONAL).slice(0, 300).map((b) => ({ id: b.id, tag: b.tag, section: b.section.slice(0, 200), text: b.text.slice(0, 3000) })),
   } : null);
   const [asked, setAsked] = React.useState(() => ({ key: sugKey, body: request(), blocks }));
   if (asked.key !== sugKey) setAsked({ key: sugKey, body: request(), blocks });

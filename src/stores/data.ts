@@ -19,6 +19,7 @@ import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
 import { clearOldDefaults, demoUserId, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
+import { dropNoise } from "@/features/skill-noise";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
 import type { WorkspaceLocation } from "@/features/workspace-navigation";
@@ -359,7 +360,7 @@ export const useData = create<DataState>()(
       merge: (saved, current) => {
         const s = saved as Partial<DataState> | undefined;
         if (!s?.byUser) return { ...current, ...s };
-        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, clearDefaults(dropDemoAnswers(moveLgDeadline(d)))])) };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, dropNoise(clearDefaults(dropDemoAnswers(moveLgDeadline(d))))])) };
       },
       // 이미 읽은 탭이 다른 탭을 따라갈 때는 다시 쓰지 않는다. 되쓰면 그사이 다른 탭이 저장한 내용이 사라진다
       onRehydrateStorage: () => (state) => { if (!state?.hydrated) state?.setHydrated(); },

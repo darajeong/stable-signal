@@ -37,8 +37,8 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
 
 /** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다 */
 const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
-  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 직무", href: "/career/experience?tab=recommend" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 '적용'을 끄세요." },
-  { what: "학력·기술·자격증·배운 내용이", where: [{ name: "내 프로필", href: "/career/profile?import=1" }, { name: "경력기술서", href: "/studio/resume/write" }], note: "내 프로필에서 확인하고 저장하면 경력기술서에도 들어가요." },
+  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 직무", href: "/career/experience?tab=recommend" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 점 세 개(•••)를 눌러 제외하세요." },
+  { what: "학력·교육·강점·기술·자격증이", where: [{ name: "내 프로필", href: "/career/profile?import=1" }, { name: "경력기술서", href: "/studio/resume/write" }], note: "내 프로필에서 확인하고 저장하면 경력기술서에도 들어가요." },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
 const COLS = "lg:grid lg:grid-cols-[minmax(0,2.6fr)_minmax(136px,1.2fr)_minmax(116px,1fr)_minmax(84px,.8fr)_minmax(56px,.5fr)_minmax(76px,.7fr)_68px] lg:gap-x-5";
@@ -103,7 +103,7 @@ export function Materials() {
     if (!removing) return;
     const n = onlyHere(removing.id);
     await removeDoc(removing, withProjects);
-    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 '적용 안 함'으로 뺐어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '적용 안 한 프로젝트 보기'에서 다시 적용할 수 있어요." : undefined });
+    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 제외했어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '제외한 프로젝트 보기'에서 다시 넣을 수 있어요." : undefined });
     setRemoving(null);
   };
 
@@ -178,7 +178,7 @@ export function Materials() {
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
             <div className="border-t border-border">
-              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트는 &lsquo;적용 안 함&rsquo;으로 빠지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않고 배운 내용만 찾아요.</p>
+              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 제외되고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않고 배운 내용만 찾아요.</p>
               <div className={cn("mt-2 hidden border-b border-border px-4 pb-2 text-[12px] text-muted", COLS)} aria-hidden>{["자료", "자료 종류", "올린 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <span key={h}>{h}</span>)}</div>
               <ul className="divide-y divide-border">{d.documents.map((doc) => {
                 const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
@@ -214,7 +214,7 @@ export function Materials() {
         )}
       </div>
 
-      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호는 가리고, 서버에는 저장하지 않아요).</p>
+      <p className="mt-2 text-xs text-muted">첨부 원본은 이 브라우저의 파일 저장소에, 추출한 본문과 초안은 현재 프로필에 저장돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호·생년월일·성별은 가리고, 서버에는 저장하지 않아요).</p>
 
       <NotionDialog open={connecting} onOpenChange={setConnecting} onConnected={connected} />
 
@@ -223,7 +223,7 @@ export function Materials() {
           <DialogContent title="자료 빼기" desc={removing.name} size="sm"
             footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 빼기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
             <p className="text-[14px] text-fg-2">{onlyHere(removing.id)
-              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 뺄까요? 빼도 지우지는 않고 &lsquo;적용 안 함&rsquo;으로 보관해요.</>
+              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 뺄까요? 지우지는 않고 제외한 프로젝트로 보관해요.</>
               : "이 자료를 지울까요? 만들어 둔 프로젝트는 그대로 있어요."}</p>
           </DialogContent>
         )}

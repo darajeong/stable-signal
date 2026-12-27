@@ -4,7 +4,7 @@
  * - 넣은 자료를 한 줄로 세워 차례로 읽는다(파일 → 노션 → 깃허브). 앞 자료에서 만든 프로젝트를 알고 읽어야 같은 경험을 또 만들지 않는다
  * - 긴 자료는 나눠서 같이 읽는다. 이미 읽은 부분은 표시(marks)를 보고 건너뛰어, 바뀐 것이 없으면 AI를 부르지 않는다
  * - 파일은 이 브라우저(IndexedDB)에만 저장하고 본문은 브라우저에서 꺼낸다. 링크는 features/read-link.ts가 읽는다
- * - 본문은 전화번호·이메일·주민등록번호를 가리고 AI에게 보낸다. 서버에 모델이 없을 때만 규칙으로 읽는다
+ * - 본문은 전화번호·이메일·주민등록번호·생년월일·성별을 가리고 AI에게 보낸다. 서버에 모델이 없을 때만 규칙으로 읽는다
  */
 import * as React from "react";
 import { fixJosa } from "@/lib/josa";
@@ -156,7 +156,7 @@ export function useIngest() {
     const r = readDocument(end.now, doc, at, ai, again);
     const merged = new Map(r.merged.map((p) => [p.id, p]));
     // 다 읽지 못했으면 깃허브 표시를 남기지 않는다. 그래야 다음에 못 읽은 저장소까지 다시 본다
-    setDoc(docId, { ...body, kind, failed, ...(failed && { stamp: undefined }), ...(facts && { aiFacts: facts }), ...(ai && { format: ai.profile.education ? READ_FORMAT : READ_FORMAT - 1, marks: done.map(partMark) }), ...(doc.url ? { readAt: at.toISOString() } : { status: "분석 완료" as const }) });
+    setDoc(docId, { ...body, kind, failed, ...(failed && { stamp: undefined }), ...(facts && { aiFacts: facts }), ...(ai && { format: ai.profile.work ? READ_FORMAT : READ_FORMAT - 1, marks: done.map(partMark) }), ...(doc.url ? { readAt: at.toISOString() } : { status: "분석 완료" as const }) });
     update((dd) => ({ projects: [...r.projects, ...dd.projects.map((p) => merged.get(p.id) ?? p)], readResults: [r.result, ...(dd.readResults ?? []).filter((x) => x.docId !== docId)].slice(0, 20) }));
     return { made: r.projects.length, merged: r.merged.length };
   }, [update, current, setDoc, textOf]);
@@ -248,7 +248,7 @@ export function useIngest() {
     return (evidence: string[]) => evidence.includes(docId) && !evidence.some((id) => others.has(id));
   }, [current]);
 
-  /** 자료 빼기. withProjects면 이 자료에서 만든 프로젝트도 '적용 안 함'으로 뺀다 (지우지 않음) */
+  /** 자료 빼기. withProjects면 이 자료에서 만든 프로젝트도 제외한다 (지우지 않음) */
   const removeDoc = React.useCallback(async (doc: CareerDocument, withProjects: boolean) => {
     const ud = current(), only = onlyFrom(doc.id);
     update((dd) => ({
@@ -259,7 +259,7 @@ export function useIngest() {
     try { if (ud) await idbDel(`ss-file-${ud.userId}-${doc.id}`); } catch { /* ignore */ }
   }, [update, current, onlyFrom]);
 
-  /** 사용 켜기/끄기. 끄면 이 자료에서만 온 프로젝트를 '적용 안 함'으로 빼고(지우지 않음), 다시 켜면 돌려놓는다 */
+  /** 사용 켜기/끄기. 끄면 이 자료에서만 온 프로젝트를 제외하고(지우지 않음), 다시 켜면 돌려놓는다 */
   const toggleUse = React.useCallback((doc: CareerDocument, on: boolean) => {
     const only = onlyFrom(doc.id), hit = (evidence: string[]) => (on ? evidence.includes(doc.id) : only(evidence));
     const n = (current()?.projects ?? []).filter((p) => hit(p.evidence)).length;
@@ -267,10 +267,10 @@ export function useIngest() {
       documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, inUse: on } : x)),
       projects: dd.projects.map((p) => (hit(p.evidence) ? { ...p, archived: !on } : p)),
     }));
-    toast(on ? `${doc.title ?? doc.name} 사용으로 바꿨어요` : `${doc.title ?? doc.name} 사용 안 함 · 프로젝트 ${n}개를 '적용 안 함'으로 뺐어요`, { description: on ? undefined : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
+    toast(on ? "이 자료를 다시 써요." : n ? `이 자료와 프로젝트 ${n}개를 제외했어요.` : "이 자료를 제외했어요.", { description: on ? doc.title ?? doc.name : "지우지 않았어요. 다시 켜면 그대로 돌아와요." });
   }, [update, current, onlyFrom]);
 
-  /** 자료 종류를 직접 고른다. 자격증이나 교육 자료로 바꾸면 이 자료에서만 온 프로젝트를 '적용 안 함'으로 빼고, 다른 종류로 되돌리면 다시 넣는다 */
+  /** 자료 종류를 직접 고른다. 자격증이나 교육 자료로 바꾸면 이 자료에서만 온 프로젝트를 제외하고, 다른 종류로 되돌리면 다시 넣는다 */
   const setKind = React.useCallback((doc: CareerDocument, kind: DocKind) => {
     const only = onlyFrom(doc.id), was = noProjects(doc), now = noProjects({ kind, kindByMe: true }), mine = (current()?.projects ?? []).filter((p) => p.evidence.includes(doc.id));
     const moved = new Set(now && !was ? mine.filter((p) => !p.archived && only(p.evidence)).map((p) => p.id) : was && !now ? mine.filter((p) => p.archived).map((p) => p.id) : []);
@@ -280,8 +280,8 @@ export function useIngest() {
       documents: dd.documents.map((x) => (x.id === doc.id ? { ...x, kind, kindByMe: true, ...again } : x)),
       projects: moved.size ? dd.projects.map((p) => (moved.has(p.id) ? { ...p, archived: now } : p)) : dd.projects,
     }));
-    if (now && moved.size) toast(`이 자료의 프로젝트 ${moved.size}개를 '적용 안 함'으로 뺐어요.`, { description: "종류를 다시 바꾸면 그대로 돌아와요." });
-    else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 적용했어요.`);
+    if (now && moved.size) toast(`이 자료의 프로젝트 ${moved.size}개를 제외했어요.`, { description: "종류를 다시 바꾸면 그대로 돌아와요." });
+    else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 넣었어요.`);
   }, [update, current, onlyFrom]);
 
   return { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run };

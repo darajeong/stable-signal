@@ -3,7 +3,7 @@
  * 올린 자료(본문을 뽑은 파일, GitHub·Notion 링크)에서 프로젝트 초안을 만든다.
  * - 본문이 있으면 문단을 경험 단위로 나누고, 그 안의 숫자 성과·도구·역량만 옮긴다(없는 내용을 지어내지 않는다).
  * - 본문이 없는 샘플·링크는 자료 1개당 초안 1개를 만들고, 채울 칸은 '확인 필요'로 남긴다.
- * 만든 초안은 aiTags에 DRAFT_TAG가 붙고, 사용자가 보관함에서 다듬거나 '적용 안 함'으로 뺀다.
+ * 만든 초안은 aiTags에 DRAFT_TAG가 붙고, 사용자가 보관함에서 다듬거나 제외한다.
  */
 import type { CareerDocument, CompetencyKey, Project } from "@/types";
 import { extractCompetencies } from "@/mocks/competencies";

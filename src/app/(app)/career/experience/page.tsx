@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
+import { ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, RotateCcw, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Chip, Empty, Input, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
@@ -28,26 +28,18 @@ const SOURCE_ICON: Record<ProjectSource, React.ReactNode> = {
 const EXAMPLES = ["SQL을 쓴 경험", "제휴 성과를 숫자로 보여 준 사례", "AI를 활용한 프로젝트", "고객 데이터 분석"];
 const period = (p: Project) => periodText(p.period) || "기간 확인 필요";
 
-/** 적용 스위치: 노션 자료 화면과 같은 모양. archived = 적용 안 함 (분석·추천·지원서에서 빠짐) */
-function ApplySwitch({ p, onToggle, className }: { p: Project; onToggle: () => void; className?: string }) {
-  const off = !!p.archived;
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={!off}
-      aria-label={`${p.name} 적용`}
-      onClick={(e) => { e.stopPropagation(); onToggle(); }}
-      title={off ? "누르면 적용해요 (적합도·추천·지원서에 써요)" : "누르면 적용 안 해요 (적합도·추천·지원서에서 빠져요)"}
-      className={cn(
-        "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium transition",
-        off ? "border-border text-muted hover:bg-surface-2" : "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
-        className,
-      )}
-    >
-      {off ? <Minus className="size-3" /> : <Check className="size-3" />}{off ? "적용 안 함" : "적용"}
-    </button>
-  );
+/**
+ * 두 줄 배치에서 카드를 펼치면 한 줄을 다 쓴다. 오른쪽 카드를 누르면 다음 줄로 밀려나지 않게, 옆에 있던 왼쪽 카드를 그 아래로 보낸다.
+ * 돌려주는 값은 카드마다 보일 순서.
+ */
+function inPlace(list: Project[], openIds: string[]): Record<string, number> {
+  const order: string[] = [];
+  let left = ""; // 왼쪽에 혼자 있는 카드
+  for (const { id } of list) {
+    if (openIds.includes(id) && left) order.splice(order.indexOf(left), 0, id);
+    else { order.push(id); if (!openIds.includes(id)) left = left ? "" : id; }
+  }
+  return Object.fromEntries(order.map((id, i) => [id, i]));
 }
 
 /**
@@ -77,7 +69,9 @@ function ExperienceInner() {
   // 'AI가 방금 읽었어요'에서 [보기]를 누르면 새로 만든 프로젝트만
   const [onlyNew, setOnlyNew] = React.useState(false);
   const listRef = React.useRef<HTMLDivElement>(null);
-  const [openId, setOpenId] = React.useState<string>(sp.get("open") ?? "");
+  const [openIds, setOpenIds] = React.useState<string[]>(() => [sp.get("open") ?? ""].filter(Boolean));
+  // 이번에 열어 본 NEW 카드. 누르는 순간 NEW가 풀려도 보던 자리에 그대로 둔다
+  const [seen, setSeen] = React.useState<string[]>([]);
   // 다른 화면(면접 결과 등)에서 특정 프로젝트를 열어 달라고 왔으면 그 카드로 스크롤
   React.useEffect(() => {
     const id = sp.get("open");
@@ -96,19 +90,28 @@ function ExperienceInner() {
   const hiddenCount = all.length - applied.length;
   const counts = applied.reduce<Partial<Record<ProjectSource, number>>>((acc, p) => { const k = src(p); acc[k] = (acc[k] ?? 0) + 1; return acc; }, {});
   const inSource = all.filter((p) => source === "all" || src(p) === source);
+  const isNew = (p: Project) => !!p.fresh || seen.includes(p.id);
   const freshCount = applied.filter((p) => p.fresh).length;
-  let list = inSource.filter((p) => (!onlyNew || p.fresh) && (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
+  let list = inSource.filter((p) => (!onlyNew || isNew(p)) && (showHidden || !p.archived) && (!q || [p.name, p.originalName, p.org, ...p.tools, ...p.aiTags].join(" ").toLowerCase().includes(q.toLowerCase())) && (!comp || p.competencies.includes(comp)));
   list = [...list].sort((a, b) => {
-    const nf = Number(!!b.fresh) - Number(!!a.fresh);
+    const nf = Number(isNew(b)) - Number(isNew(a));
     if (nf) return nf;
     return sort === "이름순" ? a.name.localeCompare(b.name) : sort === "성과 많은 순" ? b.quantitative.length - a.quantitative.length : (b.period.end || b.updatedAt).localeCompare(a.period.end || a.updatedAt);
   });
 
-  const setApplied = (ids: string[], on: boolean) => {
-    update((dd) => ({ projects: dd.projects.map((p) => (ids.includes(p.id) ? { ...p, archived: !on } : p)) }));
-    if (!on && ids.includes(openId) && !showHidden) setOpenId("");
+  const places = inPlace(list, openIds);
+
+  const setArchived = (ids: string[], archived: boolean) => update((dd) => ({ projects: dd.projects.map((p) => (ids.includes(p.id) ? { ...p, archived } : p)) }));
+  /** 넣은 프로젝트는 모두 쓰고, 빼고 싶은 것만 뺀다. 지우지 않으니 언제든 되돌린다 */
+  const toggle = (p: Project) => {
+    const out = !p.archived;
+    setArchived([p.id], out);
+    toast(out ? "프로젝트를 제외했어요." : "프로젝트를 다시 넣었어요.", { description: out ? "적합도, 추천 직무, 지원서에 쓰지 않아요." : "적합도, 추천 직무, 지원서에 다시 써요.", action: { label: "되돌리기", onClick: () => setArchived([p.id], !out) } });
   };
-  const toggle = (p: Project) => { setApplied([p.id], !!p.archived); toast(p.archived ? "적용했어요. 적합도·추천·지원서에 써요." : "적용 안 함으로 뺐어요. 분석에 쓰지 않아요."); };
+  const toggleOpen = (p: Project) => {
+    setOpenIds((ids) => (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]));
+    if (p.fresh) { setSeen((ids) => [...ids, p.id]); upsert({ ...p, fresh: false }); }
+  };
   const runAsk = (text: string) => {
     const t = text.trim();
     if (!t) return;
@@ -116,7 +119,7 @@ function ExperienceInner() {
     setAsked({ q: t, hits: searchProjects(t, applied) });
   };
   const openProject = (id: string) => {
-    setOpenId(id);
+    setOpenIds((ids) => (ids.includes(id) ? ids : [...ids, id]));
     requestAnimationFrame(() => document.getElementById(`project-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
 
@@ -126,8 +129,9 @@ function ExperienceInner() {
         <DropdownItem icon={<PenLine />} onSelect={() => setEdit(p)}>수정</DropdownItem>
         <DropdownItem icon={<Copy />} onSelect={() => { upsert({ ...p, id: uid("p"), name: `${p.name} (복제)`, updatedAt: new Date().toISOString() }); toast("프로젝트를 복제했어요."); }}>복제</DropdownItem>
         <DropdownItem icon={<Star />} onSelect={() => upsert({ ...p, starred: !p.starred })}>{p.starred ? "즐겨찾기 해제" : "즐겨찾기"}</DropdownItem>
+        <DropdownItem icon={p.archived ? <RotateCcw /> : <Minus />} onSelect={() => toggle(p)}>{p.archived ? "다시 넣기" : "제외하기"}</DropdownItem>
         <DropdownSeparator />
-        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 분석에서만 빼려면 '적용 안 함'을 권장해요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
+        <DropdownItem danger icon={<Trash2 />} onSelect={() => { if (window.confirm("삭제하면 되돌릴 수 없어요. 지원서에서만 빼려면 '제외하기'를 눌러 주세요. 삭제할까요?")) { remove(p.id); toast("삭제했어요."); } }}>삭제</DropdownItem>
       </DropdownContent>
     </Dropdown>
   );
@@ -167,7 +171,7 @@ function ExperienceInner() {
       {tab === "projects" && (<>
       <Card className="p-5">
         <div className="flex items-center gap-2 text-[15px] font-semibold"><MessageSquareText className="size-4 text-primary" /> 내 프로젝트에서 찾기</div>
-        <p className="mt-1 text-[12px] text-muted">적용한 프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
+        <p className="mt-1 text-[12px] text-muted">프로젝트의 글에서 낱말이 겹치는 곳을 찾아 보여 줘요. 없는 경력은 지어내지 않아요.</p>
         <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); runAsk(ask); }}>
           <Input value={ask} onChange={(e) => setAsk(e.target.value)} maxLength={120} placeholder="예: SQL을 쓴 경험" aria-label="찾을 내용" />
           <Button type="submit" disabled={!ask.trim()}><Search className="size-4" />찾기</Button>
@@ -175,7 +179,7 @@ function ExperienceInner() {
         <div className="mt-2 flex flex-wrap gap-1.5">{EXAMPLES.map((x) => <Chip key={x} onClick={() => runAsk(x)}>{x}</Chip>)}</div>
         {asked && (
           <div className="mt-4 space-y-2">
-            <p className="text-[13px] text-muted">{asked.hits.length ? <>‘{asked.q}’와 관련된 프로젝트 <b className="text-fg">{asked.hits.length}개</b>를 찾았어요.</> : "적용한 프로젝트에서 찾지 못했어요. 다른 낱말로 찾아보세요."}</p>
+            <p className="text-[13px] text-muted">{asked.hits.length ? <>‘{asked.q}’와 관련된 프로젝트 <b className="text-fg">{asked.hits.length}개</b>를 찾았어요.</> : "프로젝트에서 찾지 못했어요. 다른 낱말로 찾아보세요."}</p>
             {asked.hits.map((h) => (
               <button key={h.project.id} onClick={() => openProject(h.project.id)} className="block w-full rounded-lg border border-border p-3 text-left text-[13px] transition hover:border-primary/40 hover:bg-surface-2">
                 <div className="mb-1 flex items-center gap-2 text-[12px] text-muted">
@@ -192,18 +196,17 @@ function ExperienceInner() {
 
       <div ref={listRef} className="scroll-mt-28 space-y-3">
         <div className="flex flex-wrap items-center gap-1.5">
-          {freshCount > 0 && <Chip active={onlyNew} onClick={() => setOnlyNew((v) => !v)}><Sparkles />NEW {freshCount}</Chip>}
+          {(freshCount > 0 || onlyNew) && <Chip active={onlyNew} onClick={() => setOnlyNew((v) => !v)}><Sparkles />NEW {freshCount}</Chip>}
           <Chip active={source === "all" && !onlyNew} onClick={() => { setSource("all"); setOnlyNew(false); }}>전체 {applied.length}</Chip>
           {(Object.keys(SOURCE_LABEL) as ProjectSource[]).map((k) => (
             <Chip key={k} active={source === k} onClick={() => setSource(k)}><span className="inline-flex items-center gap-1 [&_svg]:size-3.5">{SOURCE_ICON[k]}{SOURCE_LABEL[k]} {counts[k] ?? 0}</span></Chip>
           ))}
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <Button size="xs" variant="secondary" onClick={() => setShowHidden((v) => !v)} aria-pressed={showHidden}>{showHidden ? <EyeOff /> : <Eye />}{showHidden ? "적용 안 한 프로젝트 감추기" : `적용 안 한 프로젝트 보기 ${hiddenCount}`}</Button>
-            <Button size="xs" variant="secondary" disabled={!inSource.length || inSource.every((p) => p.archived)} onClick={() => { setApplied(inSource.map((p) => p.id), false); toast("이 목록을 모두 적용 안 함으로 뺐어요."); }}><Minus />이 목록 모두 적용 안 함</Button>
-            <Button size="xs" variant="secondary" disabled={!inSource.length || inSource.every((p) => !p.archived)} onClick={() => { setApplied(inSource.map((p) => p.id), true); toast("이 목록을 모두 적용했어요."); }}><Check />이 목록 모두 적용</Button>
-          </div>
+          {hiddenCount > 0 && <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            {showHidden && hiddenCount > 1 && <Button size="xs" variant="secondary" onClick={() => { const ids = all.filter((p) => p.archived).map((p) => p.id); setArchived(ids, false); toast(`프로젝트 ${ids.length}개를 다시 넣었어요.`, { action: { label: "되돌리기", onClick: () => setArchived(ids, true) } }); }}><RotateCcw />모두 다시 넣기</Button>}
+            <Button size="xs" variant="secondary" onClick={() => setShowHidden((v) => !v)} aria-pressed={showHidden}>{showHidden ? <EyeOff /> : <Eye />}{showHidden ? "제외한 프로젝트 감추기" : `제외한 프로젝트 보기 ${hiddenCount}`}</Button>
+          </div>}
         </div>
-        {hiddenCount > 0 && <p className="text-[12px] text-muted">적용 안 한 프로젝트 {hiddenCount}개는 나와의 적합도·추천 직무·지원서 작성·면접 질문에 쓰지 않아요. 지우지 않고 그대로 보관해요.</p>}
+        {showHidden && hiddenCount > 0 && <p className="text-[12px] text-muted">제외한 프로젝트는 나와의 적합도, 추천 직무, 지원서, 면접 질문에 쓰지 않아요. 지우지 않고 그대로 보관해요.</p>}
         <div className="flex flex-col gap-2 md:flex-row">
           <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="프로젝트명, 기술, 태그 검색" className="pl-10" aria-label="프로젝트 검색" /></div>
           <NativeSelect value={comp} onChange={(e) => setComp(e.target.value as CompetencyKey)} className="md:w-[200px]" aria-label="역량 필터"><option value="">모든 역량</option>{COMPETENCY_KEYS.map((k) => <option key={k} value={k}>{COMPETENCIES[k].label}</option>)}</NativeSelect>
@@ -214,23 +217,24 @@ function ExperienceInner() {
 
       {list.length === 0 ? (
         <Card><Empty icon={<Sig mood="thinking" size={60} />}
-          title={inSource.length && !q && !comp ? "모두 적용 안 함으로 두었어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
-          desc={inSource.length && !q && !comp ? "'적용 안 한 프로젝트 보기'를 눌러 다시 적용할 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 텍스트가 있는 경력기술서를 등록하거나, 프로젝트를 직접 추가하세요."}
+          title={inSource.length && !q && !comp ? "프로젝트를 모두 제외했어요." : all.length ? "조건에 맞는 프로젝트가 없어요." : "아직 프로젝트가 없어요."}
+          desc={inSource.length && !q && !comp ? "'제외한 프로젝트 보기'를 누르면 다시 넣을 수 있어요." : all.length ? "검색어나 필터를 바꿔 보세요." : "위에 텍스트가 있는 경력기술서를 등록하거나, 프로젝트를 직접 추가하세요."}
           action={!all.length ? <Button size="sm" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button> : undefined} /></Card>
       ) : view === "card" ? (
         <div className="grid gap-3 md:grid-cols-2">
           {list.map((p) => {
             const s = src(p);
-            const open = openId === p.id;
+            const open = openIds.includes(p.id);
             const miss = p.aiTags.includes(DRAFT_TAG) ? missingFormat(p) : [];
             const docs = p.evidence.map((id) => d.documents.find((x) => x.id === id)).filter(Boolean) as typeof d.documents;
             return (
-              <Card key={p.id} id={`project-${p.id}`} className={cn("relative p-4 transition", open && "md:col-span-2", p.archived && "border-dashed opacity-55", p.fresh && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
-                <div className="absolute top-3 right-3 flex items-center gap-1"><ApplySwitch p={p} onToggle={() => toggle(p)} />{menu(p)}</div>
-                <button onClick={() => { setOpenId(open ? "" : p.id); if (p.fresh) upsert({ ...p, fresh: false }); }} className="flex w-full items-start gap-3 pr-36 text-left" aria-expanded={open}>
+              <Card key={p.id} id={`project-${p.id}`} style={{ "--o": places[p.id] } as React.CSSProperties} className={cn("relative p-4 transition md:order-(--o)", open && "md:col-span-2", p.archived && "border-dashed opacity-55", p.fresh && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
+                <div className="absolute top-3 right-3">{menu(p)}</div>
+                <button onClick={() => toggleOpen(p)} className="flex w-full items-start gap-3 pr-10 text-left" aria-expanded={open}>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge tone={s === "github" ? "dark" : s === "notion" ? "outline" : s === "manual" ? "neutral" : "info"} className="[&_svg]:size-3">{SOURCE_ICON[s]}{SOURCE_LABEL[s]}</Badge>
+                      {p.archived && <Badge tone="neutral" size="sm">제외함</Badge>}
                       {p.fresh && <Badge tone="success" size="sm">NEW</Badge>}
                       {miss.length > 0 && <Badge tone="warning" size="sm">확인 필요 {miss.length}</Badge>}
                       {p.starred && <Star className="size-3.5 fill-warning text-warning" />}
@@ -272,10 +276,9 @@ function ExperienceInner() {
           })}
         </div>
       ) : (
-        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["적용", "프로젝트", "출처", "기간", "담당 역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["프로젝트", "출처", "기간", "담당 역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
           <tbody>{list.map((p) => <tr key={p.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40", p.archived && "opacity-55")} onClick={() => { setView("card"); openProject(p.id); }}>
-            <td className="px-4 py-3"><ApplySwitch p={p} onToggle={() => toggle(p)} /></td>
-            <td className="px-4 py-3 font-medium">{p.name}{p.aiTags.includes(DRAFT_TAG) && missingFormat(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
+            <td className="px-4 py-3 font-medium">{p.name}{p.archived && <Badge tone="neutral" size="sm" className="ml-1.5">제외함</Badge>}{p.aiTags.includes(DRAFT_TAG) && missingFormat(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
             <td className="px-4 py-3 text-fg-2">{SOURCE_LABEL[src(p)]}</td>
             <td className="num px-4 py-3 text-muted">{period(p)}</td>
             <td className="max-w-[200px] truncate px-4 py-3 text-fg-2">{p.role || "-"}</td>

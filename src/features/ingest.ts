@@ -12,6 +12,7 @@ import { hashString, uid } from "@/lib/utils";
 import { cleanRoles, linesOf, MAX_OUTCOMES, MAX_ROLES } from "@/features/project-format";
 import { DRAFT_TAG, draftProjects } from "@/features/projects-from-docs";
 import { checkFacts, findProfileFacts, norm, sameTag } from "@/features/profile-facts";
+import { realTool } from "@/features/skill-noise";
 import { canRead } from "@/lib/file-extract";
 import { linkKind } from "@/features/read-link";
 import { topRecommended } from "@/features/job-recommend";
@@ -48,7 +49,7 @@ export function projectsFromAi(ai: ReadAi, doc: CareerDocument, userId: string, 
     return withMarks({
       id: uid("prj"), userId, name: p.name, originalName: p.name, period: { start: p.start, end: p.end }, org: p.org,
       purpose: p.purpose, problem: p.problem, process: p.process, role: p.role || roles.map((r) => r.text).join(", "), ...(roles.length ? { roles } : {}), outcome: p.outcome || p.quantitative.join(", "),
-      quantitative: p.quantitative, qualitative: [], tools: p.tools, knowledge: p.knowledge ?? [], ...(doc.url ? { link: doc.url } : {}),
+      quantitative: p.quantitative, qualitative: [], tools: p.tools.filter(realTool), knowledge: p.knowledge ?? [], ...(doc.url ? { link: doc.url } : {}),
       competencies: comps, industries: [], evidence: [doc.id], aiTags: [DRAFT_TAG, ...comps.slice(0, 2).map(String)], updatedAt: now.toISOString(),
     });
   });
@@ -97,14 +98,14 @@ export function splitText(text: string, size = ONE_READ, most = 20): string[] {
 export function joinAi(parts: ReadAi[]): ReadAi {
   const all = (key: "skills" | "certificates" | "languages" | "awards") => [...new Set(parts.flatMap((p) => p.profile[key]))];
   /** 새 서버만 주는 칸. 아무 답에도 없으면 '못 찾음'이 아니라 '아직 모름'이라 비워 둔다 */
-  const later = (key: "education" | "learned") => { const found = parts.flatMap((p) => p.profile[key] ? [p.profile[key]] : []); return found.length ? { [key]: [...new Set(found.flat())] } : {}; };
+  const later = (key: "education" | "learned" | "strengths" | "work") => { const found = parts.flatMap((p) => p.profile[key] ? [p.profile[key]] : []); return found.length ? { [key]: [...new Set(found.flat())] } : {}; };
   const kinds = parts.map((p) => p.kind).filter((k) => !!k), sure = kinds.filter((k) => k !== "기타");
   const count = (k: (typeof kinds)[number]) => sure.filter((x) => x === k).length;
   return {
     kind: [...sure].sort((a, b) => count(b) - count(a))[0] ?? kinds[0], projects: parts.flatMap((p) => p.projects),
     profile: {
       totalYears: Math.max(0, ...parts.map((p) => p.profile.totalYears)), currentCompany: parts.find((p) => p.profile.currentCompany)?.profile.currentCompany ?? "",
-      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"), ...later("education"), ...later("learned"),
+      currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"), ...later("education"), ...later("learned"), ...later("strengths"), ...later("work"),
     },
   };
 }
@@ -206,8 +207,8 @@ export function readDocument(
   };
 }
 
-/** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지. 3: 학력과 배운 내용도 찾고, 노션은 하위 페이지를 끝까지) */
-export const READ_FORMAT = 3;
+/** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지. 3: 학력과 배운 내용도 찾고, 노션은 하위 페이지를 끝까지. 4: 강점과 다닌 회사도 찾고, 기획서의 글을 내 이력으로 잘못 읽지 않게) */
+export const READ_FORMAT = 4;
 export const partMark = (text: string) => hashString(text);
 const HOUR = 3_600_000;
 

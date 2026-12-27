@@ -3,11 +3,12 @@
 import * as React from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
-import type { Project, RoleKind, RoleLine } from "@/types";
+import type { Project, RoleLine } from "@/types";
 import { Chip, Input, Label, NativeSelect, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { TagInput } from "@/components/ui/tag-input";
 import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
+import { cn } from "@/lib/utils";
 import { cleanRoles, linesOf, MAX_ROLES, monthsOf, ROLE_HINT, ROLE_KINDS } from "@/features/project-format";
 
 /** 핵심성과. 한 줄에 하나씩 여러 개 적는다. 경력기술서 작성에서도 쓴다 */
@@ -22,19 +23,33 @@ export function OutcomeInput({ value, onChange }: { value: string; onChange: (v:
   );
 }
 
-/** 담당 역할 줄 고치기. 경력기술서 작성에서도 쓴다 */
-export function RoleRows({ value, onChange }: { value: RoleLine[]; onChange: (v: RoleLine[]) => void }) {
+const OWN = "직접 적기";
+/** 담당 역할의 유형. 목록에서 고르거나 직접 적는다. 비워 두면 어디에도 나오지 않는다 */
+function RoleKindInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
+  const [own, setOwn] = React.useState(!ROLE_KINDS.includes(value));
+  return (
+    <div className="w-[132px] shrink-0 space-y-1.5">
+      <NativeSelect value={own ? OWN : value} onChange={(e) => { const typed = e.target.value === OWN; setOwn(typed); onChange(typed ? "" : e.target.value); }} className="h-10 text-[13px]" aria-label={label}>{[...ROLE_KINDS, OWN].map((k) => <option key={k}>{k}</option>)}</NativeSelect>
+      {own && <Input value={value} onChange={(e) => onChange(e.target.value)} maxLength={20} placeholder="비워도 돼요" className="h-9 text-[13px]" aria-label={`${label} 직접 적기`} />}
+    </div>
+  );
+}
+
+/** 담당 역할 줄 고치기. 경력기술서에서는 유형을 적지 않으므로 kinds를 끈다 */
+export function RoleRows({ value, onChange, kinds = true }: { value: RoleLine[]; onChange: (v: RoleLine[]) => void; kinds?: boolean }) {
+  // 줄을 지워도 다른 줄의 입력 칸 상태가 섞이지 않게 줄마다 번호를 붙인다
+  const [ids, setIds] = React.useState(() => value.map((_, i) => i));
   const set = (i: number, patch: Partial<RoleLine>) => onChange(value.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   return (
     <div className="space-y-2">
       {value.map((r, i) => (
-        <div key={i} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
-          <NativeSelect value={r.kind} onChange={(e) => set(i, { kind: e.target.value as RoleKind })} className="h-10 w-[124px] shrink-0 text-[13px]" aria-label={`담당 역할 ${i + 1} 유형`}>{ROLE_KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect>
-          <Textarea rows={2} value={r.text} onChange={(e) => set(i, { text: e.target.value.replace(/\n/g, " ") })} placeholder={ROLE_HINT[r.kind]} className="order-last field-sizing-content min-h-[64px] min-w-0 flex-1 basis-full sm:order-none sm:basis-0" aria-label={`담당 역할 ${i + 1}`} maxLength={450} />
-          <Button type="button" size="icon-sm" variant="ghost" className="mt-1 ml-auto sm:ml-0" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`담당 역할 ${i + 1} 지우기`}><X /></Button>
+        <div key={ids[i] ?? i} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+          {kinds && <RoleKindInput value={r.kind} onChange={(kind) => set(i, { kind })} label={`담당 역할 ${i + 1} 유형`} />}
+          <Textarea rows={2} value={r.text} onChange={(e) => set(i, { text: e.target.value.replace(/\n/g, " ") })} placeholder={ROLE_HINT[r.kind] ?? "무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지"} className={cn("field-sizing-content min-h-[64px] min-w-0 flex-1", kinds && "order-last basis-full sm:order-none sm:basis-0")} aria-label={`담당 역할 ${i + 1}`} maxLength={450} />
+          <Button type="button" size="icon-sm" variant="ghost" className="mt-1 ml-auto sm:ml-0" onClick={() => { setIds(ids.filter((_, n) => n !== i)); onChange(value.filter((_, n) => n !== i)); }} aria-label={`담당 역할 ${i + 1} 지우기`}><X /></Button>
         </div>
       ))}
-      {value.length < MAX_ROLES && <Button type="button" size="xs" variant="secondary" onClick={() => onChange([...value, { kind: ROLE_KINDS[value.length % 3], text: "" }])}><Plus />담당 역할 추가</Button>}
+      {value.length < MAX_ROLES && <Button type="button" size="xs" variant="secondary" onClick={() => { setIds([...ids, Math.max(-1, ...ids) + 1]); onChange([...value, { kind: "", text: "" }]); }}><Plus />담당 역할 추가</Button>}
     </div>
   );
 }
@@ -58,7 +73,7 @@ export function PeriodInputs({ value, onChange }: { value: Project["period"]; on
 
 export function ProjectForm({ value, onSave, onCancel }: { value: Project; onSave: (p: Project) => void; onCancel: () => void }) {
   // 형식이 생기기 전에 만든 프로젝트는 적어 둔 역할 한 줄을 첫 줄로 옮겨 온다
-  const [p, setP] = React.useState<Project>(() => ({ ...value, roles: value.roles?.length ? value.roles : value.role.trim() ? [{ kind: "문제 해결", text: value.role }] : [{ kind: "문제 해결", text: "" }] }));
+  const [p, setP] = React.useState<Project>(() => ({ ...value, roles: value.roles?.length ? value.roles : [{ kind: "", text: value.role.trim() }] }));
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP((x) => ({ ...x, [k]: v }));
   const roles = p.roles ?? [];
   const suggest = () => { const comps = extractCompetencies([p.name, p.purpose, p.problem, p.process, ...roles.map((r) => r.text), p.outcome, ...p.tools].join(" ")).map((c) => c.key); set("competencies", [...new Set([...p.competencies, ...comps])]); set("aiTags", [...new Set([...p.aiTags, ...comps.slice(0, 4).map(compLabel)])]); toast("본문에서 관련 역량을 추천했어요."); };
@@ -77,7 +92,7 @@ export function ProjectForm({ value, onSave, onCancel }: { value: Project; onSav
       </div>
       <div><Label>1. 기간</Label><PeriodInputs value={p.period} onChange={(v) => set("period", v)} /></div>
       <OutcomeInput value={p.outcome} onChange={(v) => set("outcome", v)} />
-      <div><Label>3. 담당 역할</Label><p className="-mt-1 mb-2 text-[12px] text-muted">무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지 자세히 적어요.</p><RoleRows value={roles} onChange={(v) => set("roles", v)} /></div>
+      <div><Label>3. 담당 역할</Label><p className="-mt-1 mb-2 text-[12px] text-muted">무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지 자세히 적어요. 왼쪽 유형은 ‘직접 적기’로 바꿔 적거나 비워 둘 수 있고, 비워 두면 나오지 않아요.</p><RoleRows value={roles} onChange={(v) => set("roles", v)} /></div>
       <div><Label>4. 기술</Label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><div className="mb-1 text-[12px] text-muted">활용 기술·도구</div><TagInput value={p.tools} onChange={(v) => set("tools", v)} suggestions={["SQL", "Python", "Excel", "Tableau", "Figma"]} /></div>

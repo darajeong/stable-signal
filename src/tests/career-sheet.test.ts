@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { addNotes, checks, emptyYears, finalBlocks, itemOf, plainText, questionsOf, roleTarget, sheetBody, sheetTargets, sheetText, sortProjects, sourceOf, statusOf, yearsText, type SheetItem } from "@/features/career-sheet";
+import { addNotes, checks, emptyYears, finalBlocks, hiddenParts, itemOf, plainText, questionsOf, roleTarget, sheetBody, sheetTargets, sheetText, sortProjects, sourceOf, statusOf, yearsText, type SheetItem } from "@/features/career-sheet";
 import { inDocument } from "@/features/resume-focus";
-import { buildBaseResumeHtml, htmlToBlocks, projectBlock } from "@/features/resume";
+import { withoutPersonal } from "@/features/career-intro";
+import { blocksToHtml, htmlToBlocks, projectBlock } from "@/features/resume";
 import { projectLines } from "@/features/agent/signals";
-import { sheetLines } from "@/features/project-format";
 import { recordId, type JobRecord } from "@/features/job-history";
 import type { SheetAi } from "@/features/site-ai/client";
-import type { CareerProfile, Project } from "@/types";
+import type { Project } from "@/types";
 
 const NOW = new Date("2026-12-27T00:00:00+09:00");
 const make = (id: string, more: Partial<Project> = {}): Project => ({ id, userId: "u", name: `프로젝트 ${id}`, originalName: "", period: { start: "2024-01", end: "2024-06" }, org: "가상미디어", purpose: "", problem: "", process: "", role: "", outcome: "분석을 통해 해지율 12%에서 8%로 감소", quantitative: [], qualitative: [], tools: ["SQL"], knowledge: [], roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: "", ...more });
@@ -62,21 +62,39 @@ describe("경력기술서 쓰기", () => {
   it("최종 문서는 정해 둔 형식이고 질문과 제안은 들어가지 않는다", () => {
     const p = make("a"), written = item(p, { questions: [{ about: "협업", question: "누구와 했나요?" }], tips: [{ kind: "직무 연결", text: "이렇게 해 보세요" }] });
     const blocks = finalBlocks({ name: "가상인", target: roleTarget("CRM 마케터"), totalYears: 5, projects: [p], items: { a: written } });
-    expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "프로젝트 경험", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
+    expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "Project Experience", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
     expect(plainText(blocks)).toContain("\n\n해지 위험 고객 분석\n1. 기간: 2024.01");
-    // 내 프로필의 학력·배운 내용·자격증은 프로젝트 뒤에, 있는 것만
-    const more = finalBlocks({ name: "가상인", totalYears: 0, projects: [p], items: { a: written }, facts: { education: ["가나대학교 경영학과"], learned: [], certificates: ["ADsP"], languages: ["OPIc IH"] } });
-    expect(more.slice(-5).map((b) => `${b.tag} ${b.text}`)).toEqual(["h2 학력", "li 가나대학교 경영학과", "h2 자격증·어학·수상", "li ADsP", "li OPIc IH"]);
+  });
+
+  it("소개는 프로젝트 앞에, 자격증과 수상은 맨 뒤에 있는 것만 넣고 끈 것은 뺀다", () => {
+    const facts = {
+      resumeBirth: "1990-01-02", gender: "여성" as const, education: ["가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)"], learned: ["가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료): 가설 검정, SQL"],
+      strengths: ["협업: 디자이너와 일정 조율"], work: ["가나미디어 (2018.04 ~ 2024.06)"], certificates: ["ADsP"], languages: [], awards: ["사내 혁신상", "다라 교육 과정 수료"],
+    };
+    const lines = (hide?: ("personal" | "work" | "extra")[]) => finalBlocks({ name: "가상인", totalYears: 0, projects: [], items: {}, facts, hide }).map((b) => `${b.tag} ${b.text}`);
+    expect(lines()).toEqual([
+      "h1 가상인 · 경력기술서", "h2 Personal Information", "p DOB : 1990.01.02", "p Gender : Female",
+      "h2 Education", "h3 가나대학교 (2012.03 ~ 2016.02)", "p 경영학과 학사 (3.8 / 4.5)",
+      "h2 Professional Development", "h3 가나과학원 데이터 과정 (2025.03 ~ 2025.08, 수료)", "p 가설 검정, SQL", "h3 다라 교육 과정 수료",
+      "h2 Strengths", "li 협업: 디자이너와 일정 조율", "h2 Experience", "h3 가나미디어 (2018.04 ~ 2024.06)", "h2 Project Experience",
+      "h2 Certificates & Languages", "li ADsP", "h2 Awards", "li 사내 혁신상",
+    ]);
+    expect(lines(["personal", "work", "extra"]).filter((x) => x.startsWith("h2"))).toEqual(["h2 Education", "h2 Professional Development", "h2 Strengths", "h2 Project Experience"]);
+    expect(hiddenParts({ facts: false })).toHaveLength(6); // 예전에 '학력·자격증 넣기'를 꺼 둔 사람
+    expect(hiddenParts({ facts: false, hide: ["work"] })).toEqual(["work"]);
+    const html = withoutPersonal(blocksToHtml(finalBlocks({ name: "가상인", totalYears: 0, projects: [], items: {}, facts }).map((b, i) => ({ ...b, id: `${i}`, section: "" }))));
+    expect(html).not.toMatch(/1990|Female|Personal/);
+    expect(html).toContain("가나대학교");
   });
 
   it("문서로 저장해도 어느 프로젝트인지 알아본다", () => {
     const p = make("a", { titles: ["해지 위험 고객 분석"] });
-    const html = buildBaseResumeHtml({ userId: "u", currentCompany: "", currentRole: "", totalYears: 0, skills: [], certificates: [], headline: "", desiredRoles: [] } as unknown as CareerProfile, "가상인", [], [sheetLines(sheetText(p, item(p)))]);
+    const html = blocksToHtml(finalBlocks({ name: "가상인", totalYears: 0, projects: [p], items: { a: item(p) }, facts: { work: ["가나미디어 (2018.04 ~ 현재)"] } }).map((b, i) => ({ ...b, id: `${i}`, section: "" })));
     const blocks = htmlToBlocks(html);
     expect(inDocument(blocks, p)).toBe(true);
     expect(inDocument(blocks, { name: p.name })).toBe(false);
     expect(projectLines(html, [p])).toMatchObject([{ projectId: "a", line: "핵심성과: 행동 분석을 통해 해지율 12%에서 8%로 감소" }]);
-    expect(projectBlock(make("b")).map((b) => b.text.split(":")[0])).toEqual(["프로젝트 b", "1. 기간", "2. 핵심성과", "분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구"]);
+    expect(projectBlock(make("b")).map((b) => b.text.split(":")[0])).toEqual(["프로젝트 b", "1. 기간", "2. 핵심성과", "분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "위험 고객 분류", "4. 기술", "활용 기술·도구"]);
   });
 
   it("지원 직무는 희망 직무와 내 공고에서 고른다", () => {

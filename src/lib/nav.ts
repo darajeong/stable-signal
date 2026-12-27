@@ -41,7 +41,7 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
       { label: "기업 분석", href: "/companies", match: /^\/companies(\/|$)/, icon: Building2 },
       { label: "지원서 작성", href: "/studio", match: /^\/studio(\/|$)/, icon: PenLine, children: [
         { label: "문서 홈", href: "/studio", match: /^\/studio\/?$/ },
-        { label: "경력기술서", href: "/studio/resume" },
+        { label: "경력기술서", href: "/studio/resume/write", match: /^\/studio\/resume(\/|$)/ },
         { label: "자기소개서", href: "/studio/cover-letter" },
         { label: "문서 보관함", href: "/studio/documents" },
       ] },

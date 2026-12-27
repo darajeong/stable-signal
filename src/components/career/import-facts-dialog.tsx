@@ -124,7 +124,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
                     );
                   }
                   if (!r.found) return null;
-                  const shown = r.key === "totalYears" ? `${r.found.value}년${r.found.note ? " 이상" : ""}` : String(r.found.value);
+                  const shown = r.key === "totalYears" ? `${r.found.value}년${r.found.note?.includes("최소") ? " 이상" : ""}` : String(r.found.value);
                   const cur = current[r.key];
                   const curShown = r.key === "totalYears" ? (cur ? `${cur}년` : "") : String(cur ?? "");
                   return (
@@ -143,7 +143,8 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
                 })}
               </ul>
             )}
-            {finds.totalYears?.note && <p className="mt-2 text-[11.5px] text-muted">총 경력은 본문에 적힌 값이 없어서 프로젝트 기간으로 계산한 최소 경력이에요.</p>}
+            {finds.totalYears?.note && <p className="mt-2 text-[11.5px] text-muted">{finds.totalYears.note.includes("최소") ? "총 경력은 본문에 적힌 값이 없어서 프로젝트 기간으로 계산한 최소 경력이에요." : "총 경력은 본문에 적힌 값이 없어서 회사에 다닌 기간을 더한 값이에요."}</p>}
+            {finds.resumeBirth && <p className="mt-1 text-[11.5px] text-muted">생년월일과 성별은 이 브라우저 안에서만 찾았고 AI에게 보내지 않았어요.</p>}
           </section>
         </div>
       </DialogContent>

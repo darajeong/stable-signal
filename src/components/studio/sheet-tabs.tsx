@@ -1,8 +1,8 @@
-/** 경력기술서 안의 두 화면: 프로젝트마다 쓰기(/studio/resume/write)와 문서 하나를 공고에 맞춰 다듬기(/studio/resume) */
+/** 경력기술서 안의 두 화면: 쓰고 내려받기(/studio/resume/write)와 문서 하나를 공고에 맞춰 다듬기(/studio/resume) */
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 
-const TABS = [{ key: "write", label: "프로젝트별로 쓰기", href: "/studio/resume/write" }, { key: "edit", label: "문서 다듬기", href: "/studio/resume" }] as const;
+const TABS = [{ key: "write", label: "경력기술서 쓰기", href: "/studio/resume/write" }, { key: "edit", label: "문서 다듬기", href: "/studio/resume" }] as const;
 
 /** query는 지금 보고 있는 공고(job=, record=). 화면을 옮겨도 같은 공고로 이어진다 */
 export function SheetTabs({ current, query }: { current: (typeof TABS)[number]["key"]; query?: string }) {

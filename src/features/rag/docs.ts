@@ -6,6 +6,7 @@
 import type { CareerProfile, JobVersion, Project } from "@/types";
 import type { UserData } from "@/stores/data";
 import { linesOf } from "@/features/project-format";
+import { withoutPersonal } from "@/features/career-intro";
 import type { ChatContext } from "@/features/ai-chat";
 import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
@@ -32,7 +33,7 @@ export const projectDoc = (p: Project, max?: number): RagDoc => doc(p.id, "경�
   line("배경", [p.purpose, p.problem].filter(real).join(". ")),
   line("한 일", p.process),
   line("핵심성과", [...linesOf(p.outcome), ...p.quantitative].filter(real).join(" / ")),
-  line("담당 역할", p.roles?.length ? p.roles.map((r) => `${r.text}(${r.kind})`) : real(p.role) ? p.role : "적혀 있지 않음"),
+  line("담당 역할", p.roles?.length ? p.roles.map((r) => (r.kind ? `${r.text}(${r.kind})` : r.text)) : real(p.role) ? p.role : "적혀 있지 않음"),
   line("그 밖의 성과", p.qualitative),
   line("도구", p.tools),
   line("업무 지식", p.knowledge),
@@ -49,8 +50,10 @@ export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로�
   line("어학", p.languages.length ? p.languages : "등록한 어학 성적 없음"),
   line("수상·교육", p.awards),
   line("학력", p.education),
-  line("배운 내용", p.learned),
-]);
+  line("교육 과정·배운 내용", p.learned),
+  line("다닌 회사", p.work),
+  line("강점", p.strengths),
+], 2600);
 
 /** 적용한 프로젝트 + 프로필 */
 export function careerDocs(projects: Project[], profile: CareerProfile): RagDoc[] {
@@ -128,7 +131,7 @@ export function askDocs(question: string, ctx: ChatContext, d: UserData, path: s
     const mine = d.resumes.filter((r) => r.kind === "경력기술서");
     const companyOf = (jobId?: string) => JOBS.find((j) => j.id === jobId)?.companyId;
     const open = mine.find((r) => r.id === params.get("doc")) ?? mine.find((r) => named.some((c) => c.id === companyOf(r.jobId))) ?? mine.find((r) => r.jobId) ?? mine[0];
-    if (open) add({ ...doc("resume", "지원서", `지금 쓰는 지원서: ${open.title}`, plain(open.html), 5000), pin: true });
+    if (open) add({ ...doc("resume", "지원서", `지금 쓰는 지원서: ${open.title}`, plain(withoutPersonal(open.html)), 5000), pin: true });
   }
   for (const c of named.slice(0, 2)) {
     add(companyDoc(c.id));

@@ -43,10 +43,17 @@ export interface CareerProfile {
   certificates: string[];
   languages: string[];
   awards: string[];
-  /** 학력. 한 줄에 하나: '가나대학교 경영학과 학사 (2012.03 ~ 2016.02)' */
+  /** 학력. 한 줄에 하나: '가나대학교 (2012.03 ~ 2016.02) | 경영학과 학사 (3.8 / 4.5)' */
   education?: string[];
-  /** 수업·교육 과정에서 배운 내용. 한 줄에 하나: '과정 이름: 배운 주제' */
+  /** 교육 과정과 배운 내용. 한 줄에 하나: '과정 이름 (기간): 배운 주제' */
   learned?: string[];
+  /** 강점. 한 줄에 하나: '데이터 분석: SQL로 …' */
+  strengths?: string[];
+  /** 다닌 회사. 한 줄에 하나: '회사 (2018.04 ~ 2024.06) | 부서와 직책' */
+  work?: string[];
+  /** 경력기술서 맨 위에 넣을 생년월일(YYYY-MM-DD)과 성별. AI와 서버에 보내지 않는다. 운세용 birthDate와 따로 둔다 */
+  resumeBirth?: string;
+  gender?: "" | "여성" | "남성";
   culture: string[];
   values: string[];
   birthYear?: number;
@@ -65,8 +72,8 @@ export type CompetencyKey =
   | "performance" | "newbiz" | "consulting" | "leadership";
 
 /** 역할을 적는 세 가지 관점 */
-export type RoleKind = "문제 해결" | "생산성 향상" | "의사소통";
-export interface RoleLine { kind: RoleKind; text: string }
+/** kind: 문제 해결·생산성 향상·의사소통이나 직접 적은 말. 비어 있으면 보이지 않는다 */
+export interface RoleLine { kind: string; text: string }
 /** AI가 물어본 것과 내가 직접 적은 답. 경력기술서를 쓸 때 사실로 쓴다 */
 export interface ProjectNote { about: string; question: string; answer: string }
 
@@ -121,7 +128,7 @@ export interface CareerDocument {
   inUse: boolean;
   extractedText?: string;
   /** AI가 본문에서 찾은 내 프로필 정보 (본문에 적힌 값만) */
-  aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned">;
+  aiFacts?: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards" | "education" | "learned" | "strengths" | "work">;
   simulated: boolean;
   url?: string;
   /** 노션에서 읽은 페이지 수(하위 페이지 포함)와, 다 읽지 못하고 남은 페이지가 있는지 */

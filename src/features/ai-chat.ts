@@ -175,14 +175,14 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData): ChatMessa
     if (/(정량|숫자|수치).{0,8}(없는|빠진)/.test(t)) {
       const list = applied.filter((p) => !p.quantitative.length);
       return msg(list.length
-        ? `적용한 프로젝트 ${applied.length}개 중 ${list.length}개는 숫자로 된 성과가 없어요.\n\n${list.slice(0, 5).map((p) => `• ${p.name}`).join("\n")}\n\n없는 숫자를 만들 필요는 없어요. 기간 단축, 처리 건수, 참여 인원처럼 실제로 셀 수 있는 것부터 적어 보세요.`
-        : `적용한 프로젝트 ${applied.length}개 모두 숫자 성과가 있어요. 좋아요!`, { tone: "헤드헌터", evidence: toProjects });
+        ? `프로젝트 ${applied.length}개 중 ${list.length}개는 숫자로 된 성과가 없어요.\n\n${list.slice(0, 5).map((p) => `• ${p.name}`).join("\n")}\n\n없는 숫자를 만들 필요는 없어요. 기간 단축, 처리 건수, 참여 인원처럼 실제로 셀 수 있는 것부터 적어 보세요.`
+        : `프로젝트 ${applied.length}개 모두 숫자 성과가 있어요. 좋아요!`, { tone: "헤드헌터", evidence: toProjects });
     }
     if (/프로젝트를? (빼|제외)/.test(t)) {
       const weak = applied.filter((p) => (!p.quantitative.length && !p.evidence.length) || (!p.role && !p.outcome));
       return msg(weak.length
-        ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n보관함에서 '적용 안 함'으로 빼도 지워지지 않고, 언제든 다시 적용할 수 있어요.`
-        : "지금 적용한 프로젝트는 모두 근거나 성과가 있어요. 굳이 뺄 프로젝트는 없어 보여요.", { tone: "솔직한 전문가", evidence: toProjects });
+        ? `근거나 성과가 약해서 적합도 분석을 흐릴 수 있는 프로젝트예요.\n\n${weak.slice(0, 5).map((p) => `• ${p.name} — ${!p.role ? "역할 없음" : !p.quantitative.length ? "숫자 성과 없음" : "근거 자료 없음"}`).join("\n")}\n\n내 경험에서 '제외하기'를 눌러도 지워지지 않고, 언제든 다시 넣을 수 있어요.`
+        : "지금 쓰는 프로젝트는 모두 근거나 성과가 있어요. 굳이 뺄 프로젝트는 없어 보여요.", { tone: "솔직한 전문가", evidence: toProjects });
     }
   }
 
@@ -212,7 +212,7 @@ function respondByScreen(t: string, ctx: ChatContext, data: UserData): ChatMessa
         .filter((x) => x.m.requiredTotal > 0)
         .sort((a, b) => b.m.requiredMet / b.m.requiredTotal - a.m.requiredMet / a.m.requiredTotal || b.m.requiredMet - a.m.requiredMet)
         .slice(0, 3);
-      return msg(`적용한 프로젝트 ${applied.length}개로 필수요건 근거가 가장 많이 확인되는 공고예요.\n\n${ranked.map(({ j, m }) => `• ${COMPANIES.find((c) => c.id === j.companyId)?.name} · ${currentVersion(j).title} — ${m.requiredMet}/${m.requiredTotal} (${ROLES[j.roleKey].name})`).join("\n")}\n\n합격 가능성이 아니라 '내 자료로 증명할 수 있는 요건' 기준이에요.`,
+      return msg(`프로젝트 ${applied.length}개로 필수요건 근거가 가장 많이 확인되는 공고예요.\n\n${ranked.map(({ j, m }) => `• ${COMPANIES.find((c) => c.id === j.companyId)?.name} · ${currentVersion(j).title} — ${m.requiredMet}/${m.requiredTotal} (${ROLES[j.roleKey].name})`).join("\n")}\n\n합격 가능성이 아니라 '내 자료로 증명할 수 있는 요건' 기준이에요.`,
         { tone: "커리어 선배", evidence: ranked.slice(0, 2).map(({ j }) => ({ label: `${COMPANIES.find((c) => c.id === j.companyId)?.name} 적합도`, href: `/jobs/${j.id}?tab=match` })) });
     }
   }
