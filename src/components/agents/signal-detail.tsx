@@ -136,7 +136,7 @@ export function ConsistencyView({ a, s, onApproved }: { a: ApprovalRequest; s: C
                     <input type="radio" name={it.id} className="mt-1 accent-[var(--primary)]" checked={checked} disabled={!pending} onChange={() => setChoice((c) => ({ ...c, [it.id]: e.line }))} />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2 text-[12px] text-muted">{e.resumeTitle}{e.resumeId === s.savedResumeId && <Badge size="sm" tone="outline">방금 저장</Badge>}{isRec && <Badge size="sm" tone="success"><Check />원본 일치</Badge>}</span>
-                      <span className="mt-1 block text-[14px] leading-relaxed"><Highlight line={e.line} values={e.values} /></span>
+                      <span className="mt-1 block text-[14px] leading-relaxed whitespace-pre-line"><Highlight line={e.line} values={e.values} /></span>
                     </span>
                   </label>
                 </li>

@@ -5,7 +5,7 @@
 import { api, BackendError, wakeBackend } from "@/features/backend/client";
 import { companyDoc, type RagDoc } from "@/features/rag/docs";
 import type { RagEvidence } from "@/features/rag/client";
-import type { CareerProfile, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project, RoleLine } from "@/types";
+import type { CareerProfile, DocKind, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project, RoleLine } from "@/types";
 import { useData, type Settings } from "@/stores/data";
 import { hashString } from "@/lib/utils";
 
@@ -31,6 +31,7 @@ export interface TodayAi { order: number[]; line: string }
 export interface PicksAi { picks: { id: string; reason: string }[] }
 export interface CoverAi { answer: string; unverified: string[]; unsupported: string[] }
 export interface ReadAi {
+  /** 내용을 보고 고른 자료 종류. 12/27에 생겼다 */ kind?: DocKind;
   projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string; /** 12/27에 생겼다. 서버가 아직 옛 버전이면 없다 */ roles?: RoleLine[]; knowledge?: string[]; /** 보낸 이름 목록에서 같은 경험의 순서(0부터), 없으면 -1 */ same?: number; /** same이 가리키는 내 프로젝트 */ sameId?: string })[];
   profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
 }
@@ -45,7 +46,7 @@ export interface FeedbackAi { score: number; feedback: string[]; followUp: strin
 export interface KpiAi { kpis: { name: string; why: string; posted: boolean }[] }
 /** 경력기술서의 프로젝트 하나. questions와 tips는 문서에 넣지 않는다 */
 export interface SheetAi {
-  name: string; outcome: string; how: string; result: string; roles: RoleLine[]; tools: string[]; knowledge: string[];
+  name: string; /** 한 줄에 하나씩 */ outcome: string; /** outcome의 줄마다 결과에 해당하는 부분 */ result: string; roles: RoleLine[]; tools: string[]; knowledge: string[];
   kpi: string; fit: "높음" | "보통" | "낮음"; fit_note: string;
   questions: { about: string; question: string }[]; tips: { kind: string; text: string }[];
   /** 내 자료에서 확인하지 못한 말 */ doubt: string[];

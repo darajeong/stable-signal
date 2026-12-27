@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findDuplicate, isWaiting, joinAi, readDocument, recoChanged, sameProject, splitText } from "@/features/ingest";
+import { findDuplicate, isDue, joinAi, READ_FORMAT, readDocument, recoChanged, sameProject, splitText } from "@/features/ingest";
 import { DRAFT_TAG } from "@/features/projects-from-docs";
 import type { ReadAi } from "@/features/site-ai/client";
 import { topRecommended } from "@/features/job-recommend";
@@ -87,11 +87,37 @@ const ai = (...projects: ReadAi["projects"]): ReadAi => ({ projects, profile: EM
 const blank = { ...dara, projects: [] };
 
 describe("자료를 나중에 더 넣으면", () => {
-  it("새 자료만 분석할 자료로 남는다", () => {
+  it("새 자료와 바뀌었을지 모르는 링크만 저절로 읽는다", () => {
+    const at = NOW.getTime(), ago = (minutes: number) => new Date(at - minutes * 60_000).toISOString();
     const file = { ...txt("이력서.pdf", "글"), status: "원본 보관" as const };
     const link = { ...txt("https://github.com/x", ""), status: "링크" as const, url: "https://github.com/x", extractedText: undefined };
-    expect([file, link].every(isWaiting)).toBe(true);
-    expect([txt("읽은 것", "글"), { ...link, readAt: "2026-12-27" }, { ...link, failed: "막힘" }, { ...link, simulated: true }, { ...file, inUse: false }, { ...file, extractedText: undefined, name: "사진.png", mime: "image/png" }].some(isWaiting)).toBe(false);
+    const readFile = { ...file, status: "분석 완료" as const, format: READ_FORMAT, checkedAt: ago(600) }, readLink = { ...link, readAt: ago(600), format: READ_FORMAT };
+    const due = (doc: CareerDocument) => isDue(doc, at);
+    expect([file, link, { ...readFile, format: undefined, checkedAt: undefined }, { ...readLink, checkedAt: ago(61) }, { ...link, failed: "막힘", checkedAt: ago(61) }, { ...file, status: "분석 중" as const, uploadedAt: ago(6) }].map(due)).toEqual(Array(6).fill(true));
+    expect([readFile, { ...readLink, checkedAt: ago(59) }, { ...link, failed: "막힘", checkedAt: ago(59) }, { ...link, simulated: true }, { ...file, inUse: false }, { ...file, extractedText: undefined, failed: "글자가 없음" },
+      { ...file, extractedText: undefined, name: "사진.png", mime: "image/png" }, { ...file, status: "분석 중" as const, uploadedAt: ago(1) }, { ...link, url: "https://me.example.com", failed: "막힘" }].map(due)).toEqual(Array(9).fill(false));
+  });
+
+  it("같은 자료를 다시 읽으면 AI가 쓴 칸은 새 글로 바꾸고, 내가 고친 칸은 그대로 둔다", () => {
+    const doc = txt("a.pdf", "글"), [first] = readDocument(blank, doc, NOW, ai(found())).projects;
+    const richer = ai(found({ outcome: "해지 고객을 세 무리로 나눠 혜택을 달리 보내 해지율 12%에서 8%로 감소\n재가입 상담 시간 30% 단축", roles: [{ kind: "문제 해결", text: "SQL로 해지 위험 고객을 세 무리로 분류" }] }));
+    const [renewed] = readDocument({ ...blank, projects: [first] }, doc, NOW, richer).merged;
+    expect([renewed.outcome.split("\n").length, renewed.roles]).toEqual([2, [{ kind: "문제 해결", text: "SQL로 해지 위험 고객을 세 무리로 분류" }]]);
+    const [mine] = readDocument({ ...blank, projects: [{ ...first, outcome: "내가 고친 성과" }] }, doc, NOW, richer).merged;
+    expect([mine.outcome, mine.roles?.[0].text]).toEqual(["내가 고친 성과", "SQL로 해지 위험 고객을 세 무리로 분류"]);
+    expect(readDocument({ ...blank, projects: [mine] }, doc, NOW, richer).merged[0].outcome).toBe("내가 고친 성과"); // 몇 번을 읽어도
+    // 표시가 생기기 전에 만든 프로젝트는 읽은 뒤 저장한 적이 있는지로 가른다
+    const old = { ...first, ai: undefined }, readResults = [{ at: first.updatedAt }] as never;
+    expect(readDocument({ ...blank, readResults, projects: [old] }, doc, NOW, richer).merged[0].outcome).toContain("재가입");
+    expect(readDocument({ ...blank, readResults, projects: [{ ...old, updatedAt: "2026-12-26" }] }, doc, NOW, richer).merged[0].outcome).toBe(first.outcome);
+  });
+
+  it("한 경험이 두 부분에 걸쳐 있어도 뒷부분이 앞부분을 지우지 않는다", () => {
+    const both = ai(found({ outcome: "해지율 4%p 감소" }), found({ outcome: "상담 시간 30% 단축", roles: [{ kind: "의사소통", text: "CS팀과 혜택 기준 조율" }] }));
+    const check = (p: { outcome: string; roles?: unknown[] }) => expect([p.outcome, p.roles?.length]).toEqual(["해지율 4%p 감소\n상담 시간 30% 단축", 2]);
+    const r = readDocument(blank, txt("a.pdf", "글"), NOW, both);
+    expect(r.projects).toHaveLength(1); check(r.projects[0]);
+    check(readDocument({ ...blank, projects: r.projects }, txt("a.pdf", "글"), NOW, both).merged[0]);
   });
 
   it("다른 자료에 같은 경험이 있으면 또 만들지 않고 빈 칸만 채운다", () => {
@@ -139,6 +165,12 @@ describe("자료를 나중에 더 넣으면", () => {
     const parts = splitText(`${"가".repeat(700)}\n\n${"나".repeat(700)}\n\n${"다".repeat(700)}`, 1000);
     expect(parts.map((p) => p[0])).toEqual(["가", "나", "다"]);
     expect(splitText("짧은 글")).toEqual(["짧은 글"]);
+    // 소제목 앞에서 나누고, 뒷부분에는 어느 회사의 일인지 큰 제목을 붙인다
+    const project = (n: number) => `## 프로젝트 ${n}\n기간: 2024.0${n} ~ 2024.0${n + 1}\n${"한 일을 자세히 적은 줄\n".repeat(30)}`;
+    const cut = splitText(`# 가상회사\n${[1, 2, 3].map(project).join("\n")}`, 700);
+    expect(cut.map((part) => part.match(/## 프로젝트 \d/g))).toEqual([["## 프로젝트 1"], ["## 프로젝트 2"], ["## 프로젝트 3"]]);
+    expect(cut[1].startsWith("(앞 제목: 가상회사)\n## 프로젝트 2")).toBe(true);
+    expect(joinAi([{ kind: "기타", projects: [], profile: EMPTY }, { kind: "이력서", projects: [], profile: EMPTY }]).kind).toBe("이력서");
     const joined = joinAi([{ projects: [found()], profile: { ...EMPTY, skills: ["SQL"] } }, { projects: [], profile: { ...EMPTY, totalYears: 5, skills: ["SQL", "Figma"] } }]);
     expect([joined.projects.length, joined.profile.totalYears, joined.profile.skills]).toEqual([1, 5, ["SQL", "Figma"]]);
   });

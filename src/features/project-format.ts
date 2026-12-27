@@ -1,6 +1,7 @@
 /**
  * 프로젝트를 적는 형식 (12/27 다라가 정함. 꼭 지킨다)
- *   프로젝트명 / 1. 기간 / 2. 성과(HOW + RESULT, 한 문장) / 3. 역할(문제 해결·생산성 향상·의사소통) / 4. 기술(기술·도구, 업무 지식)
+ *   프로젝트명 / 1. 기간 / 2. 핵심성과(HOW + RESULT) / 3. 담당 역할(문제 해결·생산성 향상·의사소통) / 4. 기술(기술·도구, 업무 지식)
+ * 핵심성과와 담당 역할은 한 줄로 줄이지 않고, 무엇을 어떻게 했는지 여러 줄로 자세히 적는다.
  * 내 경험의 프로젝트 카드, 경력기술서 작성, 내보내는 문서가 모두 이 파일을 쓴다.
  */
 import type { Project, RoleKind, RoleLine } from "@/types";
@@ -11,7 +12,11 @@ export const ROLE_HINT: Record<RoleKind, string> = {
   "생산성 향상": "시간·비용·업무 효율을 어떻게 나아지게 했는지",
   "의사소통": "누구와 어떻게 협업하고 의견을 맞췄는지",
 };
-export const MAX_ROLES = 5;
+/** 내 경험에 담아 두는 줄 수. 경력기술서에는 AI가 직무에 맞는 3~5개를 고른다 */
+export const MAX_ROLES = 8;
+export const MAX_OUTCOMES = 5;
+/** 여러 줄로 적은 글을 줄마다 나눈다. 앞에 붙은 글머리표는 뺀다 */
+export const linesOf = (text: string) => text.split("\n").map((l) => l.replace(/^\s*[-•·*]\s+/, "").trim()).filter(Boolean);
 
 const ym = (value: string) => { const m = value.match(/^(\d{4})-(\d{2})/); return m ? { text: `${m[1]}.${m[2]}`, n: Number(m[1]) * 12 + Number(m[2]) - 1 } : null; };
 
@@ -33,12 +38,12 @@ export function periodText(period: Project["period"], now = new Date()): string 
 /** 본인이 한 일. 형식이 생기기 전에 만든 프로젝트는 적어 둔 역할 한 줄을 그대로 보여 준다 */
 export const rolesOf = (p: Pick<Project, "roles" | "role">): { kind?: RoleKind; text: string }[] => p.roles?.length ? p.roles : p.role.trim() ? [{ text: p.role }] : [];
 
-/** 성과 문장. 비어 있으면 숫자로 된 성과를 보여 준다 */
+/** 핵심성과. 비어 있으면 숫자로 된 성과를 보여 준다 */
 export const outcomeOf = (p: Pick<Project, "outcome" | "quantitative">) => p.outcome.trim() || p.quantitative.join(", ");
 
 /** 자료에서 못 찾아 사람이 채워야 할 칸. 형식의 네 칸만 센다 */
 export function missingFormat(p: Project): string[] {
-  return [!(p.period.start && p.period.end) && "기간", !outcomeOf(p) && "성과", !rolesOf(p).length && "역할", !p.tools.length && !p.knowledge?.length && "기술"].filter((x): x is string => !!x);
+  return [!(p.period.start && p.period.end) && "기간", !outcomeOf(p) && "핵심성과", !rolesOf(p).length && "담당 역할", !p.tools.length && !p.knowledge?.length && "기술"].filter((x): x is string => !!x);
 }
 
 export interface SheetText { name: string; period: string; outcome: string; roles: { kind?: RoleKind; text: string }[]; tools: string[]; knowledge: string[] }
@@ -47,13 +52,14 @@ export const sheetOf = (p: Project): SheetText => ({ name: p.name, period: perio
 /** 문서에 넣을 줄. 번호와 순서를 꼭 지킨다. 비어 있는 칸은 '(입력 필요)'로 남겨 채워야 한다는 것을 보인다 */
 export function sheetLines(s: SheetText): { tag: "h3" | "p" | "li"; text: string }[] {
   const none = "(입력 필요)", li = (text: string) => ({ tag: "li" as const, text });
+  const results = linesOf(s.outcome).map(li);
   const roles = s.roles.map((r) => li(`${r.kind ? `[${r.kind}] ` : ""}${r.text}`));
   const skills = [s.tools.length && li(`활용 기술·도구: ${s.tools.join(", ")}`), s.knowledge.length && li(`업무 지식·프로세스: ${s.knowledge.join(", ")}`)].filter((x) => !!x);
   return [
     { tag: "h3", text: s.name },
     { tag: "p", text: `1. 기간: ${s.period || none}` },
-    { tag: "p", text: `2. 성과: ${s.outcome || none}` },
-    { tag: "p", text: roles.length ? "3. 역할" : `3. 역할: ${none}` }, ...roles,
+    { tag: "p", text: results.length ? "2. 핵심성과" : `2. 핵심성과: ${none}` }, ...results,
+    { tag: "p", text: roles.length ? "3. 담당 역할" : `3. 담당 역할: ${none}` }, ...roles,
     { tag: "p", text: skills.length ? "4. 기술" : `4. 기술: ${none}` }, ...skills,
   ];
 }

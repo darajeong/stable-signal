@@ -534,15 +534,15 @@ def cover(body: CoverBody, model: BaseChatModel) -> dict:
 
 # 6. 올린 자료 읽기 --------------------------------------------------------------
 
-OUTCOME = """성과 한 문장. '무엇을 어떻게 해서(HOW) 무엇이 얼마나 달라졌는지(RESULT)' 순서로 이어 쓰고 명사로 끝낸다. 80자 이내.
-예: 'VOC 데이터 분석과 상담 절차 개선을 통해 반복 문의 20% 감소'. 숫자가 자료에 없으면 숫자 없이 달라진 점을 쓴다. 결과가 자료에 없으면 빈 글"""
+DETAIL = "무엇을, 어떤 자료·도구·방법으로, 누구와, 어디까지 했는지가 드러나는 구체적인 문장"
 KNOWLEDGE = "업무 지식과 프로세스 2~5개. 이 프로젝트에서 실제로 한 일에서만 고르고, 채용공고에 쓰는 일반적인 이름으로 12자 이내로 적는다. 예: 데이터 분석, VOC 분석, 고객 세분화, 요구사항 정의, 서비스 기획, 일정 관리"
 RoleKind = Literal["문제 해결", "생산성 향상", "의사소통"]
 
 
 class RoleLine(BaseModel):
     kind: RoleKind = Field(description="문제 해결: 문제를 찾아 푼 일. 생산성 향상: 시간·비용·인력·업무 효율을 나아지게 한 일. 의사소통: 이해관계자와 협업하고 의견을 맞춘 일")
-    text: str = Field(description="본인이 한 구체적인 행동 한 문장. 업무 이름만 늘어놓지 않는다. '분류', '자동 발송', '기준 조율'처럼 행동을 나타내는 명사로 끝내고 '~한 일'로 끝내지 않는다. 70자 이내")
+    text: str = Field(description=f"본인이 한 일 하나. {DETAIL}. 자료에 적힌 맡은 자리(예: 'PM으로서'), 도구, 대상, 기준, 숫자, 함께한 팀을 빼지 않는다. '대시보드 기획'처럼 업무 이름만 적지 않는다. "
+                      "'분석', '적재', '기준 조율'처럼 행동을 나타내는 명사로 끝내고 '~한 일'로 끝내지 않는다. 예: 'TV·PC·모바일 솔루션으로 광고 효과 데이터를 산출하고, Python으로 연령별·매체별 변화 요인을 분석해 검증한 데이터를 대시보드에 적재'. 250자 이내")
 
 
 class ReadBody(BaseModel):
@@ -562,8 +562,9 @@ class ReadProject(BaseModel):
     problem: str
     process: str = Field(description="실제로 한 일")
     role: str = Field(description="본인이 맡은 자리 한마디. 예: '캠페인 기획 리드'. 자료에 없으면 빈 글")
-    roles: list[RoleLine] = Field(description="본인이 한 일 3~5개. 자료에 있는 만큼만 쓰고, 해당하는 일이 없는 유형은 만들지 않는다")
-    outcome: str = Field(description=OUTCOME)
+    roles: list[RoleLine] = Field(description="담당 역할. 자료에 적힌 일을 하나도 빠뜨리지 않고 8개까지. 한 항목에 딸린 세부 설명은 그 항목 문장 안에 넣는다. 자료에 없는 유형을 만들지 않는다")
+    outcomes: list[str] = Field(description="핵심성과 5개까지. 자료에 적힌 성과를 하나도 빠뜨리지 않고 하나에 한 문장씩. '무엇을 어떻게 해서(HOW) 무엇이 얼마나 달라졌는지(RESULT)'가 드러나게 쓰고 명사로 끝낸다. "
+                                "자료에 문장으로 적혀 있으면 줄이지 말고 표현을 살린다. 방법이 성과 줄에 없으면 같은 프로젝트의 한 일에서 가져와 잇는다. 숫자가 없으면 숫자 없이 쓴다. 자료에 결과가 없으면 빈 목록. 각 200자 이내")
     quantitative: list[str] = Field(description="숫자로 된 성과만, 자료에 적힌 표현 그대로. 예: 해지율 12% → 8%")
     tools: list[str] = Field(description="활용 기술과 도구. 자료에 이름이 적힌 것만. 예: SQL, Figma")
     knowledge: list[str] = Field(description=KNOWLEDGE)
@@ -579,15 +580,34 @@ class ReadProfile(BaseModel):
     awards: list[str] = Field(description="수상, 교육 수료")
 
 
+DocKind = Literal["이력서", "경력기술서", "자기소개서", "포트폴리오", "프로젝트 기획서", "자격증", "교육 자료", "기타"]
+
+
 class ReadResult(BaseModel):
+    kind: DocKind = Field(description="이 자료가 무엇인지. 파일 이름보다 내용을 보고 고른다. 회사 경력과 학력을 함께 적은 것은 이력서, 프로젝트나 한 일을 자세히 적은 것은 경력기술서. 확실하지 않으면 기타")
     projects: list[ReadProject] = Field(description="서로 다른 프로젝트 8개까지. 학력, 자격증, 어학, 수상, 자기소개만 있는 자료면 빈 목록")
     profile: ReadProfile
 
 
-def _roles(lines: list[RoleLine], source: str) -> list[dict]:
-    """자료에 없는 숫자가 든 줄은 버리고 5개까지만."""
+def _roles(lines: list[RoleLine], source: str, most: int) -> list[dict]:
+    """자료에 없는 숫자가 든 줄은 버린다."""
     kept = {line.text.strip().rstrip("."): line for line in lines if line.text.strip() and not unknown_numbers(line.text, source)}
-    return [{"kind": line.kind, "text": text[:160]} for text, line in kept.items()][:5]
+    return [{"kind": line.kind, "text": text[:400]} for text, line in kept.items()][:most]
+
+
+def _lines(values: list[str], source: str, most: int) -> str:
+    """한 줄에 하나씩. 자료에 없는 숫자가 든 줄은 버린다."""
+    kept = dict.fromkeys(" ".join(v.split()).rstrip(".")[:400] for v in values if v.strip() and not unknown_numbers(v, source))
+    return "\n".join(list(kept)[:most])
+
+
+REPO_RULES = """
+깃허브 저장소를 읽을 때
+- 저장소 하나가 프로젝트 하나다. 이름에는 저장소 이름 대신 무엇을 만든 것인지 쓴다. 실행 방법만 있거나 수업·실습·연습 예제를 따라 한 저장소는 프로젝트가 아니다. 스스로 정한 주제로 만든 것이 있을 때만 프로젝트로 본다.
+- roles는 '본인이 올린 작업 기록'을 가장 먼저 보고, 그 기록이 무엇을 만든 것인지 코드와 문서에서 확인해 구체적으로 쓴다. 비슷한 기록은 하나로 묶고, 문구나 여백 같은 작은 수정보다 핵심 기능을 만든 일을 앞에 쓴다. '커밋', '저장소', '파일' 같은 말은 쓰지 않는다.
+- '다른 사람도 함께 만든 저장소'면 본인이 올린 작업 기록에 있는 일만 본인의 일로 쓴다. 코드와 문서에만 있는 기능은 팀이 만든 것이니 roles와 outcomes에 본인이 한 것처럼 쓰지 않는다.
+- outcomes에는 완성해서 돌아가는 것, 배포한 것, 문서에 적힌 결과만 쓴다. 커밋 수, 코드 줄 수, 별 수, 파일 크기, 아직 끝내지 못한 일, '문서에 적었다'는 사실은 성과가 아니다. 사용자 수나 매출처럼 자료에 없는 결과를 짐작하지 않는다.
+- tools는 실제로 불러 쓰는 언어, 프레임워크, 서비스 가운데 중요한 것만 적는다."""
 
 
 def _names(values: list[str], most: int = 6) -> list[str]:
@@ -600,11 +620,12 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
 - 프로젝트는 '목표를 두고 직접 무언가를 해서 끝낸 일'이다. 학교에서 한 과제나 공모전도 한 일이 적혀 있으면 프로젝트다.
 - 학력, 전공, 수강 과목, 자격증, 어학, 수상 이력, 재직 기간만 적힌 줄, 회사 소개, 인사말, 채용공고, 면접 질문은 프로젝트가 아니다. 프로필에 해당하는 것만 profile에 옮긴다.
 - 하나의 프로젝트가 여러 문단에 걸쳐 있으면 하나로 합친다.
-- 깃허브 저장소는 저장소 하나가 프로젝트 하나다. 이름에는 저장소 이름 대신 무엇을 만든 것인지 쓴다. 실행 방법만 있거나 연습용인 저장소는 프로젝트가 아니다.
+- roles와 outcomes는 요약하지 않는다. 자료에 여러 줄로 자세히 적혀 있으면 그만큼 자세히 옮기고, 자료에 짧게 적혀 있으면 짧게 둔다. 없는 내용을 붙여 늘리지 않는다.
+- '담당 역할', '한 일'에 적힌 것은 roles에, '핵심 성과', '결과'에 적힌 것은 outcomes에 넣는다. 배경이나 문제는 problem에 넣는다.
 - 팀 프로젝트라고 적혀 있고 본인이 맡은 몫이 적혀 있지 않으면 roles를 비운다.
 - 기간은 재직 기간이 아니라 그 프로젝트를 한 기간이다. 프로젝트 기간이 없으면 비운다.
-- 이름, 전화번호, 이메일, 주소 같은 개인정보는 옮기지 않는다.""",
-                    f"자료 이름: {body.name}\n자료 유형: {body.kind}"
+- 이름, 전화번호, 이메일, 주소 같은 개인정보는 옮기지 않는다.""" + (REPO_RULES if body.kind == "GitHub 링크" else ""),
+                    f"자료 이름: {body.name}" + (f"\n자료 유형: {body.kind}" if body.kind else "")
                     + ("\n\n이미 등록한 프로젝트\n" + "\n".join(f"{n}. {name}" for n, name in enumerate(body.known, 1)) if body.known else "") + f"\n\n자료\n{body.text}")
     flat = re.sub(r"\s+", "", body.text).casefold()
 
@@ -620,14 +641,14 @@ def read(body: ReadBody, model: BaseChatModel) -> dict:
     for p in result.projects[:8]:
         if not p.name.strip():
             continue
-        facts = {key: "" if unknown_numbers(getattr(p, key), body.text) else getattr(p, key) for key in ("purpose", "problem", "process", "role", "outcome")}
-        projects.append({"name": p.name[:48], **facts, "org": p.org if written(p.org) else "", "start": month(p.start), "end": month(p.end),
+        facts = {key: "" if unknown_numbers(getattr(p, key), body.text) else getattr(p, key) for key in ("purpose", "problem", "process", "role")}
+        projects.append({"name": p.name[:48], **facts, "outcome": _lines(p.outcomes, body.text, 5), "org": p.org if written(p.org) else "", "start": month(p.start), "end": month(p.end),
                          "quantitative": [q for q in p.quantitative if re.search(r"\d", q) and not unknown_numbers(q, body.text)][:5],
-                         "same": p.same - 1 if 1 <= p.same <= len(body.known) else -1, "roles": _roles(p.roles, body.text),
+                         "same": p.same - 1 if 1 <= p.same <= len(body.known) else -1, "roles": _roles(p.roles, body.text, 8),
                          "tools": [t for t in p.tools if written(t)][:10], "knowledge": _names(p.knowledge)})
     f = result.profile
     years = f.totalYears if 0 < f.totalYears <= 60 and re.search(rf"(?<![\d.]){f.totalYears:g}\s*년", body.text) else 0
-    return {"projects": projects, "profile": {
+    return {"kind": result.kind, "projects": projects, "profile": {
         "totalYears": years, "currentCompany": f.currentCompany if written(f.currentCompany) else "", "currentRole": f.currentRole if written(f.currentRole) else "",
         **{key: [v for v in getattr(f, key) if written(v)][:15] for key in ("skills", "certificates", "languages", "awards")}}}
 
@@ -674,7 +695,7 @@ class SheetProject(BaseModel):
     problem: str = Field(default="", max_length=3000)
     process: str = Field(default="", max_length=3000)
     role: str = Field(default="", max_length=1000)
-    roles: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=10)
+    roles: list[Annotated[str, Field(max_length=500)]] = Field(default=[], max_length=10)
     outcome: str = Field(default="", max_length=3000)
     quantitative: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=20)
     qualitative: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=20)
@@ -683,7 +704,7 @@ class SheetProject(BaseModel):
 
     def show(self) -> str:
         rows = [("프로젝트명", self.name), ("소속", self.org), ("기간", self.period), ("목적·배경", self.purpose), ("문제", self.problem), ("한 일", self.process),
-                ("맡은 역할", self.role), ("본인이 한 일", " / ".join(self.roles)), ("성과", self.outcome), ("숫자로 된 성과", ", ".join(self.quantitative)),
+                ("맡은 역할", self.role), ("본인이 한 일", "".join(f"\n- {r}" for r in self.roles)), ("성과", self.outcome), ("숫자로 된 성과", ", ".join(self.quantitative)),
                 ("그 밖의 성과", ", ".join(self.qualitative)), ("기술·도구", ", ".join(self.tools)), ("업무 지식", ", ".join(self.knowledge))]
         return "\n".join(f"{name}: {value.strip() or '(적혀 있지 않음)'}" for name, value in rows)
 
@@ -711,12 +732,15 @@ class SheetTip(BaseModel):
     text: str = Field(description="무엇을 어떻게 보태면 좋은지 한 문장. 70자 이내, 해요체. 없는 사실을 있는 것처럼 쓰지 않는다")
 
 
+class SheetOutcome(BaseModel):
+    how: str = Field(description="HOW. 그 결과를 낳은 결정적인 행동·방법·전략. 한 일을 모두 늘어놓지 않는다. '~을 통해', '~해'처럼 뒤에 결과가 이어지게 끝낸다. 70자 이내. 예: 'TV·디지털 예산 배분을 타겟별로 다시 짠 미디어믹스 전략을 통해'")
+    result: str = Field(description="RESULT. 그래서 무엇이 얼마나 달라졌는지. 명사로 끝낸다. 80자 이내. 예: '통합 광고 효과 전년 동기 대비 약 5%p 개선'")
+
+
 class Sheet(BaseModel):
     name: str = Field(description="프로젝트의 목적과 한 일이 드러나는 제목. 단순 업무명이 아니다. 40자 이내의 명사")
-    outcome: str = Field(description=OUTCOME)
-    how: str = Field(description="위 성과 문장에서 HOW에 해당하는 부분을 글자 그대로")
-    result: str = Field(description="위 성과 문장에서 RESULT에 해당하는 부분을 글자 그대로")
-    roles: list[RoleLine] = Field(description="3~5개. 자료에 있는 일만. 모자라면 적게 쓰고 questions에서 묻는다")
+    outcomes: list[SheetOutcome] = Field(description="핵심성과 1~4개. 서로 다른 결과마다 하나씩 나눠 쓴다. 자료의 '성과'가 여러 줄이면 그 줄 수만큼 쓰고, 두 결과를 한 문장에 합치지 않는다. 지원 직무의 KPI와 이어지는 것, 숫자가 있는 것을 앞에 둔다. 자료에 결과가 없으면 빈 목록")
+    roles: list[RoleLine] = Field(description="담당 역할 3~5개. 자료에 있는 일만. 지원 직무와 가까운 일을 앞에 두고, 5개가 넘으면 비슷한 일을 한 문장으로 묶는다. 모자라면 적게 쓰고 questions에서 묻는다")
     tools: list[str] = Field(description="활용 기술과 도구. 자료에 이름이 적힌 것만")
     knowledge: list[str] = Field(description=KNOWLEDGE)
     kpi: str = Field(description="성과와 이어지는 직무 KPI 이름 하나. 주어진 목록에서 그대로 고르고, 없으면 빈 글")
@@ -728,10 +752,10 @@ class Sheet(BaseModel):
 
 SHEET_PROMPT = """너는 경력기술서를 다듬는 채용 전문가다. 프로젝트 하나를 성과와 본인의 기여가 드러나게 쓴다.
 - '프로젝트 자료'와 '지원자가 직접 적은 답'에 있는 사실만 쓴다. 없는 경험, 숫자, 기술, 협업 상대를 만들지 않는다. 모자란 것은 questions로 묻고, 권하는 것은 tips에만 쓴다.
-- 성과는 반드시 한 문장이고 HOW 다음에 RESULT가 온다. 지원 직무의 KPI와 이어지는 결과가 자료에 있으면 그것을 앞세운다.
-- 역할은 담당 업무 이름이 아니라 본인이 한 행동으로 쓴다. 팀이 한 일을 혼자 한 것처럼 쓰지 않는다.
+- 핵심성과는 HOW와 RESULT를 나눠 쓴다. 둘을 이으면 자연스러운 한 문장이 되어야 한다. 결과마다 그 결과를 낳은 방법을 따로 적는다.
+- 담당 역할은 업무 이름이 아니라 본인이 한 행동으로 자세히 쓴다. 자료에 적힌 도구, 대상, 방법, 기준, 숫자, 함께한 팀을 줄여 없애지 않는다. 팀이 한 일을 혼자 한 것처럼 쓰지 않는다.
 - 자료에 없는 역할 유형을 억지로 채우지 않는다.
-- '단축', '개선', '조율'처럼 명사로 끝내는 간결한 경력기술서 문체로 쓴다. '최고의', '혁신적인' 같은 과장은 쓰지 않는다."""
+- '단축', '개선', '조율'처럼 명사로 끝내는 경력기술서 문체로 쓴다. '최고의', '혁신적인' 같은 과장은 쓰지 않는다."""
 
 
 def sheet(body: SheetBody, model: BaseChatModel) -> dict:
@@ -740,17 +764,23 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     source = p.show() + "\n" + notes
     human = (f"지원 직무: {body.target or '(정하지 않음)'}\n지원 직무의 KPI: {', '.join(body.kpis) or '(없음)'}\n\n프로젝트 자료\n{p.show()}"
              + (f"\n\n지원자가 직접 적은 답\n{notes}" if notes else ""))
-    docs = [Doc(id="project", title=p.name[:200] or "프로젝트", text=source[:6000])]
+    docs = [Doc(id=f"project{at}", title=p.name[:200] or "프로젝트", text=source[at:at + 6000]) for at in range(0, min(len(source), 18_000), 6000)]
     doubted: dict[str, list[str]] = {}
+    written_results = len([line for line in p.outcome.splitlines() if line.strip()])
+
+    def sentences(made: Sheet) -> list[tuple[str, str]]:
+        """(핵심성과 한 문장, 그 가운데 결과)"""
+        pairs = [(" ".join(o.how.split()), " ".join(o.result.split()).rstrip(".")) for o in made.outcomes]
+        return [(f"{how} {result}".strip(), result) for how, result in pairs if result]
 
     def written(made: Sheet) -> str:
-        return "\n".join([made.name, made.outcome, *[r.text for r in made.roles], *made.knowledge])
+        return "\n".join([made.name, *[text for text, _ in sentences(made)], *[r.text for r in made.roles], *made.knowledge])
 
     def problems(made: Sheet) -> list[str]:
-        found = _numbers_note(written(made), source)
-        if "\n" in made.outcome.strip() or re.search(r"[.!?]\s+\S", made.outcome):
-            found.append("성과를 한 문장으로 줄인다.")
         text = written(made)
+        found = _numbers_note(text, source)
+        if len(sentences(made)) < min(written_results, 4):
+            found.append(f"자료의 성과는 {written_results}가지인데 핵심성과를 {len(sentences(made))}개만 썼다. 합치지 말고 하나씩 나눠 쓴다.")
         doubted[text] = _unsupported(model, docs, text)
         return found + [f"'{phrase}'은(는) 자료에 없다. 빼거나 자료에 있는 말로 바꾼다." for phrase in doubted[text]]
 
@@ -761,15 +791,14 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     known = {n.about for n in body.notes} | {about for about, value in (
         ("배경", p.purpose), ("문제", p.problem), ("지표", p.quantitative), ("기술", p.tools), ("역할", p.role and p.roles)) if value}
     questions = {q.about: q.question.strip() for q in reversed(made.questions) if q.about not in known and q.question.strip()}
-    outcome = made.outcome.strip().rstrip(".")
-    bad_outcome = bool(unknown_numbers(outcome, source))
-    how, result = made.how.strip().rstrip("."), made.result.strip().rstrip(".")
-    split = not bad_outcome and how and result and how in outcome and result in outcome
+    # 자료에 없는 숫자가 든 성과는 버린다. 남는 것이 없으면 적어 둔 성과를 그대로 둔다
+    good = [(text, result) for text, result in sentences(made) if not unknown_numbers(text, source)][:4]
+    outcome = "\n".join(text for text, _ in good) or p.outcome
     return {
         "name": p.name if unknown_numbers(made.name, source) or not made.name.strip() else made.name.strip()[:60],
-        "outcome": p.outcome if bad_outcome else outcome, "how": how if split else "", "result": result if split else "",
+        "outcome": outcome, "result": "\n".join(result for _, result in good),
         # 대조 검사에서 자료에 없다고 나온 말이 든 역할은 버린다
-        "roles": [r for r in _roles(made.roles, source) if not any(phrase in r["text"] for phrase in doubt)],
+        "roles": [r for r in _roles(made.roles, source, 5) if not any(phrase in r["text"] for phrase in doubt)],
         "tools": [t for t in _names(made.tools, 12) if re.sub(r"\s+", "", t).casefold() in flat], "knowledge": _names(made.knowledge),
         "kpi": made.kpi if made.kpi in body.kpis else "", "fit": made.fit if body.target else "보통", "fit_note": made.fit_note if body.target else "",
         "questions": [{"about": about, "question": text} for about, text in reversed(questions.items())][:4],
@@ -1013,8 +1042,8 @@ TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "today": (TodayBody, today), "ocr": (OcrBody, ocr),
 }
 
-# 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초)
-QUICK = {"posting", "ocr", "kpi"}
+# 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초. 12/27 경력기술서 18초 → 10초)
+QUICK = {"posting", "ocr", "kpi", "read"}
 
 
 def run(task: str, body: BaseModel, model: BaseChatModel | None, limit: int) -> dict:

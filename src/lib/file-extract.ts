@@ -3,7 +3,7 @@ import type { DocKind } from "@/types";
 
 /** 브라우저 내 텍스트 추출 — 외부 서버로 파일을 전송하지 않는다 */
 /** 파일 이름으로 자료 종류 짐작 */
-export const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : "교육 자료";
+export const guessKind = (n: string): DocKind => /경력/.test(n) ? "경력기술서" : /이력/.test(n) || /resume|cv/i.test(n) ? "이력서" : /자소|자기소개/.test(n) ? "자기소개서" : /포트|portfolio/i.test(n) ? "포트폴리오" : /자격|합격|cert/i.test(n) ? "자격증" : /기획|보고/.test(n) ? "프로젝트 기획서" : /교육|수료|강의/.test(n) ? "교육 자료" : "기타";
 
 /** 본문을 읽을 수 있는 파일. 옛 Word(.doc)와 한글(.hwp), 이미지는 읽지 못한다 */
 export const canRead = (name: string, mime = "") => /^text\/(?!uri-list)|pdf|markdown|wordprocessingml/.test(mime) || /\.(pdf|txt|md|docx)$/i.test(name);

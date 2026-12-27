@@ -36,11 +36,11 @@ export function sheetTargets(d: PostingSource & { profile: { desiredRoles: strin
 /** 화면과 문서에 나오는 글. 아직 쓰지 않았으면 내 경험에 적힌 그대로 */
 export const sheetText = (p: Project, item?: SheetItem): SheetText => (item ? { name: item.name, period: periodText(p.period), outcome: item.outcome, roles: item.roles, tools: item.tools, knowledge: item.knowledge } : sheetOf(p));
 export const missingOf = (p: Project, s: SheetText): string[] =>
-  [!(p.period.start && p.period.end) && "기간", !s.outcome && "성과", !s.roles.length && "역할", !s.tools.length && !s.knowledge.length && "기술"].filter((x): x is string => !!x);
+  [!(p.period.start && p.period.end) && "기간", !s.outcome && "핵심성과", !s.roles.length && "담당 역할", !s.tools.length && !s.knowledge.length && "기술"].filter((x): x is string => !!x);
 
 const ASK: Record<string, SheetAi["questions"][number]> = {
-  성과: { about: "전후 변화", question: "이 프로젝트를 하고 무엇이 얼마나 달라졌나요?" },
-  역할: { about: "역할", question: "여기서 직접 맡아서 한 일은 무엇인가요?" },
+  핵심성과: { about: "전후 변화", question: "이 프로젝트를 하고 무엇이 얼마나 달라졌나요?" },
+  "담당 역할": { about: "역할", question: "여기서 직접 맡아서 한 일은 무엇인가요?" },
   기술: { about: "기술", question: "실제로 쓴 도구나 프로그램은 무엇인가요?" },
 };
 /** 아직 답하지 않은 질문. AI가 쓰기 전에는 비어 있는 칸만 묻는다 */
@@ -71,7 +71,7 @@ export function sheetProject(p: Project, item?: SheetItem) {
   const list = (items: string[], max: number, count: number) => items.map((x) => cut(x, max)).filter(Boolean).slice(0, count);
   return {
     name: cut(mine?.name ?? p.name, 200), org: cut(p.org, 200), period: periodText(p.period).slice(0, 40), purpose: cut(p.purpose, 3000), problem: cut(p.problem, 3000), process: cut(p.process, 3000), role: cut(p.role, 1000),
-    roles: list((mine ? mine.roles : rolesOf(p)).map((r) => (r.kind ? `${r.kind}: ${r.text}` : r.text)), 300, 10), outcome: cut(mine?.outcome ?? p.outcome, 3000),
+    roles: list((mine ? mine.roles : rolesOf(p)).map((r) => (r.kind ? `${r.kind}: ${r.text}` : r.text)), 500, 10), outcome: cut(mine?.outcome ?? p.outcome, 3000),
     quantitative: list(p.quantitative, 300, 20), qualitative: list(p.qualitative, 300, 20), tools: list(mine?.tools ?? p.tools, 100, 30), knowledge: list(mine?.knowledge ?? p.knowledge ?? [], 100, 20),
   };
 }
@@ -105,8 +105,8 @@ export function checks(projects: Project[], plan: Pick<SheetPlan, "items">, tota
   const text = (p: Project) => sheetText(p, plan.items[p.id]);
   const years = emptyYears(projects, totalYears, now);
   return [
-    { id: "number", text: "성과에 숫자가 없어요. 비율, 건수, 시간 가운데 아는 것이 있으면 넣어 주세요.", projects: projects.filter((p) => text(p).outcome && !/\d/.test(text(p).outcome)) },
-    { id: "roles", text: `역할이 3개보다 적어요. 3~${MAX_ROLES}개가 알맞지만, 없는 일을 만들어 채우지는 마세요.`, projects: projects.filter((p) => { const n = text(p).roles.length; return n > 0 && n < 3; }) },
+    { id: "number", text: "핵심성과에 숫자가 없어요. 비율, 건수, 시간 가운데 아는 것이 있으면 넣어 주세요.", projects: projects.filter((p) => text(p).outcome && !/\d/.test(text(p).outcome)) },
+    { id: "roles", text: "담당 역할이 3개보다 적어요. 3~5개가 알맞지만, 없는 일을 만들어 채우지는 마세요.", projects: projects.filter((p) => { const n = text(p).roles.length; return n > 0 && n < 3; }) },
     { id: "fit", text: "지원 직무와 거리가 있어요. 최종 경력기술서에서 빼도 괜찮아요.", projects: projects.filter((p) => plan.items[p.id]?.fit === "낮음") },
     ...(years.length ? [{ id: "years", text: `${years.join(", ")}년에 한 프로젝트가 없어요. 한 해에 하나쯤 있으면 좋지만 꼭 채우지 않아도 돼요.`, projects: [] }] : []),
   ].filter((c) => c.projects.length || c.id === "years");

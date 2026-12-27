@@ -14,7 +14,7 @@ import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
 import { ProjectForm } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
-import { missingFormat, periodText, sheetOf } from "@/features/project-format";
+import { linesOf, missingFormat, periodText, sheetOf } from "@/features/project-format";
 import { Materials } from "@/components/career/materials";
 import { RecommendPanel } from "@/components/career/recommend-panel";
 import { ReadResults } from "@/components/career/read-results";
@@ -137,12 +137,12 @@ function ExperienceInner() {
       <div>
         <PageHeader
           title="내 경험"
-          desc="자료를 넣고 분석하면 프로젝트마다 기간·성과·역할·기술로 정리해요. 직접 추가할 수도 있어요."
+          desc="자료를 넣으면 프로젝트마다 기간·핵심성과·담당 역할·기술로 저절로 정리해요. 직접 추가할 수도 있어요."
         />
       </div>
 
       {!d.documents.some(doc => !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
-        경력기술서를 올리고 분석하기를 누른 뒤, 프로젝트 보관함에서 성과와 역할을 확인하세요. 파일 없이도 직접 추가할 수 있어요.
+        경력기술서를 올리면 바로 분석해요. 끝나면 프로젝트 보관함에서 핵심성과와 담당 역할이 맞는지 확인하세요. 파일 없이도 직접 추가할 수 있어요.
       </Callout>}
       <Materials />
       <ReadResults onShowNew={() => { setTab("projects"); setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
@@ -237,7 +237,7 @@ function ExperienceInner() {
                     </div>
                     <div className="mt-1.5 text-[15px] leading-snug font-semibold">{p.name}</div>
                     <div className="mt-1 text-[12px] text-muted">{[p.org || null, period(p), p.quantitative.length ? `정량 성과 ${p.quantitative.length}개` : "정량 성과 없음"].filter(Boolean).join(" · ")}</div>
-                    {!open && <p className="mt-2 line-clamp-2 text-[13px] text-fg-2">{p.outcome || p.purpose || "본문에서 내용을 찾지 못했어요. 펼쳐서 직접 채워 주세요."}</p>}
+                    {!open && <p className="mt-2 line-clamp-2 text-[13px] text-fg-2">{linesOf(p.outcome).join(" · ") || p.purpose || "본문에서 내용을 찾지 못했어요. 펼쳐서 직접 채워 주세요."}</p>}
                     {!open && p.competencies.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{p.competencies.slice(0, 4).map((c) => <span key={c} className="rounded-[5px] bg-surface-2 px-1.5 py-0.5 text-[11px] text-fg-2">{compLabel(c)}</span>)}</div>}
                   </div>
                   <ChevronDown className={cn("mt-1 size-4 shrink-0 text-muted transition", open && "rotate-180")} aria-hidden />
@@ -251,7 +251,7 @@ function ExperienceInner() {
                         <details className="rounded-[10px] border border-border px-3.5 py-2.5">
                           <summary className="cursor-pointer text-[13px] font-medium text-fg-2">배경과 과정 자세히 보기</summary>
                           <div className="mt-3 space-y-3 text-[13px]">
-                            {([["프로젝트 목적", p.purpose], ["문제 상황", p.problem], ["해결 과정", p.process]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className="mt-0.5 leading-relaxed">{v}</p></div>)}
+                            {([["프로젝트 목적", p.purpose], ["문제 상황", p.problem], ["해결 과정", p.process]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className="mt-0.5 leading-relaxed whitespace-pre-line">{v}</p></div>)}
                             {(p.quantitative.length > 0 || p.qualitative.length > 0) && <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1 flex flex-wrap gap-1">{p.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{p.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}</div></div>}
                             {p.competencies.length > 0 && <div><div className="text-[12px] font-semibold text-muted">관련 역량</div><div className="mt-1 flex flex-wrap gap-1">{p.competencies.map((c) => <Badge key={c} tone="primary">{compLabel(c)}</Badge>)}</div></div>}
                           </div>
@@ -272,7 +272,7 @@ function ExperienceInner() {
           })}
         </div>
       ) : (
-        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["적용", "프로젝트", "출처", "기간", "역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
+        <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["적용", "프로젝트", "출처", "기간", "담당 역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
           <tbody>{list.map((p) => <tr key={p.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40", p.archived && "opacity-55")} onClick={() => { setView("card"); openProject(p.id); }}>
             <td className="px-4 py-3"><ApplySwitch p={p} onToggle={() => toggle(p)} /></td>
             <td className="px-4 py-3 font-medium">{p.name}{p.aiTags.includes(DRAFT_TAG) && missingFormat(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
@@ -288,8 +288,8 @@ function ExperienceInner() {
 
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => {
-          // 사람이 역할·성과를 채우면 'AI 초안' 표시를 뗀다
-          const done = !missingFormat(p).filter((m) => m === "역할" || m === "성과").length;
+          // 사람이 담당 역할과 핵심성과를 채우면 'AI 초안' 표시를 뗀다
+          const done = !missingFormat(p).filter((m) => m === "담당 역할" || m === "핵심성과").length;
           upsert(done ? { ...p, aiTags: p.aiTags.filter((t) => t !== DRAFT_TAG) } : p);
           setEdit(null); toast.success("저장했어요.");
         }} /></DialogContent>}

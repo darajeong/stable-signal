@@ -77,9 +77,9 @@ export interface Project {
   problem: string;
   process: string;
   role: string;
-  /** 본인이 한 일 (5개까지). 형식은 features/project-format.ts */
+  /** 담당 역할: 본인이 한 일. 형식은 features/project-format.ts */
   roles?: RoleLine[];
-  /** 성과 한 문장: HOW + RESULT */
+  /** 핵심성과: HOW + RESULT 문장을 한 줄에 하나씩 */
   outcome: string;
   quantitative: string[];
   qualitative: string[];
@@ -96,12 +96,14 @@ export interface Project {
   aiTags: string[];
   archived?: boolean;
   starred?: boolean;
+  /** AI가 쓴 칸의 표시(글의 hash). 지금 글과 다르면 내가 고친 칸이라 자료를 다시 읽어도 바꾸지 않는다 */
+  ai?: Record<string, number>;
   /** 자료를 올려 AI가 새로 만든 프로젝트 (한 번 열어 보면 꺼진다) */
   fresh?: boolean;
   updatedAt: string;
 }
 
-export type DocKind = "이력서" | "경력기술서" | "자기소개서" | "포트폴리오" | "프로젝트 기획서" | "자격증" | "교육 자료" | "Notion 링크" | "GitHub 링크";
+export type DocKind = "이력서" | "경력기술서" | "자기소개서" | "포트폴리오" | "프로젝트 기획서" | "자격증" | "교육 자료" | "기타" | "Notion 링크" | "GitHub 링크";
 
 export interface CareerDocument {
   id: ID;
@@ -125,6 +127,16 @@ export interface CareerDocument {
   title?: string;
   /** 마지막에 읽지 못한 이유 */
   failed?: string;
+  /** 마지막으로 읽어 본 때. 링크는 한 시간이 지나면 바뀐 것이 있는지 다시 본다 */
+  checkedAt?: string;
+  /** 어느 방식으로 읽었는지(features/ingest.ts READ_FORMAT). 읽는 방식이 나아지면 한 번 다시 읽는다 */
+  format?: number;
+  /** 이미 AI가 읽은 부분의 표시. 같은 글은 두 번 읽지 않는다 */
+  marks?: number[];
+  /** 깃허브 저장소가 바뀌었는지 보는 표시 */
+  stamp?: string;
+  /** 자료 종류를 내가 골랐는지. 그러면 AI가 바꾸지 않는다 */
+  kindByMe?: boolean;
 }
 
 export type Industry =

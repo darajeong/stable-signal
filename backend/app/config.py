@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     run_token_limit: int = 200_000  # 실행 하나가 쓸 수 있는 토큰(재시도 포함). 0이면 상한 없음.
     run_limit: int = 30  # 게스트 세션 하나가 실행할 수 있는 횟수
     # 나와의 적합도·AI 매니저(app/career_rag.py)를 하루에 쓸 수 있는 횟수. 세션 하나, 그리고 서버 전체(비용 보호).
-    rag_limit: int = 80
+    rag_limit: int = 150
     rag_limit_total: int = 2000
     approval_ttl_hours: int = 72
     allowed_origins: str = "http://localhost:3000"

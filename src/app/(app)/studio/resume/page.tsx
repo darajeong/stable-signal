@@ -145,7 +145,7 @@ function Studio() {
       <>
         <SheetTabs current="edit" query={sheetQuery} />
         <Empty icon={<Sig mood="thinking" size={56} />} title="아직 경력기술서가 없어요."
-          desc="프로젝트마다 성과와 역할을 먼저 쓰면 문서로 만들어 드려요. 내 경험에 적은 그대로 바로 만들 수도 있어요."
+          desc="프로젝트마다 핵심성과와 담당 역할을 먼저 쓰면 문서로 만들어 드려요. 내 경험에 적은 그대로 바로 만들 수도 있어요."
           action={<div className="flex flex-wrap justify-center gap-2"><Link href="/studio/resume/write"><Button><Sparkles />프로젝트별로 쓰기</Button></Link><Button variant="secondary" onClick={start}><FileText />적은 그대로 만들기</Button></div>} />
       </>
     );
@@ -616,7 +616,7 @@ function ProjectOrder({ html, onReorder }: { html: string; onReorder: (h: string
           </DndContext>
         ) : <div className="text-[12px] text-muted">프로젝트 블록이 없어요.</div>}
       </Card>
-      <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>기간</li><li>성과 (HOW + RESULT)</li><li>역할</li><li>기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
+      <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>기간</li><li>핵심성과 (HOW + RESULT)</li><li>담당 역할</li><li>기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
     </div>
   );
 }

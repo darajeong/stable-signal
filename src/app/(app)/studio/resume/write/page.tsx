@@ -2,7 +2,7 @@
 /**
  * 경력기술서 · 프로젝트별로 쓰기
  * - 위: 지원 직무를 고르면 그 직무가 보는 지표(KPI)를 찾고, 단추 하나로 아직 쓰지 않은 프로젝트를 모두 쓴다
- * - 아래 탭: 프로젝트별(기간·성과·역할·기술, 모자란 것 묻기) | AI 개선 제안 | 최종 경력기술서(순서·포함·내보내기)
+ * - 아래 탭: 프로젝트별(기간·핵심성과·담당 역할·기술, 모자란 것 묻기) | AI 개선 제안 | 최종 경력기술서(순서·포함·내보내기)
  * - AI가 쓴 글은 내가 확인하거나 고쳐야 '작성 완료'가 된다. 질문과 제안은 문서에 들어가지 않는다
  */
 import * as React from "react";
@@ -68,7 +68,7 @@ function Write() {
   return (
     <div>
       <SheetTabs current="write" query={query} />
-      <PageHeader title="경력기술서 쓰기" desc="프로젝트마다 기간·성과·역할·기술로 써요. 내 경험에 있는 사실만 쓰고, 모자란 것은 물어봐요." />
+      <PageHeader title="경력기술서 쓰기" desc="프로젝트마다 기간·핵심성과·담당 역할·기술로 써요. 내 경험에 있는 사실만 쓰고, 모자란 것은 물어봐요." />
       {!projects.length ? (
         <Card><Empty icon={<Sig mood="thinking" size={56} />} title="아직 등록된 프로젝트가 없어요." desc="내 경험에 자료를 넣고 분석하면 프로젝트가 만들어져요." action={<Link href="/career/experience" className={buttonVariants({})}><FolderPlus />자료 넣으러 가기</Link>} /></Card>
       ) : (

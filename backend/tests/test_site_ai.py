@@ -50,18 +50,18 @@ def test_cover_letter_is_rewritten_once_and_reports_what_is_left():
 
 
 def test_read_keeps_only_what_is_written():
-    empty = {"org": "", "start": "", "end": "", "purpose": "", "problem": "", "process": "", "role": "", "outcome": ""}
-    project = {**empty, "name": "해지 방어", "org": "없는회사", "start": "2024-03", "end": "2031-01", "outcome": "50% 감소", "quantitative": ["12% → 8%", "90% 증가"], "tools": ["SQL", "Tableau"], "same": 2,
+    empty = {"org": "", "start": "", "end": "", "purpose": "", "problem": "", "process": "", "role": ""}
+    project = {**empty, "name": "해지 방어", "org": "없는회사", "start": "2024-03", "end": "2031-01", "outcomes": ["50% 감소", "SQL 분석을 통해  해지율 감소.", "해지율 12% → 8%"], "quantitative": ["12% → 8%", "90% 증가"], "tools": ["SQL", "Tableau"], "same": 2,
                "roles": [{"kind": "문제 해결", "text": "해지 고객을 SQL로 분석."}, {"kind": "생산성 향상", "text": "작업 시간 90% 단축"}], "knowledge": ["데이터 분석", "데이터 분석"]}
     profile = {"totalYears": 9, "currentCompany": "", "currentRole": "마케터", "skills": ["SQL"], "certificates": ["PMP"], "languages": [], "awards": []}
-    made = run("read", {"name": "이력서", "text": "직무: 마케터\n경력 4년\n해지 방어 2024.03\nSQL로 분석. 해지율 12% → 8%", "known": ["챗봇", "해지 막기"]}, {"projects": [project], "profile": profile})
+    made = run("read", {"name": "이력서", "text": "직무: 마케터\n경력 4년\n해지 방어 2024.03\nSQL로 분석. 해지율 12% → 8%", "known": ["챗봇", "해지 막기"]}, {"kind": "이력서", "projects": [project], "profile": profile})
     p = made["projects"][0]
-    assert (p["org"], p["start"], p["end"], p["outcome"], p["quantitative"], p["tools"]) == ("", "2024-03", "", "", ["12% → 8%"], ["SQL"])
+    assert (p["org"], p["start"], p["end"], p["outcome"], p["quantitative"], p["tools"]) == ("", "2024-03", "", "SQL 분석을 통해 해지율 감소\n해지율 12% → 8%", ["12% → 8%"], ["SQL"])
     assert (p["same"], p["roles"], p["knowledge"]) == (1, [{"kind": "문제 해결", "text": "해지 고객을 SQL로 분석"}], ["데이터 분석"])
-    assert made["profile"] == {**profile, "totalYears": 0, "certificates": []}
+    assert made["kind"] == "이력서" and made["profile"] == {**profile, "totalYears": 0, "certificates": []}
 
 
-SHEET = {"name": "해지 방어 캠페인", "outcome": "고객 분류와 혜택 발송을 통해 해지율 12%에서 8%로 감소", "how": "고객 분류와 혜택 발송을 통해", "result": "해지율 12%에서 8%로 감소",
+SHEET = {"name": "해지 방어 캠페인", "outcomes": [{"how": "고객 분류와 혜택 발송을 통해", "result": "해지율 12%에서 8%로 감소"}, {"how": "SQL 분류로", "result": "매출 45% 증가"}],
          "roles": [{"kind": "문제 해결", "text": "해지 위험 고객 분류"}, {"kind": "의사소통", "text": "임원 보고 주도"}], "tools": ["SQL", "Tableau"], "knowledge": ["고객 세분화"], "kpi": "해지율", "fit": "높음",
          "fit_note": "해지율을 다뤘어요.", "questions": [{"about": "지표", "question": "숫자가 있나요?"}, {"about": "협업", "question": "누구와 했나요?"}, {"about": "배경", "question": "왜 시작했나요?"}],
          "tips": [{"kind": "개인 기여도", "text": "직접 정한 일을 적어 보세요."}]}
@@ -72,16 +72,23 @@ def test_sheet_keeps_facts_and_asks_only_what_is_missing():
     doubt = {"unsupported": ["임원 보고 주도"]}
     notes = [{"about": "배경", "question": "왜 시작했나요?", "answer": "해지가 늘어서요"}]
     made = run("sheet", {"project": OWN, "target": "CRM 마케터", "kpis": ["해지율"], "notes": notes}, SHEET, doubt, SHEET, doubt)
-    assert made["outcome"] == SHEET["outcome"] and made["how"] + " " + made["result"] == made["outcome"]
+    assert (made["outcome"], made["result"]) == ("고객 분류와 혜택 발송을 통해 해지율 12%에서 8%로 감소", "해지율 12%에서 8%로 감소")  # 자료에 없는 45%는 버린다
     assert [r["text"] for r in made["roles"]] == ["해지 위험 고객 분류"]  # 자료에 없다고 나온 역할은 버린다
     assert made["tools"] == ["SQL"] and made["kpi"] == "해지율"
     assert [q["about"] for q in made["questions"]] == ["협업"]  # 숫자는 이미 있고 배경은 답했다
 
 
 def test_sheet_does_not_invent_numbers():
-    wrong, fine = {**SHEET, "outcome": "혜택 발송을 통해 매출 45% 증가", "name": "매출 45% 올리기"}, {"unsupported": []}
+    wrong, fine = {**SHEET, "outcomes": SHEET["outcomes"][1:], "name": "매출 45% 올리기"}, {"unsupported": []}
     made = run("sheet", {"project": OWN}, wrong, fine, wrong, fine)
-    assert (made["name"], made["outcome"], made["how"], made["fit"], made["kpi"]) == ("해지 방어", "해지율 12% → 8%", "", "보통", "")
+    assert (made["name"], made["outcome"], made["result"], made["fit"], made["kpi"]) == ("해지 방어", "해지율 12% → 8%", "", "보통", "")
+
+
+def test_sheet_keeps_every_result_apart():
+    fine, one = {"unsupported": []}, {**SHEET, "outcomes": [{"how": "혜택 발송으로", "result": "해지율 12%에서 8%로 감소 및 상담 시간 단축"}]}
+    two = {**SHEET, "outcomes": [{"how": "혜택 발송으로", "result": "해지율 12%에서 8%로 감소"}, {"how": "고객 분류로", "result": "상담 시간 단축"}]}
+    made = run("sheet", {"project": {**OWN, "outcome": "해지율 12% → 8%\n상담 시간 단축"}}, one, fine, two, fine)
+    assert made["outcome"].splitlines() == ["혜택 발송으로 해지율 12%에서 8%로 감소", "고객 분류로 상담 시간 단축"]
 
 
 def test_kpi_needs_a_job():

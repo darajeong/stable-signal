@@ -31,7 +31,7 @@ import { QuestionPaste, type NewQuestion } from "@/components/studio/question-pa
 import { postingOf, siteAi, siteAiError, type CoverAi, type PicksAi } from "@/features/site-ai/client";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
 import { AiStatus } from "@/components/ai/ai-status";
-import { careerDocs, projectDoc } from "@/features/rag/docs";
+import { careerDocs, projectDocs } from "@/features/rag/docs";
 import { splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
 import { MyPostingBar, useMyPosting } from "@/components/journey/my-posting";
@@ -177,7 +177,7 @@ function Inner() {
   const applied = d.projects.filter((p) => !p.archived);
   const asksProject = !!cur && QUESTION_KINDS[kindOf(cur)].usesProject && cur.question.trim().length > 1 && applied.length > 0;
   // 문항에 맞는 프로젝트는 AI가 고른다. 문항이나 회사를 입력하는 동안에는 멈출 때까지 기다린다
-  const picks = useSiteAi<PicksAi>("picks", asksProject ? { posting, question: cur.question.slice(0, 1000), documents: applied.slice(0, 35).map(projectDoc), used: usedElsewhere(cur).slice(0, 40) } : null, 1200);
+  const picks = useSiteAi<PicksAi>("picks", asksProject ? { posting, question: cur.question.slice(0, 1000), documents: projectDocs(applied.slice(0, 35)), used: usedElsewhere(cur).slice(0, 40) } : null, 1200);
   const recommendFor = (it: Item): { project: Project; reason: string }[] => (it.id === cur?.id && picks.data
     ? picks.data.picks.flatMap((x) => { const project = applied.find((p) => p.id === x.id); return project ? [{ project, reason: x.reason }] : []; })
     : m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3));

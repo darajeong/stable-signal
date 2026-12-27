@@ -76,7 +76,7 @@ export function ImportFactsDialog({ open, onOpenChange, current, onApply }: { op
 
   const upload = async (files: FileList) => {
     setUploading(true);
-    try { await uploadFiles(files, { now: true }); } finally { setUploading(false); }
+    try { await uploadFiles(files); } finally { setUploading(false); }
   };
 
   /** 출처 한 줄: 자료 이름(확장자 뺌)이나 '프로젝트' */

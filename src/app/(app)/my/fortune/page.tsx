@@ -12,7 +12,7 @@ import Link from "next/link";
 import { Check, Clover, MessageCircleQuestion, Mic, Sparkles, Sun } from "lucide-react";
 import { AiStatus } from "@/components/ai/ai-status";
 import { AiBadge } from "@/components/jobs/sections";
-import { projectDoc } from "@/features/rag/docs";
+import { projectDocs } from "@/features/rag/docs";
 import { questionsBody } from "@/features/site-ai/interview";
 import type { FortuneAi, QuestionsAi } from "@/features/site-ai/client";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
@@ -89,7 +89,7 @@ export default function FortunePage() {
   // 카드의 기본 질문에 프로젝트가 없으면 오늘의 프로젝트 하나를 골라 묻는다
   const live = d.projects.filter((p) => !p.archived);
   const about = eq ? eq.project ?? live[hashString(`${userId}:${today}:p`) % Math.max(1, live.length)] : undefined;
-  const asked = useSiteAi<QuestionsAi>("questions", about ? questionsBody({ documents: [projectDoc(about)], count: 1, profile: d.profile, projectsOnly: true }) : null, 0, today);
+  const asked = useSiteAi<QuestionsAi>("questions", about ? questionsBody({ documents: projectDocs([about]), count: 1, profile: d.profile, projectsOnly: true }) : null, 0, today);
   const aiQ = asked.data?.questions[0];
 
   return (
