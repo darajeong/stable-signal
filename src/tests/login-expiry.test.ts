@@ -5,7 +5,7 @@ import { toast } from "sonner";
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), signOut: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: () => ({ auth }), loginEnabled: () => true }));
 
-import { enterAccount, leaveAccount } from "@/features/backend/account";
+import { enterAccount, joinedBefore, leaveAccount } from "@/features/backend/account";
 import { ACCOUNT_KEY, api, readState, setSessionId } from "@/features/backend/client";
 import { followRun } from "@/features/backend/stream";
 
@@ -153,4 +153,17 @@ it("로그아웃하지 않고 다시 로그인하면 예전 열쇠를 없앤다.
   setSessionId("guest");
   await enterAccount("supabase-token");
   expect(sent("DELETE", "sessions/account").map((call) => call.session)).toEqual(["login_old"]);
+});
+
+it("보관 기간 안내는 바뀌기 전에 가입한 계정에만 보이고, 가입한 때를 모르면 보여 준다", async () => {
+  const changed = "2026-12-28T15:00:00Z";
+  const joined = (created_at?: string) => auth.getSession.mockResolvedValue({ data: { session: created_at ? { user: { created_at } } : null }, error: null });
+  joined("2026-12-20T01:00:00Z");
+  expect(await joinedBefore(changed)).toBe(true);
+  joined("2026-12-29T01:00:00Z");
+  expect(await joinedBefore(changed)).toBe(false);
+  joined();
+  expect(await joinedBefore(changed)).toBe(true);
+  auth.getSession.mockRejectedValue(new Error("끊김"));
+  expect(await joinedBefore(changed)).toBe(true);
 });

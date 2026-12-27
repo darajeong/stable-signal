@@ -16,6 +16,7 @@ import { CalendarWidget } from "@/components/dashboard/calendar";
 import { NotionNotesCard } from "@/components/dashboard/notion-notes-card";
 import { WatchedPostings } from "@/components/dashboard/watched-postings";
 import { MailNewsCard } from "@/components/dashboard/mail-news";
+import { PolicyNotice } from "@/components/dashboard/policy-notice";
 import { buttonVariants } from "@/components/ui/button";
 import { useSignedIn } from "@/features/backend/sign-in";
 import { entryLink } from "@/lib/entry-navigation";
@@ -70,6 +71,7 @@ export default function DashboardPage() {
           <Link href={entryLink("/login", "/dashboard")} className={cn(buttonVariants({ size: "xs" }), "shrink-0")}>로그인</Link>
         </div>
       )}
+      <PolicyNotice />
       <section aria-labelledby="briefing-heading">
         <Card className="overflow-hidden">
           <div className="flex items-start gap-4 px-5 py-5 sm:px-6">
