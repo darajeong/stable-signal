@@ -10,7 +10,7 @@ import type { CareerProfile, Project } from "@/types";
 
 const NOW = new Date("2026-12-27T00:00:00+09:00");
 const make = (id: string, more: Partial<Project> = {}): Project => ({ id, userId: "u", name: `프로젝트 ${id}`, originalName: "", period: { start: "2024-01", end: "2024-06" }, org: "가상미디어", purpose: "", problem: "", process: "", role: "", outcome: "분석을 통해 해지율 12%에서 8%로 감소", quantitative: [], qualitative: [], tools: ["SQL"], knowledge: [], roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: "", ...more });
-const ai = (more: Partial<SheetAi> = {}): SheetAi => ({ name: "해지 위험 고객 분석", outcome: "행동 분석을 통해 해지율 12%에서 8%로 감소", how: "행동 분석을 통해", result: "해지율 12%에서 8%로 감소", roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], tools: ["SQL"], knowledge: ["고객 세분화"], kpi: "해지율", fit: "보통", fit_note: "", questions: [], tips: [], doubt: [], ...more });
+const ai = (more: Partial<SheetAi> = {}): SheetAi => ({ name: "해지 위험 고객 분석", outcome: "행동 분석을 통해 해지율 12%에서 8%로 감소", result: "해지율 12%에서 8%로 감소", roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], tools: ["SQL"], knowledge: ["고객 세분화"], kpi: "해지율", fit: "보통", fit_note: "", questions: [], tips: [], doubt: [], ...more });
 const item = (p: Project, more: Partial<SheetAi> = {}, extra: Partial<SheetItem> = {}): SheetItem => ({ ...itemOf(p, ai(more), "2026-12-27"), ...extra });
 
 describe("경력기술서 쓰기", () => {
@@ -62,7 +62,7 @@ describe("경력기술서 쓰기", () => {
   it("최종 문서는 정해 둔 형식이고 질문과 제안은 들어가지 않는다", () => {
     const p = make("a"), written = item(p, { questions: [{ about: "협업", question: "누구와 했나요?" }], tips: [{ kind: "직무 연결", text: "이렇게 해 보세요" }] });
     const blocks = finalBlocks({ name: "가상인", target: roleTarget("CRM 마케터"), totalYears: 5, projects: [p], items: { a: written } });
-    expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "프로젝트 경험", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 성과: 행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
+    expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "프로젝트 경험", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 핵심성과", "행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
     expect(plainText(blocks)).toContain("\n\n해지 위험 고객 분석\n1. 기간: 2024.01");
   });
 
@@ -72,8 +72,8 @@ describe("경력기술서 쓰기", () => {
     const blocks = htmlToBlocks(html);
     expect(inDocument(blocks, p)).toBe(true);
     expect(inDocument(blocks, { name: p.name })).toBe(false);
-    expect(projectLines(html, [p])).toMatchObject([{ projectId: "a", line: "2. 성과: 행동 분석을 통해 해지율 12%에서 8%로 감소" }]);
-    expect(projectBlock(make("b")).map((b) => b.text.split(":")[0])).toEqual(["프로젝트 b", "1. 기간", "2. 성과", "3. 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구"]);
+    expect(projectLines(html, [p])).toMatchObject([{ projectId: "a", line: "핵심성과: 행동 분석을 통해 해지율 12%에서 8%로 감소" }]);
+    expect(projectBlock(make("b")).map((b) => b.text.split(":")[0])).toEqual(["프로젝트 b", "1. 기간", "2. 핵심성과", "분석을 통해 해지율 12%에서 8%로 감소", "3. 담당 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구"]);
   });
 
   it("지원 직무는 희망 직무와 내 공고에서 고른다", () => {

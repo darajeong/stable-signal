@@ -1,7 +1,7 @@
 import { fixJosa } from "@/lib/josa";
 import { lgRevision } from "@/features/lg-tvod";
 import type { CareerProfile, CompetencyKey, JobPosting, JobVersion, MatchResult, Project, SentenceChange } from "@/types";
-import { sheetLines, sheetOf } from "@/features/project-format";
+import { linesOf, sheetLines, sheetOf } from "@/features/project-format";
 import { compLabel } from "@/mocks/competencies";
 import { currentVersion } from "@/mocks/jobs";
 import { COMPANIES } from "@/mocks/companies";
@@ -16,11 +16,11 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const unesc = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
 
 export function projectBlock(p: Project, opts?: { lead?: string }): Omit<Block, "id" | "section">[] {
-  // 역할을 줄로 나눠 적은 프로젝트는 정해 둔 형식(기간, 성과, 역할, 기술)으로 쓴다
+  // 역할을 줄로 나눠 적은 프로젝트는 정해 둔 형식(기간, 핵심성과, 담당 역할, 기술)으로 쓴다
   if (p.roles?.length) { const s = sheetOf(p); return sheetLines({ ...s, outcome: opts?.lead ?? s.outcome }); }
   const lines: Omit<Block, "id" | "section">[] = [
     { tag: "h3", text: `${p.name} (${p.period.start.replace("-", ".")} – ${p.period.end.replace("-", ".")})` },
-    { tag: "li", text: `핵심 성과: ${opts?.lead ?? (p.quantitative.join(", ") || p.outcome)}` },
+    { tag: "li", text: `핵심성과: ${opts?.lead ?? (p.quantitative.join(", ") || linesOf(p.outcome).join(", "))}` },
     { tag: "li", text: `담당 역할: ${p.role || "(역할 미기재)"}` },
     { tag: "li", text: `활용 기술: ${p.tools.join(", ") || "-"}` },
   ];
@@ -189,8 +189,8 @@ export function generateChanges(args: { blocks: Block[]; job: JobPosting; match:
     const idx = blocks.indexOf(ottHead);
     const outcome = blocks[idx + 1];
     const p = ott;
-    if (outcome?.text.startsWith("핵심 성과") && p?.quantitative.length) {
-      changes.push({ id: id(), type: "변경", before: outcome.text, after: `핵심 성과: ${p.quantitative.join(", ")}${p.process.includes("증분 매출") ? " — 증분 매출 기준 성과 리포트 도입" : ""}`, targets: [outcome.id], reason: "결과 수치 뒤에 측정 기준(증분 매출)을 붙여 면접에서 '시장이 좋아서 아니냐'는 질문에 대비했습니다.", jdQuote: v.required.find((r) => r.competencies.includes("partnership"))?.text ?? "", evidence: { projectId: p.id, text: p.process }, status: "대기", alternatives: [`핵심 성과: ${p.quantitative.join(" · ")}`] });
+    if (/^핵심 ?성과/.test(outcome?.text ?? "") && p?.quantitative.length) {
+      changes.push({ id: id(), type: "변경", before: outcome.text, after: `핵심성과: ${p.quantitative.join(", ")}${p.process.includes("증분 매출") ? " — 증분 매출 기준 성과 리포트 도입" : ""}`, targets: [outcome.id], reason: "결과 수치 뒤에 측정 기준(증분 매출)을 붙여 면접에서 '시장이 좋아서 아니냐'는 질문에 대비했습니다.", jdQuote: v.required.find((r) => r.competencies.includes("partnership"))?.text ?? "", evidence: { projectId: p.id, text: p.process }, status: "대기", alternatives: [`핵심성과: ${p.quantitative.join(" · ")}`] });
     }
   }
 

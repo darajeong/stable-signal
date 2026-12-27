@@ -1,7 +1,8 @@
 "use client";
 /**
- * 자료 넣기 → [분석하기] → 프로젝트 만들기 (내 경험 화면과 내 프로필 '다른 파일에서 불러오기'가 같이 쓴다).
- * - 넣을 때는 저장만 한다. [분석하기]를 누르면 아직 분석하지 않은 자료를 세 개씩 동시에 읽는다. 이미 분석한 자료는 건너뛴다
+ * 자료 넣기 → 저절로 분석 → 프로젝트 만들기 (내 경험 화면과 내 프로필 '다른 파일에서 불러오기'가 같이 쓴다).
+ * - 넣은 자료를 한 줄로 세워 차례로 읽는다(파일 → 노션 → 깃허브). 앞 자료에서 만든 프로젝트를 알고 읽어야 같은 경험을 또 만들지 않는다
+ * - 긴 자료는 나눠서 같이 읽는다. 이미 읽은 부분은 표시(marks)를 보고 건너뛰어, 바뀐 것이 없으면 AI를 부르지 않는다
  * - 파일은 이 브라우저(IndexedDB)에만 저장하고 본문은 브라우저에서 꺼낸다. 링크는 features/read-link.ts가 읽는다
  * - 본문은 전화번호·이메일·주민등록번호를 가리고 AI에게 보낸다. 서버에 모델이 없을 때만 규칙으로 읽는다
  */
@@ -13,18 +14,64 @@ import { create } from "zustand";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData } from "@/stores/data";
 import { canRead, extractTextFromFile, guessKind } from "@/lib/file-extract";
-import { findDuplicate, joinAi, readDocument, splitText } from "@/features/ingest";
-import { linkKind, MAX_TEXT, readLink } from "@/features/read-link";
+import { findDuplicate, isRead, joinAi, partMark, READ_FORMAT, readDocument, splitText } from "@/features/ingest";
+import { joinRepos, linkKind, MAX_TEXT, readLink, type LinkKind, type LinkText } from "@/features/read-link";
 import { hidePersonal, siteAi, siteAiError, type ReadAi } from "@/features/site-ai/client";
 import { uid } from "@/lib/utils";
 
 const NOT_READ = "글자를 읽을 수 있는 PDF나 Word(.docx)로 저장해서 다시 올려 주세요. 스캔한 PDF와 그림, 한글(HWP) 파일은 읽지 못해요.";
-/** 한 번에 같이 읽는 자료 수 */
-const TOGETHER = 3;
-const KIND: Record<ReturnType<typeof linkKind>, DocKind> = { notion: "Notion 링크", github: "GitHub 링크", portfolio: "포트폴리오" };
+/** 한 자료를 나눈 부분 가운데 한 번에 같이 읽는 수 */
+const TOGETHER = 4;
+const KIND: Record<LinkKind, DocKind> = { notion: "Notion 링크", github: "GitHub 링크" };
 
-/** 분석하는 중인 일. 다른 메뉴에 갔다 와도 이어서 보이게 화면 밖에 둔다. busy: 읽고 있는 자료, run: 몇 개 가운데 몇 개를 마쳤는지 */
-const useWork = create<{ busy: string[]; run: { done: number; total: number } | null }>(() => ({ busy: [], run: null }));
+/** 분석하는 중인 일. 다른 메뉴에 갔다 와도 이어서 보이게 화면 밖에 둔다. busy: 읽고 있는 자료, run: 몇 개 가운데 몇 개를 마쳤는지(part: 지금 자료를 얼마나 읽었는지 0~1) */
+const useWork = create<{ busy: string[]; run: { done: number; total: number; part: number } | null }>(() => ({ busy: [], run: null }));
+type Got = { made: number; merged: number } | { failed: true };
+interface Job {
+  id: string; order: number;
+  /** 이미 다 읽은 자료를 다시 보는 것. 바뀐 것이 있을 때만 화면에 알린다 */ quiet: boolean;
+  go: (progress: (part: number) => void) => Promise<Got | null>;
+}
+const queue: Job[] = [];
+let reading = "", working: Promise<void> | null = null;
+
+/** 줄 선 자료를 차례로 읽고, 다 끝나면 결과를 한 번만 알린다 */
+async function work() {
+  const sum = { made: 0, merged: 0, read: 0, failed: 0 };
+  let done = 0;
+  for (let job = queue.shift(); job; job = queue.shift()) {
+    reading = job.id;
+    let shown = false;
+    const id = job.id, paint = (part: number) => { shown = true; useWork.setState({ busy: [id], run: { done, total: done + 1 + queue.filter((x) => !x.quiet).length, part } }); };
+    if (!job.quiet) paint(0);
+    const got = await job.go(paint).catch(() => null);
+    reading = "";
+    if (!shown) continue;
+    done++;
+    if (got && "failed" in got) sum.failed++;
+    else if (got) { sum.read++; sum.made += got.made; sum.merged += got.merged; }
+  }
+  working = null;
+  useWork.setState({ busy: [], run: null });
+  const found = [sum.made && `새 프로젝트 ${sum.made}개`, sum.merged && `이미 있던 프로젝트 ${sum.merged}개에 내용 추가`].filter(Boolean).join(", ");
+  if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found || "프로젝트로 만들 내용은 없었어요. 학력·자격증 같은 정보는 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
+  else if (sum.failed) toast.error(`자료 ${sum.failed}개를 읽지 못했어요.`, { description: "올린 자료 목록에서 이유를 확인해 주세요." });
+}
+
+/** 몇 개씩 같이 한다. 하나가 실패해도 나머지는 끝까지 한다 */
+async function pool<T, R>(items: T[], run: (item: T) => Promise<R>, onDone: (count: number) => void): Promise<({ ok: true; value: R } | { ok: false; error: unknown })[]> {
+  const out: ({ ok: true; value: R } | { ok: false; error: unknown })[] = [];
+  let next = 0, count = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const at = next++;
+      out[at] = await run(items[at]).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error }));
+      onDone(++count);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(TOGETHER, items.length) }, worker));
+  return out;
+}
 
 export function useIngest() {
   const { busy, run } = useWork();
@@ -35,78 +82,100 @@ export function useIngest() {
   }, [update]);
   const setDoc = React.useCallback((id: string, patch: Partial<CareerDocument>) => update((dd) => ({ documents: dd.documents.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
 
-  /** 자료의 본문. 못 읽으면 왜 못 읽었는지 */
-  const textOf = React.useCallback(async (doc: CareerDocument, userId: string): Promise<{ text: string; title?: string } | { reason: string }> => {
+  /** 자료의 본문. 못 읽으면 왜 못 읽었는지. before: 깃허브에서 지난번에 읽은 저장소의 표시 */
+  const textOf = React.useCallback(async (doc: CareerDocument, userId: string, before: string): Promise<LinkText> => {
     if (doc.url) {
-      const got = await readLink(doc.url).catch(() => ({ ok: false as const, reason: "지금은 이 링크를 읽지 못했어요. 잠시 뒤 다시 해 주세요." }));
-      return got.ok ? { text: got.text, title: got.title } : { reason: got.reason };
+      const mine = current()?.documents.map((x) => x.url && linkKind(x.url) === "github" ? new URL(x.url).pathname.split("/").filter(Boolean) : []).find((path) => path.length === 1)?.[0];
+      return readLink(doc.url, before, mine).catch(() => ({ ok: false as const, reason: "지금은 이 링크를 읽지 못했어요. 한 시간쯤 뒤에 저절로 다시 읽을게요." }));
     }
-    if (doc.extractedText?.trim()) return { text: doc.extractedText };
+    if (doc.extractedText?.trim()) return { ok: true, text: doc.extractedText };
     try {
       const file = await idbGet<Blob>(`ss-file-${userId}-${doc.id}`);
-      if (!file) return { reason: "이 브라우저에서 원본을 찾지 못했어요. 자료를 지우고 다시 올려 주세요." };
+      if (!file) return { ok: false, reason: "이 브라우저에서 원본을 찾지 못했어요. 자료를 지우고 다시 올려 주세요." };
       const text = canRead(doc.name, doc.mime) ? await extractTextFromFile(new File([file], doc.name, { type: doc.mime })) : "";
-      return text.trim() ? { text: text.slice(0, MAX_TEXT) } : { reason: NOT_READ };
-    } catch { return { reason: NOT_READ }; }
-  }, []);
+      return text.trim() ? { ok: true, text: text.slice(0, MAX_TEXT) } : { ok: false, reason: NOT_READ };
+    } catch { return { ok: false, reason: NOT_READ }; }
+  }, [current]);
 
-  /** 자료 하나를 읽고 프로젝트를 만든다. 결과 카드 한 장을 남긴다 */
-  const analyzeOne = React.useCallback(async (docId: string): Promise<{ made: number; merged: number } | null> => {
+  /** 자료 하나를 읽고 프로젝트를 만든다. 결과 카드 한 장을 남긴다. 바뀐 것이 없거나 그만뒀으면 null */
+  const analyzeOne = React.useCallback(async (docId: string, progress: (part: number) => void): Promise<Got | null> => {
     const ud = current(), first = ud?.documents.find((x) => x.id === docId);
     if (!ud || !first?.inUse) return null;
     /** 읽는 동안 자료를 빼거나 사용자를 바꿨으면 그만둔다 */
     const still = () => { const now = current(); const doc = now?.documents.find((x) => x.id === docId); return now?.userId === ud.userId && doc?.inUse ? { now, doc } : null; };
-    const fail = (reason: string) => { if (still()) setDoc(docId, { failed: reason }); return null; };
-    const got = await textOf(first, ud.userId);
+    const checked = () => ({ checkedAt: new Date().toISOString() });
+    // 읽는 방식이 같을 때만 지난번 표시를 믿는다. 방식이 바뀌었으면 처음부터 다시 읽는다
+    const again = isRead(first) && first.format === READ_FORMAT, marks = again ? first.marks ?? [] : [];
+    /** 다 읽어 둔 자료를 다시 보다가 막힌 것은 알리지 않는다. 읽어 둔 것은 그대로 쓸 수 있다 */
+    const fail = (reason: string): Got | null => {
+      if (!still()) return null;
+      if (isRead(first) && !first.failed) { setDoc(docId, checked()); return null; }
+      setDoc(docId, { failed: reason, ...checked() });
+      return { failed: true };
+    };
+    const got = await textOf(first, ud.userId, again && !first.failed ? first.stamp ?? "" : "");
     const read = still();
     if (!read) return null;
-    if ("reason" in got) return fail(got.reason);
-    const body = { extractedText: got.text, failed: undefined, ...(got.title && { title: got.title }) };
-    setDoc(docId, body);
-    let ai: ReadAi | null = null;
-    if (first.kind !== "자격증") {
+    if (!got.ok) return fail(got.reason);
+    if ("same" in got) { setDoc(docId, { failed: undefined, ...checked() }); return null; }
+
+    const parts = (got.parts ?? splitText(hidePersonal(got.text))).map((text) => hidePersonal(text)), fresh = parts.filter((text) => !marks.includes(partMark(text)));
+    const text = again && got.parts ? joinRepos(got.parts, first.extractedText) : got.text;
+    const body = { extractedText: text, failed: undefined, ...(got.title && { title: got.title }), ...(got.stamp && { stamp: got.stamp }), ...checked() };
+    if (!fresh.length) { setDoc(docId, body); return null; }
+    progress(0.05);
+
+    let ai: ReadAi | null = null, failed: string | undefined, done = parts.filter((x) => marks.includes(partMark(x)));
+    const certificate = first.kindByMe && first.kind === "자격증"; // 자격증이라고 직접 고른 자료에는 프로젝트가 없다
+    if (!certificate) {
       const known = read.now.projects.slice(0, 60);
-      const ask = { name: hidePersonal(got.title ?? first.name).slice(0, 300), kind: first.kind, known: known.map((p) => hidePersonal(p.name).slice(0, 200)) };
-      try {
-        const parts = await Promise.all(splitText(hidePersonal(got.text)).map((text) => siteAi<ReadAi>("read", { ...ask, text })));
-        if (parts.every((p) => p !== null)) ai = joinAi(parts as ReadAi[]);
-      } catch (error) { return fail(`${siteAiError(error)} 잠시 뒤 다시 해 주세요.`); }
-      if (!ai && first.url) return fail("지금은 AI가 쉬고 있어서 링크를 정리하지 못했어요.");
-      if (ai) ai = { ...ai, projects: ai.projects.map((p) => ({ ...p, sameId: known[p.same ?? -1]?.id })) };
+      // 파일 이름으로 짐작한 종류는 보내지 않는다. AI가 내용만 보고 고르게 한다
+      const ask = { name: hidePersonal(got.title ?? first.name).slice(0, 300), kind: first.url || first.kindByMe ? first.kind : "", known: known.map((p) => hidePersonal(p.name).slice(0, 200)) };
+      const answers = await pool(fresh, (part) => siteAi<ReadAi>("read", { ...ask, text: part }), (count) => progress(0.05 + 0.95 * count / fresh.length));
+      const ok = answers.flatMap((x, i) => (x.ok && x.value ? [{ text: fresh[i], ai: x.value }] : [])), wrong = answers.find((x) => !x.ok);
+      if (wrong && !wrong.ok && !ok.length) return fail(`${siteAiError(wrong.error)} 한 시간쯤 뒤에 저절로 다시 읽을게요.`);
+      if (!ok.length && (first.url || isRead(first))) return fail("지금은 AI가 쉬고 있어서 정리하지 못했어요. 한 시간쯤 뒤에 저절로 다시 읽을게요.");
+      if (ok.length) {
+        const joined = joinAi(ok.map((x) => x.ai));
+        ai = { ...joined, projects: joined.projects.map((p) => ({ ...p, sameId: known[p.same ?? -1]?.id })) };
+        done = [...done, ...ok.map((x) => x.text)];
+        if (ok.length < fresh.length) failed = `${fresh.length}부분 가운데 ${fresh.length - ok.length}부분을 읽지 못했어요. 한 시간쯤 뒤에 저절로 다시 읽을게요.`;
+      }
     }
     const end = still();
     if (!end) return null;
-    const doc = { ...end.doc, ...body, ...(ai && { aiFacts: ai.profile }) };
-    const r = readDocument(end.now, doc, new Date(), ai);
+    // 바뀐 부분만 읽었으면 전에 찾아 둔 프로필 정보도 남긴다
+    const facts = ai && (done.length > fresh.length && end.doc.aiFacts ? joinAi([ai, { projects: [], profile: end.doc.aiFacts }]).profile : ai.profile);
+    const guess = ai?.kind === "자격증" && ai.projects.length ? "기타" : ai?.kind;
+    const kind = guess && !first.url && !end.doc.kindByMe ? guess : end.doc.kind;
+    const doc = { ...end.doc, ...body, kind, ...(facts && { aiFacts: facts }) }, at = new Date();
+    const r = readDocument(end.now, doc, at, ai, again);
     const merged = new Map(r.merged.map((p) => [p.id, p]));
-    setDoc(docId, { ...(ai && { aiFacts: ai.profile }), ...(doc.url ? { readAt: new Date().toISOString() } : { status: "분석 완료" as const }) });
+    // 다 읽지 못했으면 깃허브 표시를 남기지 않는다. 그래야 다음에 못 읽은 저장소까지 다시 본다
+    setDoc(docId, { ...body, kind, failed, ...(failed && { stamp: undefined }), ...(facts && { aiFacts: facts }), ...(ai && { format: READ_FORMAT, marks: done.map(partMark) }), ...(doc.url ? { readAt: at.toISOString() } : { status: "분석 완료" as const }) });
     update((dd) => ({ projects: [...r.projects, ...dd.projects.map((p) => merged.get(p.id) ?? p)], readResults: [r.result, ...(dd.readResults ?? []).filter((x) => x.docId !== docId)].slice(0, 20) }));
     return { made: r.projects.length, merged: r.merged.length };
   }, [update, current, setDoc, textOf]);
 
-  /** 여러 자료를 한 번에. 끝나면 결과를 한 번만 알린다 */
-  const analyze = React.useCallback(async (ids: string[]) => {
-    if (useWork.getState().run || !ids.length) return;
-    const left = [...new Set(ids)], sum = { made: 0, merged: 0, read: 0, failed: 0 };
-    useWork.setState({ run: { done: 0, total: left.length } });
-    const worker = async () => {
-      for (let id = left.shift(); id; id = left.shift()) {
-        const docId = id;
-        useWork.setState((w) => ({ busy: [...w.busy, docId] }));
-        const r = await analyzeOne(docId).catch(() => null);
-        useWork.setState((w) => ({ busy: w.busy.filter((x) => x !== docId), run: w.run && { ...w.run, done: w.run.done + 1 } }));
-        if (r) { sum.read++; sum.made += r.made; sum.merged += r.merged; } else if (current()?.documents.some((x) => x.id === docId && x.failed)) sum.failed++;
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(TOGETHER, left.length) }, worker));
-    useWork.setState({ run: null });
-    const found = [sum.made && `새 프로젝트 ${sum.made}개`, sum.merged && `이미 있던 프로젝트 ${sum.merged}개에 내용 추가`].filter(Boolean).join(", ");
-    if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found || "프로젝트로 만들 내용은 없었어요. 학력·자격증 같은 정보는 내 프로필에서 불러올 수 있어요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
-    else if (sum.failed) toast.error(`자료 ${sum.failed}개를 읽지 못했어요.`, { description: "올린 자료 목록에서 이유를 확인해 주세요." });
-  }, [analyzeOne, current]);
+  /** 자료를 읽을 줄에 세운다. 이미 줄에 있거나 읽는 중이면 또 세우지 않는다. 줄 선 자료를 모두 읽으면 끝난다 */
+  const analyze = React.useCallback((ids: string[]): Promise<void> => {
+    const docs = current()?.documents ?? [];
+    for (const id of new Set(ids)) {
+      const doc = docs.find((x) => x.id === id);
+      if (!doc || id === reading || queue.some((x) => x.id === id)) continue;
+      const order = !doc.url ? 0 : linkKind(doc.url) === "notion" ? 1 : 2;
+      queue.push({
+        id, order, quiet: isRead(doc) && doc.format === READ_FORMAT && !doc.failed,
+        go: (progress) => analyzeOne(id, progress).catch(() => { setDoc(id, { failed: "읽다가 멈췄어요. 한 시간쯤 뒤에 저절로 다시 읽을게요.", checkedAt: new Date().toISOString() }); return { failed: true as const }; }),
+      });
+    }
+    queue.sort((a, b) => a.order - b.order);
+    if (!working && queue.length) working = work();
+    return working ?? Promise.resolve();
+  }, [analyzeOne, current, setDoc]);
 
-  /** 파일을 넣는다. now면 넣자마자 분석까지 한다 */
-  const uploadFiles = React.useCallback(async (files: FileList | File[], { now = false } = {}): Promise<string[]> => {
+  /** 파일을 넣고 바로 분석한다 */
+  const uploadFiles = React.useCallback(async (files: FileList | File[]): Promise<string[]> => {
     const ud = current();
     if (!ud) return [];
     const ids: string[] = [];
@@ -151,7 +220,7 @@ export function useIngest() {
         toast(`${f.name}: 보관만 했어요.`, { description: NOT_READ });
       }
     }
-    if (now) await analyze(ids.filter((id) => current()?.documents.some((x) => x.id === id && x.status === "원본 보관" && !x.failed)));
+    await analyze(ids.filter((id) => current()?.documents.some((x) => x.id === id && x.status === "원본 보관" && !x.failed)));
     return ids;
   }, [update, setDoc, current, analyze]);
 
@@ -159,11 +228,13 @@ export function useIngest() {
   const addLink = React.useCallback((url: string): string | null => {
     const typed = url.trim(), v = /^[\w-]+(\.[\w-]+)+(\/|$)/.test(typed) ? `https://${typed}` : typed;
     if (!/^https?:\/\/[^\s/]+\.[^\s/]+/.test(v)) { toast.error("주소를 통째로 붙여넣어 주세요.", { description: "https://로 시작하는 주소예요." }); return null; }
+    const kind = linkKind(v);
+    if (!kind) { toast.error("노션과 깃허브 링크만 읽을 수 있어요.", { description: "다른 사이트는 밖에서 읽지 못하게 막혀 있어요. PDF로 저장해서 위에 올려 주세요." }); return null; }
     const ud = current();
     if (!ud) return null;
     if (findDuplicate(ud.documents, v, 0)) { toast("이미 넣은 링크예요."); return null; }
     const id = uid("doc");
-    update((dd) => ({ documents: [{ id, userId: dd.userId, name: v, kind: KIND[linkKind(v)], size: 0, mime: "text/uri-list", uploadedAt: new Date().toISOString(), status: "링크", inUse: true, simulated: false, url: v }, ...dd.documents] }));
+    update((dd) => ({ documents: [{ id, userId: dd.userId, name: v, kind: KIND[kind], size: 0, mime: "text/uri-list", uploadedAt: new Date().toISOString(), status: "링크", inUse: true, simulated: false, url: v }, ...dd.documents] }));
     return id;
   }, [update, current]);
 

@@ -249,21 +249,29 @@ export function extractValues(line: string): string[] {
 }
 const sig = (vals: string[]) => [...vals].sort().join("|");
 
-/** 경력기술서에서 프로젝트별 '핵심 성과' 문장을 찾는다 */
+/** 핵심성과가 적힌 줄. 예전 문서의 '핵심 성과:', '2. 성과:'도 알아본다 */
+const RESULT = /^(?:\d\. )?(?:핵심 ?)?성과(?:: ?)?/;
+
+/** 경력기술서에서 프로젝트별 핵심성과를 찾는다. 제목 아래에 여러 줄로 적었으면 한데 모은다 */
 export function projectLines(html: string, projects: Project[]) {
   const blocks = htmlToBlocks(html);
-  const out: { projectId: string; projectName: string; index: number; line: string; blockId: string }[] = [];
+  const out: { projectId: string; projectName: string; index: number; line: string; blockIds: string[] }[] = [];
   let order = 0;
   blocks.forEach((b, i) => {
     if (b.tag !== "h3" || b.section !== "Project Experience") return;
     const p = projects.find((x) => hasTitle(x, b.text));
     const idx = order++;
     if (!p) return;
-    let line: Block | undefined;
+    let line = "", blockIds: string[] = [];
     for (let k = i + 1; k < blocks.length && !isHeading(blocks[k]); k++) {
-      if (/^(\d\. )?(핵심 )?성과/.test(blocks[k].text)) { line = blocks[k]; break; }
+      if (!RESULT.test(blocks[k].text)) continue;
+      const rows: Block[] = [];
+      if (blocks[k].tag === "p") for (let n = k + 1; blocks[n]?.tag === "li"; n++) rows.push(blocks[n]);
+      line = rows.length ? `핵심성과: ${rows.map((r) => r.text).join("\n")}` : blocks[k].text;
+      blockIds = [blocks[k], ...rows].map((r) => r.id);
+      break;
     }
-    if (line) out.push({ projectId: p.id, projectName: p.name, index: idx, line: line.text, blockId: line.id });
+    if (line) out.push({ projectId: p.id, projectName: p.name, index: idx, line, blockIds });
   });
   return out;
 }
@@ -419,8 +427,14 @@ export function handleMarket(state: EngineState, event: JobEvent, nowIso: string
 function replaceLine(html: string, projectId: string, projects: Project[], line: string) {
   const lines = projectLines(html, projects).filter((l) => l.projectId === projectId);
   if (!lines.length) return html;
-  const blocks = htmlToBlocks(html);
-  return blocksToHtml(blocks.map((b) => (lines.some((l) => l.blockId === b.id) ? { ...b, text: line } : b)));
+  const texts = line.replace(RESULT, "").split("\n");
+  // 여러 줄로 적은 문서는 줄마다, 한 줄로 적은 문서는 그 문서의 이름표를 그대로 두고 바꾼다
+  return blocksToHtml(htmlToBlocks(html).flatMap((b) => {
+    const at = lines.find((l) => l.blockIds.includes(b.id));
+    if (!at) return [b];
+    if (at.blockIds.length === 1) return [{ ...b, text: `${b.text.match(RESULT)?.[0] ?? ""}${texts.join(" / ")}` }];
+    return b.id === at.blockIds[0] ? [b, ...texts.map((text, i) => ({ ...b, id: `${b.id}-${i}`, tag: "li" as const, text }))] : [];
+  }));
 }
 
 /** 프로젝트를 Project Experience 맨 앞으로 옮긴다 (없으면 등록된 원본으로 추가) */

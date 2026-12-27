@@ -122,8 +122,8 @@ export function draftProjects(docs: CareerDocument[], userId: string): Project[]
 /** 초안에서 사람이 채워야 할 칸 */
 export function missingFields(p: Project): string[] {
   const miss: string[] = [];
-  if (!p.role && !p.roles?.length) miss.push("수행 역할");
-  if (!p.outcome && !p.quantitative.length) miss.push("성과");
+  if (!p.role && !p.roles?.length) miss.push("담당 역할");
+  if (!p.outcome && !p.quantitative.length) miss.push("핵심성과");
   if (!p.period.start) miss.push("기간");
   if (!p.org) miss.push("소속");
   return miss;

@@ -4,15 +4,15 @@ import * as React from "react";
 import { Check, PenLine, Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import type { Project, RoleLine } from "@/types";
-import { Badge, Card, Input, Label, Textarea } from "@/components/ui/primitives";
+import { Badge, Card, Input, Label } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { TagInput } from "@/components/ui/tag-input";
-import { PeriodInputs, RoleRows } from "@/components/career/project-form";
+import { OutcomeInput, PeriodInputs, RoleRows } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
 import { missingOf, questionsOf, sheetText, sourceOf, statusOf, type SheetItem, type SheetStatus } from "@/features/career-sheet";
-import { cleanRoles } from "@/features/project-format";
+import { cleanRoles, linesOf } from "@/features/project-format";
 import { fixJosa } from "@/lib/josa";
 
 export const STATUS_TONE: Record<SheetStatus, "neutral" | "warning" | "info" | "success"> = { "작성 전": "neutral", "추가 정보 필요": "warning", "확인 전": "info", "작성 완료": "success" };
@@ -45,7 +45,7 @@ export function SheetCard({ project: p, sheet, hasTarget }: { project: Project; 
         </div>
       </div>
 
-      <ProjectSheet className="mt-4" sheet={text} how={item?.how} result={item?.result} empty="입력이 필요해요" />
+      <ProjectSheet className="mt-4" sheet={text} result={item?.result} empty="입력이 필요해요" />
 
       {!!item?.doubt.length && <p className="mt-4 flex gap-2 rounded-[10px] bg-warning-surface/60 px-3.5 py-2.5 text-[13px]"><TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" /><span>내 자료에서 확인하지 못한 말이 있어요: <b className="font-semibold">{item.doubt.join(", ")}</b>. 사실이 아니면 고쳐 주세요.</span></p>}
       {failed && !busy && <p role="alert" className="mt-4 text-[13px] text-error">{failed}</p>}
@@ -112,16 +112,16 @@ function EditForm({ project, item, onSave, onCancel }: { project: Project; item?
     if (!name.trim()) { toast.error("프로젝트명을 입력해 주세요."); return; }
     const now = new Date().toISOString();
     onSave({
-      kpi: "", fit: "보통", fit_note: "", questions: [], tips: [], how: "", result: "", from: sourceOf(project), ...item,
-      name: name.trim(), outcome: outcome.trim(), roles: cleanRoles(roles), tools, knowledge, doubt: [], edited: true, checkedAt: now,
+      kpi: "", fit: "보통", fit_note: "", questions: [], tips: [], result: "", from: sourceOf(project), ...item,
+      name: name.trim(), outcome: linesOf(outcome).join("\n"), roles: cleanRoles(roles), tools, knowledge, doubt: [], edited: true, checkedAt: now,
     }, period);
   };
   return (
     <div className="space-y-5">
       <div><Label>프로젝트명</Label><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></div>
       <div><Label>1. 기간</Label><PeriodInputs value={period} onChange={setPeriod} /></div>
-      <div><Label>2. 성과 (HOW + RESULT, 한 문장)</Label><Textarea rows={2} value={outcome} onChange={(e) => setOutcome(e.target.value.replace(/\n/g, " "))} placeholder="예: VOC 데이터 분석과 상담 절차 개선을 통해 반복 문의 20% 감소" /></div>
-      <div><Label>3. 역할 (3~5개)</Label><RoleRows value={roles} onChange={setRoles} /></div>
+      <OutcomeInput value={outcome} onChange={setOutcome} />
+      <div><Label>3. 담당 역할 (3~5개)</Label><RoleRows value={roles} onChange={setRoles} /></div>
       <div><Label>4. 기술</Label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><div className="mb-1 text-[12px] text-muted">활용 기술·도구</div><TagInput value={tools} onChange={setTools} /></div>

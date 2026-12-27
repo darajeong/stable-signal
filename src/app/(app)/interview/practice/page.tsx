@@ -21,7 +21,7 @@ import Link from "next/link";
 import { AiStatus } from "@/components/ai/ai-status";
 import { AiBadge } from "@/components/jobs/sections";
 import { Skeleton } from "@/components/ui/primitives";
-import { projectDoc } from "@/features/rag/docs";
+import { projectDocs } from "@/features/rag/docs";
 import { siteAi, toQuestions, type AiQuestion, type FeedbackAi, type QuestionsAi } from "@/features/site-ai/client";
 import { companyPosting, interviewDocs, journeyPosting, questionsBody, TAILORED_COUNT } from "@/features/site-ai/interview";
 import { useSiteAi } from "@/features/site-ai/use-site-ai";
@@ -76,7 +76,7 @@ function Inner() {
   });
   const [busy, setBusy] = React.useState<"questions" | "feedback" | null>(null);
   const projectAi = useSiteAi<QuestionsAi>("questions", source === "projects" && phase === "setup" && picks.length ? questionsBody({
-    documents: picks.flatMap((id) => { const p = applied.find((x) => x.id === id); return p ? [projectDoc(p)] : []; }), count: cfg.count, interviewer: cfg.interviewer, difficulty: cfg.difficulty, profile: d.profile, projectsOnly: true,
+    documents: projectDocs(picks.flatMap((id) => applied.find((x) => x.id === id) ?? [])), count: cfg.count, interviewer: cfg.interviewer, difficulty: cfg.difficulty, profile: d.profile, projectsOnly: true,
   }) : null, 1200);
   const ruleQs = React.useMemo<ProjectQuestion[]>(() => buildProjectQuestions(
     picks.map((id) => applied.find((p) => p.id === id)).filter(Boolean) as typeof applied,

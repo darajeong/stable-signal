@@ -1,18 +1,19 @@
 /**
- * 내 경험 · 자료를 넣고 [분석하기]를 누르면 AI가 읽는다. 나중에 더 넣으면 새 자료만 읽는다.
+ * 내 경험 · 자료를 넣으면 AI가 저절로 읽는다. 이미 읽은 글은 다시 읽지 않고, 링크는 바뀐 부분만 읽는다.
  * 파일 하나를 읽으면 결과가 세 군데로 퍼진다: 프로젝트(자동으로 만듦), 내 프로필(넣을 만한 정보), 추천 직무(바뀌었는지).
  * 그 결과를 ReadResult 한 장으로 모아 'AI가 방금 읽었어요' 카드에 보여 준다.
- * - 이미 있는 경험이면 또 만들지 않고 빈 칸만 채운다. 내가 고친 글은 바꾸지 않는다 (다시 읽기도 안전)
+ * - 이미 있는 경험이면 또 만들지 않고 보탠다. 내가 고친 칸은 바꾸지 않는다 (다시 읽어도 안전)
  * - 자격증 파일은 프로젝트를 만들지 않고 내 프로필 정보로만 본다
  */
 import type { CareerDocument, CareerProfile, Project } from "@/types";
 import type { ReadAi } from "@/features/site-ai/client";
 import { extractCompetencies } from "@/mocks/competencies";
-import { uid } from "@/lib/utils";
-import { cleanRoles, MAX_ROLES } from "@/features/project-format";
+import { hashString, uid } from "@/lib/utils";
+import { cleanRoles, linesOf, MAX_OUTCOMES, MAX_ROLES } from "@/features/project-format";
 import { DRAFT_TAG, draftProjects } from "@/features/projects-from-docs";
 import { checkFacts, findProfileFacts, norm, sameTag } from "@/features/profile-facts";
 import { canRead } from "@/lib/file-extract";
+import { linkKind } from "@/features/read-link";
 import { topRecommended } from "@/features/job-recommend";
 
 export interface ReadResult {
@@ -44,36 +45,60 @@ export function projectsFromAi(ai: ReadAi, doc: CareerDocument, userId: string, 
   return ai.projects.map((p) => {
     const roles = cleanRoles(p.roles ?? []);
     const comps = extractCompetencies([p.name, p.purpose, p.problem, p.process, p.role, ...roles.map((r) => r.text), p.outcome, ...p.tools].join("\n")).map((c) => c.key);
-    return {
+    return withMarks({
       id: uid("prj"), userId, name: p.name, originalName: p.name, period: { start: p.start, end: p.end }, org: p.org,
       purpose: p.purpose, problem: p.problem, process: p.process, role: p.role || roles.map((r) => r.text).join(", "), ...(roles.length ? { roles } : {}), outcome: p.outcome || p.quantitative.join(", "),
       quantitative: p.quantitative, qualitative: [], tools: p.tools, knowledge: p.knowledge ?? [], ...(doc.url ? { link: doc.url } : {}),
       competencies: comps, industries: [], evidence: [doc.id], aiTags: [DRAFT_TAG, ...comps.slice(0, 2).map(String)], updatedAt: now.toISOString(),
-    };
+    });
   });
 }
 
-const ONE_READ = 18_000;
-/** 긴 자료는 문단이 끊기지 않게 나눠 보낸다. 서버는 한 번에 2만 자까지 받는다 */
-export function splitText(text: string, size = ONE_READ, most = 3): string[] {
-  const out: string[] = [];
-  let rest = text.trim();
-  while (rest && out.length < most) {
-    if (rest.length <= size) { out.push(rest); break; }
-    const head = rest.slice(0, size);
-    const cut = Math.max(head.lastIndexOf("\n# "), head.lastIndexOf("\n\n"));
-    const at = cut > size / 2 ? cut : size;
-    out.push(rest.slice(0, at).trim());
-    rest = rest.slice(at).trim();
+/* ── AI가 쓴 칸인지, 내가 고친 칸인지 ── */
+const FIELDS = ["period", "org", "purpose", "problem", "process", "role", "roles", "outcome", "quantitative", "knowledge"] as const;
+type Field = (typeof FIELDS)[number];
+const markOf = (p: Project, f: Field) => hashString(JSON.stringify(p[f] ?? null));
+const withMarks = (p: Project): Project => ({ ...p, ai: Object.fromEntries(FIELDS.map((f) => [f, markOf(p, f)])) });
+/** AI가 쓴 그대로인 칸들. reads: 자료를 읽은 때. 표시가 생기기 전에 만든 프로젝트는 읽은 뒤 저장한 적이 없으면 그대로라고 본다 */
+const untouched = (p: Project, reads: string[]) => new Set<Field>(FIELDS.filter((f) => (p.ai ? p.ai[f] === markOf(p, f) : p.aiTags.includes(DRAFT_TAG) && reads.includes(p.updatedAt))));
+
+/** 한 번에 보내는 글의 길이. 자세히 옮겨 적을수록 답이 길어져서, 화면 중계가 끊는 55초 안에 끝나게 작게 나눈다 */
+const ONE_READ = 5_000;
+const HEADING = /^(#{1,6})\s+(.+)/;
+const DATED = /기간\s*[:：·|]|(?:19|20)\d{2}\s?[.\-/년]\s?\d{0,2}[^\n]{0,12}(?:~|–|—|-)/;
+/** 긴 자료를 경험 하나가 둘로 갈리지 않게 나눈다. 소제목이나 기간이 적힌 제목 앞, 없으면 빈 줄에서 나눈다. 뒷부분에는 위에 있던 큰 제목을 붙여 어디에 속한 글인지 알린다 */
+export function splitText(text: string, size = ONE_READ, most = 14): string[] {
+  const lines = text.trim().split("\n"), out: string[] = [];
+  const near = (i: number) => lines.slice(i + 1, i + 5).filter((l) => l.trim()).slice(0, 2);
+  const strength = (i: number) => {
+    const line = lines[i].trim();
+    if (!line) return 0;
+    if (HEADING.test(line) || /^(\[[^\]]{2,}\]|■|▶|◆)/.test(line)) return 3;
+    if (line.length <= 80 && !DATED.test(line) && near(i).some((l) => l.length <= 80 && DATED.test(l))) return 3;
+    return i > 0 && !lines[i - 1].trim() ? 2 : 1;
+  };
+  let from = 0, above: [number, string][] = [];
+  while (from < lines.length && out.length < most) {
+    let to = from, length = 0, best = -1, power = 0;
+    while (to < lines.length && (length + lines[to].length + 1 <= size || to === from)) {
+      length += lines[to].length + 1; to++;
+      if (to < lines.length && length > size * 0.35 && strength(to) >= power) { best = to; power = strength(to); }
+    }
+    const end = to >= lines.length ? lines.length : best > from ? best : to, first = lines[from].match(HEADING);
+    const path = above.filter(([level]) => !first || level < first[1].length).map(([, name]) => name);
+    out.push(`${path.length ? `(앞 제목: ${path.join(" > ")})\n` : ""}${lines.slice(from, end).join("\n").trim()}`);
+    for (const line of lines.slice(from, end)) { const h = line.match(HEADING); if (h) above = [...above.filter(([level]) => level < h[1].length), [h[1].length, h[2].trim().slice(0, 80)]]; }
+    from = end;
   }
-  return out;
+  return out.filter((part) => part.replace(/^\(앞 제목:[^\n]*\n?/, "").trim());
 }
 
 /** 나눠 읽은 결과를 하나로 */
 export function joinAi(parts: ReadAi[]): ReadAi {
   const all = (key: "skills" | "certificates" | "languages" | "awards") => [...new Set(parts.flatMap((p) => p.profile[key]))];
+  const kinds = parts.map((p) => p.kind).filter((k) => !!k);
   return {
-    projects: parts.flatMap((p) => p.projects),
+    kind: kinds.find((k) => k !== "기타") ?? kinds[0], projects: parts.flatMap((p) => p.projects),
     profile: {
       totalYears: Math.max(0, ...parts.map((p) => p.profile.totalYears)), currentCompany: parts.find((p) => p.profile.currentCompany)?.profile.currentCompany ?? "",
       currentRole: parts.find((p) => p.profile.currentRole)?.profile.currentRole ?? "", skills: all("skills"), certificates: all("certificates"), languages: all("languages"), awards: all("awards"),
@@ -98,47 +123,71 @@ export function sameProject(a: Project, b: Project): boolean {
 }
 
 /**
- * 이미 있는 프로젝트에 자료에서 찾은 내용을 보탠다. 적혀 있는 글은 바꾸지 않는다.
- * more: 처음 보는 자료면 true. 빈 칸을 채우는 데 더해, 그 자료에만 있는 숫자·한 일·역할을 뒤에 덧붙인다. 같은 자료를 다시 읽을 때는 빈 칸만 채운다
+ * 이미 있는 프로젝트에 자료에서 찾은 내용을 보탠다. 내가 고친 칸은 바꾸지 않는다.
+ * - more: 처음 보는 자료거나 자료의 글이 바뀌었으면 true. 그 자료에만 있는 숫자·한 일·역할을 뒤에 덧붙인다
+ * - AI가 쓴 그대로인 칸은, 그 프로젝트가 이 자료에서만 왔으면 새로 읽은 글로 바꾸고, 다른 자료도 있으면 같은 말 가운데 자세한 쪽을 남긴다
+ * - together: 방금 같은 자료의 앞부분에서 읽은 것에 뒷부분을 보탤 때. 앞부분을 지우지 않는다
  */
-export function mergeProject(old: Project, made: Project, more: boolean, now = new Date()): Project {
-  const keep = (a: string, b: string) => (a.trim() ? a : b);
+export function mergeProject(old: Project, made: Project, more: boolean, now = new Date(), reads: string[] = [], together = false): Project {
+  const free = untouched(old, reads), alone = !together && old.evidence.every((id) => made.evidence.includes(id));
+  const text = (f: "org" | "purpose" | "problem" | "process" | "role") => {
+    const a = old[f], b = made[f];
+    if (!a.trim() || !b.trim()) return a.trim() ? a : b;
+    if (free.has(f) && alone) return b;
+    return f !== "problem" && f !== "process" || !more || overlap(a, b) >= 0.8 ? a : `${a}\n${b}`.slice(0, 3000);
+  };
   const union = (a: string[], b: string[]) => [...a, ...b.filter((x) => !a.some((y) => norm(y) === norm(x)))];
-  const oldForm = old.aiTags.includes(DRAFT_TAG) && !old.roles?.length; // 형식이 생기기 전에 AI가 만든 초안은 새 형식으로 바꾼다
+  /** 줄마다 견줘서 합친다. 고친 칸이면 있던 줄은 그대로 두고 새 줄만 뒤에 붙인다 */
+  const lines = <T,>(f: Field, a: T[], b: T[], say: (x: T) => string, most: number): T[] => {
+    if (!a.length || !b.length) return a.length ? a : b;
+    if (free.has(f) && alone) return b;
+    if (!more && !free.has(f)) return a;
+    const out = [...a];
+    for (const line of b) {
+      const at = out.findIndex((x) => overlap(say(x), say(line)) >= 0.5);
+      if (at < 0) out.push(line);
+      else if (free.has(f) && say(line).length > say(out[at]).length) out[at] = line;
+    }
+    return out.slice(0, Math.max(most, a.length));
+  };
   const digits = (list: string[]) => list.flatMap((x) => x.match(/\d+(?:[.,]\d+)*/g) ?? []);
   // 같은 숫자를 다르게 적은 것은 또 넣지 않는다
   const newNumbers = made.quantitative.filter((q) => digits([q]).some((n) => !digits(old.quantitative).includes(n)));
-  const newRoles = (made.roles ?? []).filter((r) => !(old.roles ?? []).some((x) => overlap(x.text, r.text) >= 0.5));
-  const roles = old.roles?.length ? (more ? [...old.roles, ...newRoles].slice(0, MAX_ROLES) : old.roles) : oldForm || !old.role.trim() ? made.roles : undefined;
-  const add = (a: string, b: string) => (!a.trim() ? b : !more || !b.trim() || overlap(a, b) >= 0.8 ? a : `${a}\n${b}`.slice(0, 3000));
-  return {
+  // 형식이 생기기 전에 한 줄로 적은 역할은 내가 적은 것이면 그대로 둔다
+  const oneLine = !old.roles?.length && !!old.role.trim() && !free.has("role") && !old.aiTags.includes(DRAFT_TAG);
+  const roles = oneLine ? [] : lines("roles", old.roles ?? [], made.roles ?? [], (r) => r.text, MAX_ROLES);
+  const next: Project = {
     ...old,
-    period: old.period.start ? old.period : made.period, org: keep(old.org, made.org), purpose: keep(old.purpose, made.purpose), problem: add(old.problem, made.problem),
-    process: add(old.process, made.process), role: keep(old.role, made.role), outcome: oldForm && made.outcome ? made.outcome : keep(old.outcome, made.outcome),
-    ...(roles?.length ? { roles } : {}), knowledge: union(old.knowledge ?? [], old.knowledge?.length && !more ? [] : made.knowledge ?? []).slice(0, 10),
-    quantitative: !old.quantitative.length ? made.quantitative : more ? [...old.quantitative, ...newNumbers] : old.quantitative, tools: union(old.tools, made.tools), link: old.link ?? made.link,
-    evidence: [...new Set([...old.evidence, ...made.evidence])], updatedAt: now.toISOString(),
+    period: !old.period.start || free.has("period") && alone && made.period.start ? made.period : old.period, org: text("org"), purpose: text("purpose"), problem: text("problem"), process: text("process"), role: text("role"),
+    outcome: free.has("outcome") ? lines("outcome", linesOf(old.outcome), linesOf(made.outcome), (x) => x, MAX_OUTCOMES).join("\n") : old.outcome.trim() ? old.outcome : made.outcome,
+    ...(roles.length ? { roles } : {}), knowledge: free.has("knowledge") && alone && made.knowledge?.length ? made.knowledge : union(old.knowledge ?? [], old.knowledge?.length && !more ? [] : made.knowledge ?? []).slice(0, 10),
+    quantitative: !old.quantitative.length || free.has("quantitative") && alone && made.quantitative.length ? made.quantitative : more ? [...old.quantitative, ...newNumbers] : old.quantitative,
+    tools: union(old.tools, made.tools), link: old.link ?? made.link, evidence: [...new Set([...old.evidence, ...made.evidence])], updatedAt: now.toISOString(),
   };
+  const blank = (f: Field) => { const v = old[f]; return !v || (typeof v === "string" ? !v.trim() : Array.isArray(v) ? !v.length : !v.start); };
+  // 비어 있었거나 손대지 않은 칸은 여전히 AI가 쓴 칸이다. 고친 칸에는 맞지 않는 표시(0)를 남긴다
+  return { ...next, ai: Object.fromEntries(FIELDS.map((f) => [f, free.has(f) || blank(f) ? markOf(next, f) : 0])) };
 }
 
 /** 읽은 결과를 내 프로젝트에 더한다. projects는 새로 생긴 것, merged는 이미 있어서 보탠 것 */
 export function readDocument(
-  d: { userId: string; projects: Project[]; profile: CareerProfile },
+  d: { userId: string; projects: Project[]; profile: CareerProfile; readResults?: ReadResult[] },
   doc: CareerDocument,
   now = new Date(),
   ai: ReadAi | null = null,
+  /** 전에 읽은 자료인데 글이 바뀌었으면 true */ changed = false,
 ): { projects: Project[]; merged: Project[]; result: ReadResult } {
   const found = doc.kind === "자격증" || !doc.inUse || !doc.extractedText?.trim() ? [] : ai ? projectsFromAi(ai, doc, d.userId, now) : draftProjects([doc], d.userId);
-  const made: Project[] = [], merged = new Map<string, Project>();
+  const made: Project[] = [], merged = new Map<string, Project>(), reads = (d.readResults ?? []).map((r) => r.at);
   found.forEach((p, i) => {
     const sameId = ai?.projects[i]?.sameId;
     const list = d.projects.map((x) => merged.get(x.id) ?? x);
     // 같은 자료를 다시 읽을 때는 AI가 이름을 조금 다르게 적어도 같은 경험으로 본다 (이름이 이어지거나 성과 숫자가 같으면)
     const again = (x: Project) => x.evidence.includes(doc.id) && (x.name === p.name || (!!ai && (sameTag(x.name, p.name) || x.quantitative.some((q) => p.quantitative.includes(q)))));
     const old = list.find((x) => x.id === sameId) ?? list.find(again) ?? list.find((x) => sameProject(x, p));
-    if (old) { merged.set(old.id, mergeProject(old, p, !old.evidence.includes(doc.id), now)); return; }
+    if (old) { merged.set(old.id, merged.has(old.id) ? mergeProject(old, p, true, now, [], true) : mergeProject(old, p, changed || !old.evidence.includes(doc.id), now, reads)); return; }
     const twin = made.findIndex((x) => x.name === p.name || sameProject(x, p));
-    if (twin >= 0) made[twin] = mergeProject(made[twin], p, true, now);
+    if (twin >= 0) made[twin] = mergeProject(made[twin], p, true, now, [], true);
     else made.push({ ...p, fresh: true });
   });
   const before = topRecommended(d.projects, 3, d.profile.desiredRoles[0]).map((r) => r.title);
@@ -151,12 +200,29 @@ export function readDocument(
   };
 }
 
+/** 자료를 읽는 방식. AI에게 시키는 말이 크게 나아지면 올린다. 그러면 전에 읽은 자료도 한 번 다시 읽는다 (2: 담당 역할과 핵심성과를 줄이지 않고 자세히, 깃허브는 코드까지) */
+export const READ_FORMAT = 2;
+export const partMark = (text: string) => hashString(text);
+const HOUR = 3_600_000;
+
 /** 분석을 마친 자료인지 */
 export const isRead = (doc: CareerDocument) => doc.status === "분석 완료" || !!doc.readAt;
 /** 분석할 수 있는 자료: 링크이거나(예시 계정의 링크는 진짜가 아니라 뺀다), 읽어 둔 본문이 있거나, 이 브라우저에 읽을 수 있는 원본이 있다 */
 export const canAnalyze = (doc: CareerDocument) => (!!doc.url && !doc.simulated) || !!doc.extractedText?.trim() || (!doc.simulated && canRead(doc.name, doc.mime));
-/** '분석하기'를 누르면 읽을 자료. 이미 분석했거나 읽지 못한 자료는 건너뛴다 */
-export const isWaiting = (doc: CareerDocument) => doc.inUse && canAnalyze(doc) && !isRead(doc) && !doc.failed && doc.status !== "추출 실패" && doc.status !== "분석 중";
+/**
+ * 지금 읽을 자료인지. 단추 없이 저절로 읽으므로 여기서 정한다.
+ * - 새 자료와, 예전 방식으로 읽은 자료: 바로
+ * - 다 읽은 파일: 글이 바뀌지 않으니 다시 읽지 않는다
+ * - 링크: 한 시간에 한 번 바뀐 것이 있는지만 본다. 읽지 못한 자료도 한 시간 뒤에 다시 해 본다
+ * - 올리다가 화면을 닫아 '분석 중'에 멈춘 자료는 5분 뒤에 이어서 읽는다
+ */
+export function isDue(doc: CareerDocument, now = Date.now()): boolean {
+  if (!doc.inUse || doc.simulated || !canAnalyze(doc) || doc.status === "분석 중" && now - Date.parse(doc.uploadedAt) < HOUR / 12) return false;
+  if (doc.url && !linkKind(doc.url)) return !isRead(doc) && !doc.failed; // 예전에 받던 포트폴리오 사이트. 못 읽으니 한 번만 알려 준다
+  const rested = !doc.checkedAt || now - Date.parse(doc.checkedAt) > HOUR;
+  if (doc.failed) return rested && (!!doc.url || !!doc.extractedText?.trim());
+  return !isRead(doc) || rested && (!!doc.url || doc.format !== READ_FORMAT);
+}
 
 /** 추천 직무가 바뀌었는지 (순서 무시, 상위 목록 구성이 다르면) */
 export const recoChanged = (r: Pick<ReadResult, "recoBefore" | "recoAfter">) =>

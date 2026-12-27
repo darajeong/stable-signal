@@ -5,6 +5,7 @@
  */
 import type { CareerProfile, JobVersion, Project } from "@/types";
 import type { UserData } from "@/stores/data";
+import { linesOf } from "@/features/project-format";
 import type { ChatContext } from "@/features/ai-chat";
 import { COMPANIES, FINANCIALS, ratios } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
@@ -26,16 +27,18 @@ const doc = (id: string, kind: DocKind, title: string, lines: string[], max = 16
   id: id.replace(/[^\w.:-]/g, "_").slice(0, 80), kind, title: title.slice(0, 200), text: lines.filter(Boolean).join("\n").slice(0, max),
 });
 
-export const projectDoc = (p: Project): RagDoc => doc(p.id, "경력", p.name, [
+export const projectDoc = (p: Project, max?: number): RagDoc => doc(p.id, "경력", p.name, [
   line("기간·소속", [[p.period.start, p.period.end].filter(Boolean).join(" ~ "), p.org].filter(Boolean).join(" · ")),
   line("배경", [p.purpose, p.problem].filter(real).join(". ")),
   line("한 일", p.process),
-  line("내 역할", p.roles?.length ? p.roles.map((r) => `${r.text}(${r.kind})`) : real(p.role) ? p.role : "적혀 있지 않음"),
-  line("성과", [p.outcome, ...p.quantitative].filter(real).join(" / ")),
+  line("핵심성과", [...linesOf(p.outcome), ...p.quantitative].filter(real).join(" / ")),
+  line("담당 역할", p.roles?.length ? p.roles.map((r) => `${r.text}(${r.kind})`) : real(p.role) ? p.role : "적혀 있지 않음"),
   line("그 밖의 성과", p.qualitative),
   line("도구", p.tools),
   line("업무 지식", p.knowledge),
-]);
+], max);
+/** 여러 프로젝트를 한 번에. 서버가 한 번에 6만 자까지 받으므로 프로젝트가 적을수록 자세히 보낸다 */
+export const projectDocs = (projects: Project[]): RagDoc[] => projects.map((p) => projectDoc(p, Math.min(3000, Math.floor(54_000 / projects.length))));
 
 export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로필", "내 프로필", [
   line("총 경력", `${p.totalYears}년`),
@@ -49,7 +52,7 @@ export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로�
 
 /** 적용한 프로젝트 + 프로필 */
 export function careerDocs(projects: Project[], profile: CareerProfile): RagDoc[] {
-  return [...projects.filter((p) => !p.archived).slice(0, 35).map(projectDoc).filter((d) => d.text), profileDoc(profile)];
+  return [...projectDocs(projects.filter((p) => !p.archived).slice(0, 35)).filter((d) => d.text), profileDoc(profile)];
 }
 
 const companyName = (id?: string) => COMPANIES.find((c) => c.id === id)?.name ?? "";

@@ -86,6 +86,19 @@ describe("사건 6 · 일관성 경보", () => {
     const r2 = processEvent(r.state, makeEvent("dara", "RESUME_SAVED", "lg-tvod", 0, { resumeId: "resume-dara-lg", resumes: toSnapshots(eff!.resumes!) }));
     expect(r2.reasonCode).toBe("CONSISTENCY_OK");
   });
+  it("핵심성과를 여러 줄로 적은 문서도 비교하고, 문서마다 쓰던 모양대로 고친다", () => {
+    const s = dara(), rs = resumesFor("dara"), ott = s.projects.find((p) => p.id === "p-ott")!;
+    const rows = (metric: string) => `<p>2. 핵심성과</p><ul><li><p>제휴 구조를 바꿔 TVOD 매출 ${metric} (전년 동기 대비)</p></li><li><p>신규 구매자 2.1만 명</p></li></ul><p>3. 담당 역할</p><ul><li><p>제휴 구조 설계</p></li></ul>`;
+    const written = (r: (typeof rs)[number], metric: string) => ({ ...r, html: `<h1>가상인</h1><h2>Project Experience</h2><h3>${ott.name}</h3><p>1. 기간: 2024.01</p>${rows(metric)}` });
+    const docs = [written(rs[0], "+45%"), written(rs[1], "+38%"), rs[2]];
+    const projects = [ott], items = analyzeConsistency(toSnapshots(docs), docs[0].id, projects);
+    expect(items[0].entries.map((e) => e.line.split("\n").length)).toEqual([2, 2, 1]);
+    const signal = { type: "consistency", items: [{ ...items[0], chosenLine: items[0].entries[1].line }] };
+    const eff = applySignalEffect({ approval: { ...s.approvals[0], signal } as never, applications: [], resumes: docs, projects, userId: "dara", nowIso: new Date().toISOString() });
+    const [first, , last] = eff!.resumes!.map((r) => r.html);
+    expect(first).toBe(docs[0].html.replace("+45%", "+38%"));
+    expect(last).toMatch(/핵심성과: 제휴 구조를 바꿔 TVOD 매출 \+38% \(전년 동기 대비\) \/ 신규 구매자 2\.1만 명/);
+  });
   it("원본에도 없는 수치끼리 다르면 HOLD", () => {
     const s = dara();
     const rs = resumesFor("dara").map((r) => (r.id === "resume-dara-lg" ? { ...r, html: r.html.replace("TVOD 매출 +38%", "TVOD 매출 +41%") } : r.id === "resume-dara-master" ? { ...r, html: r.html.replace("TVOD 매출 +38%", "TVOD 매출 +45%") } : r));

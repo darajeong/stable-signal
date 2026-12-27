@@ -25,7 +25,7 @@ describe("AI 매니저: 화면별 맥락", () => {
   it("보관함: 확인 필요한 프로젝트는 빠진 칸과 함께, 적용 안 한 것은 빼고 답한다", () => {
     const d = data({ projects: [proj({ id: "a", name: "초안 A", aiTags: [DRAFT_TAG] }), proj({ id: "b", name: "숨긴 초안", aiTags: [DRAFT_TAG], archived: true })] });
     const m = respond("확인 필요한 프로젝트 알려줘", contextFromPath("/career/experience"), d, "정다라")!;
-    expect(m.text).toContain("초안 A — 빠진 칸: 수행 역할");
+    expect(m.text).toContain("초안 A — 빠진 칸: 담당 역할");
     expect(m.text).not.toContain("숨긴 초안");
   });
   it("분석 기록: 기록이 없으면 어디서 생기는지 알려 준다", () => {

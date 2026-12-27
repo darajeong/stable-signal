@@ -30,7 +30,7 @@ describe("자료 → 프로젝트 초안", () => {
   it("본문 없는 링크는 1개 초안, 채울 칸이 남는다", () => {
     const [p] = draftProjects([doc({ id: "g", kind: "GitHub 링크", status: "링크", name: "https://github.com/demo/yt-dashboard", url: "https://github.com/demo/yt-dashboard" })], "u");
     expect(p.name).toBe("GitHub 저장소 · yt-dashboard");
-    expect(missingFields(p)).toEqual(["수행 역할", "성과", "기간", "소속"]);
+    expect(missingFields(p)).toEqual(["담당 역할", "핵심성과", "기간", "소속"]);
   });
   it("이미 근거로 쓴 자료와 자격증은 후보에서 뺀다", () => {
     const docs = [doc({ id: "a" }), doc({ id: "b" }), doc({ id: "c", kind: "자격증" })];

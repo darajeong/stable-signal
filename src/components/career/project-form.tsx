@@ -1,5 +1,5 @@
 "use client";
-/** 프로젝트 직접 쓰기·고치기. 정해 둔 형식(기간, 성과, 역할, 기술)을 먼저 채우고, 나머지는 '더 자세히'에 둔다 */
+/** 프로젝트 직접 쓰기·고치기. 정해 둔 형식(기간, 핵심성과, 담당 역할, 기술)을 먼저 채우고, 나머지는 '더 자세히'에 둔다 */
 import * as React from "react";
 import { Plus, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
@@ -8,21 +8,33 @@ import { Chip, Input, Label, NativeSelect, Textarea } from "@/components/ui/prim
 import { Button } from "@/components/ui/button";
 import { TagInput } from "@/components/ui/tag-input";
 import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
-import { cleanRoles, MAX_ROLES, monthsOf, ROLE_HINT, ROLE_KINDS } from "@/features/project-format";
+import { cleanRoles, linesOf, MAX_ROLES, monthsOf, ROLE_HINT, ROLE_KINDS } from "@/features/project-format";
 
-/** 역할 줄 고치기. 경력기술서 작성에서도 쓴다 */
+/** 핵심성과. 한 줄에 하나씩 여러 개 적는다. 경력기술서 작성에서도 쓴다 */
+export function OutcomeInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = React.useId();
+  return (
+    <div>
+      <Label htmlFor={id}>2. 핵심성과 (HOW + RESULT)</Label>
+      <Textarea id={id} rows={4} className="field-sizing-content min-h-[104px]" value={value} onChange={(e) => onChange(e.target.value)} maxLength={2500} placeholder={"예: VOC 데이터 분석과 상담 절차 개선을 통해 반복 문의 20% 감소\n상담 기준을 하나로 맞춰 신규 상담원 교육 기간 2주 단축"} />
+      <p className="mt-1 text-[12px] text-muted">무엇을 어떻게 해서 → 무엇이 얼마나 달라졌는지 순서로, 한 줄에 하나씩 적어요.</p>
+    </div>
+  );
+}
+
+/** 담당 역할 줄 고치기. 경력기술서 작성에서도 쓴다 */
 export function RoleRows({ value, onChange }: { value: RoleLine[]; onChange: (v: RoleLine[]) => void }) {
   const set = (i: number, patch: Partial<RoleLine>) => onChange(value.map((r, n) => (n === i ? { ...r, ...patch } : r)));
   return (
     <div className="space-y-2">
       {value.map((r, i) => (
-        <div key={i} className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-          <NativeSelect value={r.kind} onChange={(e) => set(i, { kind: e.target.value as RoleKind })} className="h-10 w-[124px] shrink-0 text-[13px]" aria-label={`역할 ${i + 1} 유형`}>{ROLE_KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect>
-          <Input value={r.text} onChange={(e) => set(i, { text: e.target.value })} placeholder={ROLE_HINT[r.kind]} className="h-10 min-w-0 flex-1" aria-label={`역할 ${i + 1}`} maxLength={160} />
-          <Button type="button" size="icon-sm" variant="ghost" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`역할 ${i + 1} 지우기`}><X /></Button>
+        <div key={i} className="flex flex-wrap items-start gap-2 sm:flex-nowrap">
+          <NativeSelect value={r.kind} onChange={(e) => set(i, { kind: e.target.value as RoleKind })} className="h-10 w-[124px] shrink-0 text-[13px]" aria-label={`담당 역할 ${i + 1} 유형`}>{ROLE_KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect>
+          <Textarea rows={2} value={r.text} onChange={(e) => set(i, { text: e.target.value.replace(/\n/g, " ") })} placeholder={ROLE_HINT[r.kind]} className="order-last field-sizing-content min-h-[64px] min-w-0 flex-1 basis-full sm:order-none sm:basis-0" aria-label={`담당 역할 ${i + 1}`} maxLength={450} />
+          <Button type="button" size="icon-sm" variant="ghost" className="mt-1 ml-auto sm:ml-0" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`담당 역할 ${i + 1} 지우기`}><X /></Button>
         </div>
       ))}
-      {value.length < MAX_ROLES && <Button type="button" size="xs" variant="secondary" onClick={() => onChange([...value, { kind: ROLE_KINDS[value.length % 3], text: "" }])}><Plus />역할 추가</Button>}
+      {value.length < MAX_ROLES && <Button type="button" size="xs" variant="secondary" onClick={() => onChange([...value, { kind: ROLE_KINDS[value.length % 3], text: "" }])}><Plus />담당 역할 추가</Button>}
     </div>
   );
 }
@@ -53,9 +65,9 @@ export function ProjectForm({ value, onSave, onCancel }: { value: Project; onSav
   const save = () => {
     if (!p.name.trim()) { toast.error("프로젝트명을 입력해 주세요."); return; }
     const kept = cleanRoles(roles);
-    // 역할 줄을 고쳤으면 다른 화면이 쓰는 한 줄 역할도 맞춘다
+    // 역할 줄을 고쳤으면 다른 화면이 쓰는 한 줄 역할(role)도 맞춘다
     const role = JSON.stringify(kept) === JSON.stringify(cleanRoles(value.roles ?? [])) ? p.role : kept.map((r) => r.text).join(", ");
-    onSave({ ...p, roles: kept, role, originalName: p.originalName || p.name, updatedAt: new Date().toISOString() });
+    onSave({ ...p, outcome: linesOf(p.outcome).join("\n"), roles: kept, role, originalName: p.originalName || p.name, updatedAt: new Date().toISOString() });
   };
   return (
     <div className="space-y-5">
@@ -64,8 +76,8 @@ export function ProjectForm({ value, onSave, onCancel }: { value: Project; onSav
         <div><Label>소속 회사 또는 기관</Label><Input value={p.org} onChange={(e) => set("org", e.target.value)} /></div>
       </div>
       <div><Label>1. 기간</Label><PeriodInputs value={p.period} onChange={(v) => set("period", v)} /></div>
-      <div><Label>2. 성과 (HOW + RESULT, 한 문장)</Label><Textarea rows={2} value={p.outcome} onChange={(e) => set("outcome", e.target.value.replace(/\n/g, " "))} placeholder="예: VOC 데이터 분석과 상담 절차 개선을 통해 반복 문의 20% 감소" /><p className="mt-1 text-[12px] text-muted">무엇을 어떻게 해서 → 무엇이 얼마나 달라졌는지 순서로 적어요.</p></div>
-      <div><Label>3. 역할 (3~5개)</Label><RoleRows value={roles} onChange={(v) => set("roles", v)} /></div>
+      <OutcomeInput value={p.outcome} onChange={(v) => set("outcome", v)} />
+      <div><Label>3. 담당 역할</Label><p className="-mt-1 mb-2 text-[12px] text-muted">무엇을, 어떤 자료나 도구로, 누구와, 어디까지 했는지 자세히 적어요.</p><RoleRows value={roles} onChange={(v) => set("roles", v)} /></div>
       <div><Label>4. 기술</Label>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><div className="mb-1 text-[12px] text-muted">활용 기술·도구</div><TagInput value={p.tools} onChange={(v) => set("tools", v)} suggestions={["SQL", "Python", "Excel", "Tableau", "Figma"]} /></div>
