@@ -10,7 +10,7 @@ import { Press, Step } from "@/components/settings/guide-steps";
 import { connectNotion, disconnectNotion, notionStatus } from "@/features/read-link";
 import { useAccountId } from "@/features/backend/use-backend";
 
-const PORTAL = "https://app.notion.com/developers/connections";
+export const PORTAL = "https://app.notion.com/developers/connections";
 const key = (account: string | null | undefined) => ["notion-link", account];
 
 /** 로그인한 사람의 노션 연결 상태 */
@@ -66,7 +66,7 @@ function Steps({ onConnected }: { onConnected: () => void }) {
           <Press tone={blue} items={[{ name: "Content access", note: "위쪽 탭" }, { name: "Edit access", go: true }, { name: "페이지 고르기" }]} />
         </Step>
         <Step n={3} title="토큰 복사하기">
-          <p>같은 화면의 <b className="font-semibold text-fg">Capabilities</b>는 <b className="font-semibold text-fg">Read content</b>만 켜져 있으면 충분해요.</p>
+          <p>같은 화면의 <b className="font-semibold text-fg">Capabilities</b>에서 <b className="font-semibold text-fg">Read content</b>를 켜 주세요. 경력기술서를 노션에 넣고 싶으면 <b className="font-semibold text-fg">Insert content</b>도 켜 주세요.</p>
           <Press tone={blue} items={[{ name: "Configuration", note: "위쪽 탭" }, { name: "API token 복사" }]} />
         </Step>
         <Step n={4} title="여기에 붙여넣기">
@@ -77,7 +77,7 @@ function Steps({ onConnected }: { onConnected: () => void }) {
             {error && <p id={`${id}-error`} role="alert" className="text-[13px] text-error">{error}</p>}
             <Button type="submit" className="w-full" loading={busy} disabled={!token.trim() || busy}>{busy ? "확인하는 중" : "연결하기"}</Button>
           </form>
-          <p className="text-[12px] text-muted">토큰은 비밀번호와 같으니 다른 사람에게 보내지 마세요. 잠가서 저장하고 다시 보여 드리지 않아요. 노션 글은 분석할 때만 읽고 서버에 저장하지 않아요.</p>
+          <p className="text-[12px] text-muted">토큰은 비밀번호와 같으니 다른 사람에게 보내지 마세요. 잠가서 저장하고 다시 보여 드리지 않아요. 노션 글은 분석할 때만 읽고 서버에 저장하지 않아요. 노션에 있는 글을 고치거나 지우지도 않아요.</p>
         </Step>
       </ol>
       <details className="mt-5 border-t border-border pt-4 text-[13px]">

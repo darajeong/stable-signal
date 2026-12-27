@@ -18,7 +18,7 @@ export const docSource = (doc: Pick<CareerDocument, "url" | "kind">): LinkKind |
 /** 화면에 보일 짧은 이름. 노션 주소는 길어서 이름을 알기 전에는 '노션 페이지'라고만 쓴다 */
 export const linkName = (url: string) => (linkKind(url) === "notion" ? "노션 페이지" : url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""));
 
-export type NotionCode = "off" | "token" | "closed" | "url" | "failed";
+export type NotionCode = "off" | "token" | "closed" | "url" | "write" | "failed";
 export type LinkText =
   | { ok: true; text: string; /** 화면에 보일 이름 */ title?: string; /** 따로 나눠 읽을 글(깃허브는 저장소마다 하나). 없으면 text를 나눈다 */ parts?: string[]; /** 다음에 바뀐 저장소만 읽으려고 남기는 표시 */ stamp?: string; /** 노션에서 읽은 페이지 수 */ pages?: number; /** 못 읽고 남은 페이지가 있는지 */ more?: boolean }
   /** 지난번에 읽은 뒤 바뀐 것이 없다 */ | { ok: true; same: true }
@@ -173,6 +173,17 @@ export async function readNotion(url: string): Promise<LinkText> {
   const text = got.pages.map((p) => `# ${p.title}\n${p.text}`).join("\n\n").trim();
   return text ? { ok: true, text: text.slice(0, MAX_TEXT), title: got.title, pages: got.pages.length, more: got.more || text.length > MAX_TEXT } : no("이 노션 페이지에는 읽을 글이 없어요.");
 }
+
+/** 새 페이지를 넣을 수 있는, 허락한 페이지 */
+export interface NotionPlace { id: string; title: string }
+type NotionNo = { ok: false; code: NotionCode; reason: string };
+export async function notionPlaces() {
+  await wakeBackend();
+  return api<{ ok: true; pages: NotionPlace[] } | NotionNo>("notion/pages");
+}
+/** 고른 페이지 아래에 새 페이지로 넣는다. 있던 글은 바꾸지 않는다. more면 앞부분만 들어간 것 */
+export const writeNotion = (parent: string, title: string, lines: { tag: string; text: string }[]) =>
+  api<{ ok: true; url: string; more: boolean } | NotionNo>("notion/write", { method: "POST", body: { parent, title: title.slice(0, 200), lines: lines.slice(0, 2000).map(({ tag, text }) => ({ tag, text: text.slice(0, 6000) })) } });
 
 export async function readLink(url: string, before?: string, me?: string): Promise<LinkText> {
   const kind = linkKind(url);

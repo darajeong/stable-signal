@@ -29,6 +29,12 @@ export function differing(key: RowKey, lines: string[], h?: HistoryAi): { line: 
   return lines.flatMap((line) => { const i = found.findIndex((x) => sameRow(key, line, x.value)); return i >= 0 && rows[i].differs.length ? [{ line, note: found[i].note ?? "" }] : []; });
 }
 
+/** 프로필의 줄이 어느 자료에서 왔는지. 직접 적은 줄이면 빈 목록 */
+export function sourcesOf(key: RowKey, line: string, docs: Pick<CareerDocument, "aiFacts" | "title" | "name">[], h?: HistoryAi): string[] {
+  const found = h && historyLines(h)[key].find((x) => sameRow(key, line, x.value))?.sources;
+  return [...new Set(found?.length ? found : docs.filter((x) => x.aiFacts?.[key]?.some((y) => sameRow(key, line, y))).map((x) => x.title ?? x.name))];
+}
+
 type Rows = Pick<CareerProfile, RowKey>;
 /**
  * 전에 자료마다 따로 찾아 넣은 줄을 새로 정리한 것으로 바꾼다. 직접 적거나 고친 줄은 그대로 둔다.

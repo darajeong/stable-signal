@@ -117,6 +117,22 @@ def test_kpi_needs_a_job():
         run("kpi", {"target_role": " "}, answer)
 
 
+def test_match_keeps_only_my_projects_and_real_quotes():
+    mine = [{"id": "p-ott", "name": "OTT 제휴", "text": "제공사 6곳과 할인 조건을 협상"}, {"id": "p-blog", "name": "블로그", "text": "여행 글 작성"}]
+    answer = {"points": [{"label": "협상", "quote": "(필수) 협상 경험", "projects": [1, 9]}, {"label": "영어", "quote": "토익 900점 이상", "projects": []}],
+              "kpis": ["매출", "매출", "제휴 건수"], "picks": [{"number": 1, "why": "협상을 해 봤어요."}, {"number": 1, "why": "또"}, {"number": 7, "why": "없는 번호"}]}
+    made = run("match", {"posting": POSTING, "projects": mine}, answer)
+    assert made["points"] == [{"label": "협상", "quote": "협상 경험", "projects": ["p-ott"]}, {"label": "영어", "quote": "", "projects": []}]
+    assert (made["picks"], made["kpis"]) == ([{"id": "p-ott", "why": "협상을 해 봤어요."}], ["매출", "제휴 건수"])
+
+
+def test_sheet_can_be_asked_to_shorten_or_add_my_own_fact():
+    fine = {"unsupported": []}
+    one = {**SHEET, "outcomes": [{"how": "혜택 발송으로", "result": "해지율 12%에서 8%로, 재구매 15% 증가"}]}
+    made = run("sheet", {"project": {**OWN, "outcome": "해지율 12% → 8%\n상담 시간 단축"}, "ask": "한 줄로 줄이고 재구매 15% 늘어난 것도 넣어 줘", "now": "해지율 감소"}, one, fine)
+    assert made["outcome"] == "혜택 발송으로 해지율 12%에서 8%로, 재구매 15% 증가"  # 내가 적은 숫자는 사실로 보고, 줄여 달라면 줄인다
+
+
 def test_feedback_total_is_added_by_code():
     made = run("feedback", {"question": "협상 경험은?", "answer": "했습니다."}, {"relevance": 99, "structure": -3, "evidence": 5, "clarity": 5, "feedback": ["짧아요."], "followUp": "왜요?"})
     assert made["score"] == 35

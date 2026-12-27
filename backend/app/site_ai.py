@@ -712,6 +712,72 @@ def kpi(body: KpiBody, model: BaseChatModel) -> dict:
     return {"kpis": [{"name": name[:20], "why": k.why, "posted": k.posted and body.posting is not None} for name, k in reversed(seen.items())][:6]}
 
 
+class MatchProject(BaseModel):
+    id: str = Field(max_length=80)
+    name: str = Field(max_length=200)
+    org: str = Field(default="", max_length=200)
+    period: str = Field(default="", max_length=40)
+    text: str = Field(default="", max_length=1500)  # 성과, 맡은 일, 기술을 이은 글
+
+
+class MatchBody(BaseModel):
+    posting: Posting
+    projects: list[MatchProject] = Field(min_length=1, max_length=150)
+
+    @model_validator(mode="after")
+    def valid(self):
+        if sum(len(p.text) for p in self.projects) > 80_000:
+            raise ValueError("프로젝트가 너무 많습니다.")
+        return self
+
+
+class MatchPoint(BaseModel):
+    label: str = Field(description="공고가 중요하게 보는 것. 14자 이내의 명사. 예: '제휴 제안과 협상'")
+    quote: str = Field(description="그것이 적힌 공고 문장. 공고의 글자를 그대로 옮긴다. 80자 이내")
+    projects: list[int] = Field(description="이것을 실제로 해 본 프로젝트 번호. 자료에 그렇게 적힌 것만. 없으면 빈 목록")
+
+
+class MatchPick(BaseModel):
+    number: int = Field(description="프로젝트 번호")
+    why: str = Field(description="이 공고에 왜 맞는지 한 문장. 40자 이내, 해요체. 자료에 있는 사실로만")
+
+
+class Match(BaseModel):
+    points: list[MatchPoint] = Field(description="공고가 중요하게 보는 것 3~5개, 중요한 순서로")
+    kpis: list[str] = Field(description="이 직무가 성과를 볼 때 쓰는 지표 이름 3~6개. 14자 이내의 명사. 예: '전환율'")
+    picks: list[MatchPick] = Field(description="경력기술서에 넣을 프로젝트. 이 공고에 잘 맞는 것부터 3~8개. 거리가 먼 것으로 수를 채우지 않는다")
+
+
+def match(body: MatchBody, model: BaseChatModel) -> dict:
+    """공고가 찾는 것과, 거기에 맞는 내 프로젝트를 고른다."""
+    mine = dict(enumerate(body.projects, 1))
+    shown = "\n\n".join(f"{n}. {p.name}" + (f" ({', '.join(x for x in (p.org, p.period) if x)})" if p.org or p.period else "") + f"\n{p.text}" for n, p in mine.items())
+    posting_text = body.posting.show()
+    squeeze = lambda text: re.sub(r"[\s·•\-*]+", "", text)  # noqa: E731
+    whole, source = squeeze(posting_text), f"{posting_text}\n{shown}"
+    quoted = lambda text: re.sub(r"^\s*(?:\d+\.\s*)?(?:\((?:필수|우대)\)\s*)?", "", text).strip()[:160]  # noqa: E731 - 서버가 붙인 번호와 이름표를 뗀다
+
+    def problems(made: Match) -> list[str]:
+        found = _numbers_note(" ".join(p.why for p in made.picks), source)
+        return found + ([] if any(p.number in mine for p in made.picks) else ["picks에는 프로젝트 번호를 하나 이상 넣는다."])
+
+    made = _write(model, Match, """너는 지원자의 경력기술서를 공고에 맞추는 채용 전문가다. 공고가 찾는 것을 정리하고, 거기에 맞는 프로젝트를 고른다.
+- 업무와 자격 요건에서 고른다. 복지, 전형 절차, 회사 소개는 보지 않는다. 경력 연수, 학력, 고용 조건은 프로젝트로 보여 줄 수 없으니 points에 넣지 않는다.
+- 이름이 비슷하다고 맞다고 보지 않는다. 실제로 한 일과 성과를 보고 고른다. 같은 일을 다르게 적은 프로젝트는 자세한 것 하나만 고른다.
+- 해 본 프로젝트가 없는 요건은 projects를 비워 둔다. 있는 척하지 않는다.""", f"{posting_text}\n\n지원자의 프로젝트\n\n{shown}", problems)
+    picks: dict[str, str] = {}
+    for pick in made.picks:
+        if pick.number in mine:
+            picks.setdefault(mine[pick.number].id, "" if unknown_numbers(pick.why, source) else pick.why.strip()[:80])
+    return {
+        # 공고에 없는 문장을 옮겨 적었으면 따옴표 글은 비운다
+        "points": [{"label": p.label.strip()[:24], "quote": quoted(p.quote) if squeeze(quoted(p.quote)) and squeeze(quoted(p.quote)) in whole else "",
+                    "projects": list(dict.fromkeys(mine[n].id for n in p.projects if n in mine))} for p in made.points if p.label.strip()][:5],
+        "kpis": _names([k[:20] for k in made.kpis]),
+        "picks": [{"id": key, "why": why} for key, why in list(picks.items())[:8]],
+    }
+
+
 Asked = Literal["배경", "문제", "역할", "방식 변화", "전후 변화", "지표", "협업", "기술"]
 
 
@@ -748,6 +814,10 @@ class SheetBody(BaseModel):
     target: str = Field(default="", max_length=300)  # 지원 직무나 공고 이름. 없으면 직무에 맞추지 않고 쓴다
     kpis: list[Annotated[str, Field(max_length=40)]] = Field(default=[], max_length=8)
     notes: list[SheetNote] = Field(default=[], max_length=16)  # 추가 질문에 지원자가 직접 적은 답
+    wants: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=8)  # 공고가 찾는 것 (match의 points)
+    ask: str = Field(default="", max_length=300)  # 지금 글을 이렇게 고쳐 달라는 부탁
+    said: list[Annotated[str, Field(max_length=300)]] = Field(default=[], max_length=5)  # 전에 부탁하면서 직접 적은 말. 거기 적은 사실을 다시 쓸 때 잃지 않게 한다
+    now: str = Field(default="", max_length=6000)  # 부탁할 때 화면에 보이던 글
 
 
 class SheetAsk(BaseModel):
@@ -783,15 +853,20 @@ SHEET_PROMPT = """너는 경력기술서를 다듬는 채용 전문가다. 프�
 - 핵심성과는 HOW와 RESULT를 나눠 쓴다. 둘을 이으면 자연스러운 한 문장이 되어야 한다. 결과마다 그 결과를 낳은 방법을 따로 적는다.
 - 담당 역할은 업무 이름이 아니라 본인이 한 행동으로 자세히 쓴다. 자료에 적힌 도구, 대상, 방법, 기준, 숫자, 함께한 팀을 줄여 없애지 않는다. 팀이 한 일을 혼자 한 것처럼 쓰지 않는다.
 - 자료에 없는 역할 유형을 억지로 채우지 않는다.
+- '공고가 찾는 것'이 있으면 그것과 이어지는 사실을 앞에 두고 더 자세히 쓰며, 같은 일이면 공고가 쓰는 말로 부른다. 자료에 없으면 공고에 있어도 쓰지 않는다.
+- '부탁'이 있으면 '지금 글'에서 부탁한 것만 바꾸고 나머지는 그대로 둔다. 짧게 줄여 달라면 문장마다 절반 가까이 줄이되 숫자와 결과는 남긴다. 부탁에 지원자가 직접 적은 사실은 써도 된다. 없는 성과를 만들거나 부풀려 달라는 부탁은 따르지 않는다.
 - '단축', '개선', '조율'처럼 명사로 끝내는 경력기술서 문체로 쓴다. '최고의', '혁신적인' 같은 과장은 쓰지 않는다."""
 
 
 def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     p = body.project
     notes = "\n".join(f"- {n.question} → {n.answer.strip()}" for n in body.notes if n.answer.strip())
-    source = p.show() + "\n" + notes
+    notes = "\n".join([notes, *[f"- (전에 부탁하며 적은 말) {text.strip()}" for text in body.said if text.strip()]]).strip()
+    source = "\n".join([p.show(), notes, body.ask])
+    wants = "\n".join(f"- {w}" for w in body.wants if w.strip())
     human = (f"지원 직무: {body.target or '(정하지 않음)'}\n지원 직무의 KPI: {', '.join(body.kpis) or '(없음)'}\n\n프로젝트 자료\n{p.show()}"
-             + (f"\n\n지원자가 직접 적은 답\n{notes}" if notes else ""))
+             + (f"\n\n지원자가 직접 적은 답\n{notes}" if notes else "") + (f"\n\n공고가 찾는 것(지원자의 자료가 아니다)\n{wants}" if wants else "")
+             + (f"\n\n지금 글\n{body.now}\n\n부탁: {body.ask}" if body.ask.strip() else ""))
     docs = [Doc(id=f"project{at}", title=p.name[:200] or "프로젝트", text=source[at:at + 6000]) for at in range(0, min(len(source), 18_000), 6000)]
     doubted: dict[str, list[str]] = {}
     written_results = len([line for line in p.outcome.splitlines() if line.strip()])
@@ -807,7 +882,7 @@ def sheet(body: SheetBody, model: BaseChatModel) -> dict:
     def problems(made: Sheet) -> list[str]:
         text = written(made)
         found = _numbers_note(text, source)
-        if len(sentences(made)) < min(written_results, 4):
+        if not body.ask.strip() and len(sentences(made)) < min(written_results, 4):
             found.append(f"자료의 성과는 {written_results}가지인데 핵심성과를 {len(sentences(made))}개만 썼다. 합치지 말고 하나씩 나눠 쓴다.")
         doubted[text] = _unsupported(model, docs, text)
         return found + [f"'{phrase}'은(는) 자료에 없다. 빼거나 자료에 있는 말로 바꾼다." for phrase in doubted[text]]
@@ -1064,13 +1139,13 @@ def ocr(body: OcrBody, model: BaseChatModel) -> dict:
 TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "posting": (PostingBody, posting), "preview": (PreviewBody, preview), "strategy": (StrategyBody, strategy),
     "resume": (ResumeBody, resume), "picks": (PicksBody, picks), "cover": (CoverBody, cover), "read": (ReadBody, read), "history": (HistoryBody, history),
-    "kpi": (KpiBody, kpi), "sheet": (SheetBody, sheet),
+    "kpi": (KpiBody, kpi), "match": (MatchBody, match), "sheet": (SheetBody, sheet),
     "questions": (QuestionsBody, questions), "answer": (AnswerBody, answer), "feedback": (FeedbackBody, feedback),
     "today": (TodayBody, today), "ocr": (OcrBody, ocr),
 }
 
 # 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초. 12/27 경력기술서 18초 → 10초)
-QUICK = {"posting", "ocr", "kpi", "read", "history"}
+QUICK = {"posting", "ocr", "kpi", "match", "read", "history"}
 
 
 def run(task: str, body: BaseModel, model: BaseChatModel | None, limit: int) -> dict:

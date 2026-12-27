@@ -87,7 +87,7 @@ export interface UserData extends EngineState {
   skillLevels?: Record<string, number>;
   /** 자료마다 마지막으로 읽은 때 */
   readResults?: ReadResult[];
-  /** 경력기술서 쓰기: 고른 지원 직무와, 직무마다 따로 쓴 글 (features/career-sheet.ts) */
+  /** 경력기술서: 고른 공고와, 공고마다 따로 쓴 글 (features/career-sheet.ts) */
   careerTarget?: string;
   careerSheets?: Record<string, SheetPlan>;
   /** 자료에서 찾은 학력·회사·교육 과정 (features/career-history.ts) */
