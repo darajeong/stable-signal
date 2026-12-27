@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     # 채용 사이트 알림 메일 읽기(app/alert_mails.py). Google Cloud 동의 화면에 gmail.readonly를 넣은 뒤에만 켠다. 켜도 사람마다 따로 허락해야 읽는다.
     google_mail_read: bool = False
+    # 슬랙 단추가 여는 우리 사이트 주소(app/mail_pick.py)
+    site_url: str = "https://stable-signal.vercel.app"
     # 설정 화면에서 더 고를 수 있게 할 모델("제공사:모델", 쉼표로 여러 개). MODEL과 MODEL_LIGHT는 늘 들어간다(app/models.py).
     model_choices: str = ""
     # 금융감독원 OpenDART(app/dart.py): 기업 분석 화면의 재무 숫자와 공시. 비우면 화면이 저장해 둔 자료를 보여 준다.
@@ -55,7 +57,7 @@ class Settings(BaseSettings):
     # 로그인 열쇠 하나가 통하는 시간. 지나면 화면이 Supabase 로그인을 다시 확인하고 새 열쇠를 받는다.
     login_ttl_hours: int = Field(default=24, ge=1)
 
-    @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key", "google_client_id", "google_client_secret", "opendart_api_key")
+    @field_validator("slack_webhook_url", "demo_key", "supabase_url", "supabase_publishable_key", "google_client_id", "google_client_secret", "site_url", "opendart_api_key")
     @classmethod
     def _strip(cls, value: str) -> str:
         # 대시보드에 붙여넣을 때 끝에 줄바꿈·공백이 딸려 오면 주소가 깨지고 키가 안 맞는다(12/17 실제로 겪음).

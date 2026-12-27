@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime, hashString, seeded, uid } from "@/lib/utils";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
+import { MyPostingBar, useMyPosting } from "@/components/journey/my-posting";
 import { QuestionBasis } from "@/components/interview/question-basis";
 import { tailoredQuestions, withJob, type TailoredQuestion } from "@/features/job-journey";
 import { buildProjectQuestions, defaultProjectPicks, moveReasonQuestion, type MoveReasonQuestion, type ProjectQuestion } from "@/features/project-interview";
@@ -59,7 +60,9 @@ function Inner() {
   const srRef = React.useRef<SR | null>(null);
   // 공고 하나로 이어져 왔으면(?job=): 공고·기업 전략·내 자소서·프로젝트·경력기술서로 만든 맞춤 질문
   const j = useJourney();
-  const documents = interviewDocs(d, j);
+  const asked = useMyPosting(); // 직접 넣은 공고로 이어 왔을 때(?record=)
+  const my = j ? undefined : asked;
+  const documents = interviewDocs(d, j ?? my);
   // 예상 질문 화면과 같은 글을 보내서 같은 질문이 나온다. AI를 못 쓰면 규칙으로 만든 질문
   const tailoredAi = useSiteAi<QuestionsAi>("questions", j ? questionsBody({ documents, posting: journeyPosting(j), count: TAILORED_COUNT, profile: d.profile }) : null, 300);
   const tailored: (TailoredQuestion | AiQuestion)[] = tailoredAi.data ? toQuestions(tailoredAi.data, { companyId: j?.company.id, projects: d.projects }) : j && !tailoredAi.loading ? tailoredQuestions(j) : [];
@@ -107,7 +110,7 @@ function Inner() {
     let made: AiQuestion[] = [];
     try {
       const ai = await siteAi<QuestionsAi>("questions", questionsBody({
-        documents, posting: companyPosting(cfg.company, d.profile.desiredRoles[0] ?? ""), count: cfg.count, type: cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty,
+        documents, posting: my ? my.posting : companyPosting(cfg.company, d.profile.desiredRoles[0] ?? ""), count: cfg.count, type: cfg.type, interviewer: cfg.interviewer, difficulty: cfg.difficulty,
         profile: d.profile, moveReason: moveQ ? d.profile.moveReason : "",
       }));
       if (ai) made = toQuestions(ai, { companyId: cfg.company || undefined, projects: applied });
@@ -169,6 +172,7 @@ function Inner() {
     <div>
       <PageHeader title="AI 모의 면접" desc="면접관과 난이도를 고르고 실전처럼 답해 보세요. AI가 답변을 듣고 꼬리 질문과 피드백을 드려요." eyebrow={<SimBadge label={speechOk ? "음성 인식: 브라우저 내장 기능 사용 가능" : "텍스트로 답하는 연습"} />} />
       {j && <JourneyBar j={j} current="interview" />}
+      {my && <MyPostingBar my={my} current="practice" />}
       {phase === "setup" && j && (
         <Card className="mb-6 overflow-hidden">
           <div className="flex flex-col gap-1 border-b border-border px-6 py-5">
@@ -209,7 +213,7 @@ function Inner() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {source === "bank" && <>
-                <div><Label>기업</Label><NativeSelect value={cfg.company} onChange={(e) => setCfg({ ...cfg, company: e.target.value })}><option value="">공통 질문</option>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div>
+                {my ? <div><Label>공고</Label><p className="flex h-11 items-center truncate text-[14px]">{my.record.companyName} · {my.record.title}</p></div> : <div><Label>기업</Label><NativeSelect value={cfg.company} onChange={(e) => setCfg({ ...cfg, company: e.target.value })}><option value="">공통 질문</option>{COMPANIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</NativeSelect></div>}
                 <div><Label>면접 유형</Label><NativeSelect value={cfg.type} onChange={(e) => setCfg({ ...cfg, type: e.target.value as InterviewType })}>{["혼합", "인성", "직무", "경력", "기업 분석", "압박", "상황", "임원", "영어"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>
               </>}
               <div><Label>면접관</Label><NativeSelect value={cfg.interviewer} onChange={(e) => setCfg({ ...cfg, interviewer: e.target.value as Interviewer })}>{["인사팀 담당자", "실무 담당자", "20년 차 팀장", "사업부장", "임원", "CEO"].map((t) => <option key={t}>{t}</option>)}</NativeSelect></div>

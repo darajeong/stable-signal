@@ -251,12 +251,19 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `PUT /careers/{doc_id}` `{"title", "body"}` | 저장(있으면 바꿈). doc_id는 영문·숫자·`_ . -` 80자, 본문 20,000자, 문서 30개까지 |
 | `DELETE /careers/{doc_id}` | 삭제 |
 | `POST /applications/add` `{"job_id", "status"}` | 관심 공고 등록(예제 공고만). 이미 있으면 `added: false` |
-| `GET /mails` | 사람인·잡코리아 알림 메일에서 고른 소식 `{"ready", "on", "checked_at", "error", "items"}`. `ready`는 서버가 켤 수 있는지(`GOOGLE_MAIL_READ=1`과 구글 키), `on`은 이 계정이 켰는지. `items`는 최근 2주: `kind`(`바뀜`/`마감 임박`/`새 공고`), `company`, `title`, `change`(메일에 없으면 빈 글자), `link`(공고 주소, 없으면 null), `found`(회사 채용 목록에서 찾은 같은 공고 `{"url", "title"}`, 없으면 null), `source`, `received_at`, `mail`(Gmail에서 여는 주소) |
+| `GET /mails` | 채용 사이트 알림 메일에서 고른 소식 `{"ready", "on", "sites", "checked_at", "error", "items", "pick"}`. `ready`는 서버가 켤 수 있는지(`GOOGLE_MAIL_READ=1`과 구글 키), `on`은 이 계정이 켰는지. `items`는 최근 2주: `kind`(`바뀜`/`마감 임박`/`새 공고`), `company`, `title`, `change`(메일에 없으면 빈 글자), `link`(공고 주소, 없으면 null), `found`(회사 채용 목록에서 찾은 같은 공고 `{"url", "title"}`, 없으면 null), `source`, `received_at`, `mail`(Gmail에서 여는 주소) |
+| (`pick`) | 메일마다 내 경력과 비교해 고른 결과 `{"ready", "on", "saved_at", "working", "slack", "picks", "quiet", "empty"}`. `on`은 동의하고 켰는지, `working`은 뒤에서 비교하는 중인지(화면이 다시 묻는다), `slack`은 내 슬랙을 연결했는지, `empty`는 공고가 없던 메일 수. `picks`(고름)와 `quiet`(조용히)의 한 줄은 `GET /mails/picks/{id}`와 같다 |
+| `PUT /mails/profile` `{"roles", "years", "places", "styles", "skills", "experiences": [{"title", "text"}]}` | 비교에 쓸 경력 요약을 맡긴다. `?first=true`는 동의하고 켤 때(최근 7일 메일부터 비교), 없으면 이미 켠 사람이 내용만 바꿀 때. 답은 `GET /mails`와 같다. 메일 읽기가 꺼져 있거나 켜지 않고 바꾸려 하면 409, 희망 직무와 경험이 모두 비면 422 |
+| `DELETE /mails/profile` | 고르기 끄기. 맡긴 요약과 고른 결과를 바로 지운다 `{"ok": true}` |
+| `GET /mails/picks/{id}` | 메일 한 통의 결과 `{"id", "source", "received_at", "total", "decision", "slack", "best", "reasons", "checks", "others", "why", "mail"}`. `decision`은 `고름`/`조용히`/`실패`, `slack`은 null/`보내는 중`/`보냄`/`보내지 못함(…)`. 내 것이 아니거나 60일이 지났으면 404 |
+| `POST /mails/picks/{id}/slack` | 고른 공고를 내 슬랙으로 보낸다 `{"slack"}`. 이미 보냈거나 보내는 중이면 다시 보내지 않는다. 슬랙이 없으면 409 |
+| `PUT /slack/link` `{"url"}` | 내 슬랙 웹훅 주소를 넣는다. 확인 메시지를 보내 보고 슬랙이 받아 준 주소만 잠가서 저장한다. 답에 주소는 없다. 틀리면 422 |
+| `DELETE /slack/link` | 저장한 주소를 지운다 `{"ok": true}` |
 | `POST /mails/check` | 지금 확인하고 `GET /mails`와 같은 모양으로 돌려준다. 켜지 않았으면 409, 1분 안에 다시 부르거나 오늘 AI 횟수를 다 썼으면 429 |
 | `DELETE /mails` | 메일 읽기만 끄고 저장한 소식을 지운다 `{"ok": true}`. 메일 보내기와 캘린더는 그대로다 |
 
 열쇠는 `LOGIN_TTL_HOURS`(기본 24시간) 뒤에 끝나고 401이 온다. 화면은 Supabase 로그인이 살아 있으면 새 열쇠를 받아 이어 가고, 아니면 로그아웃 상태로 돌린다(`src/features/backend/client.ts` `renewLogin`). DB(`logins`)에는 열쇠의 지문만 있다. 계정의 자료를 묶는 번호(`sessions.id`)는 열쇠가 아니라서 그것으로는 열리지 않는다.
 
 쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
-메일 읽기는 `POST /google/start`에 `"mail": true`를 넣어 켠다(게스트 403, 서버에서 꺼져 있으면 503). `GET /connections`의 구글 상태에 `mail_ready`와 `mail`이 있다. 자세한 것은 `docs/MAIL_READING.md`.
+메일 읽기는 `POST /google/start`에 `"mail": true`를 넣어 켠다(게스트 403, 서버에서 꺼져 있으면 503). `GET /connections`의 구글 상태에 `mail_ready`와 `mail`이, `my_slack`에 내 슬랙 상태(`ready`, `on`, `error`)가 있다. 자세한 것은 `docs/MAIL_READING.md`.
 계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력, 시그의 기억은 남긴다.

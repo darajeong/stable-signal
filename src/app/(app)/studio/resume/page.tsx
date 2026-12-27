@@ -47,6 +47,7 @@ import { currentVersion, JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { cn, downloadText, fmtDateTime, uid } from "@/lib/utils";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
+import { MyPostingBar, useMyPosting } from "@/components/journey/my-posting";
 import type { JobPosting, Resume } from "@/types";
 import { toast } from "sonner";
 
@@ -55,6 +56,8 @@ type Projects = ReturnType<typeof useUserData>["d"]["projects"];
 
 function JourneyTop() {
   const j = useJourney();
+  const my = useMyPosting();
+  if (!j && my) return <MyPostingBar my={my} current="resume" />;
   return j ? <JourneyBar j={j} current="docs" /> : null;
 }
 
@@ -83,11 +86,14 @@ function Studio() {
   const askedJob = sp.get("job");
   const knownJob = JOBS.some((j) => j.id === askedJob);
   // 공고를 콕 집어 들어왔는데 그 공고용 문서가 없으면, 다른 공고의 문서 대신 기본 문서와 '이 공고용으로 만들기'를 보여 준다
+  const my = useMyPosting(); // 직접 넣은 공고로 이어 왔을 때(?record=)
   const doc = resumes.find((r) => r.id === sp.get("doc"))
+    ?? (my ? my.resume ?? master : undefined)
     ?? (knownJob ? resumes.find((r) => r.jobId === askedJob) ?? master : resumes.find((r) => r.jobId) ?? resumes[0]);
   const setDocId = (id: string, docJob?: string) => {
     const query = new URLSearchParams({ doc: id });
     if (docJob) query.set("job", docJob);
+    else if (my && (id === my.resume?.id || !resumes.some((r) => r.id === id))) query.set("record", my.record.id); // 방금 만든 문서도 이 공고의 것이다
     window.history.replaceState(null, "", `${path}?${query}`);
   };
   const [html, setHtml] = React.useState(doc?.html ?? "");
@@ -272,6 +278,12 @@ function Studio() {
               if (!o) { const st = useData.getState(); const fresh = st.byUser[st.currentUserId]?.resumes.find((r) => r.id === doc.id); if (fresh && fresh.html !== html) { setHtml(fresh.html); setSavedAt(fresh.updatedAt); setDirty(false); } }
             }} />
           </>
+        )}
+        {my && !job && (
+          <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-primary/30 bg-primary-surface/50 px-4 py-3 text-[13px]">
+            <span className="min-w-0 flex-1"><b className="font-semibold">{my.record.companyName} · {my.record.title}</b>용 경력기술서가 아직 없어요. 기본 경력기술서를 복사해 만들 수 있어요.</span>
+            <Button size="sm" onClick={() => openTarget({ companyName: my.record.companyName, jobTitle: my.record.title, jdText: my.record.text })}>이 공고용으로 만들기</Button>
+          </div>
         )}
         {askedJobInfo && (
           <div className="flex flex-wrap items-center gap-3 rounded-[12px] border border-primary/30 bg-primary-surface/50 px-4 py-3 text-[13px]">

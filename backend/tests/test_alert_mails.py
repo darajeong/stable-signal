@@ -147,15 +147,15 @@ def test_only_mail_from_the_job_sites_is_opened(case):
     case.gmail.put("wanted", sender="원티드 <hello@wantedlab.com>")
     case.gmail.put("alike2", sender="원티드 <hello@notwantedlab.com>")
     case.check()
-    assert sorted(case.gmail.opened()) == ["alert", "sub", "wanted"]
-    assert len(case.seen) == 3
-    assert {item["source"] for item in case.listed()["items"]} <= {"잡코리아", "링크드인", "원티드"}
+    assert sorted(case.gmail.opened()) == ["ad", "alert", "sub", "wanted"]  # 광고 메일에도 진짜 추천 공고가 있다
+    assert len(case.seen) == 4
+    assert {item["source"] for item in case.listed()["items"]} <= {"사람인", "잡코리아", "링크드인", "원티드"}
 
 
 @pytest.mark.parametrize(("address", "want"), [
     ("noreply@saramin.co.kr", "사람인"), ("a@mail.jobkorea.co.kr", "잡코리아"), ("a@wantedlab.com", "원티드"), ("a@em.wanted.co.kr", "원티드"),
     ("a@mail.incruit.com", "인크루트"), ("a@rememberapp.co.kr", "리멤버"), ("a@dramancompany.com", "리멤버"), ("a@jobplanet.co.kr", "잡플래닛"),
-    ("JobAlerts-noreply@LinkedIn.com", "링크드인"), ("messages-noreply@linkedin.com", None), ("jobalerts-noreply@linkedin.com.evil.example", None),
+    ("JobAlerts-noreply@LinkedIn.com", "링크드인"), ("catch_careerinfor@jinhak.com", "캐치"), ("a@mail.catch.co.kr", "캐치"), ("news@jinhak.com", None), ("messages-noreply@linkedin.com", None), ("jobalerts-noreply@linkedin.com.evil.example", None),
     ("a@evilincruit.com", None), ("a@gmail.com", None), ("", None),
 ])
 def test_sender_is_a_known_job_site(address, want):
@@ -248,14 +248,14 @@ def test_failures_are_told_without_details_and_tried_again(case):
 def test_morning_checks_once_a_day_after_eight(case):
     case.connect()
     case.gmail.put("m1")
-    case.mails.morning(case.later(hour=7))
+    case.mails.rounds(case.later(hour=7))
     assert not case.gmail.calls
-    case.mails.morning(case.later(hour=8))
+    case.mails.rounds(case.later(hour=8))
     count = len(case.gmail.calls)
     assert case.gmail.opened() == ["m1"]
-    case.mails.morning(case.later(hour=15))
+    case.mails.rounds(case.later(hour=15))
     assert len(case.gmail.calls) == count
-    case.mails.morning(case.later(days=2))
+    case.mails.rounds(case.later(days=2))
     assert len(case.gmail.calls) == count + 1  # 목록만 다시 보고, 읽은 메일은 열지 않는다
 
 
@@ -276,14 +276,15 @@ def test_reading_is_off_until_the_person_turns_it_on(case):
     assert case.connect(guest).json()["mail"] is False  # 게스트에게는 권한이 와도 쓰지 않는다
     case.gmail.scope = f"openid {google_link.GMAIL}"  # 동의 화면에서 메일 읽기를 체크하지 않았다
     assert case.connect().json()["mail"] is False
-    assert case.listed() == {"ready": True, "on": False, "sites": ["사람인", "잡코리아", "원티드", "인크루트", "리멤버", "잡플래닛", "링크드인"], "checked_at": None, "error": None, "items": []}
+    assert case.listed() == {"ready": True, "on": False, "sites": ["사람인", "잡코리아", "원티드", "인크루트", "리멤버", "잡플래닛", "링크드인", "캐치"], "checked_at": None, "error": None, "items": [],
+                             "pick": {"ready": True, "on": False, "saved_at": None, "working": False, "picks": [], "quiet": [], "empty": 0, "slack": False}}
 
 
 def test_server_switch(make):
     case = make(google_mail_read=False)
     assert case.connect().json() | {"email": ""} == {"ready": True, "email": "", "gmail": True, "calendar": True, "mail_ready": False, "mail": False}
     assert case.client.post("/google/start", json={"redirect_uri": BACK, "state": "s" * 20, "mail": True}, headers=case.head).status_code == 503
-    case.mails.morning(case.later())
+    case.mails.rounds(case.later())
     assert case.listed()["ready"] is False and not case.gmail.calls
 
 
@@ -344,6 +345,7 @@ def test_other_people_see_only_their_own(case):
     ("https://career.rememberapp.co.kr/job/posting/335001?from=mail", "https://career.rememberapp.co.kr/job/posting/335001"),
     ("https://www.linkedin.com/comm/jobs/view/4012345678/?trackingId=secret&midToken=secret", "https://www.linkedin.com/jobs/view/4012345678"),
     ("https://kr.linkedin.com/jobs/view/data-analyst-at-sample-4012345678", "https://www.linkedin.com/jobs/view/4012345678"),
+    ("https://m.catch.co.kr/NCS/RecruitInfoDetails/571858?utm=mail", "https://www.catch.co.kr/NCS/RecruitInfoDetails/571858"),
     ("https://www.linkedin.com/in/someone-4012345678", None), ("https://www.wanted.co.kr/company/389001", None),
     ("https://www.jobplanet.co.kr/job/search?posting_ids%5B%5D=1300001", None), ("https://evil.example/wd/389001", None),
     ("https://evil.example/?rec_idx=49000001", None), ("https://saramin.co.kr.evil.example/?rec_idx=49000001", None),

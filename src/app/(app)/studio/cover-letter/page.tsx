@@ -34,12 +34,14 @@ import { AiStatus } from "@/components/ai/ai-status";
 import { careerDocs, projectDoc } from "@/features/rag/docs";
 import { splitParagraphs } from "@/features/headlines";
 import { JourneyBar, useJourney } from "@/components/journey/journey";
+import { MyPostingBar, useMyPosting } from "@/components/journey/my-posting";
 
 type Item = UserData["coverLetters"][number];
 
 function JourneyTop() {
   const j = useJourney();
-  return j ? <JourneyBar j={j} current="docs" /> : null;
+  const my = useMyPosting();
+  return j ? <JourneyBar j={j} current="docs" /> : my ? <MyPostingBar my={my} current="cover" /> : null;
 }
 
 export default function CoverLetterPage() {
@@ -76,19 +78,20 @@ function Inner() {
   const opened = d.coverLetters.find((c) => c.id === sp.get("id"));
   // 회사·직무: 목록에서 고르거나 직접 입력. 기업 분석 목록에 없는 회사는 companyId가 'custom:회사명'
   const askedJob = JOBS.find((j) => j.id === sp.get("job"));
-  const startId = opened?.companyId ?? askedJob?.companyId ?? sp.get("company") ?? "lg";
+  const my = useMyPosting(); // 직접 넣은 공고로 이어 왔을 때(?record=)
+  const startId = opened?.companyId ?? askedJob?.companyId ?? my?.companyId ?? sp.get("company") ?? "lg";
   const [companyName, setCompanyName] = React.useState(opened?.companyName ?? COMPANIES.find((c) => c.id === startId)?.name ?? (startId.startsWith("custom:") ? startId.slice(7) : "LG전자"));
   const coName = companyName.trim();
   const company = COMPANIES.find((c) => c.name === coName);
   const companyId = company ? company.id : `custom:${coName}`;
   const jobsOf = company ? JOBS.filter((j) => j.companyId === company.id) : [];
   const history = (d.jobHistory ?? []).filter((r) => r.companyName === coName);
-  const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? "");
+  const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? my?.record.title ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? "");
   const job = jobsOf.find((j) => j.title === jobTitle.trim());
   const rec = history.find((r) => r.title === jobTitle.trim());
   const [roleOverride, setRoleOverride] = React.useState<RoleKey | null>(opened?.roleKey ?? null);
   // 공고(JD)를 직접 붙여넣으면 그 공고의 자격요건으로 경험을 맞추고, 직무 유형도 공고에서 정한다
-  const [jdText, setJdText] = React.useState(opened?.jdText ?? d.coverLetters.find((c) => c.companyId === startId && c.jdText)?.jdText ?? "");
+  const [jdText, setJdText] = React.useState(opened?.jdText ?? my?.record.text ?? d.coverLetters.find((c) => c.companyId === startId && c.jdText)?.jdText ?? "");
   const jd = jdText.trim() ? parseJD(jdText) : null;
   const [jdOpen, setJdOpen] = React.useState(false);
   const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? jd?.roleKey ?? guessRoleKey(jobTitle);

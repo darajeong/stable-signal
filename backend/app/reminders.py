@@ -6,7 +6,7 @@
   더 뒤의 알림은 Vercel이 매일 아침 서버를 깨울 때(vercel.json → /api/wake) 이어받는다.
   GitHub Actions(.github/workflows/reminders.yml)는 한 시간마다 돌게 해 뒀지만 자주 빠져서 보조로만 쓴다(12/23).
 - 같은 알림은 한 번만 보낸다. 상태를 '보내는 중'으로 먼저 바꾼 쪽만 보낸다.
-- 슬랙은 팀 채널이라 팀 시연 키가 있는 브라우저만 고를 수 있다.
+- 슬랙은 내 슬랙을 연결한 사람은 내 슬랙으로(app/my_slack.py), 아니면 팀 시연 키가 있는 브라우저만 팀 채널로 보낸다.
 """
 import logging
 import os
@@ -25,6 +25,7 @@ from sqlalchemy import JSON, Column, String, Table, func, insert, select, update
 
 from . import notify, store as st
 from .google_link import Google, GoogleError
+from .my_slack import MySlack, safe
 from .usage import track
 
 log = logging.getLogger(__name__)
@@ -226,8 +227,8 @@ class TooMany(Exception):
 
 
 class Reminders:
-    def __init__(self, service, google: Google):
-        self.service, self.google = service, google
+    def __init__(self, service, google: Google, slack: MySlack):
+        self.service, self.google, self.slack = service, google, slack
         self.engine = service.store.engine
         self.wake, self.stopped = threading.Event(), False
         self.thread: threading.Thread | None = None
@@ -281,12 +282,13 @@ class Reminders:
         try:
             if channel == "gmail":
                 self.google.mail_me(row["owner"], f"[Stable Signal] {row['title']}", text)
+            elif self.slack.status(row["owner"])["on"]:  # 내 슬랙을 연결한 사람은 내 슬랙으로
+                if error := self.slack.send(row["owner"], {"text": safe(text)}):
+                    return f"보내지 못함({error})"
             else:
                 if not notify.slack_ready(self.service.settings):
                     return "보내지 못함(슬랙이 꺼져 있음)"
-                # <!channel>처럼 모두를 부르는 글이 되지 않게 한다
-                safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                if error := self.service.notifier(self.service.settings, safe):
+                if error := self.service.notifier(self.service.settings, safe(text)):
                     return f"보내지 못함({error})"
         except GoogleError as error:
             return f"보내지 못함({error})"

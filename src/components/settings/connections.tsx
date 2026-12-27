@@ -3,13 +3,15 @@ import * as React from "react";
 import { CalendarDays, Mail, MessageSquare, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { forgetProfile } from "@/features/backend/mail-pick";
 import { mailsKey } from "@/features/backend/mails";
-import { bookedRows, cancelReminder, disconnectGoogle, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
+import { bookedRows, cancelReminder, disconnectGoogle, disconnectSlack, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useData, useMe } from "@/stores/data";
 import { AddReminder, EditReminder } from "@/components/reminders/reminder-form";
 import { Badge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
+import { SlackDialog } from "./my-slack";
 
 const reason = (e: unknown) => ({ description: e instanceof Error ? e.message : undefined });
 
@@ -58,8 +60,8 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
   // 구글이 끊은 연결을 새로 맺는다. 서버는 열쇠만 바꾸므로 예약한 알림과 공고 소식은 남는다. 켜 둔 메일 읽기 권한도 다시 묻는다
   const reconnect = () => run(() => startGoogle("/settings#channels", !!links?.google.mail), "구글 연결을 시작하지 못했어요.");
   const disconnect = () => {
-    if (!window.confirm(`구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.${links?.google.mail ? " 알림 메일 읽기도 꺼지고, 찾아 둔 공고 소식도 지워요." : ""}`)) return;
-    void run(async () => { await disconnectGoogle(); await load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
+    if (!window.confirm(`구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.${links?.google.mail ? " 알림 메일 읽기도 꺼지고, 찾아 둔 공고 소식과 고른 공고, 맡긴 경력 요약도 지워요." : ""}`)) return;
+    void run(async () => { await disconnectGoogle(); forgetProfile(); await load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
   };
 
   const g = links?.google;
@@ -83,11 +85,50 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
           </div>
         </div>
       )}
-      <Line icon={<MessageSquare />} title="Slack" desc={links?.slack ? "팀 슬랙 채널로 보내요." : "팀 시연 키가 있는 브라우저에서만 팀 채널로 보낼 수 있어요."}>
-        <Badge tone={links?.slack ? "success" : "outline"}>{state || (links?.slack ? "연결됨" : "연결 안 됨")}</Badge>
-      </Line>
+      <SlackLine links={links} state={state} busy={busy} load={load} run={run} />
       {error && <p className="py-2 text-right text-[12px] text-warning">연결 상태를 불러오지 못했어요. <button type="button" className="font-medium underline" onClick={() => void load()}>다시 확인</button></p>}
     </>
+  );
+}
+
+/** 슬랙: 로그인한 사람은 자기 슬랙을 연결한다. 연결하지 않았고 팀 시연 키가 있는 브라우저면 팀 채널로 간다 */
+function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "busy" | "load" | "run"> & { state: string }) {
+  const client = useQueryClient();
+  const account = useAccountId();
+  const [open, setOpen] = React.useState(false);
+  const loaded = !!links;
+  React.useEffect(() => { // 이 줄의 길이가 서버 답에 따라 달라져서, #slack으로 들어왔으면 답이 온 뒤에 자리로 옮긴다
+    if (loaded && window.location.hash === "#slack") document.getElementById("slack")?.scrollIntoView({ block: "center" });
+  }, [loaded]);
+  const mine = links?.my_slack;
+  const changed = () => { void load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); };
+  const disconnect = () => {
+    if (!window.confirm("슬랙 연결을 끊을까요? 저장해 둔 주소를 지우고, 앞으로 슬랙으로 알리지 않아요.")) return;
+    void run(async () => { await disconnectSlack(); changed(); toast("슬랙 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
+  };
+  const team = links?.slack && !mine?.on;
+  const desc = mine?.on ? "메일에서 고른 공고와 예약한 알림을 내 슬랙으로 보내요."
+    : team ? "지금은 팀 슬랙 채널로 보내요. 내 슬랙을 연결하면 내 슬랙으로만 와요."
+      : "메일에서 고른 공고와 예약한 알림을 내 슬랙으로 받아요.";
+  return (
+    <div id="slack" className="scroll-mt-32 border-b border-border last:border-0">
+      <Line icon={<MessageSquare />} title="Slack" desc={desc} extra={<>
+        {mine?.error && <p role="status" className="mt-1 text-[12px] text-warning">{mine.error}</p>}
+        {links && !account && <p className="mt-1 text-[12px] text-muted">로그인하면 내 슬랙을 연결할 수 있어요.</p>}
+        {mine?.on && !state && (
+          <div className="mt-2 flex items-center gap-1.5">
+            <Button size="xs" variant="secondary" onClick={() => setOpen(true)} disabled={busy}>{mine.error ? "다시 연결" : "바꾸기"}</Button>
+            <Button size="xs" variant="ghost" onClick={disconnect} disabled={busy}>끊기</Button>
+          </div>
+        )}
+      </>}>
+        {state ? <Badge tone="outline">{state}</Badge> : mine?.on ? (
+          <Badge tone={mine.error ? "warning" : "success"}>{mine.error ? "다시 연결 필요" : "연결됨"}</Badge>
+        ) : account && mine?.ready ? <Button size="xs" onClick={() => setOpen(true)} disabled={busy}>내 슬랙 연결</Button>
+          : <Badge tone={team ? "success" : "outline"}>{team ? "팀 채널" : "연결 안 됨"}</Badge>}
+      </Line>
+      <SlackDialog open={open} onOpenChange={setOpen} onConnected={changed} />
+    </div>
   );
 }
 
