@@ -15,8 +15,8 @@ import { Sig } from "@/components/brand/sig";
 import { supabase } from "@/lib/supabase";
 import { enterAccount, setTraceConsent } from "@/features/backend/account";
 import { useData } from "@/stores/data";
-import { accountName, workspaceIdOf } from "@/lib/my-workspace";
-import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, entryLink, workspaceDestination } from "@/lib/entry-navigation";
+import { accountName, suggestedName, workspaceIdOf } from "@/lib/my-workspace";
+import { AUTH_DESTINATION_KEY, PENDING_ANALYZE_KEY, asksFirst, entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 
 export default function AuthCallbackPage() {
@@ -28,7 +28,7 @@ export default function AuthCallbackPage() {
   const [busy, setBusy] = React.useState(false);
   const started = React.useRef(false);
 
-  const finish = React.useCallback(() => {
+  const finish = React.useCallback((returning: boolean) => {
     const draft = sessionStorage.getItem(AUTH_DESTINATION_KEY);
     sessionStorage.removeItem(AUTH_DESTINATION_KEY);
     let entry: { destination?: string } | null = null;
@@ -45,8 +45,10 @@ export default function AuthCallbackPage() {
     }
     toast.success("로그인했어요.");
     // 로그인으로 왔든 회원가입으로 왔든, 이 계정으로 처음이면 이름과 상황을 묻는 안내부터 보여 준다
-    const { byUser, currentUserId } = useData.getState();
-    const first = byUser[currentUserId]?.profile.name === undefined;
+    const { byUser, currentUserId, setProfile } = useData.getState();
+    const me = byUser[currentUserId], named = me?.profile.name !== undefined;
+    const first = asksFirst({ named, returning, destination });
+    if (!first && !named) setProfile({ name: suggestedName(me?.account) }); // 물어본 것으로 남겨, 다음 화면에서 또 묻지 않는다
     router.replace(first ? entryLink("/onboarding", destination) : destination ?? "/career/profile");
   }, [router]);
 
@@ -64,7 +66,7 @@ export default function AuthCallbackPage() {
       login(workspaceIdOf(account.userId), false, { name: accountName(data.session.user.user_metadata, account.email), email: account.email });
       setEmail(account.email);
       if (traceConsent === null) setStep("consent");
-      else finish();
+      else finish(true); // 전에 동의 여부를 골랐으니 이미 쓰던 계정이다
     })().catch((e) => {
       setMessage(e instanceof Error ? e.message : String(e));
       setStep("error");
@@ -75,7 +77,7 @@ export default function AuthCallbackPage() {
     setBusy(true);
     try {
       await setTraceConsent(trace);
-      finish();
+      finish(false);
     } catch (e) {
       toast.error("저장하지 못했어요.", { description: e instanceof Error ? e.message : String(e) });
       setBusy(false);

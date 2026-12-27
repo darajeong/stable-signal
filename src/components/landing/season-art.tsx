@@ -3,7 +3,7 @@
  * 색 변수(--winter-*)는 season.tsx의 SeasonWindow가 정한다.
  */
 import * as React from "react";
-import { Sig } from "@/components/brand/sig";
+import { Blossom, DressedSig } from "@/components/brand/season-sig";
 
 const EDGE = { strokeWidth: 1.1, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 const MAPLE = "M12 1.5l2 4.3 3-1.7-.7 4.6 4.4-1-1.3 2.9 2.9 1.7-4.8 3.3.8 2.3-5.4-.9v5.5h-1.8V17l-5.4.9.8-2.3-4.8-3.3 2.9-1.7-1.3-2.9 4.4 1L7 4.100l3 1.700z";
@@ -58,16 +58,6 @@ export function Drifts() {
         <path {...snow} d="M179 41c5-13-6-27-27-29-13-8-30-7-42-1-17-7-40-4-55 3-16-2-32 1-44 7-5 3-2 6 4 6 12-1 19 3 31 0 13-3 21 4 34 1 13-4 24 4 37 1 14-4 23 1 32 1 11 0 18 4 21 11 2 5 7 5 9 0Z" />
       </svg>
     </>
-  );
-}
-
-/** 다섯 잎 꽃 한 송이 (중심 x, y) */
-function Blossom({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
-  return (
-    <g transform={`translate(${x} ${y}) scale(${r / 10})`}>
-      {[0, 72, 144, 216, 288].map((a) => <ellipse key={a} transform={`rotate(${a})`} cy="-5.6" rx="4.3" ry="5.2" fill={color} stroke="#ec8fb0" strokeWidth=".7" />)}
-      <circle r="2.7" fill="#fbbf24" />
-    </g>
   );
 }
 
@@ -158,16 +148,6 @@ function Letter({ x = 12, y = 20, scale = 1, turn = -5 }: { x?: number; y?: numb
   );
 }
 
-/** 계절 소품을 걸친 시그. children은 시그와 같은 64x64 자리에 그린다 */
-function DressedSig({ size, children }: { size: number; children: React.ReactNode }) {
-  return (
-    <span className="relative block" style={{ width: size, height: size }}>
-      <Sig size={size} mood="cheer" />
-      <svg className="absolute inset-0 overflow-visible" width={size} height={size} viewBox="0 0 64 64" fill="none">{children}</svg>
-    </span>
-  );
-}
-
 /** 탈것(그림 118x66, 바닥이 윗변에 닿는다)과 그 위의 시그 */
 function Ride({ art, sig, at }: { art: React.ReactNode; sig: React.ReactNode; at: string }) {
   return (
@@ -184,13 +164,7 @@ export function WinterRide() {
     <Ride
       at="absolute bottom-[14px] left-[50px]"
       art={<><path d="M16 50h70M28 50v9M74 50v9M8 60h84c10 0 15-5 15-12" stroke="var(--winter-wood)" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /><Letter /></>}
-      sig={<DressedSig size={48}>
-        <path {...snow} strokeWidth={1.1} d="M18.5 23.5C19 17.5 25 14.5 31 15.2c7-1.2 14 2 14.7 8 .3 2.4-2.4 2.8-3.9 1.3-1.8-1.7-3.8.9-6 0-2-.9-3.7 1.2-5.8.2-2-.9-3.7 1.1-5.8.4-1.9-.7-5.9 1.7-5.7-1.6Z" />
-        <path d="M40 48.5c3 4.5 3.5 9.5 2.6 15.5l6.9.8c1-6.6.3-12.3-3.2-17.8Z" fill="#ef5f6b" stroke="#c93f4e" strokeWidth="1.1" strokeLinejoin="round" />
-        <path d="M43.3 58.5l6.7.6" stroke="#fff" strokeWidth="1.8" />
-        <path d="M13.7 44.2C22 51 42 51 50.3 44.2c1.8 1.7 1.7 4.6.2 6.2C41 57.6 23 57.6 13.5 50.4c-1.5-1.6-1.6-4.5.2-6.2Z" fill="#ef5f6b" stroke="#c93f4e" strokeWidth="1.1" strokeLinejoin="round" />
-        <path d="M22.5 48.7l-1.3 5.5M32 50v5.7M41.5 48.7l1.3 5.5" stroke="#fff" strokeWidth="1.8" />
-      </DressedSig>}
+      sig={<DressedSig season="winter" size={48} />}
     />
   );
 }
@@ -212,7 +186,7 @@ export function SpringRide() {
         <Letter x={84} y={9} scale={0.72} turn={8} />
         <path d="M82 24h34l-4 15H86Z" fill="#d9a766" stroke="#b07f3f" {...EDGE} /><path d="M84 29h30M85.5 34h27M92 24l1.5 15M99 24v15M106 24l-1.5 15" stroke="#b07f3f" strokeWidth="1" />
       </>}
-      sig={<DressedSig size={46}><Blossom x={46} y={21} r={9} color="#fbb6cc" /></DressedSig>}
+      sig={<DressedSig season="spring" size={46} />}
     />
   );
 }
@@ -227,10 +201,7 @@ export function SummerRide() {
         <path d="M12 56.500c26 5 66 4.5 92-2.5" stroke="#ef7f6d" strokeWidth="2.6" strokeLinecap="round" />
         <Letter x={12} y={19} />
       </>}
-      sig={<DressedSig size={48}>
-        <path d="M20 29.500h10.500c.8 0 1.3.6 1.2 1.4-.4 3.4-2.5 5.3-5.5 5.300s-5.3-2-5.7-5.300M44 29.500H33.500c-.8 0-1.3.6-1.2 1.4.4 3.4 2.5 5.3 5.5 5.300s5.3-2 5.7-5.3" fill="#27303f" />
-        <path d="M18.5 29.800h27" stroke="#27303f" strokeWidth="2.2" strokeLinecap="round" /><path d="M23 31.500l2 2.300M36 31.500l2 2.3" stroke="#fff" strokeOpacity=".7" strokeWidth="1.2" strokeLinecap="round" />
-      </DressedSig>}
+      sig={<DressedSig season="summer" size={48} />}
     />
   );
 }
@@ -245,9 +216,7 @@ export function AutumnRide() {
         <path d="M2 51c30 4 76 4 112-1M34 54l-8 5M54 54.500l-7 7M76 54l-5 7.500M96 52.500l-6 6.5" stroke="#c4642c" strokeWidth="1.5" strokeLinecap="round" />
         <Letter x={12} y={20} />
       </>}
-      sig={<DressedSig size={48}>
-        <path d="M15.5 23.500C14 16 23 11.5 33 12s17.5 5 16 11c-.5 2-2.5 2.5-4.5 1.8-8-2.8-17-2.6-24.5 0-2 .7-4 .5-4.5-1.300Z" fill="#a8553a" stroke="#7f3c27" {...EDGE} /><path d="M32.5 12c0-1.8.6-3 1.8-4" stroke="#7f3c27" strokeWidth="2" strokeLinecap="round" />
-      </DressedSig>}
+      sig={<DressedSig season="autumn" size={48} />}
     />
   );
 }

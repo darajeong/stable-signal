@@ -34,7 +34,7 @@ export function PickConsent({ account, slack, open, onOpenChange }: { account: s
         <DialogContent size="sm" title="먼저 내 경험을 넣어 주세요" desc="메일 속 공고를 ‘내 경험’에 저장한 프로젝트와 비교해요."
           footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>나중에</Button><Link href="/career/experience" className={buttonVariants()}>내 경험으로 가기</Link></>}>
           <div className="space-y-2 text-[13px] leading-relaxed text-fg-2">
-            <p>{d.projects.length ? "저장한 프로젝트를 모두 숨겨 두었어요. 내 경험에서 비교에 쓸 프로젝트를 다시 체크해 주세요." : "이 계정에는 아직 저장한 경험이 없어요. 이력서나 포트폴리오를 PDF나 Word로 올리면 AI가 프로젝트로 정리해요."}</p>
+            <p>{d.projects.length ? "저장한 프로젝트를 모두 숨겨 두었어요. 내 경험에서 비교에 쓸 프로젝트의 체크를 풀어 주세요." : "이 계정에는 아직 저장한 경험이 없어요. 이력서나 포트폴리오를 PDF나 Word로 올리면 AI가 프로젝트로 정리해요."}</p>
             <p>채용 사이트에 설정해 둔 조건은 다시 적지 않아도 돼요. 희망 직무는 적어 두면 더 잘 골라요.</p>
             {!d.projects.length && <p className="text-muted">경험은 넣은 브라우저에만 저장돼요. 다른 컴퓨터나 데모 화면에서 본 경험은 여기에 없어요.</p>}
           </div>
@@ -49,7 +49,7 @@ export function PickConsent({ account, slack, open, onOpenChange }: { account: s
               {missing && <dd className="mt-1 text-fg-2">{missing}도 적어 두면 안 맞는 공고를 더 잘 걸러요. 안 적어도 켤 수 있어요. <Link href="/career/profile" className="font-medium text-primary hover:underline">적으러 가기</Link></dd>}</div>
             <div><dt className="font-semibold">맡기지 않는 것</dt><dd className="mt-1 text-fg-2">이름, 연락처, 연봉, 다닌 회사 이름 칸, 올린 파일은 보내지 않아요. 경험 글 안에 직접 적은 회사 이름은 함께 가요.</dd></div>
             <div><dt className="font-semibold">어떻게 쓰나요</dt><dd className="mt-1 text-fg-2">잠가서 저장하고, 메일이 오면 메일 속 공고와 함께 AI(OpenAI)가 비교하는 데만 써요. 내용을 고치면 이 브라우저가 다시 맡겨요.</dd></div>
-            <div><dt className="font-semibold">어디로 알려 주나요</dt><dd className="mt-1 text-fg-2">{slack ? "메일 한 통마다 고른 공고 하나를 내 슬랙과 홈에서 볼 수 있어요." : "아직 슬랙을 연결하지 않아서 홈에서만 볼 수 있어요. 환경설정 › 알림에서 내 슬랙을 연결하면 슬랙으로도 와요."}</dd></div>
+            <div><dt className="font-semibold">어디로 알려 주나요</dt><dd className="mt-1 text-fg-2">{slack ? "메일 한 통마다 고른 공고 하나를 내 슬랙과 ‘공고별 지원 준비’에서 볼 수 있어요." : "아직 슬랙을 연결하지 않아서 ‘공고별 지원 준비’에서만 볼 수 있어요. 환경설정 › 알림에서 내 슬랙을 연결하면 슬랙으로도 와요."}</dd></div>
             <div><dt className="font-semibold">언제 지우나요</dt><dd className="mt-1 text-fg-2">환경설정 › 알림에서 끄거나, 메일 읽기를 모두 끄거나, 계정을 지우면 바로 지워요.</dd></div>
           </dl>
           {!profile.experiences.length && <p role="status" className="mt-4 text-[13px] text-warning">저장한 경험이 없어서 희망 조건만으로 비교해요. <Link href="/career/experience" className="font-medium underline">내 경험 넣기</Link></p>}

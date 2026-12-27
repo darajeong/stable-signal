@@ -13,7 +13,6 @@
 | MY 커리어 | 추천 직무 | `/career/recommendations` | 정상 |
 | 직무 탐색 | 공고 검색 | `/jobs` | 정상 (실제 공고가 먼저, 예시 공고는 `/jobs?tab=mock`. `?reco=1`이면 내 추천 직무만) |
 | 직무 탐색 | 공고 분석 | `/jobs/analyze` | 정상 (JD 텍스트 파싱 실제, URL 수집은 미연결 안내. PDF는 쪽마다 글자인지 그림인지 보고, 그림인 쪽만 AI가 읽음) |
-| 직무 탐색 | 메일에서 고른 공고 | `/jobs/mail?pick=…` | 정상 (로그인하고 메일 읽기·공고 고르기를 켠 사람만. 슬랙 단추가 여는 화면) |
 | 직무 탐색 | 직무 체험 | `/jobs/[id]/preview` | 정상 (AI 추론 표시) |
 | 직무 탐색 | 적합도 분석 | `/jobs/[id]/match` | 정상 |
 | 기업 분석 | 기업 검색 | `/companies` | 정상 |
@@ -32,7 +31,9 @@
 | 면접 준비 | AI 모의 면접 | `/interview/practice` | 텍스트 시뮬레이션 + 브라우저 음성 인식(지원 시) |
 | 면접 준비 | 면접 복기 | `/interview/history` | 정상 |
 | 지원 관리 | 지원 현황 | `/applications` | 정상 (칸반·리스트·캘린더) |
-| 지원 관리 | 공고별 지원 준비 | `/applications/[id]` | 정상 (12개 탭) |
+| 지원 관리 | 공고별 지원 준비 | `/applications/prepare` | 정상 (지원서를 쓰고 있는 공고와, 시그가 메일에서 고른 공고) |
+| 지원 관리 | 공고별 지원 준비 › 고른 공고 하나 | `/jobs/mail?pick=…` | 정상 (로그인하고 메일 읽기·공고 고르기를 켠 사람만. 슬랙 단추가 여는 화면) |
+| 지원 관리 | 공고별 지원 준비 › 예시 지원 건 | `/applications/[id]` | 정상 (12개 탭) |
 | 지원 관리 | 처우 협의 | `/applications/offers` | 정상 (모의 발송) |
 | 지원 관리 | 입사 준비 | `/applications/onboarding` | 정상 |
 | MY & 설정 | 가치관 탐색 | `/my/values` | 정상 |

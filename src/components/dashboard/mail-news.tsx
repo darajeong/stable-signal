@@ -1,7 +1,7 @@
 "use client";
 /**
  * 홈: 채용 사이트 알림 메일에서 찾은 소식. 환경설정에서 메일 읽기를 켠 사람에게 보인다.
- * - 공고 고르기를 켰으면 메일마다 내 경력과 가장 잘 맞는 하나(backend/app/mail_pick.py)와, 조용히 넘긴 메일의 이유
+ * - 공고 고르기를 켰으면 고른 공고가 몇 개인지 한 줄로. 목록과 조용히 넘긴 메일의 이유는 '공고별 지원 준비'에 있다(jobs/picked-postings.tsx)
  * - 메일 속 공고는 고르기를 켰든 아니든 모두 볼 수 있고, 회사·직무·지역으로 찾는다. '공고 글 넣기'는 그 공고의 창을 연다(start-posting.tsx)
  * - 마감 임박: 관심 공고 가운데 오늘부터 3일 안에 마감되는 것. 지난 마감은 보이지 않는다. 바뀐 공고는 있을 때만 (backend/app/alert_mails.py)
  * - 지원한 회사가 보낸 메일을 켰으면 그 메일에서 챙길 것을 맨 위에(apply-mails.tsx)
@@ -11,9 +11,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Inbox, Loader2, Mail, MessageSquare, Search, Target, X } from "lucide-react";
+import { ArrowRight, Inbox, Loader2, Mail, Search, Target, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
+import { MailLink } from "@/components/jobs/picked-postings";
 import { AddPostingDialog, type MailJob } from "@/components/jobs/start-posting";
 import { Badge, Card, CardHeader, Chip, Input, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -21,7 +22,7 @@ import { BackendError } from "@/features/backend/client";
 import { ApplyMailsCard } from "@/components/dashboard/apply-mails";
 import { ApplyConsent } from "@/components/settings/apply-consent";
 import { PickConsent } from "@/components/settings/pick-consent";
-import { allPostings, boxesOf, changedOf, checkMails, DUE_DAYS, dueSoon, factsOf, findPostings, mailLabel, mailsKey, nameOf, newsBadge, newsNote, sendPick, slackState, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type Mails } from "@/features/backend/mails";
+import { allPostings, boxesOf, changedOf, checkMails, DUE_DAYS, dueSoon, factsOf, findPostings, mailLabel, mailsKey, nameOf, newsBadge, newsNote, whyEmpty, type MailGroup, type MailNews, type MailPicks } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useMails } from "@/features/backend/use-mails";
@@ -29,7 +30,7 @@ import type { ImportedJob } from "@/features/job-import/parse";
 import { seoulDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 
-const FEW = 5, FEW_PICKS = 3;
+const FEW = 5;
 const FEW_MAILS = 3, MORE_MAILS = 9, FEW_POSTINGS = 3; // 넓은 화면에서 한 줄에 메일 세 통
 const FEW_FOUND = 10, MORE_FOUND = 20;
 type Add = (job: MailJob) => void;
@@ -97,7 +98,7 @@ function News({ account }: { account: string }) {
             </span>
           </div>
         )}
-        {pick && <Picks pick={pick} queryKey={queryKey} />}
+        {pick && <PickLine pick={pick} />}
         {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{whyEmpty(data)} <Link href="/settings#mails" className="whitespace-nowrap font-medium text-primary hover:underline">읽는 곳 보기</Link></p>}
         <Section title="마감 임박" note={`${DUE_DAYS}일 안에 마감되는 관심 공고예요.`} items={due} onAdd={setAdding} />
         <Section title="바뀐 공고" note="저장한 공고의 내용이 바뀌었어요." items={changed} onAdd={setAdding} />
@@ -182,7 +183,7 @@ function Group({ group, onAdd }: { group: MailGroup; onAdd: Add }) {
     <li className="min-w-0 rounded-[14px] border border-border p-4">
       <div className="flex items-start justify-between gap-3 text-[12px] text-muted">
         <span><b className="font-semibold text-fg">{group.source}</b> · {checkedAt({ checked_at: group.received_at })} · 공고 {postings.length}개</span>
-        <a href={group.mail} target="_blank" rel="noreferrer" className="shrink-0 underline-offset-2 hover:text-fg hover:underline">{mailLabel(group.mail)}</a>
+        <MailLink href={group.mail} />
       </div>
       <ul className="mt-2.5 space-y-2.5">
         {(all ? postings : postings.slice(0, FEW_POSTINGS)).map((posting) => <li key={`${posting.link} ${nameOf(posting)}`}><PostingLine job={{ ...from, posting }} onAdd={onAdd} /></li>)}
@@ -224,72 +225,20 @@ function Invite() {
   );
 }
 
-function Picks({ pick, queryKey }: { pick: MailPicks; queryKey: ReturnType<typeof mailsKey> }) {
-  const [all, setAll] = React.useState(false);
-  const { picks, quiet } = pick;
+/** 시그가 고른 공고는 '공고별 지원 준비'에 모아 두고, 홈에는 몇 개인지와 최근 것만 한 줄로 알린다 */
+function PickLine({ pick }: { pick: MailPicks }) {
+  const open = pick.picks.filter((p) => !p.best?.day || p.best.day >= seoulDay());
   return (
     <>
       {pick.working && <p role="status" className="flex items-center gap-2 px-5 pb-3 text-[13px] text-primary"><Loader2 className="size-4 animate-spin" aria-hidden />메일 속 공고를 내 경력과 비교하고 있어요.</p>}
-      {picks.length > 0 && !pick.slack && <p className="px-5 pb-3 text-[12px] text-muted">슬랙을 연결하면 고를 때마다 바로 알려 드려요. <Link href="/settings#slack" className="font-medium text-primary hover:underline">내 슬랙 연결하기</Link></p>}
-      {picks.length > 0 && (
-        <ul className="space-y-3 px-5 pb-4">
-          {(all ? picks : picks.slice(0, FEW_PICKS)).map((p) => <PickRow key={p.id} p={p} canSend={pick.slack} queryKey={queryKey} />)}
-        </ul>
-      )}
-      {picks.length > FEW_PICKS && <button type="button" onClick={() => setAll(!all)} className="px-5 pb-4 text-[13px] text-primary hover:underline">{all ? "접기" : `지난 추천 ${picks.length - FEW_PICKS}개 더 보기`}</button>}
-      {(quiet.length > 0 || pick.empty > 0) && (
-        <details className="border-t border-border px-5 py-3">
-          <summary className="cursor-pointer text-[13px] text-fg-2">조용히 넘긴 메일 <b className="num font-semibold">{quiet.length + pick.empty}</b>통 <span className="text-muted">· 맞는 공고가 없어서 알리지 않았어요</span></summary>
-          <ul className="mt-2 divide-y divide-border">
-            {quiet.map((p) => (
-              <li key={p.id} className="flex items-start justify-between gap-3 py-2.5 text-[13px]">
-                <span className="min-w-0"><span className="block">{p.why}</span><span className="block text-[12px] text-muted">{p.source} · {checkedAt({ checked_at: p.received_at })} · 공고 {p.total}개</span></span>
-                <Link href={`/jobs/mail?pick=${p.id}`} className="shrink-0 text-[12px] font-medium text-primary hover:underline">살펴보기</Link>
-              </li>
-            ))}
-            {pick.empty > 0 && <li className="py-2.5 text-[13px] text-muted">공고가 들어 있지 않은 이벤트·안내 메일 {pick.empty}통</li>}
-          </ul>
-        </details>
+      {open.length > 0 && (
+        <Link href="/applications/prepare" className="group mx-5 mb-4 flex items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
+          <Target className="size-4 shrink-0 text-primary" aria-hidden />
+          <span className="min-w-0 flex-1"><b className="font-semibold">시그가 고른 공고 <span className="num text-primary">{open.length}</span></b><span className="block truncate text-fg-2">최근: {nameOf(open[0].best!)}</span></span>
+          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-primary group-hover:underline">보러 가기<ArrowRight className="size-4" aria-hidden /></span>
+        </Link>
       )}
     </>
-  );
-}
-
-function PickRow({ p, canSend, queryKey }: { p: MailPick; canSend: boolean; queryKey: ReturnType<typeof mailsKey> }) {
-  const client = useQueryClient();
-  const [busy, setBusy] = React.useState(false);
-  const best = p.best!;
-  const facts = factsOf(best);
-  const over = !!best.day && best.day < seoulDay();
-  const sent = slackState(p.slack);
-  const href = `/jobs/mail?pick=${p.id}`;
-  const send = async () => {
-    setBusy(true);
-    try {
-      const { slack } = await sendPick(p.id);
-      client.setQueryData<Mails>(queryKey, (old) => old?.pick ? { ...old, pick: { ...old.pick, picks: old.pick.picks.map((x) => (x.id === p.id ? { ...x, slack } : x)) } } : old);
-      if (slack === "보냄") toast.success("슬랙으로 보냈어요."); else if (slack === "보내는 중") toast("지금 보내고 있어요. 잠시만 기다려 주세요."); else toast.error("슬랙으로 보내지 못했어요.", { description: "환경설정 › 알림에서 슬랙 연결을 확인해 주세요." });
-    } catch (e) { toast.error("슬랙으로 보내지 못했어요.", reason(e)); }
-    finally { setBusy(false); }
-  };
-  return (
-    <li className="rounded-[14px] border border-border p-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
-        <span>{p.source} · {checkedAt({ checked_at: p.received_at })} · {p.total > 1 ? `공고 ${p.total}개 중 1개` : "공고 1개"}</span>
-        {over && <Badge size="sm" tone="neutral">마감 지남</Badge>}
-        {sent && <Badge size="sm" tone={sent.tone} className="sm:ml-auto">{sent.label}</Badge>}
-      </div>
-      <Link href={href} className="mt-1.5 block text-[16px] leading-snug font-semibold hover:text-primary">{nameOf(best)}</Link>
-      {facts && <p className="mt-0.5 text-[13px] text-fg-2">{facts}</p>}
-      <ul className="mt-2.5 space-y-1 text-[13px]">
-        {p.reasons.map((r) => <li key={r.text} className="flex gap-2"><Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden /><span>{r.text}{r.from && <span className="text-muted"> ({r.from})</span>}</span></li>)}
-      </ul>
-      <div className="mt-3.5 flex flex-wrap items-center gap-2">
-        <Link href={href} className={buttonVariants({ size: "sm" })}>지원 준비하기<ArrowRight /></Link>
-        {canSend && !sent?.done && <Button size="sm" variant="secondary" onClick={() => void send()} disabled={busy}><MessageSquare />{busy ? "보내는 중…" : p.slack ? "슬랙으로 다시 보내기" : "슬랙으로 보내기"}</Button>}
-        <a href={p.mail} target="_blank" rel="noreferrer" className="ml-1 text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline">{mailLabel(p.mail)}</a>
-      </div>
-    </li>
   );
 }
 
@@ -323,7 +272,7 @@ function Row({ item, onAdd }: { item: MailNews; onAdd: Add }) {
         <a href={item.link ?? item.mail} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium hover:text-primary">{nameOf(item)}</a>
         <span className="block truncate text-[12px] text-muted" title={newsNote(item)}>{newsNote(item)}</span>
         <span className="block text-[12px] text-muted">
-          {item.source} · {checkedAt({ checked_at: item.received_at })} · <a href={item.mail} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-fg hover:underline">{mailLabel(item.mail)}</a>
+          {item.source} · {checkedAt({ checked_at: item.received_at })} · <a href={item.mail} target="_blank" rel="noreferrer" className="text-[13px] font-medium whitespace-nowrap text-primary hover:underline">{mailLabel(item.mail)}</a>
           {item.found && " · 회사 채용 페이지에서 같은 공고를 찾았어요"}
         </span>
       </span>
