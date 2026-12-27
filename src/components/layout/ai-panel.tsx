@@ -156,7 +156,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
           ))}
         </div>
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2 rounded-[12px] border border-border bg-surface p-1.5 focus-within:border-primary focus-within:ring-4 focus-within:ring-[var(--ring)]">
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} rows={compact ? 1 : 2} placeholder="시그에게 물어보세요" className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] outline-none placeholder:text-muted" aria-label="메시지 입력" />
+          <textarea value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(input); } }} rows={compact ? 1 : 2} placeholder="시그에게 물어보세요" className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-2 py-1.5 text-[14px] placeholder:text-muted" style={{ outline: "none" }} aria-label="메시지 입력" />
           <button type="submit" disabled={!input.trim() || !!typing} className="inline-flex size-8 items-center justify-center rounded-[9px] bg-primary text-primary-fg disabled:opacity-40" aria-label="보내기"><ArrowUp className="size-4" /></button>
         </form>
         <div className="mt-2 flex items-center justify-between">
