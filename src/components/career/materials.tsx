@@ -39,7 +39,7 @@ const LINKS: { kind: LinkKind; name: string; icon: React.ReactNode; hint: string
 
 /** 넣은 자료가 쓰이는 곳. 실제로 쓰는 화면만 적는다. note: 저절로 들어가는지, 빼거나 고르려면 어디를 누르는지 */
 const USES: { what: string; where: { name: string; href: string }[]; note: string }[] = [
-  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?tab=real&reco=1" }], note: "저절로 들어가요. 빼고 싶은 프로젝트는 아래 ‘내 프로젝트’에서 스위치를 끄세요." },
+  { what: "프로젝트가", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "자기소개서", href: "/studio/cover-letter" }, { name: "면접 연습", href: "/interview/practice" }, { name: "추천 공고", href: "/jobs?reco=1" }], note: "저절로 들어가요. 자료를 통째로 빼려면 바로 아래 ‘올린 자료’에서 스위치를 끄고, 프로젝트 하나만 빼려면 ‘내 프로젝트’에서 체크를 푸세요." },
   { what: "학력·회사·강점·자격증이", where: [{ name: "경력기술서", href: "/studio/resume/write" }, { name: "내 프로필", href: "/career/profile?import=1" }], note: "경력기술서는 빈 칸에만 저절로 들어가요. 직접 고르려면 ‘자료에서 불러오기’를 눌러 맞는 것만 고르세요." },
 ];
 /** 큰 화면에서 자료 한 줄의 칸 너비. 칸을 고르게 벌려 오른쪽 끝에 몰리지 않게 한다 */
@@ -112,7 +112,7 @@ export function Materials() {
     if (!removing) return;
     const n = onlyHere(removing.id);
     await removeDoc(removing, withProjects);
-    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 껐어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '꺼 둔 프로젝트 보기'에서 다시 켤 수 있어요." : undefined });
+    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 숨겼어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '숨긴 프로젝트 보기'에서 다시 체크할 수 있어요." : undefined });
     setRemoving(null);
   };
 
@@ -187,7 +187,7 @@ export function Materials() {
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
             <div className="border-t border-border">
-              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 꺼지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
+              <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 숨겨지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
               <div className={cn("mt-2 hidden border-b border-border px-4 pb-2 text-[12px] text-muted", COLS)} aria-hidden>{["자료", "자료 종류", "올린 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <span key={h}>{h}</span>)}</div>
               <ul className="divide-y divide-border">{d.documents.map((doc) => {
                 const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
@@ -230,9 +230,9 @@ export function Materials() {
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         {removing && (
           <DialogContent title="자료 빼기" desc={removing.name} size="sm"
-            footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 끄기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
+            footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 숨기기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
             <p className="text-[14px] text-fg-2">{onlyHere(removing.id)
-              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 끌까요? 지우지는 않고 꺼 둔 프로젝트로 보관해요.</>
+              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 숨길까요? 지우지는 않고 숨긴 프로젝트로 보관해요.</>
               : "이 자료를 지울까요? 만들어 둔 프로젝트는 그대로 있어요."}</p>
           </DialogContent>
         )}

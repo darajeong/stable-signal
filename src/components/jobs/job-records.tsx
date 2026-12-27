@@ -50,7 +50,7 @@ export function useRecordSave() {
 export function useAllRecords() {
   const { d } = useUserData();
   return React.useMemo(() => {
-    const list: JobRecord[] = (d.jobHistory ?? []).map((r) => {
+    const list: JobRecord[] = (d.jobHistory ?? []).filter((r) => !r.brief).map((r) => { // 공고 글이 없는 기록은 분석을 열 수 없다
       if (r.kind !== "catalog" || !r.jobId) return r;
       const j = JOBS.find((x) => x.id === r.jobId);
       if (!j) return r;

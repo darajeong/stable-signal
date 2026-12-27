@@ -4,7 +4,8 @@ import type { MailPosting } from "@/features/backend/mails";
 import { slackAppLink } from "@/features/backend/reminders";
 import type { JobRecord } from "@/features/job-history";
 import { emptyProfile } from "@/lib/my-workspace";
-import { myPostingFor, postingLabel, recordOf, withRecord } from "@/features/my-posting";
+import { briefRecord, myPostingFor, postingLabel, putRecord, recordOf, withRecord } from "@/features/my-posting";
+import { applyMatch, EMPTY_PLAN, sheetTargets, withBrief } from "@/features/career-sheet";
 import type { Project } from "@/types";
 
 const project = (more: Partial<Project> = {}): Project => ({
@@ -78,6 +79,42 @@ describe("직접 넣은 공고로 이어 가기", () => {
   it("주소와 이름표를 만든다", () => {
     expect([withRecord("/studio/resume", "c-1"), withRecord("/studio/resume?doc=a", "c-1")]).toEqual(["/studio/resume?record=c-1", "/studio/resume?doc=a&record=c-1"]);
     expect(postingLabel({ company: "", title: "기획자" })).toBe("[포지션] 기획자");
+  });
+});
+
+describe("공고 글 없이 경력기술서부터 시작하기", () => {
+  const posting: MailPosting = { company: "가상상점", title: "서비스 기획자", place: "서울", career: "경력 3년 이상", deadline: "", day: null, link: "https://job.example/1", found: null };
+  const d = { userId: "me", profile: emptyProfile("me"), projects: [project(), project({ id: "p2", name: "정산 화면 개선" }), project({ id: "p3", name: "숨긴 일", archived: true })] };
+  const reasons = [{ from: null, text: "희망 직무예요." }, { from: "정산 화면 개선", text: "화면을 다시 기획했어요." }, { from: "정산 화면 개선", text: "문의를 줄였어요." }, { from: "숨긴 일", text: "숨겼어요." }];
+  const brief = briefRecord(d, posting, "사람인", reasons);
+
+  it("메일에 적힌 것과 맞았던 내 프로젝트만 담는다", () => {
+    expect(brief).toMatchObject({ companyName: "가상상점", title: "서비스 기획자", source: { source: "사람인", url: "https://job.example/1" }, brief: { picks: [{ id: "p2", why: "화면을 다시 기획했어요." }] } });
+    expect(brief.text).toBe("[회사] 가상상점\n[포지션] 서비스 기획자\n근무 지역: 서울\n경력: 경력 3년 이상");
+  });
+  it("맞았던 프로젝트를 맨 앞에 넣고, 공고가 찾는 것은 아는 척하지 않는다", () => {
+    const ai = { points: [{ label: "기획", quote: "", projects: ["p1"] }], kpis: ["전환율"], picks: [{ id: "p1", why: "앱을 개편했어요." }, { id: "p2", why: "또 골랐어요." }] };
+    const got = withBrief(ai, brief.brief)!;
+    expect(got).toEqual({ points: [], kpis: ["전환율"], picks: [{ id: "p2", why: "화면을 다시 기획했어요." }, { id: "p1", why: "앱을 개편했어요." }] });
+    expect(applyMatch(EMPTY_PLAN, got, ["p1", "p2", "p4"], "2026-12-28", true)).toMatchObject({ excluded: ["p4"], order: ["p2", "p1", "p4"] });
+    expect(withBrief(null, brief.brief)!.picks.map((p) => p.id)).toEqual(["p2"]); // AI가 쉬고 있어도
+    expect([withBrief(ai, undefined), withBrief(null, { picks: [] })]).toEqual([ai, null]);
+  });
+  it("공고 글을 넣으면 그 공고로 바뀌고, 써 둔 글은 그대로 옮긴다", () => {
+    const key = `record:${brief.id}`, plan = { ...EMPTY_PLAN, items: { p2: {} as never }, match: { points: [], kpis: [], picks: [], seen: [], at: "" } };
+    const first = { ...putRecord({}, brief), careerSheets: { none: EMPTY_PLAN, [key]: plan }, careerTarget: key };
+    const full = { ...brief, brief: undefined, id: "c-full", title: "서비스 기획", text: "주요 업무\n- 가입 화면 기획" }; // 주소가 같으면 같은 공고
+    const got = putRecord(first, full);
+    expect(got.jobHistory!.map((r) => r.id)).toEqual(["c-full"]);
+    expect(got).toMatchObject({ careerTarget: "record:c-full", careerSheets: { none: EMPTY_PLAN, "record:c-full": { items: { p2: {} }, match: undefined } } });
+    expect(Object.keys(got.careerSheets!)).not.toContain(key);
+    expect(putRecord({ jobHistory: first.jobHistory }, { ...full, companyName: "다른 회사", source: undefined })).toMatchObject({ jobHistory: [{ id: "c-full" }, { id: brief.id }] });
+  });
+  it("경력기술서가 고를 수 있는 공고이고, 공고 글까지 넣은 기록을 먼저 찾는다", () => {
+    const { jobHistory } = putRecord({}, brief);
+    expect(sheetTargets({ jobHistory, applications: [], jobVersions: {}, knownVersions: {} })[0]).toMatchObject({ key: `record:${brief.id}`, label: "가상상점 · 서비스 기획자", record: { brief: { picks: [{ id: "p2" }] } } });
+    const full = { ...brief, id: "c-full", saved: false, brief: undefined };
+    expect([recordOf([...jobHistory!, full], posting)?.id, recordOf(jobHistory, posting)?.id]).toEqual(["c-full", brief.id]);
   });
 });
 

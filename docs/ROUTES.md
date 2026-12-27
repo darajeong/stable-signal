@@ -11,8 +11,8 @@
 | MY 커리어 | 프로젝트 보관함 | `/career/projects` | 정상 |
 | MY 커리어 | 강점과 약점 | `/career/personality` | 규칙 기반 분석 |
 | MY 커리어 | 추천 직무 | `/career/recommendations` | 정상 |
-| 직무 탐색 | 공고 검색 | `/jobs` | 정상 (Mock Adapter) |
-| 직무 탐색 | 공고 분석 | `/jobs/analyze` | 정상 (JD 텍스트 파싱 실제, URL 수집은 미연결 안내) |
+| 직무 탐색 | 공고 검색 | `/jobs` | 정상 (실제 공고가 먼저, 예시 공고는 `/jobs?tab=mock`. `?reco=1`이면 내 추천 직무만) |
+| 직무 탐색 | 공고 분석 | `/jobs/analyze` | 정상 (JD 텍스트 파싱 실제, URL 수집은 미연결 안내. PDF는 쪽마다 글자인지 그림인지 보고, 그림인 쪽만 AI가 읽음) |
 | 직무 탐색 | 메일에서 고른 공고 | `/jobs/mail?pick=…` | 정상 (로그인하고 메일 읽기·공고 고르기를 켠 사람만. 슬랙 단추가 여는 화면) |
 | 직무 탐색 | 직무 체험 | `/jobs/[id]/preview` | 정상 (AI 추론 표시) |
 | 직무 탐색 | 적합도 분석 | `/jobs/[id]/match` | 정상 |

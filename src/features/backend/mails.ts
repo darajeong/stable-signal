@@ -41,6 +41,15 @@ export interface MailPick {
   /** 조용히 넘긴 이유 */
   why: string; mail: string;
 }
+/** 시험 알림(backend/app/mail_pick.py SAMPLE)의 단추를 누르면 보이는 예시. 회사와 공고는 모두 지어냈다 */
+export const SAMPLE_PICK: MailPick = {
+  id: "sample", source: "링크드인", received_at: "2027-01-04T00:00:00+09:00", total: 5, decision: "고름", slack: "보냄", why: "", mail: "",
+  best: { company: "가상상점", title: "서비스 기획자", place: "서울", career: "경력 3년 이상", deadline: "1월 15일 마감", day: null, link: null, found: null },
+  reasons: [{ from: null, text: "희망 직무로 고른 '서비스 기획'에 맞는 일이에요." }, { from: "멤버십 앱 개편", text: "가입 화면을 다시 기획한 경험이 앱 화면을 설계하는 이 일과 이어져요." }],
+  checks: ["메일에는 자격 요건이 없어요. 공고 글을 넣으면 내 경력과 자세히 비교해 드려요."],
+  others: [["가상무역", "해외 영업 담당자", "영업 직무예요."], ["가상은행", "서비스 기획 리드", "경력 10년 이상을 찾아요."], ["가상물류", "물류 기획", "희망 지역이 아니에요(부산)."], ["가상병원", "2027 상반기 채용", "제목만으로는 하는 일을 알 수 없어요."]]
+    .map(([company, title, why]) => ({ company, title, why, place: "", career: "", deadline: "", day: null, link: null, found: null })),
+};
 export interface MailPicks { ready: boolean; /** 내가 동의하고 켰는지 */ on: boolean; saved_at: string | null; /** 아직 비교하는 중 */ working: boolean; /** 내 슬랙을 연결했는지 */ slack: boolean; picks: MailPick[]; quiet: MailPick[]; /** 공고가 들어 있지 않던 메일 수 */ empty: number }
 /** 지원한 회사가 보낸 메일에서 고른 것 (backend/app/apply_mails.py). 메일에 적힌 글자 그대로이고, 없으면 빈 글 */
 export interface ApplyMail {
@@ -157,6 +166,26 @@ const dateText = (day: string) => `${Number(day.slice(5, 7))}월 ${Number(day.sl
 export function newsNote(news: MailNews): string {
   if (news.kind === "마감 임박") return news.day ? `${dateText(news.day)}에 마감돼요.` : news.change || "마감이 가까워요. 날짜는 메일에 없어서 공고에서 확인해 주세요.";
   return news.change || "무엇이 바뀌었는지는 메일에 없어요. 공고를 열어 확인해 주세요.";
+}
+
+/** 메일 여러 통에 든 공고를 한데 모은 것. 같은 공고가 여러 번 왔으면 가장 최근 메일의 것 하나만 둔다 */
+export interface FoundPosting { posting: MailPosting; source: string; received_at: string; mail: string }
+export function allPostings(groups: MailGroup[]): FoundPosting[] {
+  const seen = new Map<string, FoundPosting>();
+  for (const { postings, ...from } of groups) for (const posting of postings) {
+    const key = posting.link ?? `${from.source} ${posting.company} ${posting.title}`.replace(/\s+/g, "");
+    if (!seen.has(key)) seen.set(key, { ...from, posting });
+  }
+  return [...seen.values()];
+}
+/** 회사, 제목, 지역, 경력에서 찾는다. 낱말이 여럿이면 모두 든 것만. 마감이 지난 공고는 뒤로 보낸다 */
+export function findPostings(all: FoundPosting[], q: string, source = "", today = seoulDay()): FoundPosting[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const over = ({ posting: { day } }: FoundPosting) => Number(!!day && day < today);
+  return all.filter((x) => {
+    const text = [x.posting.company, x.posting.title, x.posting.place, x.posting.career, x.source].join(" ").toLowerCase(), joined = text.replace(/\s+/g, "");
+    return (!source || x.source === source) && words.every((w) => text.includes(w) || joined.includes(w));
+  }).sort((a, b) => over(a) - over(b));
 }
 
 export const nameOf = (p: { company: string; title: string }) => [p.company, p.title].filter(Boolean).join(" · ");

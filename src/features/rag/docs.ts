@@ -122,7 +122,7 @@ export function askDocs(question: string, ctx: ChatContext, d: UserData, path: s
   const jobId = openJobId(ctx, path, query);
   if (jobId) add(jobDoc(jobId, d, true));
   if (path.startsWith("/jobs/analyze")) {
-    const last = [...(d.jobHistory ?? [])].filter((r) => r.kind === "custom" && r.text).sort((a, b) => b.at.localeCompare(a.at))[0];
+    const last = [...(d.jobHistory ?? [])].filter((r) => r.kind === "custom" && r.text && !r.brief).sort((a, b) => b.at.localeCompare(a.at))[0];
     if (last) add({ ...doc(`pasted:${last.id}`, "공고", `${last.companyName} · ${last.title} (직접 붙여 넣은 공고)`, [last.text!], 5000), pin: true });
   }
   if (ctx.companyId && !path.startsWith("/studio")) add(companyDoc(ctx.companyId, true));

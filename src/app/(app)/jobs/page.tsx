@@ -31,12 +31,12 @@ export default function JobsPage() {
   return <React.Suspense><JobsTabs /></React.Suspense>;
 }
 
-/** 예시 공고(가상)와 실제 공고(회사들이 공개한 공고)는 섞지 않고 탭으로 나눈다. 주소에 ?tab=real을 남겨 뒤로 오면 그 탭이 열린다 */
+/** 실제 공고(회사들이 공개한 공고)를 먼저 보여 주고, 예시 공고(가상)는 섞지 않게 탭으로 나눈다. 주소에 ?tab=mock을 남겨 뒤로 오면 그 탭이 열린다 */
 function JobsTabs() {
   const sp = useSearchParams();
-  const [tab, setTab] = React.useState<"mock" | "real">(sp.get("tab") === "real" ? "real" : "mock");
-  const pick = (v: "mock" | "real") => { setTab(v); window.history.replaceState(null, "", v === "real" ? "/jobs?tab=real" : "/jobs"); };
-  const tabs = <Segmented value={tab} onChange={pick} options={[{ value: "mock", label: "예시 공고" }, { value: "real", label: "실제 공고" }]} />;
+  const [tab, setTab] = React.useState<"mock" | "real">(sp.get("tab") === "mock" ? "mock" : "real");
+  const pick = (v: "mock" | "real") => { setTab(v); window.history.replaceState(null, "", v === "mock" ? "/jobs?tab=mock" : "/jobs"); };
+  const tabs = <Segmented value={tab} onChange={pick} options={[{ value: "real", label: "실제 공고" }, { value: "mock", label: "예시 공고" }]} />;
   return tab === "real" ? <RealJobsScreen tabs={tabs} /> : <JobsInner tabs={tabs} />;
 }
 

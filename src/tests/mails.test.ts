@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAccount, LAST_MAILS_KEY } from "@/features/backend/client";
-import { applyFacts, askAgainIn, boxesOf, changedOf, dueSoon, factsOf, keepMails, lastMails, mailLabel, mailsKey, nameOf, naverProblem, newsBadge, newsNote, slackState, whyEmpty, type ApplyMail, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
+import { allPostings, applyFacts, askAgainIn, boxesOf, changedOf, dueSoon, factsOf, findPostings, keepMails, lastMails, mailLabel, mailsKey, nameOf, naverProblem, newsBadge, newsNote, SAMPLE_PICK, slackState, whyEmpty, type ApplyMail, type MailGroup, type MailNews, type Mails } from "@/features/backend/mails";
 import { askedMail } from "@/features/backend/reminders";
 
 const news = (kind: MailNews["kind"], received_at: string, more: Partial<MailNews> = {}): MailNews => ({ kind, company: "가상회사", title: "데이터 분석가", change: "", link: null, found: null, source: "사람인", received_at, mail: "https://mail.google.com/mail/#all/m1", ...more });
@@ -99,6 +100,27 @@ describe("고른 공고", () => {
   it("보냈을 때만 다시 보내기를 감춘다", () => {
     expect([null, "보냄", "보내는 중", "보내지 못함(슬랙이 받지 않음)"].map((s) => slackState(s)?.done ?? null)).toEqual([null, true, false, false]);
   });
+});
+
+describe("메일 속 공고에서 찾기", () => {
+  const posting = (company: string, title: string, more: Partial<MailGroup["postings"][number]> = {}) => ({ company, title, place: "서울", career: "", deadline: "", day: null, link: null, found: null, ...more });
+  const groups: MailGroup[] = [
+    { source: "사람인", received_at: "2026-12-27T04:00:00Z", mail: "m1", postings: [posting("가상상점", "서비스 기획자", { link: "https://job.example/1", day: "2026-12-20" }), posting("가상무역", "마케팅 담당자", { place: "부산" })] },
+    { source: "링크드인", received_at: "2026-12-26T04:00:00Z", mail: "m2", postings: [posting("가상은행", "서비스기획 매니저"), posting("가상상점", "서비스 기획자", { link: "https://job.example/1" })] },
+  ];
+  const all = allPostings(groups), names = (q: string, source?: string) => findPostings(all, q, source, "2026-12-28").map((x) => x.posting.company);
+  it("여러 메일에 든 같은 공고는 최근 메일의 것 하나만 센다", () => expect(all.map((x) => `${x.source} ${x.posting.company}`)).toEqual(["사람인 가상상점", "사람인 가상무역", "링크드인 가상은행"]));
+  it("회사, 직무, 지역으로 찾고 마감이 지난 것은 뒤로 보낸다", () => {
+    expect(names("서비스기획")).toEqual(["가상은행", "가상상점"]); // 띄어쓰기가 달라도
+    expect(names("기획 서울")).toEqual(["가상은행", "가상상점"]);
+    expect([names("부산"), names("가상 은행"), names("개발")]).toEqual([["가상무역"], ["가상은행"], []]);
+  });
+  it("채용 사이트를 고르면 그 사이트의 공고만", () => expect([names("", "사람인"), names("기획", "링크드인")]).toEqual([["가상무역", "가상상점"], ["가상은행"]]));
+});
+
+it("시험 알림의 예시 화면은 슬랙에 온 글과 같다", () => {
+  const server = readFileSync("backend/app/mail_pick.py", "utf8"), sample = server.slice(server.indexOf("SAMPLE = {"), server.indexOf("def sample("));
+  for (const text of [SAMPLE_PICK.source, nameOf(SAMPLE_PICK.best!).split(" · ")[0], SAMPLE_PICK.best!.title, ...SAMPLE_PICK.reasons.map((r) => r.text), ...SAMPLE_PICK.checks, ...SAMPLE_PICK.others.flatMap((o) => [o.company, o.title, o.why!])]) expect(sample).toContain(text);
 });
 
 describe("서버로 넘기는 길", () => {

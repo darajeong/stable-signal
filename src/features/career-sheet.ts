@@ -5,6 +5,7 @@
  */
 import { INTRO_PARTS, introLines, TAIL_PARTS, type IntroFacts, type IntroPart } from "@/features/career-intro";
 import { careerPosting, type PostingSource } from "@/features/career-target";
+import type { JobRecord } from "@/features/job-history";
 import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, type SheetText } from "@/features/project-format";
 import type { Block } from "@/features/resume";
 import { hidePersonal, type AiPosting, type MatchAi, type SheetAi } from "@/features/site-ai/client";
@@ -26,7 +27,7 @@ export interface SheetPlan { match?: SheetMatch; items: Record<string, SheetItem
 export const EMPTY_PLAN: SheetPlan = { items: {}, sort: "recent", order: [], excluded: [] };
 
 /* ── 지원 직무 ── */
-export interface SheetTarget { key: string; label: string; group: "희망 직무" | "내 공고"; role?: string; posting?: AiPosting; jobId?: string; custom?: Resume["custom"] }
+export interface SheetTarget { key: string; label: string; group: "희망 직무" | "내 공고"; role?: string; posting?: AiPosting; jobId?: string; custom?: Resume["custom"]; /** 내가 넣은 공고의 기록. brief가 있으면 공고 글은 아직 없다 */ record?: JobRecord }
 export const NO_TARGET = "none";
 export const roleTarget = (role: string): SheetTarget => ({ key: `role:${role}`, label: role, group: "희망 직무", role });
 
@@ -67,6 +68,11 @@ export function matchBody(projects: Project[], posting: AiPosting, items: SheetP
       return { id: p.id, name: s.name, org: s.org, period: s.period, text: text.slice(0, most) };
     }),
   };
+}
+/** 메일에 적힌 것만 아는 공고면, 메일과 비교할 때 맞았던 프로젝트를 맨 앞에 둔다. 공고 글을 보지 못했으니 '이 공고가 찾는 것'은 비운다. AI가 쉬고 있어도 그 프로젝트는 넣는다 */
+export function withBrief(ai: MatchAi | null, brief: JobRecord["brief"]): MatchAi | null {
+  if (!brief || (!ai && !brief.picks.length)) return ai;
+  return { points: [], kpis: ai?.kpis ?? [], picks: [...brief.picks, ...(ai?.picks ?? []).filter((p) => !brief.picks.some((x) => x.id === p.id))] };
 }
 /** 고른 결과를 문서에 옮긴다. choose면 맞는 프로젝트만 남기고, 맞는 순서로 늘어놓는다 */
 export function applyMatch(plan: SheetPlan, ai: MatchAi, ids: string[], at: string, choose: boolean): Partial<SheetPlan> {

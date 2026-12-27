@@ -26,6 +26,8 @@ export interface JobRecord {
   saved: boolean;
   requiredMet: number;
   requiredTotal: number;
+  /** 메일에 적힌 회사와 제목만 아는 공고. 공고 글을 넣으면 그 공고로 바뀐다(my-posting.ts putRecord). picks: 메일과 비교할 때 맞았던 내 프로젝트 */
+  brief?: { picks: { id: string; why: string }[] };
 }
 
 export const MAX_RECENT = 30;

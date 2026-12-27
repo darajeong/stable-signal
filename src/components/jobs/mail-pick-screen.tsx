@@ -10,19 +10,19 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarPlus, Check, CircleHelp, ExternalLink, LogIn, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Sig } from "@/components/brand/sig";
-import { AnalyzeInput } from "@/components/dashboard/analyze-input";
 import { useOpenFound } from "@/components/dashboard/mail-news";
+import { PostingSteps, StartSheet, type MailJob } from "@/components/jobs/start-posting";
 import { PostingStages } from "@/components/journey/my-posting";
 import { Badge, Callout, Card, CompanyMark, Empty, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
-import { factsOf, mailLabel, nameOf, readPick, type MailPick, type MailPosting } from "@/features/backend/mails";
+import { factsOf, mailLabel, nameOf, readPick, SAMPLE_PICK, type MailPick, type MailPosting } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
-import { myPostingFor, postingLabel, recordOf } from "@/features/my-posting";
+import { myPostingFor, recordOf } from "@/features/my-posting";
 import { entryLink } from "@/lib/entry-navigation";
 import { seoulDay } from "@/lib/schedule";
-import { cn, uid } from "@/lib/utils";
+import { uid } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
 
 const HOME = <Link href="/dashboard" className={buttonVariants({ size: "sm", variant: "secondary" })}>홈으로</Link>;
@@ -31,10 +31,11 @@ export function MailPickScreen() {
   const id = useSearchParams().get("pick");
   const account = useAccountId();
   const { data, error, isPending, refetch } = useQuery({
-    queryKey: ["mail-pick", account, id], queryFn: () => readPick(id!), enabled: !!account && !!id,
+    queryKey: ["mail-pick", account, id], queryFn: () => readPick(id!), enabled: !!account && !!id && id !== SAMPLE_PICK.id,
     retry: (count, e) => count < 1 && !(e instanceof BackendError && e.status === 404),
   });
   if (!id) return <Empty icon={<Sig mood="thinking" size={56} />} title="어떤 공고인지 알 수 없어요." desc="홈의 '메일로 온 공고'에서 다시 열어 주세요." action={HOME} />;
+  if (id === SAMPLE_PICK.id) return <Picked p={SAMPLE_PICK} sample />;
   if (!account) return (
     <Empty icon={<Sig mood="wink" size={56} />} title="로그인하면 고른 공고를 볼 수 있어요." desc="알림을 받은 계정으로 로그인해 주세요. 로그인하면 이 공고로 바로 돌아와요."
       action={<Link href={entryLink("/login", `/jobs/mail?pick=${encodeURIComponent(id)}`)} className={buttonVariants({ size: "sm" })}><LogIn />로그인</Link>} />
@@ -47,7 +48,8 @@ export function MailPickScreen() {
   return <Picked key={data.id} p={data} />;
 }
 
-function Picked({ p }: { p: MailPick }) {
+/** sample: 시험 알림의 단추를 눌렀을 때. 진짜 화면과 똑같이 보여 주되, 지어낸 공고라서 누를 수는 없게 한다 */
+function Picked({ p, sample }: { p: MailPick; sample?: boolean }) {
   const { d, mine } = useUserData();
   const [chosen, setChosen] = React.useState<MailPosting | null>(p.best);
   const start = React.useRef<HTMLDivElement>(null);
@@ -62,11 +64,12 @@ function Picked({ p }: { p: MailPick }) {
   return (
     <div className="mx-auto max-w-[920px] space-y-6">
       <PageHeader
-        eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {checkedAt({ checked_at: p.received_at })}</span></>}
+        eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {sample ? "예시" : checkedAt({ checked_at: p.received_at })}</span></>}
         title={p.best ? nameOf(p.best) : `맞는 공고가 없어서 알리지 않았어요`}
         desc={p.best ? p.total > 1 ? `메일 속 공고 ${p.total}개 가운데 내 경력과 가장 잘 맞아요.` : "메일로 온 공고가 내 경력과 맞아요." : p.why}
-        actions={<a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />{mailLabel(p.mail)}</a>}
+        actions={!sample && <a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />{mailLabel(p.mail)}</a>}
       />
+      {sample && <Callout tone="info" title="시험 알림을 눌러서 연 예시 화면이에요">진짜 알림에서는 이 자리에 메일로 온 공고가 나오고, 아래 단추도 눌러져요. 지금은 지어낸 공고라 눌러지지 않아요. <Link href="/dashboard#mail-news" className="font-medium text-primary hover:underline">메일로 온 진짜 공고 보기</Link></Callout>}
       {p.best && (
         <Card className="p-5 sm:p-6">
           {factsOf(p.best) && <Facts posting={p.best} />}
@@ -83,13 +86,13 @@ function Picked({ p }: { p: MailPick }) {
         </Card>
       )}
 
-      <div ref={start} className="scroll-mt-24">
-        {chosen && <Prepare key={`${chosen.company} ${chosen.title}`} posting={chosen} source={p.source} other={!isBest} />}
+      <div ref={start} className="scroll-mt-24" inert={sample}>
+        {chosen && <Prepare key={`${chosen.company} ${chosen.title}`} job={{ posting: chosen, source: p.source, mail: p.mail }} reasons={isBest ? p.reasons : undefined} other={!isBest} />}
       </div>
-      {mine && !d.projects.length && <Callout tone="info" title="이 브라우저에는 내 경험이 없어요">경험 자료는 적은 브라우저에만 저장돼요. 경험을 넣어 둔 컴퓨터에서 이 공고를 열면 자세히 비교할 수 있어요. 이 공고는 홈의 &lsquo;메일로 온 공고&rsquo;에도 있어요.</Callout>}
+      {mine && !sample && !d.projects.length && <Callout tone="info" title="이 브라우저에는 내 경험이 없어요">경험 자료는 적은 브라우저에만 저장돼요. 경험을 넣어 둔 컴퓨터에서 이 공고를 열면 자세히 비교할 수 있어요. 이 공고는 홈의 &lsquo;메일로 온 공고&rsquo;에도 있어요.</Callout>}
 
       {rest.length > 0 && (
-        <section id="others" ref={others} className="scroll-mt-24" aria-labelledby="others-heading">
+        <section id="others" ref={others} className="scroll-mt-24" aria-labelledby="others-heading" inert={sample}>
           <h2 id="others-heading" className="mb-3 text-[16px] font-semibold">{p.best ? "메일 속 다른 공고" : "메일 속 공고"} <span className="num text-primary">{rest.length}</span></h2>
           <Card><ul className="divide-y divide-border px-5">
             {rest.map((x, i) => (
@@ -130,13 +133,12 @@ function Facts({ posting }: { posting: MailPosting }) {
   );
 }
 
-/** 공고 본문 가져오기 → 분석. 이미 분석했으면 이어서 할 단계를 바로 보여 준다 */
-function Prepare({ posting, source, other }: { posting: MailPosting; source: string; other: boolean }) {
+/** 맞았던 경험으로 경력기술서 쓰기 → 공고 글을 넣어 자세히 비교하기. 이미 분석했으면 이어서 할 단계를 바로 보여 준다 */
+function Prepare({ job, reasons, other }: { job: MailJob; reasons?: MailPick["reasons"]; other: boolean }) {
   const { d } = useUserData();
   const { opening, open } = useOpenFound();
-  const record = recordOf(d.jobHistory, posting);
-  const my = myPostingFor(d, record?.id);
-  const name = <span className="flex min-w-0 items-center gap-2.5"><CompanyMark name={posting.company || posting.title} color="#71717a" size={32} /><span className="min-w-0 text-[14px] font-semibold">{nameOf(posting)}</span></span>;
+  const { posting } = job, record = recordOf(d.jobHistory, posting);
+  const my = record?.brief ? undefined : myPostingFor(d, record?.id);
   if (my) return (
     <Card className="border-primary/30 bg-primary-surface/40 p-5 sm:p-6">
       <h2 className="text-[16px] font-semibold">이어서 준비하기</h2>
@@ -147,27 +149,21 @@ function Prepare({ posting, source, other }: { posting: MailPosting; source: str
   return (
     <Card className="border-primary/30 p-5 sm:p-6">
       <h2 className="text-[16px] font-semibold">지원 준비 시작하기</h2>
-      <p className="mt-1 text-[13px] leading-relaxed text-fg-2">메일에는 공고의 일부만 있어요. 공고 본문을 가져오면 요건 하나하나를 내 경력과 비교하고, 자기소개서와 경력기술서, 면접 준비까지 이 공고에 맞춰 이어 가요.</p>
-      {other && <div className="mt-4 rounded-[12px] bg-surface-2 px-4 py-3">{name}</div>}
-      {posting.found ? (
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={() => void open(posting.found!.url)} loading={opening}><Sparkles />{opening ? "공고를 불러오는 중" : "공고 불러와서 분석하기"}</Button>
-          <span className="text-[12px] text-muted">회사 채용 페이지에서 같은 공고를 찾았어요.</span>
-        </div>
-      ) : (
-        <ol className="mt-4 space-y-4 text-[14px]">
-          <li className="flex gap-3"><Num n={1} /><div className="min-w-0 flex-1">
-            <p>{posting.link ? "공고를 열고 본문을 모두 복사하세요." : "메일에서 이 공고를 열고 본문을 모두 복사하세요."}</p>
-            {posting.link && <a href={posting.link} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: "sm", variant: "secondary" }), "mt-2")}><ExternalLink />{source}에서 공고 열기</a>}
-          </div></li>
-          <li className="flex gap-3"><Num n={2} /><div className="min-w-0 flex-1">
-            <p className="mb-2">여기에 붙여넣고 화살표를 누르세요. 화면을 캡처한 그림이나 PDF도 돼요.</p>
-            <AnalyzeInput about={{ label: postingLabel(posting), source: posting.link ? { source, url: posting.link, company: posting.company } : undefined }} />
-          </div></li>
-        </ol>
-      )}
+      {other && <div className="mt-3 flex min-w-0 items-center gap-2.5 rounded-[12px] bg-surface-2 px-4 py-3"><CompanyMark name={posting.company || posting.title} color="#71717a" size={32} /><span className="min-w-0 text-[14px] font-semibold">{nameOf(posting)}</span></div>}
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <p className="min-w-0 flex-1 basis-[260px] text-[14px] leading-relaxed text-fg-2">{reasons?.some((r) => r.from) ? "위에서 맞았던 내 경험을 맨 앞에 넣어 두고, 이 공고에 낼 경력기술서부터 시작해요." : "메일에 적힌 직무를 보고 맞는 내 프로젝트를 골라, 이 공고에 낼 경력기술서부터 시작해요."}</p>
+        <StartSheet job={job} reasons={reasons} />
+      </div>
+      <div className="mt-5 border-t border-border pt-5">
+        <h3 className="text-[15px] font-semibold">공고 글까지 넣으면 더 정확해요</h3>
+        <p className="mt-1 mb-4 text-[13px] leading-relaxed text-fg-2">메일에는 공고의 일부만 있어요. 공고 글을 넣으면 요건 하나하나를 내 경력과 비교하고, 자기소개서와 면접 준비까지 이 공고에 맞춰 이어 가요.</p>
+        {posting.found ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" onClick={() => void open(posting.found!.url)} loading={opening}>{!opening && <Sparkles />}{opening ? "공고를 불러오는 중" : "공고 불러와서 분석하기"}</Button>
+            <span className="text-[12px] text-muted">회사 채용 페이지에서 같은 공고를 찾았어요.</span>
+          </div>
+        ) : <PostingSteps job={job} />}
+      </div>
     </Card>
   );
 }
-
-const Num = ({ n }: { n: number }) => <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-surface text-[12px] font-semibold text-primary">{n}</span>;
