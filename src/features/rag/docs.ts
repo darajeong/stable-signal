@@ -30,10 +30,11 @@ export const projectDoc = (p: Project): RagDoc => doc(p.id, "경력", p.name, [
   line("기간·소속", [[p.period.start, p.period.end].filter(Boolean).join(" ~ "), p.org].filter(Boolean).join(" · ")),
   line("배경", [p.purpose, p.problem].filter(real).join(". ")),
   line("한 일", p.process),
-  line("내 역할", real(p.role) ? p.role : "적혀 있지 않음"),
+  line("내 역할", p.roles?.length ? p.roles.map((r) => `${r.text}(${r.kind})`) : real(p.role) ? p.role : "적혀 있지 않음"),
   line("성과", [p.outcome, ...p.quantitative].filter(real).join(" / ")),
   line("그 밖의 성과", p.qualitative),
   line("도구", p.tools),
+  line("업무 지식", p.knowledge),
 ]);
 
 export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로필", "내 프로필", [

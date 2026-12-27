@@ -6,6 +6,7 @@
  */
 import { parseJD } from "@/features/analysis";
 import { guessRoleKey } from "@/features/cover-letter-questions";
+import { hasTitle } from "@/features/project-format";
 import { projectBlock, type Block, type Change } from "@/features/resume";
 import { COMPANIES } from "@/mocks/companies";
 import { compLabel, extractCompetencies } from "@/mocks/competencies";
@@ -45,7 +46,7 @@ export interface FocusPoint {
 }
 
 /** 문서에 이미 들어 있는 프로젝트인지 (소제목이 프로젝트 이름으로 시작) */
-export const inDocument = (blocks: Pick<Block, "tag" | "text">[], p: Pick<Project, "name">) => blocks.some((b) => b.tag === "h3" && b.text.startsWith(p.name));
+export const inDocument = (blocks: Pick<Block, "tag" | "text">[], p: Pick<Project, "name" | "titles">) => blocks.some((b) => b.tag === "h3" && hasTitle(p, b.text));
 
 export function focusPoints(args: { version: Pick<JobVersion, "required" | "preferred">; blocks: Block[]; projects: Project[] }): FocusPoint[] {
   const { version, blocks } = args;
@@ -61,7 +62,7 @@ export function focusPoints(args: { version: Pick<JobVersion, "required" | "pref
   const close = () => {
     if (!cur) return;
     const { head, lines } = cur;
-    const p = projects.find((x) => head.startsWith(x.name));
+    const p = projects.find((x) => hasTitle(x, head));
     groups.push({ name: p?.name ?? head, comps: new Set([...(p?.competencies ?? []), ...extractCompetencies([head, ...lines].join("\n")).map((c) => c.key)]), numbers: lines.some((l) => /\d/.test(l)) });
     cur = null;
   };

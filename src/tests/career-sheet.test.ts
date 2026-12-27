@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { addNotes, checks, emptyYears, finalBlocks, itemOf, plainText, questionsOf, roleTarget, sheetBody, sheetTargets, sheetText, sortProjects, sourceOf, statusOf, yearsText, type SheetItem } from "@/features/career-sheet";
+import { inDocument } from "@/features/resume-focus";
+import { buildBaseResumeHtml, htmlToBlocks, projectBlock } from "@/features/resume";
+import { projectLines } from "@/features/agent/signals";
+import { sheetLines } from "@/features/project-format";
+import { recordId, type JobRecord } from "@/features/job-history";
+import type { SheetAi } from "@/features/site-ai/client";
+import type { CareerProfile, Project } from "@/types";
+
+const NOW = new Date("2026-12-27T00:00:00+09:00");
+const make = (id: string, more: Partial<Project> = {}): Project => ({ id, userId: "u", name: `프로젝트 ${id}`, originalName: "", period: { start: "2024-01", end: "2024-06" }, org: "가상미디어", purpose: "", problem: "", process: "", role: "", outcome: "분석을 통해 해지율 12%에서 8%로 감소", quantitative: [], qualitative: [], tools: ["SQL"], knowledge: [], roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: "", ...more });
+const ai = (more: Partial<SheetAi> = {}): SheetAi => ({ name: "해지 위험 고객 분석", outcome: "행동 분석을 통해 해지율 12%에서 8%로 감소", how: "행동 분석을 통해", result: "해지율 12%에서 8%로 감소", roles: [{ kind: "문제 해결", text: "위험 고객 분류" }], tools: ["SQL"], knowledge: ["고객 세분화"], kpi: "해지율", fit: "보통", fit_note: "", questions: [], tips: [], doubt: [], ...more });
+const item = (p: Project, more: Partial<SheetAi> = {}, extra: Partial<SheetItem> = {}): SheetItem => ({ ...itemOf(p, ai(more), "2026-12-27"), ...extra });
+
+describe("경력기술서 쓰기", () => {
+  it("AI가 쓴 글은 내가 확인해야 완료가 된다", () => {
+    const p = make("a");
+    expect(statusOf(p)).toBe("작성 전");
+    expect(statusOf(p, item(p))).toBe("확인 전");
+    expect(statusOf(p, item(p, { questions: [{ about: "협업", question: "누구와 했나요?" }] }))).toBe("추가 정보 필요");
+    expect(statusOf(p, item(p, {}, { checkedAt: "2026-12-27" }))).toBe("작성 완료");
+    // 확인을 눌렀어도 비어 있는 칸이 있으면 완료가 아니다
+    expect(statusOf({ ...p, period: { start: "2024-01", end: "" } }, item(p, {}, { checkedAt: "2026-12-27" }))).toBe("추가 정보 필요");
+  });
+
+  it("이미 답한 것은 다시 묻지 않고, 답은 고칠 수 있다", () => {
+    const p = make("a", { outcome: "", roles: [] });
+    expect(questionsOf(p).map((q) => q.about)).toEqual(["전후 변화", "역할"]);
+    const notes = addNotes(p, [{ about: "역할", question: "?", answer: " 분석 " }, { about: "협업", question: "?", answer: "  " }]);
+    expect(notes).toEqual([{ about: "역할", question: "?", answer: "분석" }]);
+    expect(questionsOf({ ...p, notes }).map((q) => q.about)).toEqual(["전후 변화"]);
+    expect(addNotes({ ...p, notes }, [{ about: "역할", question: "?", answer: "기획" }])).toHaveLength(1);
+  });
+
+  it("보낼 때 연락처를 가리고, 직접 고친 글은 고친 글로 보낸다", () => {
+    const p = make("a", { process: "문의 010-1234-5678 me@example.com", notes: [{ about: "협업", question: "누구와?", answer: "CS팀" }] });
+    const body = sheetBody(p, roleTarget("CRM 마케터"), ["해지율"], item(p, {}, { edited: true, outcome: "내가 고친 성과 30%" }));
+    expect(JSON.stringify(body)).not.toMatch(/1234-5678|example\.com/);
+    expect(body).toMatchObject({ target: "CRM 마케터", kpis: ["해지율"], notes: [{ answer: "CS팀" }], project: { outcome: "내가 고친 성과 30%", period: "2024.01 ~ 2024.06 (6개월)", roles: ["문제 해결: 위험 고객 분류"] } });
+    expect(sheetBody(p, undefined, [], item(p)).project.outcome).toBe(p.outcome); // AI가 쓴 글은 사실로 보내지 않는다
+    expect(sourceOf({ ...p, outcome: "바뀜" })).not.toBe(sourceOf(p));
+  });
+
+  it("최근 순, 직무 관련 순, 직접 정한 순서로 늘어놓는다", () => {
+    const list = [make("old", { period: { start: "2020-01", end: "2020-05" } }), make("now", { period: { start: "2025-01", end: "현재" } }), make("mid")];
+    const items = { old: item(list[0], { fit: "높음" }), now: item(list[1], { fit: "낮음" }) };
+    const ids = (sort: "recent" | "fit" | "custom", order: string[] = []) => sortProjects(list, { items, sort, order }).map((p) => p.id);
+    expect(ids("recent")).toEqual(["now", "mid", "old"]);
+    expect(ids("fit")).toEqual(["old", "mid", "now"]);
+    expect(ids("custom", ["mid", "old"])).toEqual(["mid", "old", "now"]);
+  });
+
+  it("작성 기준은 권하기만 한다", () => {
+    const p = make("a", { outcome: "만족도가 좋아짐" });
+    expect(emptyYears([p], 3, NOW)).toEqual([2025, 2026]);
+    expect(emptyYears([p], 0, NOW)).toEqual([]);
+    expect(checks([p], { items: {} }, 3, NOW).map((c) => c.id)).toEqual(["number", "roles", "years"]);
+    expect([yearsText(5.5), yearsText(0.5), yearsText(4), yearsText(0)]).toEqual(["5년 6개월", "6개월", "4년", ""]);
+  });
+
+  it("최종 문서는 정해 둔 형식이고 질문과 제안은 들어가지 않는다", () => {
+    const p = make("a"), written = item(p, { questions: [{ about: "협업", question: "누구와 했나요?" }], tips: [{ kind: "직무 연결", text: "이렇게 해 보세요" }] });
+    const blocks = finalBlocks({ name: "가상인", target: roleTarget("CRM 마케터"), totalYears: 5, projects: [p], items: { a: written } });
+    expect(blocks.map((b) => b.text)).toEqual(["가상인 · 경력기술서", "지원 직무: CRM 마케터 · 총 경력: 5년", "프로젝트 경험", "해지 위험 고객 분석", "1. 기간: 2024.01 ~ 2024.06 (6개월)", "2. 성과: 행동 분석을 통해 해지율 12%에서 8%로 감소", "3. 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구: SQL", "업무 지식·프로세스: 고객 세분화"]);
+    expect(plainText(blocks)).toContain("\n\n해지 위험 고객 분석\n1. 기간: 2024.01");
+  });
+
+  it("문서로 저장해도 어느 프로젝트인지 알아본다", () => {
+    const p = make("a", { titles: ["해지 위험 고객 분석"] });
+    const html = buildBaseResumeHtml({ userId: "u", currentCompany: "", currentRole: "", totalYears: 0, skills: [], certificates: [], headline: "", desiredRoles: [] } as unknown as CareerProfile, "가상인", [], [sheetLines(sheetText(p, item(p)))]);
+    const blocks = htmlToBlocks(html);
+    expect(inDocument(blocks, p)).toBe(true);
+    expect(inDocument(blocks, { name: p.name })).toBe(false);
+    expect(projectLines(html, [p])).toMatchObject([{ projectId: "a", line: "2. 성과: 행동 분석을 통해 해지율 12%에서 8%로 감소" }]);
+    expect(projectBlock(make("b")).map((b) => b.text.split(":")[0])).toEqual(["프로젝트 b", "1. 기간", "2. 성과", "3. 역할", "[문제 해결] 위험 고객 분류", "4. 기술", "활용 기술·도구"]);
+  });
+
+  it("지원 직무는 희망 직무와 내 공고에서 고른다", () => {
+    const text = "주요 업무\n- CRM 캠페인 운영\n자격 요건\n- SQL 사용";
+    const rec = { id: recordId({ text }), kind: "custom", companyName: "가상커머스", title: "CRM 마케터", roleKey: "pm", segment: "경력", at: "", saved: false, requiredMet: 0, requiredTotal: 0, text } as unknown as JobRecord;
+    const d = { applications: [{ jobId: "lg-tvod" }], jobHistory: [rec], jobVersions: {}, knownVersions: {}, profile: { desiredRoles: ["서비스 기획", "서비스 기획"] } };
+    const list = sheetTargets(d, "role:데이터 분석가");
+    expect(list.map((t) => [t.group, t.key])).toEqual([["희망 직무", "role:서비스 기획"], ["희망 직무", "role:데이터 분석가"], ["내 공고", "job:lg-tvod"], ["내 공고", `record:${rec.id}`]]);
+    expect(list[3]).toMatchObject({ label: "가상커머스 · CRM 마케터", custom: { jdText: text }, posting: { company: "가상커머스" } });
+    expect(sheetTargets(d, "record:지운-공고")).toHaveLength(3);
+  });
+});

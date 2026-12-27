@@ -22,7 +22,8 @@
 | 기업 분석 | 공시 분석 | `/companies/[id]/disclosures` | 정상 (금융감독원 DART) |
 | 기업 분석 | 심층 리포트 | `/companies/[id]/report` | 정상 (PDF 실제 다운로드, Notion 모의) |
 | 지원서 스튜디오 | 문서 홈 | `/studio` | 정상 |
-| 지원서 스튜디오 | 경력기술서 | `/studio/resume` | 정상 (3개 모드) |
+| 지원서 스튜디오 | 경력기술서 · 문서 다듬기 | `/studio/resume` | 정상 (3개 모드) |
+| 지원서 스튜디오 | 경력기술서 · 프로젝트별로 쓰기 | `/studio/resume/write` | 정상 (프로젝트별, AI 개선 제안, 최종 경력기술서) |
 | 지원서 스튜디오 | 자기소개서 | `/studio/cover-letter` | 규칙 기반 생성 |
 | 지원서 스튜디오 | 소제목 생성 | `/studio/headlines` | 규칙 기반 생성 |
 | 지원서 스튜디오 | 문서 보관함 | `/studio/documents` | 정상 |

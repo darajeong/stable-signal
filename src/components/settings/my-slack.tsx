@@ -1,13 +1,12 @@
 "use client";
 /** 환경설정 › 받을 곳: 내 슬랙 연결 (backend/app/my_slack.py). 웹훅 주소는 비밀번호처럼 다룬다: 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
 import * as React from "react";
-import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Input, Label } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
+import { Press, Step } from "@/components/settings/guide-steps";
 import { connectSlack, slackAppLink } from "@/features/backend/reminders";
-import { cn } from "@/lib/utils";
 
 /** 저절로 오는 알림을 켜면 서버에 맡기는 것 (features/backend/alerts.ts의 alertWatch) */
 export const KEPT_FOR_ALERTS = "희망 직무, 경력 연수, 지원 마감일, 면접 날짜, 지난 지원의 결과 사유";
@@ -22,30 +21,6 @@ export function SlackDialog({ open, first, onOpenChange, onConnected }: { open: 
         <Steps first={first} onConnected={() => { onOpenChange(false); onConnected(); }} />
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-primary-surface text-[12px] font-semibold text-primary">{n}</span>
-      <div className="min-w-0 flex-1"><div className="text-[14px] font-medium">{title}</div><div className="mt-1 space-y-2 text-[13px] leading-relaxed text-fg-2">{children}</div></div>
-    </li>
-  );
-}
-
-/** 슬랙 화면에서 누를 것을 순서대로. go는 슬랙의 초록 단추, 나머지는 메뉴나 목록이다. 이름은 12/27에 실제 화면에서 옮겼다 */
-function Press({ items }: { items: { name: string; go?: boolean; note?: string }[] }) {
-  return (
-    <ol className="flex flex-wrap items-center gap-x-1.5 gap-y-2" aria-label="차례로 누를 것">
-      {items.map(({ name, go, note }, i) => (
-        <li key={name} className="flex items-center gap-1.5">
-          {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-muted" aria-hidden />}
-          {note && <span className="text-[12px] text-muted">{note}</span>}
-          <span className={cn("rounded-[6px] border px-2 py-0.5 text-[12px] font-semibold", go ? "border-transparent bg-[#007a5a] text-white" : "border-border bg-surface-2 text-fg")}>{name}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

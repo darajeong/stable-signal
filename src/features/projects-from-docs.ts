@@ -24,7 +24,7 @@ export function projectSource(p: Project, docs: CareerDocument[]): ProjectSource
   const ev = p.evidence.map((id) => docs.find((d) => d.id === id)).filter(Boolean) as CareerDocument[];
   if (ev.some((d) => d.kind === "GitHub 링크") || /github\.com/i.test(p.link ?? "")) return "github";
   if (ev.some((d) => d.kind === "Notion 링크") || /notion\.(so|site)/i.test(p.link ?? "")) return "notion";
-  if (ev.some((d) => d.status !== "링크")) return "file";
+  if (ev.some((d) => !d.url)) return "file";
   if (ev.length || p.link) return "link";
   return "manual";
 }
@@ -38,7 +38,7 @@ export function unusedDocuments(docs: CareerDocument[], projects: Project[]) {
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
 const baseName = (doc: CareerDocument) => {
-  if (doc.status === "링크") {
+  if (doc.url) {
     const tail = doc.name.replace(/^https?:\/\//, "").split(/[/?#]/).filter(Boolean).pop() ?? doc.name;
     return doc.kind === "GitHub 링크" ? `GitHub 저장소 · ${tail}` : doc.name.replace(/^https?:\/\//, "");
   }
@@ -122,7 +122,7 @@ export function draftProjects(docs: CareerDocument[], userId: string): Project[]
 /** 초안에서 사람이 채워야 할 칸 */
 export function missingFields(p: Project): string[] {
   const miss: string[] = [];
-  if (!p.role) miss.push("수행 역할");
+  if (!p.role && !p.roles?.length) miss.push("수행 역할");
   if (!p.outcome && !p.quantitative.length) miss.push("성과");
   if (!p.period.start) miss.push("기간");
   if (!p.org) miss.push("소속");

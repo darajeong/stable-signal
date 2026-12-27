@@ -5,7 +5,7 @@
 import { api, BackendError, wakeBackend } from "@/features/backend/client";
 import { companyDoc, type RagDoc } from "@/features/rag/docs";
 import type { RagEvidence } from "@/features/rag/client";
-import type { CareerProfile, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project } from "@/types";
+import type { CareerProfile, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project, RoleLine } from "@/types";
 import { useData, type Settings } from "@/stores/data";
 import { hashString } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export interface TodayAi { order: number[]; line: string }
 export interface PicksAi { picks: { id: string; reason: string }[] }
 export interface CoverAi { answer: string; unverified: string[]; unsupported: string[] }
 export interface ReadAi {
-  projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string })[];
+  projects: (Pick<Project, "name" | "org" | "purpose" | "problem" | "process" | "role" | "outcome" | "quantitative" | "tools"> & { start: string; end: string; /** 12/27에 생겼다. 서버가 아직 옛 버전이면 없다 */ roles?: RoleLine[]; knowledge?: string[]; /** 보낸 이름 목록에서 같은 경험의 순서(0부터), 없으면 -1 */ same?: number; /** same이 가리키는 내 프로젝트 */ sameId?: string })[];
   profile: Pick<CareerProfile, "totalYears" | "currentCompany" | "currentRole" | "skills" | "certificates" | "languages" | "awards">;
 }
 export interface QuestionAi {
@@ -41,12 +41,21 @@ export interface QuestionAi {
 export interface QuestionsAi { questions: QuestionAi[] }
 export interface AnswerAi { s20: string; s30: string; m1: string; m2: string; star: Record<"S" | "T" | "A" | "R", string>; keywords: string[]; refs: RagEvidence[] }
 export interface FeedbackAi { score: number; feedback: string[]; followUp: string }
+/** 직무가 보는 지표. posted면 공고에서 바로 나온 것 */
+export interface KpiAi { kpis: { name: string; why: string; posted: boolean }[] }
+/** 경력기술서의 프로젝트 하나. questions와 tips는 문서에 넣지 않는다 */
+export interface SheetAi {
+  name: string; outcome: string; how: string; result: string; roles: RoleLine[]; tools: string[]; knowledge: string[];
+  kpi: string; fit: "높음" | "보통" | "낮음"; fit_note: string;
+  questions: { about: string; question: string }[]; tips: { kind: string; text: string }[];
+  /** 내 자료에서 확인하지 못한 말 */ doubt: string[];
+}
 /** 그림이나 스캔 PDF에서 읽은 글자 */
 export interface OcrAi { text: string }
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune";
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "fortune" | "kpi" | "sheet";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */

@@ -1,6 +1,21 @@
 "use client";
 import { downloadBlob } from "./utils";
 
+/** 문장이 두 쪽으로 나뉘지 않게, 쪽 아래쪽 4분의 1에서 가장 넓은 빈 자리(대개 프로젝트 사이)를 찾아 거기까지만 담는다 */
+function pageEnd(canvas: HTMLCanvasElement, top: number, height: number): number {
+  const look = Math.floor(height * 0.25), from = height - look, row = canvas.width * 4;
+  const { data } = canvas.getContext("2d")!.getImageData(0, top + from, canvas.width, look);
+  const blank = (y: number) => { for (let x = y * row; x < (y + 1) * row; x += 4) if (data[x] < 250 || data[x + 1] < 250 || data[x + 2] < 250) return false; return true; };
+  let best = { size: 0, end: height }, size = 0;
+  for (let y = 0; y <= look; y++) {
+    if (y < look && blank(y)) { size++; continue; }
+    // 넓이가 같으면 아래쪽을 고른다. 빈 자리 가운데에서 나눈다
+    if (size > 0 && size >= best.size) best = { size, end: from + y - Math.ceil(size / 2) };
+    size = 0;
+  }
+  return best.end;
+}
+
 /** DOM 요소를 A4 PDF로 저장 (한글 폰트 그대로 래스터화) */
 export async function exportPdf(el: HTMLElement, filename: string) {
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas-pro"), import("jspdf")]);
@@ -12,7 +27,7 @@ export async function exportPdf(el: HTMLElement, filename: string) {
   const sliceH = Math.floor((pageH - margin * 2) * pxPerMm);
   let y = 0, page = 0;
   while (y < canvas.height) {
-    const h = Math.min(sliceH, canvas.height - y);
+    const h = y + sliceH < canvas.height ? pageEnd(canvas, y, sliceH) : canvas.height - y;
     const c = document.createElement("canvas");
     c.width = canvas.width; c.height = h;
     c.getContext("2d")!.drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);

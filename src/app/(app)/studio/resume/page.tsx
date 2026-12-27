@@ -32,6 +32,7 @@ import { DECISION_COPY } from "@/features/agent/engine";
 import { applyChanges, blocksToHtml, buildBaseResumeHtml, blocksToMarkdown, findHype, generateChanges, htmlToBlocks, type Block, type Change } from "@/features/resume";
 import { matchJob } from "@/features/analysis";
 import { companyNameOf, customPosting, focusIndexOf, focusPoints, inDocument, insertProjects } from "@/features/resume-focus";
+import { SheetTabs } from "@/components/studio/sheet-tabs";
 import { ResumeTarget, type Target } from "@/components/studio/resume-target";
 import { ResumeImport } from "@/components/studio/resume-import";
 import { FOCUS_NO, ResumeFocusPanel } from "@/components/studio/resume-focus-panel";
@@ -131,6 +132,8 @@ function Studio() {
     return () => window.removeEventListener(APPLY_EVENT, fn);
   }, [html, doc, saveResume]);
 
+  // 프로젝트별로 쓰기로 옮길 때 지금 보는 공고를 이어 준다
+  const sheetQuery = my ? `record=${encodeURIComponent(my.record.id)}` : doc?.jobId ?? askedJob ? `job=${encodeURIComponent((doc?.jobId ?? askedJob)!)}` : undefined;
   if (!doc) {
     // 로그인하고 처음 온 사람: 내 프로필과 내 경험에 적은 내용만으로 첫 문서를 만든다
     const start = () => {
@@ -139,9 +142,12 @@ function Studio() {
       update((dd) => ({ resumes: [{ id: `resume-${dd.userId}-master`, userId: dd.userId, title: "마스터 경력기술서", kind: "경력기술서", html: first, updatedAt: now, versions: [{ id: uid("ver"), label: "처음 만든 문서", createdAt: now, html: first, source: "원본" }] }, ...dd.resumes] }));
     };
     return (
-      <Empty icon={<Sig mood="thinking" size={56} />} title="아직 경력기술서가 없어요."
-        desc="내 프로필과 내 경험에 적은 내용으로 첫 문서를 만들어요. 적지 않은 내용은 빈칸으로 남겨요."
-        action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={start}><FileText />경력기술서 만들기</Button><Link href="/career/experience"><Button variant="secondary">자료 먼저 올리기</Button></Link></div>} />
+      <>
+        <SheetTabs current="edit" query={sheetQuery} />
+        <Empty icon={<Sig mood="thinking" size={56} />} title="아직 경력기술서가 없어요."
+          desc="프로젝트마다 성과와 역할을 먼저 쓰면 문서로 만들어 드려요. 내 경험에 적은 그대로 바로 만들 수도 있어요."
+          action={<div className="flex flex-wrap justify-center gap-2"><Link href="/studio/resume/write"><Button><Sparkles />프로젝트별로 쓰기</Button></Link><Button variant="secondary" onClick={start}><FileText />적은 그대로 만들기</Button></div>} />
+      </>
     );
   }
   const job = doc.custom ? customPosting(doc.custom) : doc.jobId ? JOBS.find((j) => j.id === doc.jobId) : undefined;
@@ -234,7 +240,7 @@ function Studio() {
 
   return (
     <div className="-mx-4 md:-mx-8">
-      <div className="px-4 md:px-8"><JourneyTop /></div>
+      <div className="px-4 md:px-8"><SheetTabs current="edit" query={sheetQuery} /><JourneyTop /></div>
       {/* 상단: 이 문서가 어느 공고용인지 + 저장·내보내기 */}
       <div className="px-4 md:px-8">
         <PageHeader
@@ -610,7 +616,7 @@ function ProjectOrder({ html, onReorder }: { html: string; onReorder: (h: string
           </DndContext>
         ) : <div className="text-[12px] text-muted">프로젝트 블록이 없어요.</div>}
       </Card>
-      <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>수행 기간</li><li>핵심 성과</li><li>담당 역할</li><li>활용 기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
+      <Card className="p-4 text-[12px] text-fg-2"><div className="mb-1 text-[13px] font-semibold text-fg">작성 규칙</div><ol className="list-decimal space-y-1 pl-4"><li>프로젝트명</li><li>기간</li><li>성과 (HOW + RESULT)</li><li>역할</li><li>기술</li></ol><p className="mt-2 text-muted">⌘Z / ⌘⇧Z로 실행 취소·다시 실행, 툴바의 ↑↓로 블록 순서를 바꿀 수 있어요.</p></Card>
     </div>
   );
 }

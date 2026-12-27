@@ -259,6 +259,10 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `POST /mails/picks/{id}/slack` | 고른 공고를 내 슬랙으로 보낸다 `{"slack"}`. 이미 보냈거나 보내는 중이면 다시 보내지 않는다. 슬랙이 없으면 409 |
 | `PUT /slack/link` `{"url"}` | 내 슬랙 웹훅 주소를 넣는다. 확인 메시지를 보내 보고 슬랙이 받아 준 주소만 잠가서 저장한다. 답에 주소는 없다. 틀리면 422 |
 | `DELETE /slack/link` | 저장한 주소와 알림에 맡긴 정보, 보낸 기록을 지운다 `{"ok": true}` |
+| `GET /notion/link` | 내 노션 연결 상태 `{"ready", "on", "name"}`. 토큰은 돌려주지 않는다 |
+| `PUT /notion/link` `{"token"}` | 사용자가 만든 노션 연결의 토큰을 넣는다. 노션이 받아 준 토큰만 잠가서 저장한다. 틀리면 422 |
+| `DELETE /notion/link` | 저장한 토큰을 지운다 `{"ok": true}` |
+| `POST /notion/read` `{"url"}` | 허락받은 노션 페이지와 바로 아래 페이지, 데이터베이스의 글을 읽는다(25쪽, 50,000자까지). 읽은 글은 저장하지 않는다. 못 읽으면 200으로 `{"ok": false, "code", "reason"}` |
 | `POST /mails/check` | 지금 확인하고 `GET /mails`와 같은 모양으로 돌려준다. 켜지 않았으면 409, 1분 안에 다시 부르거나 오늘 AI 횟수를 다 썼으면 429 |
 | `DELETE /mails` | 메일 읽기만 끄고 저장한 소식을 지운다 `{"ok": true}`. 메일 보내기와 캘린더는 그대로다 |
 

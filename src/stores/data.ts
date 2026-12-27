@@ -1,4 +1,5 @@
 "use client";
+import type { SheetPlan } from "@/features/career-sheet";
 import type { TodayState } from "@/features/today";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -84,6 +85,9 @@ export interface UserData extends EngineState {
   skillLevels?: Record<string, number>;
   /** 내 경험 · 'AI가 방금 읽었어요' 카드 (자료 하나를 읽은 결과) */
   readResults?: ReadResult[];
+  /** 경력기술서 쓰기: 고른 지원 직무와, 직무마다 따로 쓴 글 (features/career-sheet.ts) */
+  careerTarget?: string;
+  careerSheets?: Record<string, SheetPlan>;
 }
 
 const clearDefaults = (d: UserData): UserData => (d.profile ? { ...d, profile: clearOldDefaults(d.profile) } : d);

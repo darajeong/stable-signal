@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_notion, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -93,6 +93,14 @@ class GoogleFinish(BaseModel):
 
 class SlackLink(BaseModel):
     url: str = Field(min_length=1, max_length=300)
+
+
+class NotionLink(BaseModel):
+    token: str = Field(min_length=1, max_length=300)
+
+
+class NotionPage(BaseModel):
+    url: str = Field(min_length=1, max_length=1000)
 
 
 class AskNotes(BaseModel):
@@ -174,6 +182,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
         app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
+        app.state.notion = my_notion.MyNotion(settings, app.state.service.store.engine)
         app.state.daily = daily.Daily(app.state.service, slack=app.state.slack)
         app.state.daily.start()
         app.state.models = models.Models(app.state.service)
@@ -190,6 +199,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         app.state.recheck.close()
         app.state.reminders.close()
         app.state.slack.close()
+        app.state.notion.close()
         app.state.service.close()
 
     app = FastAPI(title="취업 준비 에이전트", lifespan=lifespan)
@@ -580,6 +590,32 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         request.app.state.slack.disconnect(access.account())
         request.app.state.daily.forget(access.account())
         return {"ok": True}
+
+    # 내 노션 읽기 (app/my_notion.py)
+    @app.get("/notion/link")
+    def notion_status(request: Request, access: AccessDep):
+        return request.app.state.notion.status(access.account())
+
+    @app.put("/notion/link")
+    def link_notion(body: NotionLink, request: Request, access: AccessDep):
+        """노션이 토큰을 받아 주면 잠가서 저장한다. 토큰은 다시 돌려주지 않는다."""
+        try:
+            return request.app.state.notion.connect(access.account(), body.token)
+        except my_notion.NotionError as error:
+            raise HTTPException(422, str(error)) from None
+
+    @app.delete("/notion/link")
+    def unlink_notion(request: Request, access: AccessDep):
+        request.app.state.notion.disconnect(access.account())
+        return {"ok": True}
+
+    @app.post("/notion/read")
+    def read_notion(body: NotionPage, request: Request, access: AccessDep):
+        """허락한 노션 페이지의 글. 저장하지 않는다. 못 읽으면 200과 이유를 돌려주고 화면이 무엇을 할지 알려 준다."""
+        try:
+            return {"ok": True, **request.app.state.notion.read(access.account(), body.url)}
+        except my_notion.NotionError as error:
+            return {"ok": False, "code": error.code, "reason": str(error)}
 
     @app.post("/google/start")
     def google_start(body: GoogleStart, request: Request, access: AccessDep):

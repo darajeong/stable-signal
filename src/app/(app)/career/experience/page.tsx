@@ -1,67 +1,32 @@
 "use client";
 import * as React from "react";
-import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
-import { Badge, Callout, Card, Chip, Empty, Input, Label, NativeSelect, PageHeader, Segmented, Textarea, InferBadge } from "@/components/ui/primitives";
-import { Button } from "@/components/ui/button";
+import { Badge, Callout, Card, Chip, Empty, Input, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from "@/components/ui/overlay";
-import { TagInput } from "@/components/ui/tag-input";
 import { Sig } from "@/components/brand/sig";
-import { COMPETENCIES, COMPETENCY_KEYS, compLabel, extractCompetencies } from "@/mocks/competencies";
+import { COMPETENCIES, COMPETENCY_KEYS, compLabel } from "@/mocks/competencies";
 import { cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
+import { ProjectForm } from "@/components/career/project-form";
+import { ProjectSheet } from "@/components/career/project-sheet";
+import { missingFormat, periodText, sheetOf } from "@/features/project-format";
 import { Materials } from "@/components/career/materials";
 import { RecommendPanel } from "@/components/career/recommend-panel";
 import { ReadResults } from "@/components/career/read-results";
-import { DRAFT_TAG, SOURCE_LABEL, missingFields, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
+import { DRAFT_TAG, SOURCE_LABEL, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
-const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "2025-01", end: "2025-06" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
-
-/** 같은 경험을 직무 관점별로 다르게 표현 (등록된 사실만 사용) */
-function perspectives(p: Project) {
-  const m = p.quantitative[0] ?? p.outcome;
-  return [
-    { role: "마케팅", text: fixJosa(`${p.purpose}을(를) 위해 ${p.process.split(/[,·]/)[0]}을(를) 실행해 ${m}의 고객·매출 성과를 만들었습니다.`) },
-    { role: "컨설팅", text: `[문제] ${p.problem} → [접근] ${p.process} → [결과] ${m}. 이해관계자 합의를 이끈 구조화 경험입니다.` },
-    { role: "데이터 분석", text: `${p.tools.filter((t) => /SQL|Python|Tableau|BigQuery|Excel/i.test(t)).join("·") || "분석 도구"}로 ${p.problem.slice(0, 30)}… 문제를 정량화하고, ${m}로 효과를 검증했습니다.` },
-    { role: "AI 기획", text: `${p.problem.slice(0, 32)}… 문제를 자동화·개인화 관점에서 재정의할 수 있는 근거 데이터를 확보한 경험(${m})입니다.` },
-    { role: "PM", text: `가설: ${p.purpose} / 실행: ${p.role} / 지표: ${m}. 우선순위를 정하고 협업 조직과 결과를 낸 경험입니다.` },
-  ];
-}
-
-function ProjectForm({ value, onSave, onCancel }: { value: Project; onSave: (p: Project) => void; onCancel: () => void }) {
-  const [p, setP] = React.useState(value);
-  const set = <K extends keyof Project>(k: K, v: Project[K]) => setP((x) => ({ ...x, [k]: v }));
-  const suggest = () => { const comps = extractCompetencies([p.name, p.purpose, p.problem, p.process, p.role, p.outcome, ...p.tools].join(" ")).map((c) => c.key); set("competencies", [...new Set([...p.competencies, ...comps])]); set("aiTags", comps.slice(0, 4).map(compLabel)); toast("본문에서 관련 역량을 추천했어요."); };
-  return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="sm:col-span-2"><Label>프로젝트명 *</Label><Input value={p.name} onChange={(e) => set("name", e.target.value)} placeholder="예: 고객 구매 데이터 분석 기반 리타겟팅 개선" /></div>
-        <div><Label>원본 프로젝트명</Label><Input value={p.originalName} onChange={(e) => set("originalName", e.target.value)} placeholder="사내에서 부르던 이름" /></div>
-        <div><Label>소속 회사 또는 기관</Label><Input value={p.org} onChange={(e) => set("org", e.target.value)} /></div>
-        <div><Label>시작</Label><Input type="month" value={p.period.start} onChange={(e) => set("period", { ...p.period, start: e.target.value })} /></div>
-        <div><Label>종료</Label><Input type="month" value={p.period.end} onChange={(e) => set("period", { ...p.period, end: e.target.value })} /></div>
-      </div>
-      {([["purpose", "프로젝트 목적"], ["problem", "문제 상황"], ["process", "해결 과정"], ["role", "수행 역할"], ["outcome", "핵심 성과"]] as const).map(([k, l]) => <div key={k}><Label>{l}</Label><Textarea rows={2} value={p[k]} onChange={(e) => set(k, e.target.value)} /></div>)}
-      <div><Label>정량적 성과 (수치로)</Label><TagInput value={p.quantitative} onChange={(v) => set("quantitative", v)} placeholder="예: 전환율 3.1% → 5.5%" /></div>
-      <div><Label>정성적 성과</Label><TagInput value={p.qualitative} onChange={(v) => set("qualitative", v)} /></div>
-      <div className="grid gap-3 sm:grid-cols-2"><div><Label>활용 기술</Label><TagInput value={p.tools} onChange={(v) => set("tools", v)} suggestions={["SQL", "Python", "Excel", "Tableau", "Figma"]} /></div><div><Label>관련 산업</Label><TagInput value={p.industries} onChange={(v) => set("industries", v)} /></div></div>
-      <div><Label>프로젝트 링크</Label><Input value={p.link ?? ""} onChange={(e) => set("link", e.target.value)} placeholder="https://" /></div>
-      <div><div className="mb-1.5 flex items-center justify-between"><Label className="mb-0">관련 역량</Label><Button type="button" size="xs" variant="soft" onClick={suggest}><Sparkles />AI 역량 추천</Button></div><div className="flex flex-wrap gap-1.5">{COMPETENCY_KEYS.map((k) => <Chip key={k} active={p.competencies.includes(k)} onClick={() => set("competencies", p.competencies.includes(k) ? p.competencies.filter((x) => x !== k) : [...p.competencies, k])}>{COMPETENCIES[k].label}</Chip>)}</div></div>
-      <div className="flex justify-end gap-2 border-t border-border pt-4"><Button variant="secondary" size="sm" onClick={onCancel}>취소</Button><Button size="sm" onClick={() => { if (!p.name.trim()) { toast.error("프로젝트명을 입력해 주세요."); return; } onSave({ ...p, originalName: p.originalName || p.name, updatedAt: new Date().toISOString() }); }}>저장</Button></div>
-    </div>
-  );
-}
+const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "", end: "" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
 
 const SOURCE_ICON: Record<ProjectSource, React.ReactNode> = {
   file: <FileText />, github: <GitBranch />, notion: <NotebookPen />, link: <Link2 />, manual: <UserPen />,
 };
 const EXAMPLES = ["SQL을 쓴 경험", "제휴 성과를 숫자로 보여 준 사례", "AI를 활용한 프로젝트", "고객 데이터 분석"];
-const period = (p: Project) => (p.period.start ? `${p.period.start} – ${p.period.end || "진행 중"}` : "기간 확인 필요");
+const period = (p: Project) => periodText(p.period) || "기간 확인 필요";
 
 /** 적용 스위치: 노션 자료 화면과 같은 모양. archived = 적용 안 함 (분석·추천·지원서에서 빠짐) */
 function ApplySwitch({ p, onToggle, className }: { p: Project; onToggle: () => void; className?: string }) {
@@ -172,12 +137,12 @@ function ExperienceInner() {
       <div>
         <PageHeader
           title="내 경험"
-          desc="텍스트가 있는 자료로 프로젝트 초안을 만들거나 경험을 직접 추가할 수 있어요."
+          desc="자료를 넣고 분석하면 프로젝트마다 기간·성과·역할·기술로 정리해요. 직접 추가할 수도 있어요."
         />
       </div>
 
-      {!d.documents.some(doc => doc.status !== "링크" && !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
-        경력기술서를 등록한 뒤 프로젝트 보관함에서 수행 역할과 성과를 확인하세요. 파일 없이도 직접 추가할 수 있어요.
+      {!d.documents.some(doc => !doc.simulated) && <Callout tone="info" title="처음이라면 자료 한 개부터 시작하세요">
+        경력기술서를 올리고 분석하기를 누른 뒤, 프로젝트 보관함에서 성과와 역할을 확인하세요. 파일 없이도 직접 추가할 수 있어요.
       </Callout>}
       <Materials />
       <ReadResults onShowNew={() => { setTab("projects"); setOnlyNew(true); setShowHidden(false); setSource("all"); requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })); }} />
@@ -192,7 +157,10 @@ function ExperienceInner() {
           </button>
         ))}
         </div>
-        {tab === "projects" && <Button size="sm" variant="secondary" className="mb-1.5 ml-auto self-center" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>}
+        {tab === "projects" && <div className="mb-1.5 ml-auto flex gap-2 self-center">
+          <Button size="sm" variant="secondary" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
+          {d.projects.some((p) => !p.archived) && <Link href="/studio/resume/write" className={buttonVariants({ size: "sm" })}><PenLine />경력기술서 쓰기</Link>}
+        </div>}
       </div>
 
       {tab === "recommend" && <RecommendPanel />}
@@ -254,7 +222,7 @@ function ExperienceInner() {
           {list.map((p) => {
             const s = src(p);
             const open = openId === p.id;
-            const miss = p.aiTags.includes(DRAFT_TAG) ? missingFields(p) : [];
+            const miss = p.aiTags.includes(DRAFT_TAG) ? missingFormat(p) : [];
             const docs = p.evidence.map((id) => d.documents.find((x) => x.id === id)).filter(Boolean) as typeof d.documents;
             return (
               <Card key={p.id} id={`project-${p.id}`} className={cn("relative p-4 transition", open && "md:col-span-2", p.archived && "border-dashed opacity-55", p.fresh && !p.archived && "border-primary/50 ring-2 ring-[var(--ring)]")}>
@@ -278,18 +246,24 @@ function ExperienceInner() {
                   <div className="mt-4 grid gap-5 border-t border-border pt-4 text-[14px] lg:grid-cols-[1fr_340px]">
                     <div className="space-y-4">
                       {miss.length > 0 && <Callout tone="warning" title="자료에서 찾지 못한 칸">{miss.join(" · ")} — 직접 채우면 적합도 분석과 면접 질문이 정확해져요. <button className="font-medium text-primary underline-offset-4 hover:underline" onClick={() => setEdit(p)}>지금 채우기</button></Callout>}
-                      {([["프로젝트 목적", p.purpose], ["문제 상황", p.problem], ["해결 과정", p.process], ["수행 역할", p.role], ["핵심 성과", p.outcome]] as const).map(([k, v]) => (
-                        <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className={cn("mt-1 leading-relaxed", !v && "text-muted")}>{v || "확인 필요"}</p></div>
-                      ))}
-                      <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1.5 flex flex-wrap gap-1">{p.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{p.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}{!p.quantitative.length && !p.qualitative.length && <span className="text-[13px] text-muted">확인 필요</span>}</div></div>
-                      <div><div className="text-[12px] font-semibold text-muted">활용 기술 · 관련 역량</div><div className="mt-1.5 flex flex-wrap gap-1">{p.tools.map((x) => <Badge key={x} tone="outline">{x}</Badge>)}{p.competencies.map((c) => <Badge key={c} tone="primary">{compLabel(c)}</Badge>)}{!p.tools.length && !p.competencies.length && <span className="text-[13px] text-muted">-</span>}</div></div>
+                      <ProjectSheet sheet={sheetOf(p)} />
+                      {(p.purpose || p.problem || p.process || p.quantitative.length > 0 || p.qualitative.length > 0) && (
+                        <details className="rounded-[10px] border border-border px-3.5 py-2.5">
+                          <summary className="cursor-pointer text-[13px] font-medium text-fg-2">배경과 과정 자세히 보기</summary>
+                          <div className="mt-3 space-y-3 text-[13px]">
+                            {([["프로젝트 목적", p.purpose], ["문제 상황", p.problem], ["해결 과정", p.process]] as const).filter(([, v]) => v).map(([k, v]) => <div key={k}><div className="text-[12px] font-semibold text-muted">{k}</div><p className="mt-0.5 leading-relaxed">{v}</p></div>)}
+                            {(p.quantitative.length > 0 || p.qualitative.length > 0) && <div><div className="text-[12px] font-semibold text-muted">정량 / 정성 성과</div><div className="mt-1 flex flex-wrap gap-1">{p.quantitative.map((x) => <Badge key={x} tone="success">{x}</Badge>)}{p.qualitative.map((x) => <Badge key={x}>{x}</Badge>)}</div></div>}
+                            {p.competencies.length > 0 && <div><div className="text-[12px] font-semibold text-muted">관련 역량</div><div className="mt-1 flex flex-wrap gap-1">{p.competencies.map((c) => <Badge key={c} tone="primary">{compLabel(c)}</Badge>)}</div></div>}
+                          </div>
+                        </details>
+                      )}
                       <div className="flex flex-wrap gap-2 pt-1"><Button size="sm" onClick={() => setEdit(p)}><PenLine />내용 수정</Button>{!p.archived && <Link href={`/interview/practice?mode=projects&projects=${p.id}`}><Button size="sm" variant="secondary"><Mic />이 프로젝트로 면접 연습</Button></Link>}{p.link && /^https?:/.test(p.link) && <a href={p.link} target="_blank" rel="noreferrer"><Button size="sm" variant="secondary">원본 열기<ExternalLink /></Button></a>}</div>
                     </div>
                     <div className="space-y-4">
                       <div><div className="text-[12px] font-semibold text-muted">근거 자료</div>
-                        <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><Link href={`/career/experience?open=${encodeURIComponent(p.id)}&doc=${encodeURIComponent(doc.id)}#career-materials`} className="min-w-0 truncate text-primary hover:underline">{doc.name}</Link><span className="ml-auto shrink-0 text-muted">{doc.status === "링크" ? "링크 주소" : doc.simulated ? "예시 자료" : doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
+                        <ul className="mt-1.5 space-y-1">{docs.map((doc) => <li key={doc.id} className="flex items-center gap-2 rounded-[8px] bg-surface-2 px-2.5 py-1.5 text-[12px]"><FileText className="size-3.5 text-muted" /><Link href={`/career/experience?open=${encodeURIComponent(p.id)}&doc=${encodeURIComponent(doc.id)}#career-materials`} className="min-w-0 truncate text-primary hover:underline">{doc.title ?? doc.name}</Link><span className="ml-auto shrink-0 text-muted">{doc.status === "링크" && !doc.readAt ? "링크 주소" : doc.simulated ? "예시 자료" : doc.kind}</span></li>)}{!docs.length && <li className="text-[12px] text-warning">근거 자료 없음 — 면접에서 증빙을 물을 수 있어요.</li>}</ul>
                       </div>
-                      {p.purpose && p.process && <div><div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-muted">같은 경험, 다른 직무 언어로 <InferBadge /></div><ul className="space-y-2">{perspectives(p).slice(0, 3).map((x) => <li key={x.role} className="rounded-[10px] border border-border p-3"><div className="text-[12px] font-semibold text-primary">{x.role}</div><p className="mt-1 text-[13px] leading-relaxed">{x.text}</p></li>)}</ul></div>}
+                      <div className="rounded-[10px] border border-border p-3"><p className="text-[13px] leading-relaxed text-fg-2">지원할 직무를 고르면 이 경험을 그 직무에 맞는 말로 다시 써요.</p><Link href="/studio/resume/write" className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-medium text-primary hover:underline"><PenLine className="size-3.5" />경력기술서 쓰기</Link></div>
                     </div>
                   </div>
                 )}
@@ -301,7 +275,7 @@ function ExperienceInner() {
         <Card className="overflow-x-auto"><table className="w-full min-w-[820px] text-[13px]"><thead><tr className="border-b border-border text-left text-[12px] text-muted">{["적용", "프로젝트", "출처", "기간", "역할", "정량 성과", ""].map((h) => <th key={h} className="px-4 py-2.5 font-medium">{h}</th>)}</tr></thead>
           <tbody>{list.map((p) => <tr key={p.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-surface-2/40", p.archived && "opacity-55")} onClick={() => { setView("card"); openProject(p.id); }}>
             <td className="px-4 py-3"><ApplySwitch p={p} onToggle={() => toggle(p)} /></td>
-            <td className="px-4 py-3 font-medium">{p.name}{p.aiTags.includes(DRAFT_TAG) && missingFields(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
+            <td className="px-4 py-3 font-medium">{p.name}{p.aiTags.includes(DRAFT_TAG) && missingFormat(p).length > 0 && <Badge tone="warning" size="sm" className="ml-1.5">확인 필요</Badge>}</td>
             <td className="px-4 py-3 text-fg-2">{SOURCE_LABEL[src(p)]}</td>
             <td className="num px-4 py-3 text-muted">{period(p)}</td>
             <td className="max-w-[200px] truncate px-4 py-3 text-fg-2">{p.role || "-"}</td>
@@ -315,7 +289,7 @@ function ExperienceInner() {
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
         {edit && <DialogContent title={d.projects.some((p) => p.id === edit.id) ? "프로젝트 수정" : "프로젝트 추가"} desc="실제로 수행한 내용만 적어 주세요. AI는 이 데이터 범위 안에서만 표현을 바꿔요." size="lg"><ProjectForm value={edit} onCancel={() => setEdit(null)} onSave={(p) => {
           // 사람이 역할·성과를 채우면 'AI 초안' 표시를 뗀다
-          const done = !missingFields(p).filter((m) => m === "수행 역할" || m === "성과").length;
+          const done = !missingFormat(p).filter((m) => m === "역할" || m === "성과").length;
           upsert(done ? { ...p, aiTags: p.aiTags.filter((t) => t !== DRAFT_TAG) } : p);
           setEdit(null); toast.success("저장했어요.");
         }} /></DialogContent>}

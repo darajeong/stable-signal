@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { findDuplicate, readDocument, recoChanged } from "@/features/ingest";
+import { findDuplicate, isWaiting, joinAi, readDocument, recoChanged, sameProject, splitText } from "@/features/ingest";
+import { DRAFT_TAG } from "@/features/projects-from-docs";
+import type { ReadAi } from "@/features/site-ai/client";
 import { topRecommended } from "@/features/job-recommend";
 import { DOCUMENTS, PROFILES, PROJECTS } from "@/mocks/users";
 import type { CareerDocument } from "@/types";
@@ -74,5 +76,70 @@ describe("자료를 올리면 바로 읽는다", () => {
     expect(recoChanged({ recoBefore: ["A", "B"], recoAfter: ["A", "C"] })).toBe(true);
     expect(topRecommended(dara.projects).length).toBeLessThanOrEqual(3);
     expect(topRecommended([])).toEqual([]);
+  });
+});
+
+const EMPTY: ReadAi["profile"] = { totalYears: 0, currentCompany: "", currentRole: "", skills: [], certificates: [], languages: [], awards: [] };
+const found = (more: Partial<ReadAi["projects"][number]> = {}): ReadAi["projects"][number] => ({
+  name: "구독 해지 방어 캠페인", org: "", start: "2024-01", end: "2024-06", purpose: "해지율 낮추기", problem: "", process: "", role: "", outcome: "고객 분류와 혜택 발송을 통해 해지율 12%에서 8%로 감소",
+  quantitative: ["해지율 12% → 8%"], tools: ["SQL"], roles: [{ kind: "문제 해결", text: "해지 위험 고객 분류" }], knowledge: ["고객 세분화"], same: -1, ...more });
+const ai = (...projects: ReadAi["projects"]): ReadAi => ({ projects, profile: EMPTY });
+const blank = { ...dara, projects: [] };
+
+describe("자료를 나중에 더 넣으면", () => {
+  it("새 자료만 분석할 자료로 남는다", () => {
+    const file = { ...txt("이력서.pdf", "글"), status: "원본 보관" as const };
+    const link = { ...txt("https://github.com/x", ""), status: "링크" as const, url: "https://github.com/x", extractedText: undefined };
+    expect([file, link].every(isWaiting)).toBe(true);
+    expect([txt("읽은 것", "글"), { ...link, readAt: "2026-12-27" }, { ...link, failed: "막힘" }, { ...link, simulated: true }, { ...file, inUse: false }, { ...file, extractedText: undefined, name: "사진.png", mime: "image/png" }].some(isWaiting)).toBe(false);
+  });
+
+  it("다른 자료에 같은 경험이 있으면 또 만들지 않고 빈 칸만 채운다", () => {
+    const first = readDocument(blank, txt("이력서.pdf", "글"), NOW, ai(found({ org: "", knowledge: [] }))).projects;
+    expect(first[0]).toMatchObject({ fresh: true, role: "해지 위험 고객 분류", roles: [{ kind: "문제 해결", text: "해지 위험 고객 분류" }] });
+    const mine = { ...first[0], outcome: "내가 고친 성과" };
+    const again = readDocument({ ...blank, projects: [mine] }, txt("경력기술서.pdf", "글"), NOW, ai(found({ name: "해지 방어를 위한 구독 고객 캠페인", org: "가상미디어", tools: ["SQL", "Braze"] })));
+    expect(again.projects).toEqual([]);
+    expect(again.merged[0]).toMatchObject({ id: mine.id, name: mine.name, outcome: "내가 고친 성과", org: "가상미디어", tools: ["SQL", "Braze"], knowledge: ["고객 세분화"], evidence: ["d-이력서.pdf", "d-경력기술서.pdf"] });
+    expect(again.result.mergedIds).toEqual([mine.id]);
+  });
+
+  it("새 자료에만 있는 숫자와 한 일은 덧붙이고, 같은 자료를 다시 읽으면 덧붙이지 않는다", () => {
+    const base = readDocument(blank, txt("이력서.pdf", "글"), NOW, ai(found({ process: "혜택 메시지를 보냈다." }))).projects[0];
+    const richer = ai(found({ process: "SQL로 이탈 기록 5,000건을 분류하고 CS팀과 기준을 맞췄다.", quantitative: ["해지율 12%에서 8%로 하락", "발송 시간 35% 단축"], roles: [{ kind: "문제 해결", text: "해지 위험 고객 분류" }, { kind: "의사소통", text: "CS팀과 혜택 기준 조율" }] }));
+    const [p] = readDocument({ ...blank, projects: [base] }, txt("노션", "글"), NOW, richer).merged;
+    expect(p.quantitative).toEqual(["해지율 12% → 8%", "발송 시간 35% 단축"]);
+    expect(p.process).toBe("혜택 메시지를 보냈다.\nSQL로 이탈 기록 5,000건을 분류하고 CS팀과 기준을 맞췄다.");
+    expect(p.roles).toEqual([{ kind: "문제 해결", text: "해지 위험 고객 분류" }, { kind: "의사소통", text: "CS팀과 혜택 기준 조율" }]);
+    const mine = { ...p, quantitative: ["해지율 12% → 8%"], process: "내가 줄인 글" };
+    expect(readDocument({ ...blank, projects: [mine] }, txt("노션", "글"), NOW, richer).merged[0]).toMatchObject({ quantitative: mine.quantitative, process: "내가 줄인 글", roles: p.roles });
+  });
+
+  it("AI가 같은 경험이라고 알려 주면 이름이 달라도 합친다", () => {
+    const old = readDocument(blank, txt("a.pdf", "글"), NOW, ai(found({ name: "이탈 막기", quantitative: [], start: "" }))).projects[0];
+    const r = readDocument({ ...blank, projects: [old] }, txt("b.pdf", "글"), NOW, ai(found({ sameId: old.id })));
+    expect([r.projects.length, r.merged[0].period.start, r.merged[0].quantitative]).toEqual([0, "2024-01", ["해지율 12% → 8%"]]);
+  });
+
+  it("형식이 생기기 전에 만든 초안은 다시 분석하면 새 형식이 된다", () => {
+    const old = { ...readDocument(blank, txt("a.pdf", "글"), NOW, ai(found({ roles: [], role: "기획", outcome: "해지율 12% → 8%" }))).projects[0], roles: undefined };
+    expect(old.aiTags).toContain(DRAFT_TAG);
+    const r = readDocument({ ...blank, projects: [old] }, txt("a.pdf", "글"), NOW, ai(found()));
+    expect(r.merged[0]).toMatchObject({ outcome: "고객 분류와 혜택 발송을 통해 해지율 12%에서 8%로 감소", roles: [{ kind: "문제 해결" }] });
+  });
+
+  it("비슷해 보여도 다른 경험은 합치지 않는다", () => {
+    const [a, b] = readDocument(blank, txt("a.pdf", "글"), NOW, ai(found(), found({ name: "파트너 정산 자동화", start: "2023-03", end: "2023-08", quantitative: ["시간 70% 단축"] }))).projects;
+    expect(sameProject(a, b)).toBe(false);
+    expect(sameProject(a, { ...b, quantitative: a.quantitative })).toBe(false); // 숫자만 우연히 같은 것
+    expect(sameProject(a, { ...a, name: "구독 해지 방어 캠페인 (2차)", period: { start: "2025-01", end: "2025-02" }, quantitative: [] })).toBe(true);
+  });
+
+  it("긴 자료는 문단에서 나눠 보내고 결과를 하나로 모은다", () => {
+    const parts = splitText(`${"가".repeat(700)}\n\n${"나".repeat(700)}\n\n${"다".repeat(700)}`, 1000);
+    expect(parts.map((p) => p[0])).toEqual(["가", "나", "다"]);
+    expect(splitText("짧은 글")).toEqual(["짧은 글"]);
+    const joined = joinAi([{ projects: [found()], profile: { ...EMPTY, skills: ["SQL"] } }, { projects: [], profile: { ...EMPTY, totalYears: 5, skills: ["SQL", "Figma"] } }]);
+    expect([joined.projects.length, joined.profile.totalYears, joined.profile.skills]).toEqual([1, 5, ["SQL", "Figma"]]);
   });
 });

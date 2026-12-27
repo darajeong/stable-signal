@@ -43,7 +43,7 @@ describe("고른 공고", () => {
 describe("서버로 넘기는 길", () => {
   const PICK = "mails/picks/2fbca3f2-5165-4a6d-a603-d951d56c0143";
   afterEach(() => vi.unstubAllGlobals());
-  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"], ["PUT", "mails/profile"], ["DELETE", "mails/profile"], ["GET", PICK], ["POST", `${PICK}/slack`], ["PUT", "slack/link"], ["DELETE", "slack/link"]] as const)("%s %s를 막지 않는다", async (method, path) => {
+  it.each([["GET", "mails"], ["POST", "mails/check"], ["DELETE", "mails"], ["PUT", "mails/profile"], ["DELETE", "mails/profile"], ["GET", PICK], ["POST", `${PICK}/slack`], ["PUT", "slack/link"], ["DELETE", "slack/link"], ["GET", "notion/link"], ["PUT", "notion/link"], ["DELETE", "notion/link"], ["POST", "notion/read"]] as const)("%s %s를 막지 않는다", async (method, path) => {
     const asked = vi.fn(async () => Response.json({ ok: true }));
     vi.stubGlobal("fetch", asked);
     const { NextRequest } = await import("next/server");
@@ -52,7 +52,7 @@ describe("서버로 넘기는 길", () => {
     expect(answer.status).toBe(200);
     expect(asked).toHaveBeenCalledOnce();
   });
-  it.each(["mails/picks/me", "mails/picks/../profile", "slack/other"])("%s는 막는다", async (path) => {
+  it.each(["mails/picks/me", "mails/picks/../profile", "slack/other", "notion/other"])("%s는 막는다", async (path) => {
     const asked = vi.fn();
     vi.stubGlobal("fetch", asked);
     const { NextRequest } = await import("next/server");
