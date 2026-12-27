@@ -235,7 +235,7 @@ def test_token_is_encrypted_and_removed(case):
     with case.book.engine.connect() as db:
         row = db.execute(google_link.select(google_link.links)).mappings().one()
     assert "refresh-secret" not in str(dict(row))
-    assert case.client.delete("/google", headers=case.head).json() == {"ok": True}
+    assert case.client.delete("/google", headers=case.head).json() == {"ok": True, "on": False}
     assert "refresh-secret" in case.google.paths("/revoke")[0][2]
     assert case.client.get("/connections", headers=case.head).json()["google"]["email"] is None
 

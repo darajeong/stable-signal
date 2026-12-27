@@ -16,7 +16,7 @@ import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Badge, Card, CardHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
-import { checkMails, factsOf, mailsKey, nameOf, newsNote, sendPick, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type MailPosting, type Mails } from "@/features/backend/mails";
+import { checkMails, factsOf, boxesOf, mailLabel, mailsKey, nameOf, newsNote, sendPick, slackState, sortNews, whyEmpty, type MailGroup, type MailNews, type MailPick, type MailPicks, type MailPosting, type Mails } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useMails } from "@/features/backend/use-mails";
@@ -68,7 +68,7 @@ function News({ account }: { account: string }) {
         desc={`${pick ? "채용 사이트 메일이 오면 내 경력과 비교해, 가장 잘 맞는 하나만 골라요." : "채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요."}${last}`}
         action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
       {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
-      {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}</p>}
+      {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}{boxesOf(data).naver.error && <> <Link href="/settings#mails" className="whitespace-nowrap font-medium underline">다시 연결하기</Link></>}</p>}
       {data.pick?.ready && !data.pick.on && (
         <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
           <Target className="size-4 shrink-0 text-primary" aria-hidden />
@@ -82,7 +82,7 @@ function News({ account }: { account: string }) {
         <section className={cn(pick && "border-t border-border pt-3")} aria-label="공고 소식">
           {(pick || groups.length > 0) && <h3 className="px-5 text-[13px] font-semibold">바뀐 공고와 마감 <span className="num text-primary">{news.length}</span></h3>}
           <ul className="divide-y divide-border px-5 pb-3">
-            {(all ? news : news.slice(0, FEW)).map((item) => <Row key={`${item.mail} ${item.kind} ${item.title}`} item={item} />)}
+            {(all ? news : news.slice(0, FEW)).map((item) => <Row key={`${item.mail} ${item.received_at} ${item.kind} ${item.title}`} item={item} />)}
           </ul>
         </section>
       )}
@@ -110,7 +110,7 @@ function Groups({ groups, titled }: { groups: MailGroup[]; /** 위에 다른 소
     <section aria-label="메일 속 공고">
       {titled && <h3 className="px-5 pt-1 pb-2.5 text-[13px] font-semibold">메일 속 공고 <span className="num text-primary">{groups.reduce((sum, group) => sum + group.postings.length, 0)}</span></h3>}
       <ul className="grid items-start gap-3 px-5 pb-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr))]">
-        {groups.slice(0, count).map((group) => <Group key={group.mail} group={group} />)}
+        {groups.slice(0, count).map((group) => <Group key={`${group.mail} ${group.received_at} ${group.source}`} group={group} />)}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-4 text-[13px]">
         {groups.length > count && <button type="button" onClick={() => setCount(count + MORE_MAILS)} className="text-primary hover:underline">{`지난 메일 ${groups.length - count}통 더 보기`}</button>}
@@ -127,7 +127,7 @@ function Group({ group }: { group: MailGroup }) {
     <li className="min-w-0 rounded-[14px] border border-border p-4">
       <div className="flex items-start justify-between gap-3 text-[12px] text-muted">
         <span><b className="font-semibold text-fg">{group.source}</b> · {checkedAt({ checked_at: group.received_at })} · 공고 {postings.length}개</span>
-        <a href={group.mail} target="_blank" rel="noreferrer" className="shrink-0 underline-offset-2 hover:text-fg hover:underline">메일 보기</a>
+        <a href={group.mail} target="_blank" rel="noreferrer" className="shrink-0 underline-offset-2 hover:text-fg hover:underline">{mailLabel(group.mail)}</a>
       </div>
       <ul className="mt-2.5 space-y-2.5">
         {(all ? postings : postings.slice(0, FEW_POSTINGS)).map((posting) => <GroupRow key={`${posting.link} ${nameOf(posting)}`} posting={posting} mail={group.mail} />)}
@@ -157,7 +157,7 @@ function Invite() {
   return (
     <Card className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-[13px]">
       <Mail className="size-[18px] shrink-0 text-primary" aria-hidden />
-      <span className="min-w-0 flex-1 basis-[240px]">채용 사이트가 보낸 메일을 대신 읽고, 내 경력과 가장 잘 맞는 공고 하나만 골라 드려요.</span>
+      <span className="min-w-0 flex-1 basis-[240px]">Gmail이나 네이버로 온 채용 사이트 메일을 대신 읽고, 내 경력과 가장 잘 맞는 공고 하나만 골라 드려요.</span>
       <span className="flex shrink-0 items-center gap-1">
         <Link href="/settings#mails" className={buttonVariants({ size: "xs" })}>켜러 가기</Link>
         <button type="button" onClick={() => { window.localStorage.setItem(HIDE_KEY, "1"); setHidden(true); }} aria-label="이 안내 닫기" className="rounded-[8px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg"><X className="size-4" /></button>
@@ -229,7 +229,7 @@ function PickRow({ p, canSend, queryKey }: { p: MailPick; canSend: boolean; quer
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <Link href={href} className={buttonVariants({ size: "sm" })}>지원 준비하기<ArrowRight /></Link>
         {canSend && !sent?.done && <Button size="sm" variant="secondary" onClick={() => void send()} disabled={busy}><MessageSquare />{busy ? "보내는 중…" : p.slack ? "슬랙으로 다시 보내기" : "슬랙으로 보내기"}</Button>}
-        <a href={p.mail} target="_blank" rel="noreferrer" className="ml-1 text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline">메일 보기</a>
+        <a href={p.mail} target="_blank" rel="noreferrer" className="ml-1 text-[12px] text-muted underline-offset-2 hover:text-fg hover:underline">{mailLabel(p.mail)}</a>
       </div>
     </li>
   );
@@ -265,7 +265,7 @@ function Row({ item }: { item: MailNews }) {
         <a href={item.link ?? item.mail} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium hover:text-primary">{nameOf(item)}</a>
         <span className="block truncate text-[12px] text-muted" title={newsNote(item)}>{newsNote(item)}</span>
         <span className="block text-[12px] text-muted">
-          {item.source} · {checkedAt({ checked_at: item.received_at })} · <a href={item.mail} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-fg hover:underline">메일 보기</a>
+          {item.source} · {checkedAt({ checked_at: item.received_at })} · <a href={item.mail} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-fg hover:underline">{mailLabel(item.mail)}</a>
           {item.found && " · 회사 채용 페이지에서 같은 공고를 찾았어요"}
         </span>
       </span>

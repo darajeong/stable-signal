@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { forgetProfile } from "@/features/backend/mail-pick";
 import { switchTeam } from "@/features/backend/alert-way";
 import { setAlerts } from "@/features/backend/alerts";
-import { mailsKey } from "@/features/backend/mails";
+import { boxesOf, mailsKey, type Mails } from "@/features/backend/mails";
 import { bookedRows, cancelReminder, disconnectGoogle, disconnectSlack, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useData, useMe } from "@/stores/data";
@@ -23,7 +23,7 @@ export function Line({ icon, title, desc, extra, children }: { icon?: React.Reac
     <div className="flex items-start justify-between gap-4 border-b border-border py-4 last:border-0">
       <div className="flex min-w-0 items-start gap-3 [&>svg]:mt-0.5 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted">
         {icon}
-        <div className="min-w-0"><div className="text-[14px] font-medium">{title}</div><div className="mt-0.5 text-[12px] text-muted">{desc}</div>{extra}</div>
+        <div className="min-w-0"><div className="text-[14px] font-medium">{title}</div><div className="mt-0.5 text-[12px] text-muted [overflow-wrap:anywhere]">{desc}</div>{extra}</div>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -62,8 +62,9 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
   // 구글이 끊은 연결을 새로 맺는다. 서버는 열쇠만 바꾸므로 예약한 알림과 공고 소식은 남는다. 켜 둔 메일 읽기 권한도 다시 묻는다
   const reconnect = () => run(() => startGoogle("/settings#channels", !!links?.google.mail), "구글 연결을 시작하지 못했어요.");
   const disconnect = () => {
-    if (!window.confirm(`구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.${links?.google.mail ? " 알림 메일 읽기도 꺼지고, 찾아 둔 공고 소식과 고른 공고, 맡긴 경력 요약도 지워요." : ""}`)) return;
-    void run(async () => { await disconnectGoogle(); forgetProfile(); await load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
+    const mails = client.getQueryData<Mails>(mailsKey(account)), naver = !!mails && boxesOf(mails).naver.on;
+    if (!window.confirm(`구글 연결을 끊을까요? 예약해 둔 Gmail 알림은 보내지 못해요.${links?.google.mail ? ` Gmail 읽기도 꺼지고, Gmail에서 찾은 공고 소식과 고른 공고${naver ? "" : ", 맡긴 경력 요약"}도 지워요.${naver ? " 네이버 메일은 계속 읽어요." : ""}` : ""}`)) return;
+    void run(async () => { const { on } = await disconnectGoogle(); if (!on) forgetProfile(); await load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); toast("구글 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
   };
 
   const g = links?.google;

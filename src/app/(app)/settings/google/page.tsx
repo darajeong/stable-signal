@@ -24,9 +24,9 @@ export default function GoogleConnectedPage() {
     finishGoogle(search)
       .then((g) => {
         if (!askedMail()) toast.success("구글을 연결했어요.", { description: g.email ?? undefined });
-        else if (!g.mail) toast.error("메일 읽기가 켜지지 않았어요.", { description: "구글 동의 화면에서 메일 읽기에 체크해야 해요. 다시 켜 주세요." });
+        else if (!g.mail) toast.error("Gmail 읽기가 켜지지 않았어요.", { description: "구글 동의 화면에서 메일 읽기에 체크해야 해요. 다시 켜 주세요." });
         else {
-          toast.success("메일 읽기를 켰어요.", { description: "지금 처음 확인하고 있어요. 홈에서 볼 수 있어요." });
+          toast.success("Gmail 읽기를 켰어요.", { description: "지금 처음 확인하고 있어요. 홈에서 볼 수 있어요." });
           // 다 읽기를 기다리지 않고 돌아간다. 실패한 이유는 서버가 남겨 두어 다시 읽으면 보인다
           void checkMails().then((mails) => client.setQueryData(mailsKey(account), mails)).catch(() => client.invalidateQueries({ queryKey: mailsKey(account) }));
         }
