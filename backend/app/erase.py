@@ -1,6 +1,6 @@
 """계정 전체 삭제 (튜터 피드백 12/24). 한 계정의 자료가 어디에 있는지 여기 한 곳에 적는다.
 
-새 표를 만들면 아래 넷 중 하나에 꼭 넣는다. 빠뜨리면 tests/test_delete_account.py가 실패한다.
+새 표를 만들면 아래 다섯 중 하나에 꼭 넣는다. 빠뜨리면 tests/test_delete_account.py가 실패한다.
 체크포인트와 구글 연결 끊기는 Service.delete_account가 맡는다.
 """
 import logging
@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from urllib3.util import Retry
 
 from . import store as st
+from .my_slack import mark
 
 log = logging.getLogger(__name__)
 
@@ -20,12 +21,13 @@ BY_RUN = {"run_events": "run_id", "approvals": "run_id"}
 BY_SESSION = {"logins": "session_id", "applications": "session_id", "seen": "session_id", "runs": "session_id",
               "outbox": "session_id", "memories": "session_id", "sessions": "id"}
 BY_ACCOUNT = {"careers": "user_id", "google_links": "owner", "reminders": "owner", "mail_notes": "owner", "mail_checks": "owner",
-              "pick_profiles": "owner", "mail_picks": "owner", "slack_links": "owner"}
+              "pick_profiles": "owner", "mail_picks": "owner", "slack_links": "owner", "slack_alerts": "owner"}
+# 내 슬랙으로 받는 계정의 줄은 앞에 계정 표시가 붙는다(my_slack.mark). 표시가 없는 줄은 팀 시연 키가 있는 브라우저의 임의 id라서,
+# 화면이 계정을 지울 때 함께 지운다
+BY_MARK = {"alert_watches": "id", "alerts": "person"}
 NOT_BY_ACCOUNT = {
     "real_postings": "누구나 볼 수 있는 공고 원문. 누가 넣었는지는 적지 않는다",
     "real_checks": "그 공고를 마지막으로 읽은 때. real_postings와 같다",
-    "alert_watches": "팀 시연 키가 있는 브라우저의 임의 id로만 찾는다. 화면이 계정을 지울 때 함께 지운다",
-    "alerts": "alert_watches와 같다",
 }
 
 
@@ -40,6 +42,8 @@ def rows(engine, session_id: str, account_id: str) -> bool:
             db.execute(delete(tables[name]).where(tables[name].c[column] == session_id))
         for name, column in BY_ACCOUNT.items():  # careers.user_id는 uuid 형식일 수 있어 글자로 비교한다
             db.execute(delete(tables[name]).where(cast(tables[name].c[column], String) == account_id))
+        for name, column in BY_MARK.items():
+            db.execute(delete(tables[name]).where(tables[name].c[column].startswith(mark(account_id), autoescape=True)))
         return _login(db, account_id)
 
 

@@ -10,7 +10,6 @@ from app.main import create_app
 from tests.test_slack import KEY, make_settings
 
 NOW = datetime(2026, 12, 23, 0, 7, tzinfo=UTC)  # 한국 09:07
-HEAD = {"X-Demo-Key": KEY}
 ID = "browser-0001"
 TEXT = "우리는 고객 데이터를 분석해 CRM 캠페인을 설계합니다.\nSQL로 직접 데이터를 추출할 수 있는 분\n실험 결과를 근거로 의사결정을 이끈 분"
 
@@ -30,6 +29,8 @@ class Case:
         self.service, self.daily = client.app.state.service, client.app.state.daily
         self.service.notifier = lambda settings, text: self.error or self.sent.append(text)
         self.daily.fetch = self.fetch
+        self.guest = {"Authorization": f"Bearer {client.post('/sessions').json()['session_id']}"}
+        self.head = self.guest | {"X-Demo-Key": KEY}
 
     def fetch(self):
         self.reads += 1
@@ -152,7 +153,7 @@ def test_forgotten_browser_is_removed(case):
 
 
 def test_now_messages_once_per_application(case):
-    send = lambda kind, ref: case.client.post("/alerts/now", headers=HEAD, json={  # noqa: E731
+    send = lambda kind, ref: case.client.post("/alerts/now", headers=case.head, json={  # noqa: E731
         "id": ID, "name": "다라", "kind": kind, "company": "무신사", "ref": ref}).json()["slack"]
     assert send("passed", "w1:app1") == "보냄" and send("passed", "w1:app1") is None and send("ready", "w1:ap1") == "보냄"
     assert case.sent == ["무신사 서류 합격을 축하해요!\n면접 준비 자료도 미리 만들어 뒀어요.",
@@ -161,17 +162,18 @@ def test_now_messages_once_per_application(case):
 
 def test_key_is_needed_except_for_the_schedule(case):
     body = {"id": ID, "watch": watch()}
-    assert case.client.post("/alerts/watch", json=body).status_code == 403
-    assert case.client.get("/alerts", params={"id": ID}).status_code == 403
-    assert case.client.delete(f"/alerts/watch/{ID}").status_code == 403
-    assert case.client.post("/alerts/now", json={}).status_code == 403
+    assert case.client.post("/alerts/watch", json=body, headers=case.guest).status_code == 403
+    assert case.client.get("/alerts", params={"id": ID}, headers=case.guest).status_code == 403
+    assert case.client.delete(f"/alerts/watch/{ID}", headers=case.guest).status_code == 403
+    assert case.client.post("/alerts/now", json={"id": ID, "kind": "ready", "company": "무신사", "ref": "a"}, headers=case.guest).status_code == 403
+    assert case.client.get("/alerts", params={"id": ID}, headers={"X-Demo-Key": KEY}).status_code == 401
     assert case.client.post("/alerts/run").status_code == 200
     today = datetime.now(daily.KST).date()
     soon = [{"company": "무신사", "title": "공고", "date": str(today)}]
-    assert case.client.post("/alerts/watch", json={"id": ID, "watch": watch(deadlines=soon), "check": True}, headers=HEAD).json() == {"ok": True}
-    assert len(case.sent) == 1 and len(case.client.get("/alerts", params={"id": ID}, headers=HEAD).json()["alerts"]) == 1
+    assert case.client.post("/alerts/watch", json={"id": ID, "watch": watch(deadlines=soon), "check": True}, headers=case.head).json() == {"ok": True}
+    assert len(case.sent) == 1 and len(case.client.get("/alerts", params={"id": ID}, headers=case.head).json()["alerts"]) == 1
     assert case.client.post("/alerts/run").json()["reason"] in ("just_ran", "too_early")
-    case.client.delete(f"/alerts/watch/{ID}", headers=HEAD)
+    case.client.delete(f"/alerts/watch/{ID}", headers=case.head)
     assert case.daily.run(NOW, force=True)["watches"] == 0
 
 

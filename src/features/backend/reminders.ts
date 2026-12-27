@@ -6,11 +6,12 @@
 import { uid } from "@/lib/utils";
 import { workspaceDestination } from "@/lib/entry-navigation";
 import type { ChatMessage, Reminder, ReminderChannel } from "@/stores/data";
+import { noteMySlack } from "./alert-way";
 import { api, BackendError, demoKey, wakeBackend } from "./client";
 
 export interface Connections { google: { ready: boolean; email: string | null; gmail: boolean; calendar: boolean; /** 알림 메일 읽기(mails.ts). 옛 서버에는 없을 수 있다 */ mail_ready?: boolean; mail?: boolean }; /** 슬랙으로 받을 수 있는지(내 슬랙이나 팀 채널) */ slack: boolean; /** 내가 연결한 내 슬랙. 옛 서버에는 없을 수 있다 */ my_slack?: MySlack }
-/** error: 연결했는데 슬랙이 더 받지 않는 이유 */
-export interface MySlack { ready: boolean; on: boolean; error: string | null; since: string | null }
+/** error: 연결했는데 슬랙이 더 받지 않는 이유. alerts: 저절로 오는 알림도 받겠다고 켰는지(옛 서버에는 없을 수 있다) */
+export interface MySlack { ready: boolean; on: boolean; error: string | null; since: string | null; alerts?: boolean }
 export interface Parsed { wants: boolean; action: "new" | "change" | "cancel" | "none"; /** 보낸 booked의 순서 */ targets: number[]; title: string; at: string | null; /** 할 일의 때만 말해서 두 시간 앞당겼다. 옛 서버에는 없을 수 있다 */ early?: boolean; channels: ReminderChannel[]; ask: string | null }
 export interface ServerReminder { id: string; title: string; at: string; channels: ReminderChannel[]; results: Record<string, string>; status: string }
 
@@ -28,9 +29,13 @@ export async function call<T>(path: string, init?: Parameters<typeof api>[1], on
     return api<T>(path, init);
   }
 }
-const keyHeader = (): Record<string, string> => { const key = demoKey(); return key ? { "x-demo-key": key } : {}; };
+export const keyHeader = (): Record<string, string> => { const key = demoKey(); return key ? { "x-demo-key": key } : {}; };
 
-export const readConnections = () => call<Connections>("connections", { headers: keyHeader() });
+export async function readConnections() {
+  const got = await call<Connections>("connections", { headers: keyHeader() });
+  noteMySlack(got.my_slack);
+  return got;
+}
 export const parseReminder = (text: string, before: string[], booked: { title: string; at: string; channels: ReminderChannel[] }[], onWaking?: () => void) =>
   call<Parsed>("reminders/parse", { method: "POST", body: { text: text.trim().slice(0, 500), before, booked: booked.map(({ title, at, channels }) => ({ title, at, channels })) } }, onWaking);
 export const listReminders = () => call<ServerReminder[]>("reminders");
@@ -91,7 +96,7 @@ const LIVE_SITE = "https://stable-signal.vercel.app";
 export function slackAppLink(origin: string): string {
   const site = origin.startsWith("https://") ? origin : LIVE_SITE;
   const manifest = {
-    display_information: { name: "Stable Signal 알림", description: "메일 속 공고 가운데 내 경력과 가장 잘 맞는 하나를 알려 드려요." },
+    display_information: { name: "Stable Signal 알림", description: "내 경력과 가장 잘 맞는 공고, 바뀐 공고, 마감과 면접을 알려 드려요." },
     features: { bot_user: { display_name: "Stable Signal", always_online: false } },
     oauth_config: { scopes: { bot: ["incoming-webhook"] } },
     settings: { interactivity: { is_enabled: true, request_url: `${site}/api/slack` }, org_deploy_enabled: false, socket_mode_enabled: false, token_rotation_enabled: false },

@@ -77,6 +77,35 @@ def changed(changes: list[dict]) -> str:
     return ", ".join([p[0] for p in parts[:-1]] + [parts[-1][1]]) + "."
 
 
+CHANGE_NAMES = {
+    "마감 바뀜": "마감", "우대 → 필수": "우대에서 필수로", "필수 추가": "새 필수 요건", "필수 요건 바뀜": "필수 요건", "필수 삭제": "빠진 필수 요건",
+    "필수 → 우대": "필수에서 우대로", "우대 추가": "새 우대 요건", "우대 요건 바뀜": "우대 요건", "우대 삭제": "빠진 우대 요건",
+}
+
+
+def _short(kind: str, value: str | None) -> str:
+    if kind != "마감 바뀜":
+        return " ".join((value or "").split())[:120]
+    day = re.search(r"\d{4}-(\d{2})-(\d{2})", value or "")
+    return f"{int(day[1])}월 {int(day[2])}일" if day else "상시채용" if (value or "").startswith("상시") else "적혀 있지 않음"
+
+
+def change_lines(changes: list[dict]) -> list[str]:
+    """달라진 점을 한 줄씩. 마감과 필수 요건부터. '마감: 12월 31일 → 1월 10일'"""
+    order = list(CHANGE_NAMES)
+    lines = []
+    for change in sorted(changes, key=lambda c: order.index(c["kind"]) if c["kind"] in order else len(order)):
+        kind = change["kind"]
+        before, after = _short(kind, change["before"]), _short(kind, change["after"])
+        both = kind.endswith("바뀜")  # 옮겨 가거나 생기거나 빠진 것은 한쪽만 적어도 뜻이 통한다
+        lines.append(f"{CHANGE_NAMES.get(kind, kind)}: " + (f"{before} → {after}" if both else after or before))
+    return lines
+
+
+def left_text(left: int) -> str:
+    return "오늘 마감이에요" if left == 0 else f"마감까지 {left}일 남았어요"
+
+
 # 두 줄 문구. 데모 사건(아래)과 매일 아침 자동 알림(daily.py)이 같이 쓴다.
 def new_text(name: str, company: str, title: str) -> str:
     return f"{name + ' 님, ' if name else ''}이런 곳을 찾고 계셨죠?\n{company}에서 {hiring(title)}"

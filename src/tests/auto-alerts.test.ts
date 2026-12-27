@@ -12,6 +12,7 @@ it("마감은 지원 준비 중인 공고만, 재도전은 사유가 있는 회�
   const preparing = d.applications.filter((a) => a.stage === "지원 준비");
   expect(preparing.length).toBeGreaterThan(0);
   expect(w.deadlines).toHaveLength(preparing.length);
+  expect(w.deadlines[0].ref).toBe(preparing[0].id); // 내 슬랙의 단추가 그 지원 건을 연다
   expect(w.past.map((p) => p.company)).toEqual(["쿠팡"]);
   expect(w.interviews.map((i) => i.company)).toContain("카카오");
   expect(alertWatch(d, "다라", "2030-01-01")).toMatchObject({ deadlines: [], interviews: [] });
@@ -25,8 +26,8 @@ it("끝난 지원 건의 면접은 빼고, 지원 건이 없는 면접은 제목
 
 it("설정에서 끈 알림은 맡기지 않고, 경력 내용과 메모는 넣지 않는다", () => {
   const settings = { ...d.settings, notifications: { ...d.settings.notifications, schedule: false, action: false } };
-  expect(alertWatch({ ...d, settings }, "다라", "2026-01-01")).toMatchObject({ jobs: false, deadlines: [], interviews: [] });
-  expect(Object.keys(alertWatch(d, "다라")).sort()).toEqual(["days", "deadlines", "interviews", "jobs", "name", "new", "past", "retry", "roles", "years"]);
+  expect(alertWatch({ ...d, settings }, "다라", "2026-01-01")).toMatchObject({ jobs: false, change: false, due: false, deadlines: [], interviews: [] });
+  expect(Object.keys(alertWatch(d, "다라")).sort()).toEqual(["change", "days", "deadlines", "due", "interviews", "jobs", "name", "new", "past", "retry", "roles", "years"]);
 });
 
 it("종류마다 따로 끄고, 마감 며칠 전에 알릴지 고른 대로 맡긴다", () => {

@@ -3,7 +3,8 @@
 사람이 '공고가 바뀌었는지 확인'을 누르지 않아도, 아침 8시(한국)가 지나면 서버가 하루에 한 번 한다.
 1. 읽기: 로그인한 사람이 맡긴 공고를 공개 채용 API에서 다시 읽는다. 여러 사람이 맡긴 공고도 한 번만 읽는다.
 2. 판단: 새 버전이 생겼거나 내려갔으면 맡긴 사람마다 시그의 판단을 돌린다. 버튼을 눌렀을 때와 같은 그래프라서
-   글자만 바뀐 공고는 조용히 넘어가고, 요건이 바뀐 공고는 달라진 점과 수정안이 승인 대기로 남는다. 보내는 일은 없다.
+   글자만 바뀐 공고는 조용히 넘어가고, 요건이 바뀐 공고는 달라진 점과 수정안이 승인 대기로 남는다. 회사에 보내는 일은 없다.
+3. 알림: 내 슬랙으로 받는 사람에게는 무엇이 바뀌었는지 알린다(my_alerts.py).
 
 - 게스트 체험은 하지 않는다. 다시 오지 않는 브라우저의 공고까지 계속 읽게 되기 때문이다.
 - 맡긴 뒤(또는 마지막으로 판단한 뒤) WATCH_DAYS가 지난 공고는 그만 본다.
@@ -28,8 +29,9 @@ ROUNDS = 4  # 읽지 못한 공고가 있으면 30분 간격으로 하루 네 �
 
 
 class Recheck:
-    def __init__(self, service, also=()):
+    def __init__(self, service, also=(), tell=None):
         self.service = service
+        self.tell = tell  # 스스로 판단한 결과를 그 사람에게 알리는 일(app/my_alerts.py의 tell_change)
         self.also = also  # 같은 아침에 이어서 할 일(app/alert_mails.py의 메일 확인)
         self.stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -123,6 +125,11 @@ class Recheck:
         except Exception as error:  # noqa: BLE001 - 한 사람 때문에 나머지가 멈추지 않게
             log.warning("바뀐 공고 판단 실패: %s", type(error).__name__)
             return False
+        if done and done["status"] != st.FAILED and self.tell:
+            try:
+                self.tell(user_id, done)
+            except Exception as error:  # noqa: BLE001 - 알리지 못해도 판단은 남아 있고 홈에 보인다
+                log.warning("바뀐 공고 알림 실패: %s", type(error).__name__)
         return done is None or done["status"] != st.FAILED  # None: 그사이 계정이나 기록을 지웠다
 
 

@@ -4,6 +4,8 @@ import { CalendarDays, Mail, MessageSquare, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { forgetProfile } from "@/features/backend/mail-pick";
+import { switchTeam } from "@/features/backend/alert-way";
+import { setAlerts } from "@/features/backend/alerts";
 import { mailsKey } from "@/features/backend/mails";
 import { bookedRows, cancelReminder, disconnectGoogle, disconnectSlack, listReminders, readConnections, splitRows, startGoogle, whenText, type BookedRow, type Connections, type ServerReminder } from "@/features/backend/reminders";
 import { useAccountId } from "@/features/backend/use-backend";
@@ -95,21 +97,27 @@ export function ChannelLines({ links, error, busy, load, run }: Shared) {
 function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "busy" | "load" | "run"> & { state: string }) {
   const client = useQueryClient();
   const account = useAccountId();
+  const { user } = useMe();
   const [open, setOpen] = React.useState(false);
   const loaded = !!links;
   React.useEffect(() => { // 이 줄의 길이가 서버 답에 따라 달라져서, #slack으로 들어왔으면 답이 온 뒤에 자리로 옮긴다
     if (loaded && window.location.hash === "#slack") document.getElementById("slack")?.scrollIntoView({ block: "center" });
   }, [loaded]);
   const mine = links?.my_slack;
-  const changed = () => { void load(); void client.invalidateQueries({ queryKey: mailsKey(account) }); };
+  const changed = async () => { void client.invalidateQueries({ queryKey: mailsKey(account) }); await load(); };
+  const connected = async () => {
+    const first = !mine?.on;
+    await changed(); // 내 슬랙이 받을 곳이 됐다는 서버 답을 먼저 받는다
+    if (first) await run(() => setAlerts(true, user.name), "저절로 오는 알림을 켜지 못했어요. 위의 '슬랙으로 받기'를 눌러 주세요.");
+  };
   const disconnect = () => {
-    if (!window.confirm("슬랙 연결을 끊을까요? 저장해 둔 주소를 지우고, 앞으로 슬랙으로 알리지 않아요.")) return;
-    void run(async () => { await disconnectSlack(); changed(); toast("슬랙 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
+    if (!window.confirm("슬랙 연결을 끊을까요? 저장해 둔 주소와 알림에 맡긴 정보를 지우고, 앞으로 슬랙으로 알리지 않아요.")) return;
+    void run(async () => { await disconnectSlack(); switchTeam(false); await changed(); toast("슬랙 연결을 끊었어요."); }, "연결을 끊지 못했어요.");
   };
   const team = links?.slack && !mine?.on;
-  const desc = mine?.on ? "메일에서 고른 공고와 예약한 알림을 내 슬랙으로 보내요."
+  const desc = mine?.on ? "메일에서 고른 공고, 저절로 오는 알림, 예약한 알림을 내 슬랙으로만 보내요."
     : team ? "지금은 팀 슬랙 채널로 보내요. 내 슬랙을 연결하면 내 슬랙으로만 와요."
-      : "메일에서 고른 공고와 예약한 알림을 내 슬랙으로 받아요.";
+      : "메일에서 고른 공고, 저절로 오는 알림, 예약한 알림을 내 슬랙으로 받아요.";
   return (
     <div id="slack" className="scroll-mt-32 border-b border-border last:border-0">
       <Line icon={<MessageSquare />} title="Slack" desc={desc} extra={<>
@@ -127,7 +135,7 @@ function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "bu
         ) : account && mine?.ready ? <Button size="xs" onClick={() => setOpen(true)} disabled={busy}>내 슬랙 연결</Button>
           : <Badge tone={team ? "success" : "outline"}>{team ? "팀 채널" : "연결 안 됨"}</Badge>}
       </Line>
-      <SlackDialog open={open} onOpenChange={setOpen} onConnected={changed} />
+      <SlackDialog open={open} first={!mine?.on} onOpenChange={setOpen} onConnected={() => void connected()} />
     </div>
   );
 }

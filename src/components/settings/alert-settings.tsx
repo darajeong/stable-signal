@@ -4,22 +4,23 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ALERT_DAYS, ALERT_KINDS, autoAlerts, siteDeadlineDays, switchDay, switchKind, type AutoAlertChoice } from "@/features/alert-kinds";
 import { defaultWatchRules } from "@/features/agent/watch-rules";
-import { alertsOn, setAlerts } from "@/features/backend/alerts";
-import { hasDemoKey } from "@/features/backend/client";
+import { useAlertWay } from "@/features/backend/alert-way";
+import { setAlerts } from "@/features/backend/alerts";
 import { useData, useUserData, type Settings } from "@/stores/data";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
 import { BookedReminders, ChannelLines, Line, useConnections } from "./connections";
 import { MailReading } from "./mail-reading";
+import { KEPT_FOR_ALERTS } from "./my-slack";
 
 /** 환경설정 › 알림: 저절로 오는 알림(직접 예약한 것 포함), 받을 곳, 사이트 안 알림을 한곳에서 */
 export function AlertSettings() {
   const { d, user } = useUserData();
   const update = useData((s) => s.update);
   const connections = useConnections();
-  const [slack] = React.useState(hasDemoKey);
-  const [on, setOn] = React.useState(alertsOn);
+  const { to, on } = useAlertWay();
+  const slack = to !== "none";
   const [busy, setBusy] = React.useState(false);
   const choice = autoAlerts(d.settings);
   const site = d.settings.notifications;
@@ -38,7 +39,6 @@ export function AlertSettings() {
     setBusy(true);
     try {
       await setAlerts(value, user.name);
-      setOn(value);
     } catch {
       toast.error("바꾸지 못했어요. 잠시 뒤 다시 눌러 주세요.");
     } finally {
@@ -61,10 +61,16 @@ export function AlertSettings() {
           <div className="text-[16px] font-semibold">저절로 오는 알림</div>
           {slack && <label className={cn("flex items-center gap-2 text-[13px] text-muted", busy && "pointer-events-none opacity-60")}>슬랙으로 받기<Switch checked={on} onCheckedChange={(v) => void switchAll(v)} label="슬랙으로 받기" /></label>}
         </div>
-        {!on && <p className="mb-1 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-muted">{slack ? "슬랙으로 받기가 꺼져 있어요. 다시 켜면 골라 둔 그대로 돌아와요. 내가 예약한 알림은 그대로 와요." : "이 브라우저는 슬랙과 연결되지 않아서 지금은 내가 예약한 알림만 와요. 나머지는 골라 두면 연결된 뒤부터 와요."}</p>}
+        {!on && (
+          <p className="mb-1 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-muted">
+            {to === "mine" ? `슬랙으로 받기가 꺼져 있어요. 켜면 ${KEPT_FOR_ALERTS}를 서버에 맡기고, 새 공고를 고르거나 재도전 전략을 쓸 때 AI에 보내요. 끄면 바로 지워요. 내가 예약한 알림은 그대로 와요.`
+              : to === "team" ? "슬랙으로 받기가 꺼져 있어요. 다시 켜면 골라 둔 그대로 돌아와요. 내가 예약한 알림은 그대로 와요."
+                : <>아직 슬랙과 연결되지 않아서 지금은 내가 예약한 알림만 와요. <a href="#slack" className="font-medium text-primary hover:underline">내 슬랙을 연결</a>하면 골라 둔 알림이 내 슬랙으로 와요.</>}
+          </p>
+        )}
         <BookedReminders {...connections} />
-        {ALERT_KINDS.map((k) => (
-          <Line key={k.id} title={k.label} desc={k.desc} extra={k.id === "deadline" && slackDeadline && days}>
+        {ALERT_KINDS.filter((k) => k.id !== "change" || to !== "team").map((k) => (
+          <Line key={k.id} title={k.label} desc={k.mine && to !== "team" ? `${k.desc} ${k.mine}` : k.desc} extra={k.id === "deadline" && slackDeadline && days}>
             <Switch checked={!stopped && !choice.off.includes(k.id)} disabled={stopped} onCheckedChange={(v) => save(switchKind(choice, k.id, v))} label={`${k.label} 알림`} />
           </Line>
         ))}

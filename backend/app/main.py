@@ -9,6 +9,7 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
+from functools import partial
 from typing import Annotated, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Path, Request
@@ -16,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, ValidationError
 
-from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
+from . import alert_mails, auth, career_rag, daily, dart, dart_ai, data, google_link, mail_pick, models, my_alerts, my_slack, notify, private_notes, real_postings, recheck, reminders, site_ai, store as st
 from .fortune import FortuneInput, interpret
 from .config import Settings
 from .service import LimitReached, NewerVersionRunning, Service
@@ -172,14 +173,15 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.service = Service(settings, model)
-        app.state.daily = daily.Daily(app.state.service)
+        app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
+        app.state.daily = daily.Daily(app.state.service, slack=app.state.slack)
         app.state.daily.start()
         app.state.models = models.Models(app.state.service)
         app.state.service.google = google_link.Google(settings, app.state.service.store.engine)
         app.state.mails = alert_mails.AlertMails(app.state.service)
-        app.state.slack = my_slack.MySlack(settings, app.state.service.store.engine)
+        app.state.mails.tell = partial(my_alerts.tell_mails, app.state.daily)
         app.state.picks = app.state.mails.picks = mail_pick.Picks(app.state.service, app.state.slack)
-        app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.rounds,))  # 맡긴 실제 공고와 알림 메일을 스스로 확인한다
+        app.state.recheck = recheck.Recheck(app.state.service, also=(app.state.mails.rounds,), tell=partial(my_alerts.tell_change, app.state.daily))  # 맡긴 실제 공고와 알림 메일을 스스로 확인한다
         app.state.recheck.start()
         app.state.reminders = reminders.Reminders(app.state.service, app.state.service.google, app.state.slack)
         app.state.reminders.start()
@@ -512,33 +514,44 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         return notify.check(settings, x_demo_key)
 
     # 매일 아침 스스로 확인하는 슬랙 알림 (app/daily.py)
-    def require_key(x_demo_key: Annotated[str | None, Header()] = None) -> None:
+    def alert_owner(request: Request, access: AccessDep, x_demo_key: Annotated[str | None, Header()] = None) -> str | None:
+        """알림이 갈 곳. 내 슬랙을 연결한 계정이면 그 계정 id(시연 키가 있어도 팀 채널로 보내지 않는다), 아니면 None(팀 채널)."""
+        if access.account_id and request.app.state.slack.status(access.account_id)["on"]:
+            return access.account_id
         if not notify.is_demo_request(settings, x_demo_key):
-            raise HTTPException(403, "팀 시연 키가 있는 브라우저만 쓸 수 있습니다.")
+            raise HTTPException(403, "내 슬랙을 연결했거나 팀 시연 키가 있는 브라우저만 쓸 수 있습니다.")
+        return None
 
-    @app.post("/alerts/watch", dependencies=[Depends(require_key)])
-    def save_watch(body: daily.SaveWatch, request: Request, tasks: BackgroundTasks):
-        """이 브라우저가 지켜볼 것(마감일, 면접일, 희망 직무)을 저장하고, 오늘 아직 안 보낸 소식이 있으면 뒤에서 확인한다."""
-        request.app.state.daily.save(body.id, body.watch)
-        tasks.add_task(request.app.state.daily.run, force=body.check)
+    OwnerDep = Annotated[str | None, Depends(alert_owner)]
+
+    @app.post("/alerts/watch")
+    def save_watch(body: daily.SaveWatch, request: Request, owner: OwnerDep, tasks: BackgroundTasks):
+        """이 브라우저가 지켜볼 것(마감일, 면접일, 희망 직무)을 저장하고, 오늘 아직 안 보낸 소식이 있으면 뒤에서 확인한다.
+
+        내 슬랙으로 받는 계정은 본인이 켤 때(agree)부터 저장한다. 켜지 않았으면 저장하지 않고 ok가 false다.
+        """
+        saved = request.app.state.daily.save(body.id, body.watch, owner, body.agree)
+        if saved:
+            tasks.add_task(request.app.state.daily.run, force=body.check, owner=owner)
+        return {"ok": saved}
+
+    @app.delete("/alerts/watch/{watch_id}")
+    def remove_watch(watch_id: str, request: Request, owner: OwnerDep):
+        request.app.state.daily.remove(watch_id, owner)
         return {"ok": True}
 
-    @app.delete("/alerts/watch/{watch_id}", dependencies=[Depends(require_key)])
-    def remove_watch(watch_id: str, request: Request):
-        request.app.state.daily.remove(watch_id)
-        return {"ok": True}
+    @app.get("/alerts")
+    def list_alerts(id: str, request: Request, owner: OwnerDep):
+        """보낸 자동 알림. id는 브라우저가 만든 id. 내 슬랙으로 받는 계정이면 어느 브라우저에서든 그 계정에 보낸 것."""
+        ready = not request.app.state.slack.status(owner)["error"] if owner else notify.slack_ready(settings)
+        return {"slack": ready, "alerts": request.app.state.daily.listed(id, owner)}
 
-    @app.get("/alerts", dependencies=[Depends(require_key)])
-    def list_alerts(id: str, request: Request):
-        """보낸 자동 알림. id는 브라우저가 만든 id."""
-        return {"slack": notify.slack_ready(settings), "alerts": request.app.state.daily.listed(id)}
-
-    @app.post("/alerts/now", dependencies=[Depends(require_key)])
-    def tell_now(body: daily.TellNow, request: Request):
+    @app.post("/alerts/now")
+    def tell_now(body: daily.TellNow, request: Request, owner: OwnerDep):
         """화면에서 서류 합격으로 바꾸거나 지원서 수정안을 승인한 순간. 같은 지원 건은 한 번만 보낸다(이미 보냈으면 null)."""
-        if not notify.slack_ready(settings):
+        if not owner and not notify.slack_ready(settings):
             return {"slack": None}
-        return {"slack": request.app.state.daily.tell_now(body)}
+        return {"slack": request.app.state.daily.tell_now(body, owner)}
 
     @app.post("/alerts/run")
     def run_alerts(request: Request):
@@ -549,7 +562,8 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.get("/connections")
     def connections(request: Request, access: AccessDep, x_demo_key: Annotated[str | None, Header()] = None):
         owner = access.account_id or access.session_id
-        mine = request.app.state.slack.status(owner)
+        mine = request.app.state.slack.status(owner) | {"alerts": bool(request.app.state.daily.agreed_at(owner))}
+        # alerts: 저절로 오는 알림을 내 슬랙으로 받겠다고 켰는지
         # slack: 이 브라우저에서 슬랙을 고를 수 있는지. 내 슬랙을 연결했으면 내 슬랙으로, 아니면 팀 시연 키가 있을 때 팀 채널로 간다
         return {"google": request.app.state.reminders.google.status(owner), "slack": mine["on"] or notify.check(settings, x_demo_key)["slack"] == "ready", "my_slack": mine}
 
@@ -564,6 +578,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     @app.delete("/slack/link")
     def unlink_slack(request: Request, access: AccessDep):
         request.app.state.slack.disconnect(access.account())
+        request.app.state.daily.forget(access.account())
         return {"ok": True}
 
     @app.post("/google/start")

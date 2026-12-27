@@ -32,8 +32,9 @@ from sqlalchemy import JSON, Column, String, Table, Text, delete, insert, select
 from sqlalchemy.exc import IntegrityError
 
 from . import store as st
-from .daily import BOARDS, KST, MORNING, job_name, read_board
+from .daily import BOARDS, KST, MORNING, alerts, job_name, read_board
 from .google_link import READ, GoogleError
+from .my_slack import mark
 from .recheck import stay_awake
 from .usage import track
 
@@ -307,6 +308,7 @@ class AlertMails:
         self.lock = threading.Lock()
         self.busy: set[str] = set()
         self.picks = None  # 공고 고르기(app/mail_pick.py). main이 넣는다
+        self.tell = None  # 바뀐 공고와 마감을 내 슬랙으로 알리는 일(app/my_alerts.py). main이 넣는다
 
     @property
     def google(self):
@@ -367,6 +369,8 @@ class AlertMails:
             self._mark(owner, now, until, error)
             if not self.google.status(owner)["mail"]:  # 읽는 사이에 연결을 끊었거나 계정을 지웠다
                 self.forget(owner)
+            elif self.tell:
+                self.tell(owner, now)
         finally:
             with self.lock:
                 self.busy.discard(owner)
@@ -490,5 +494,7 @@ class AlertMails:
         with self.engine.begin() as db:
             db.execute(delete(notes).where(notes.c.owner == owner))
             db.execute(delete(checks).where(checks.c.owner == owner))
+            # 내 슬랙으로 보낸 기록에서도 메일 내용을 지운다. 번호는 남겨서, 다시 켰을 때 같은 메일을 또 알리지 않는다
+            db.execute(update(alerts).where(alerts.c.person == mark(owner), alerts.c.kind == "mail").values(text="", detail={}))
         if self.picks:
             self.picks.forget(owner)

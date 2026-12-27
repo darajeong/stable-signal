@@ -166,11 +166,11 @@
 
 슬랙 소식 알림은 사건을 보낼 때(`POST /events`) 정해진다. 헤더 `X-Demo-Key`가 서버의 `DEMO_KEY`와 같고 `SLACK_ENABLED=true`이면, 준비가 끝났을 때(ACTION) 새 공고·공고 조건 변경·재도전·마감 임박·서류 합격·면접 전날 여섯 가지만 1건씩 보내고 `result.slack`에 `"보냄"` 또는 `"보내지 못함(이유)"`를 남긴다. 같은 헤더로 공고에 맞춘 지원서 수정안을 승인하면 '지원서가 완성됐어요'(조건 변경이면 '새 조건에 맞게 고쳤어요') 1건을 보내고 `result.slack_approved`에 남긴다. 조건 변경은 이전 버전과 요건이나 마감이 달라졌을 때만이고(앞 버전을 처리한 적이 없어도 등록한 공고면 바로 앞 버전 원문과 비교), 달라진 점은 `result.changes`에 있다. 다른 사건, SILENT·HOLD, 나머지 승인·거절은 알리지 않는다(DEPLOY.md '슬랙 시연 알림').
 
-매일 아침 스스로 가는 알림(`app/daily.py`). `/alerts/run`을 뺀 나머지는 헤더 `X-Demo-Key`가 필요하고 없으면 403이다.
+매일 아침 스스로 가는 알림(`app/daily.py`). 받는 곳은 서버가 정한다: 내 슬랙을 연결한 계정이면 시연 키가 있어도 언제나 자기 슬랙으로만, 아니면 헤더 `X-Demo-Key`가 맞을 때 팀 채널로. 둘 다 아니면 403이다(`/alerts/run` 제외).
 
-- `POST /alerts/watch` `{"id", "watch", "check"}`: 지켜볼 마감일, 면접일, 희망 직무, 지난 지원 사유를 저장한다. `check: true`면 시간과 상관없이 바로 확인한다.
-- `DELETE /alerts/watch/{id}`: 저장한 정보를 지운다(자동 알림 끄기).
-- `GET /alerts?id=`: 보낸 소식 20건. 재도전이면 `detail.strategy`에 전략이 있다.
+- `POST /alerts/watch` `{"id", "watch", "check", "agree"}`: 지켜볼 마감일, 면접일, 희망 직무, 지난 지원 사유를 저장한다. `check: true`면 시간과 상관없이 바로 확인한다. 내 슬랙이면 본인이 켤 때 `agree: true`를 보내고, 켠 적이 없는 계정이면 저장하지 않고 `{"ok": false}`를 준다.
+- `DELETE /alerts/watch/{id}`: 저장한 정보를 지운다(자동 알림 끄기). 내 슬랙이면 모든 브라우저가 맡긴 것을 지운다.
+- `GET /alerts?id=`: 보낸 소식 20건. 내 슬랙이면 그 계정에 보낸 것이고, 맡긴 공고가 바뀐 소식(`change`)과 메일로 온 관심 공고(`mail`)도 있다(`app/my_alerts.py`). 재도전이면 `detail.strategy`에 전략이 있다.
 - `POST /alerts/now` `{"id", "name", "kind": "passed" | "ready", "company", "ref"}`: 서류 합격, 지원 준비 끝을 바로 알린다. 같은 `ref`는 한 번만.
 - `POST /alerts/run`: 오늘 소식을 확인해 보내고 건수를 돌려준다. 한국 시간 8시 전에는 하지 않는다.
 
@@ -258,12 +258,12 @@ data: {"requirements": 4, "found": 4, "count": 9, "refs": ["U1/resume#4", "U1/P-
 | `GET /mails/picks/{id}` | 메일 한 통의 결과 `{"id", "source", "received_at", "total", "decision", "slack", "best", "reasons", "checks", "others", "why", "mail"}`. `decision`은 `고름`/`조용히`/`실패`, `slack`은 null/`보내는 중`/`보냄`/`보내지 못함(…)`. 내 것이 아니거나 60일이 지났으면 404 |
 | `POST /mails/picks/{id}/slack` | 고른 공고를 내 슬랙으로 보낸다 `{"slack"}`. 이미 보냈거나 보내는 중이면 다시 보내지 않는다. 슬랙이 없으면 409 |
 | `PUT /slack/link` `{"url"}` | 내 슬랙 웹훅 주소를 넣는다. 확인 메시지를 보내 보고 슬랙이 받아 준 주소만 잠가서 저장한다. 답에 주소는 없다. 틀리면 422 |
-| `DELETE /slack/link` | 저장한 주소를 지운다 `{"ok": true}` |
+| `DELETE /slack/link` | 저장한 주소와 알림에 맡긴 정보, 보낸 기록을 지운다 `{"ok": true}` |
 | `POST /mails/check` | 지금 확인하고 `GET /mails`와 같은 모양으로 돌려준다. 켜지 않았으면 409, 1분 안에 다시 부르거나 오늘 AI 횟수를 다 썼으면 429 |
 | `DELETE /mails` | 메일 읽기만 끄고 저장한 소식을 지운다 `{"ok": true}`. 메일 보내기와 캘린더는 그대로다 |
 
 열쇠는 `LOGIN_TTL_HOURS`(기본 24시간) 뒤에 끝나고 401이 온다. 화면은 Supabase 로그인이 살아 있으면 새 열쇠를 받아 이어 가고, 아니면 로그아웃 상태로 돌린다(`src/features/backend/client.ts` `renewLogin`). DB(`logins`)에는 열쇠의 지문만 있다. 계정의 자료를 묶는 번호(`sessions.id`)는 열쇠가 아니라서 그것으로는 열리지 않는다.
 
 쓸 수 있는 `user_id`: 게스트 세션은 예제 사용자(U1~U4)만, 계정 세션은 자기 계정 id만(`/state`, `/outbox`, `/events`, `/applications`). 다르면 403. 위의 계정 주소는 게스트가 부르면 403.
-메일 읽기는 `POST /google/start`에 `"mail": true`를 넣어 켠다(게스트 403, 서버에서 꺼져 있으면 503). `GET /connections`의 구글 상태에 `mail_ready`와 `mail`이, `my_slack`에 내 슬랙 상태(`ready`, `on`, `error`)가 있다. 자세한 것은 `docs/MAIL_READING.md`.
+메일 읽기는 `POST /google/start`에 `"mail": true`를 넣어 켠다(게스트 403, 서버에서 꺼져 있으면 503). `GET /connections`의 구글 상태에 `mail_ready`와 `mail`이, `my_slack`에 내 슬랙 상태(`ready`, `on`, `error`)와 저절로 오는 알림을 켰는지(`alerts`)가 있다. 자세한 것은 `docs/MAIL_READING.md`.
 계정 세션의 `/reset`은 실행 기록만 지우고 지원 건과 경력, 시그의 기억은 남긴다.

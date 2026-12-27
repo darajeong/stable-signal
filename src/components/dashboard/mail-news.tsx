@@ -35,6 +35,10 @@ function News({ account }: { account: string }) {
   const { data } = useQuery({ queryKey, queryFn: readMails, retry: 1, refetchInterval: (query) => askAgainIn(query.state.data) });
   const [busy, setBusy] = React.useState(false);
   const [all, setAll] = React.useState(false);
+  const shown = !!data?.on;
+  React.useEffect(() => { // 슬랙의 '이어서 준비하기'로 들어왔으면, 이 칸이 생긴 뒤에 자리로 옮긴다
+    if (shown && window.location.hash === "#mail-news") document.getElementById("mail-news")?.scrollIntoView();
+  }, [shown]);
   if (!data) return null;
   if (!data.on) return data.ready ? <Invite /> : null;
   const check = async () => {

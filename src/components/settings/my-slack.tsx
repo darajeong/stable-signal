@@ -8,13 +8,16 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { connectSlack, slackAppLink } from "@/features/backend/reminders";
 
+/** 저절로 오는 알림을 켜면 서버에 맡기는 것 (features/backend/alerts.ts의 alertWatch) */
+export const KEPT_FOR_ALERTS = "희망 직무, 경력 연수, 지원 마감일, 면접 날짜, 지난 지원의 결과 사유";
 const START = "https://hooks.slack.com/services/";
 
-export function SlackDialog({ open, onOpenChange, onConnected }: { open: boolean; onOpenChange: (v: boolean) => void; onConnected: () => void }) {
+/** first: 처음 연결하는지. 이때는 저절로 오는 알림도 함께 켠다(connections.tsx) */
+export function SlackDialog({ open, first, onOpenChange, onConnected }: { open: boolean; first: boolean; onOpenChange: (v: boolean) => void; onConnected: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title="내 슬랙 연결하기" desc="처음 한 번만 하면 돼요. 3분쯤 걸려요.">
-        <Steps onConnected={() => { onOpenChange(false); onConnected(); }} />
+        <Steps first={first} onConnected={() => { onOpenChange(false); onConnected(); }} />
       </DialogContent>
     </Dialog>
   );
@@ -29,7 +32,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   );
 }
 
-function Steps({ onConnected }: { onConnected: () => void }) {
+function Steps({ first, onConnected }: { first: boolean; onConnected: () => void }) {
   const [url, setUrl] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -64,6 +67,7 @@ function Steps({ onConnected }: { onConnected: () => void }) {
           {/* 화면을 같이 보는 사람에게 주소가 보이지 않게 가린다. 비밀번호 칸으로 만들면 브라우저가 저장하려고 해서 모양만 가린다 */}
           <Input id={id} value={url} onChange={(e) => { setUrl(e.target.value); setError(""); }} placeholder={`${START}…`} autoComplete="off" spellCheck={false} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} style={url ? { WebkitTextSecurity: "disc" } as React.CSSProperties : undefined} />
           {error && <p id={`${id}-error`} role="alert" className="text-[13px] text-error">{error}</p>}
+          {first && <p className="rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">연결하면 마감, 면접, 바뀐 공고, 새 공고 알림도 켜져요. 알림을 보내려고 {KEPT_FOR_ALERTS}를 서버에 맡기고, 새 공고를 고르거나 재도전 전략을 쓸 때 AI에 보내요. 알림 설정에서 &lsquo;슬랙으로 받기&rsquo;를 끄면 바로 지워요.</p>}
           <Button type="submit" className="w-full" loading={busy} disabled={!url.trim() || busy}>{busy ? "확인 메시지 보내는 중" : "연결하고 확인 메시지 보내기"}</Button>
         </form>
         <p className="text-[12px] text-muted">이 주소를 아는 사람은 누구나 그 채널에 글을 보낼 수 있어요. 잠가서 저장하고 다시 보여 드리지 않으니, 다른 사람에게 알려 주지 마세요.</p>
