@@ -23,6 +23,13 @@ export function currentAccount(): Account | null {
 /** 지금 로그인 열쇠. 게스트면 null이다(게스트 세션은 끝내지 않는다). */
 const loginKey = () => (currentAccount() ? authHeader().authorization?.replace("Bearer ", "") ?? null : null);
 
+/** 로그인한 계정이 이 시각보다 먼저 가입했는지. 가입한 때를 모르면 먼저 가입한 것으로 본다(알릴 것을 빠뜨리지 않게) */
+export async function joinedBefore(moment: string): Promise<boolean> {
+  const { data } = (await supabase()?.auth.getSession().catch(() => null)) ?? { data: null };
+  const joined = Date.parse(data?.session?.user.created_at ?? "");
+  return Number.isNaN(joined) || joined < Date.parse(moment);
+}
+
 /** Supabase 토큰으로 계정을 여는 열쇠를 받는다. trace_consent가 null이면 아직 LangSmith 기록 동의를 묻지 않은 계정이다. */
 export async function enterAccount(accessToken: string): Promise<{ account: Account; traceConsent: boolean | null }> {
   const body = await openLogin(accessToken);

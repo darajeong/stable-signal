@@ -12,7 +12,6 @@ export const metadata: Metadata = { title: "개인정보처리방침" };
 const EFFECTIVE = "2026년 12월 28일";
 /** 메일 읽기를 켠 사람의 메일을 여는 곳 (backend/app/alert_mails.py의 SITES) */
 const MAIL_SITES = "사람인·잡코리아·원티드·인크루트·리멤버·잡플래닛·링크드인·캐치";
-const DELETE_BY = "2026년 12월 24일 발표 후 30일 안(2027년 1월 23일까지)";
 
 const PROCESSORS: [string, string, string][] = [
   ["Supabase, Inc. (미국 회사, 서버 싱가포르)", "로그인(구글·카카오·깃허브)과 데이터베이스", "로그인 계정 정보, 경력 문서, 지원 기록, 실행 결과"],
@@ -26,9 +25,9 @@ const PROCESSORS: [string, string, string][] = [
   ["LangChain, Inc. (미국) · LangSmith", "에이전트 실행 기록(개발·개선용)", "동의하면 실행 입력·출력 전부, 동의하지 않으면 계정 id·단계 이름·걸린 시간·토큰 수·오류 종류만"],
 ];
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }) {
   return (
-    <section className="mt-10">
+    <section id={id} className="mt-10 scroll-mt-24">
       <h2 className="text-[19px] font-bold tracking-[-0.02em]">{title}</h2>
       <div className="mt-3 space-y-2 text-[15px] leading-relaxed text-fg-2">{children}</div>
     </section>
@@ -91,9 +90,10 @@ export default function PrivacyPage() {
         </ul>
       </Section>
 
-      <Section title="5. 보관 기간과 파기">
-        <p>모든 정보(로그인 계정, 경력 문서, 지원 기록, 실행 결과, 실행 기록)는 <b className="font-medium text-fg">{DELETE_BY}</b> 삭제해요. 데이터베이스의 줄을 지우고, Supabase 로그인 계정과 LangSmith 기록도 지워요.</p>
-        <p>그 전에라도 환경설정 &gt; 개인정보의 <b className="font-medium text-fg">계정 전체 삭제</b>로 직접 지울 수 있어요. 누르면 우리 서버의 자료와 로그인 계정, 구글·슬랙·노션 연결, 그 브라우저에 저장된 내 자료를 바로 지우고 모든 기기에서 로그아웃해요. LangSmith 기록은 삭제를 바로 요청하고, 실제로 지워지기까지 몇 시간 걸려요. 자동으로 지우지 못한 것이 있으면 화면에 알려 드리고, 아래 연락처로 알려 주시면 7일 안에 지워요.</p>
+      <Section id="keep" title="5. 보관 기간과 파기">
+        <p>로그인 계정, 경력 문서, 지원 기록, 실행 결과, 실행 기록은 <b className="font-medium text-fg">계정을 지울 때까지</b> 보관해요. 메일 소식처럼 1번에 기간을 따로 적은 것은 그 기간이 지나면 먼저 지워요. 서비스를 끝내게 되면 미리 알리고 모두 지워요.</p>
+        <p className="rounded-[12px] bg-surface-2 px-4 py-3 text-[14px]"><b className="font-medium text-fg">2026년 12월 28일에 바뀌었어요.</b> 전에는 모든 정보를 2027년 1월 23일까지 지우겠다고 안내했는데, 서비스를 계속 운영하게 되어 그날 지우지 않아요. 계속 보관하는 것을 원하지 않으면 아래의 계정 전체 삭제를 누르세요. 바로 지워요. 연락처로 알려 주시면 7일 안에 지워 드려요.</p>
+        <p>환경설정 &gt; 개인정보의 <b className="font-medium text-fg">계정 전체 삭제</b>로 언제든 직접 지울 수 있어요. 누르면 우리 서버의 자료와 로그인 계정, 구글·슬랙·노션 연결, 그 브라우저에 저장된 내 자료를 바로 지우고 모든 기기에서 로그아웃해요. LangSmith 기록은 삭제를 바로 요청하고, 실제로 지워지기까지 몇 시간 걸려요. 자동으로 지우지 못한 것이 있으면 화면에 알려 드리고, 아래 연락처로 알려 주시면 7일 안에 지워요.</p>
         <p>이미 받은 메일과 슬랙 메시지, 내 구글 캘린더에 넣은 일정, 다른 기기의 브라우저에 저장된 자료는 함께 지워지지 않아요. 서버 접속 기록(IP 주소, 시각)은 각 회사의 기록 보관 기간이 끝나면 없어져요.</p>
       </Section>
 
