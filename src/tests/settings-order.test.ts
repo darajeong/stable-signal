@@ -15,10 +15,13 @@ it("저절로 오는 알림은 공고를 찾고 지원하고 면접을 보는 �
   expect(ALERT_KINDS.map((k) => k.label)).toEqual(["새 공고", "공고 변경", "지원 준비 완료", "마감 임박", "서류 합격", "면접 전날", "재도전"]);
 });
 
-it("시그 레이더는 하위 메뉴 이름을 제목으로 쓰고, 받은 알림·승인 대기·전체 처리 기록을 한 페이지에서 차례로 보여 준다", () => {
-  const inbox = readFileSync("src/app/(app)/inbox/page.tsx", "utf8"), radar = inbox.slice(inbox.indexOf("function Radar"));
+it("받은 알림은 알림을 먼저 보여 주고 승인 대기는 있을 때만 붙인다. 전체 처리 기록은 환경설정에서 연다", () => {
+  const inbox = readFileSync("src/app/(app)/inbox/page.tsx", "utf8"), received = inbox.slice(inbox.indexOf("function Received"), inbox.indexOf("function Records"));
   expect(inbox).not.toContain("TabsTrigger");
-  const order = ['<PageHeader title="받은 알림"', "<JumpBar", 'id="sec-received"', "<AutoAlerts", "<NotificationsPanel", "...APPROVALS, badge", "<ApprovalsPanel", "...RECORDS, badge", "<BackendInbox", "<ActivityPanel"].map((x) => radar.indexOf(x));
+  expect(received).toContain("{approvals && <Sec");
+  expect(received).not.toContain("ActivityPanel");
+  expect(readFileSync("src/app/(app)/settings/page.tsx", "utf8")).toContain('href="/inbox?tab=activity"');
+  const order = ['<PageHeader title="받은 알림"', "<JumpBar", 'id="sec-received"', "<AutoAlerts", "<NotificationsPanel", "<Sec", "<ApprovalsPanel"].map((x) => received.indexOf(x));
   expect(order).toEqual([...order].sort((a, b) => a - b));
   expect(order[0]).toBeGreaterThan(0);
   const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !f.includes("tests"));

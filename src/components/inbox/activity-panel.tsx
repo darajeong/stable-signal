@@ -69,7 +69,7 @@ export function ActivityPanel() {
             {!list.length && <li><Empty title={f === "SILENT" ? "이 이유로 넘긴 기록이 없어요." : "기록이 없어요."} /></li>}
           </ul>
         </Card>
-        <div id="run-record" className="min-w-0 scroll-mt-[calc(var(--app-header)+69px)]">
+        <div id="run-record" className="min-w-0 scroll-mt-24">
           {run && selectedSilent && <Card className="mb-3 p-4"><p className="font-semibold">{silentReasons.find(item => item.id === silentReasonOf(run))?.label} · 추가 알림 0건</p><p className="mt-1 break-words text-sm text-fg-2">{run.reason}</p></Card>}
           {run ? <RunView key={run.id} run={run} /> : <Card><Empty icon={<Sig mood="calm" size={56} />} title={f === "SILENT" ? "기록을 고르면 넘긴 이유가 나와요." : "기록을 선택하세요."} /></Card>}
           {run && <Card className="mt-4 p-5 text-[13px]"><details><summary className="cursor-pointer font-semibold">개발자용 상세</summary><dl className="mt-3 grid grid-cols-[90px_minmax(0,1fr)] [&_dd]:break-words gap-y-1.5"><dt className="text-muted">판정</dt><dd>{run.decision}</dd><dt className="text-muted">사유 코드</dt><dd className="font-mono">{run.reasonCode}</dd><dt className="text-muted">이벤트 ID</dt><dd className="font-mono">{run.eventId}</dd><dt className="text-muted">공고</dt><dd>{run.jobId}</dd><dt className="text-muted">근거 재검색</dt><dd>{run.evidenceRetries}/2</dd><dt className="text-muted">알림</dt><dd>{run.notified ? "발송(앱 내)" : "없음 (SILENT)"}</dd><dt className="text-muted">상태</dt><dd>{run.status}</dd></dl></details></Card>}

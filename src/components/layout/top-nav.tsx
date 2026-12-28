@@ -1,6 +1,6 @@
 "use client";
 /**
- * 대시보드 상단 메뉴 8개. 메뉴 구성은 lib/nav.ts의 NAV.
+ * 대시보드 상단 메뉴 7개. 메뉴 구성은 lib/nav.ts의 NAV.
  * - PC(lg 이상)에서만 보인다. 헤더 한 줄에서 로고 바로 옆(원티드처럼 왼쪽에 붙임). 휴대폰은 햄버거 메뉴.
  * - 상단 메뉴는 누르면 그 메뉴의 첫 화면으로 간다. 지금 페이지가 속한 메뉴에 밑줄.
  * - 마우스를 올리면 헤더 바로 아래에 흰 전체 메뉴판이 펼쳐진다. 하위 탭 줄은 없고, 하위 화면은 이 메뉴판으로 간다.
@@ -21,7 +21,6 @@ const CLOSE_DELAY = 140;
 
 /** 하위 화면이 따로 없는 메뉴도 메뉴판에는 갈 곳을 보여 준다 */
 const PANEL_ONLY: Record<string, NavChild[]> = {
-  "시그 레이더": [{ label: "받은 알림", href: "/inbox" }],
   "기업 분석": [{ label: "기업 검색", href: "/companies" }],
 };
 const panelItems = (item: NavItem) => item.children ?? PANEL_ONLY[item.label] ?? [];
@@ -76,8 +75,8 @@ export function TopNav({ className }: { className?: string }) {
     <nav
       ref={rootRef}
       aria-label="주요 메뉴"
-      // --gap: 메뉴 글자 사이 빈 공간. 화면 폭에 맞춰 16~70px (로고·아이콘·메뉴 글자 자리를 뺀 나머지를 7등분)
-      className={cn("h-full [--gap:clamp(16px,calc((100vw_-_883px)/7),70px)] xl:[--gap:clamp(16px,calc((100vw_-_899px)/7),70px)]", className)}
+      // --gap: 메뉴 글자 사이 빈 공간. 화면 폭에 맞춰 16~70px (로고·아이콘·메뉴 글자 자리를 뺀 나머지를 6등분)
+      className={cn("h-full [--gap:clamp(16px,calc((100vw_-_818px)/6),70px)] xl:[--gap:clamp(16px,calc((100vw_-_834px)/6),70px)]", className)}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") hideSoon(); }}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") clearTimeout(timer.current); }}
       onFocus={(e) => { if (e.target.matches(":focus-visible")) show(); }}

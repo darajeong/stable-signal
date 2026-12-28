@@ -21,7 +21,7 @@ interface Step { where: string; href: string; title: string; how: React.ReactNod
 export const TOUR: Step[] = [
   { where: "환경설정 › 연동과 알림", href: "/settings#channels", title: "메일 속 공고와 면접 소식을 슬랙으로 알려 드려요", picture: "alerts",
     how: [<>Slack에서 <b>내 슬랙 연결</b>을 눌러요.</>, <>채용 사이트 소식의 <b>Gmail</b>을 켜요. 네이버 메일도 돼요.</>, <>저절로 오는 알림의 <b>슬랙으로 받기</b>가 켜져 있는지 봐요. 마감, 새 공고, 면접 전날 소식이 저절로 와요.</>],
-    note: "미리 켜 두어야 알림이 와요. 온 알림은 시그 레이더에 모여요." },
+    note: "미리 켜 두어야 알림이 와요. 온 알림은 오른쪽 위 종을 누르면 모여 있어요." },
   { where: "MY 커리어 › 내 경험", href: "/career/experience", title: "가진 자료를 넣으면 경험을 대신 정리해요", picture: "materials",
     how: ["이력서나 포트폴리오를 PDF나 Word로 올려요.", "노션과 깃허브는 링크만 붙여넣어요. 노션은 처음에 한 번 연결해요.", "프로젝트마다 기간, 핵심성과, 담당 역할, 기술로 저절로 나뉘어요."] },
   { where: "직무 탐색 › 공고 검색", href: "/jobs", title: "나에게 맞는 공고만 골라 봐요", picture: "jobs",
