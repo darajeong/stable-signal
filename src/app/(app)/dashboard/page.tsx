@@ -8,6 +8,7 @@ import Link from "next/link";
 import { ArrowUpRight, CalendarClock, FolderKanban, Mic, PenLine, type LucideIcon } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import { Card, CardHeader, MockBadge } from "@/components/ui/primitives";
+import { RealRecommended } from "@/components/dashboard/real-recommended";
 import { RecommendedJobs, RecommendedShort } from "@/components/dashboard/recommended-jobs";
 import { Sig } from "@/components/brand/sig";
 import { TodayCard } from "@/components/dashboard/today-card";
@@ -38,7 +39,7 @@ const FUNNEL = [
  * 준비한 작업·지켜보는 대상·활동 기록은 받은 알림(종 버튼)에, 공고 직접 분석은 직무 탐색에 있다.
  */
 export default function DashboardPage() {
-  const { d, user } = useUserData();
+  const { d, user, mine } = useUserData();
   const signedIn = useSignedIn();
   const now = useApprovalClock(d.approvals);
   const { awaitingReview, needsAttention: holds } = briefingItems(d, now);
@@ -118,10 +119,10 @@ export default function DashboardPage() {
             ))}
           </div>
         </Card>
-        <RecommendedShort now={now} open={jobsOpen} onOpen={() => setJobsOpen(!jobsOpen)} />
+        {mine ? <RealRecommended /> : <RecommendedShort now={now} open={jobsOpen} onOpen={() => setJobsOpen(!jobsOpen)} />}
       </div>
 
-      <div className={cn(!jobsOpen && "xl:hidden")}><RecommendedJobs now={now} /></div>
+      {!mine && <div className={cn(!jobsOpen && "xl:hidden")}><RecommendedJobs now={now} /></div>}
 
       {/* 내 노션 실제 자료 (로컬 전용, 다라만) */}
       {d.userId === "dara" && <NotionNotesCard />}

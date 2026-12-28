@@ -9,6 +9,7 @@ import { useData, useMe } from "@/stores/data";
 import { NAV } from "@/lib/nav";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
+import { useOpenRecord } from "@/components/jobs/job-records";
 import { Kbd } from "@/components/ui/primitives";
 import { workspaceFavorites } from "@/features/workspace-navigation";
 import { latestVersion } from "@/features/agent/engine";
@@ -18,7 +19,7 @@ export function CommandPalette() {
   const { cmdOpen, setCmd, setTheme, theme, setAiPanel } = useUI();
   const { data, mine } = useMe();
   const resetUser = useData((s) => s.resetUser);
-  const router = useRouter();
+  const router = useRouter(), openRecord = useOpenRecord();
   React.useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmd(!useUI.getState().cmdOpen); }
@@ -67,9 +68,11 @@ export function CommandPalette() {
               {data && <><Command.Group heading="내 지원 건" className={group}>{data.applications.map((app) => { const posting = JOBS.find((j) => j.id === app.jobId); const company = COMPANIES.find((c) => c.id === app.companyId); return <Command.Item key={app.id} value={`지원 건 ${company?.name} ${posting?.title} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{company?.name} · {posting?.title}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
               <Command.Group heading="최근 항목" className={group}>{(data.recentLocations ?? []).slice(0, 5).map((entry) => <Command.Item key={entry.href} value={`최근 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group>
               <Command.Group heading="즐겨찾기" className={group}>{workspaceFavorites(data).slice(0, 10).map((entry) => <Command.Item key={entry.href} value={`즐겨찾기 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group></>}
-              <Command.Group heading="채용공고 (가상)" className={group}>
+              {mine ? <Command.Group heading="내 공고" className={group}>
+                {(data?.jobHistory ?? []).filter((r) => r.kind === "custom" && r.text && !r.brief).slice(0, 20).map((r) => <Command.Item key={r.id} value={`공고 ${r.companyName} ${r.title} ${r.id}`} className={item} onSelect={() => { setCmd(false); openRecord(r); }}><Briefcase />{[r.companyName, r.title].filter(Boolean).join(" · ")}</Command.Item>)}
+              </Command.Group> : <Command.Group heading="채용공고 (가상)" className={group}>
                 {JOBS.map((j) => { const co = COMPANIES.find((c) => c.id === j.companyId)!; const title = data ? latestVersion(data, j.id)?.title ?? j.title : j.title; return <Command.Item key={j.id} value={`공고 ${co.name} ${co.nameEn} ${title} ${j.keywords.join(" ")} ${j.id}`} className={item} onSelect={() => go(`/jobs/${j.id}?instant=1`)}><Briefcase />{co.name} · {title}</Command.Item>; })}
-              </Command.Group>
+              </Command.Group>}
             </Command.List>
           </Command>
         </D.Content>

@@ -2,21 +2,19 @@
 /** 공고 검색 › 실제 공고: 회사들이 공개한 한국 근무 공고. 예시 공고 화면과 같은 틀을 쓴다. */
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { BellRing, Search, X } from "lucide-react";
-import { toast } from "sonner";
-import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Sig } from "@/components/brand/sig";
 import { CompareTray, flipCompare } from "@/components/jobs/compare";
 import { FilterChips, Filters, FilterSelect, plain, RecoChip } from "@/components/jobs/filters";
-import { RealCompare, useSaveReal, useWatchReal } from "@/components/jobs/real-actions";
+import { RealCompare, useAnalyzeReal, useSaveReal, useWatchReal } from "@/components/jobs/real-actions";
 import { RealJobCard } from "@/components/jobs/real-job-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card, Empty, Input, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
 import { topRecommended } from "@/features/job-recommend";
 import type { RealJob } from "@/features/real-jobs/boards";
-import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
+import { REAL_JOBS } from "@/features/real-jobs/client";
 import { PLACES } from "@/features/real-jobs/places";
 import { JOB_GROUPS, jobGroupOf } from "@/features/real-jobs/groups";
 import { jobTitleOf } from "@/features/real-jobs/record";
@@ -28,12 +26,9 @@ const PER = 9;
 const START = { segment: "전체", sort: "추천순", industry: [], place: [], remote: [], groups: [], type: [] } satisfies RealFilters;
 type Picks = "industry" | "place" | "remote" | "groups" | "type";
 
-/** 같은 화면이 열려 있어도 새 분석이 시작되게 때를 붙인다 */
-const newAnalysis = () => `/jobs/analyze?t=${Date.now()}`;
-
-export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
+export function RealJobsScreen({ tabs }: { /** 예시 공고로 가는 탭. 로그인한 사람에게는 없다 */ tabs?: React.ReactNode }) {
   const { d } = useUserData();
-  const router = useRouter(), sp = useSearchParams();
+  const sp = useSearchParams();
   const update = useData((s) => s.update);
   const { data, isLoading, isError, refetch } = useQuery(REAL_JOBS);
   const top = React.useMemo(() => topRecommended(d.projects, 3, d.profile.desiredRoles[0]), [d.projects, d.profile.desiredRoles]);
@@ -41,9 +36,8 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const [f, setF] = React.useState<RealFilters & Record<Picks, string[]>>(START);
   const [reco, setReco] = React.useState(sp.get("reco") === "1"); // 내 경험의 '추천 공고'에서 오면 켜 둔다
   const [comparing, setComparing] = React.useState(false);
-  const save = useSaveReal(), watch = useWatchReal();
+  const save = useSaveReal(), watch = useWatchReal(), { analyze, opening } = useAnalyzeReal();
   const [page, setPage] = React.useState(1);
-  const [opening, setOpening] = React.useState<string | null>(null);
 
   const jobs = React.useMemo(() => data?.jobs ?? [], [data]);
   const count = (key: "company" | "industry") => [...jobs.reduce((m, j) => m.set(j[key], (m.get(j[key]) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
@@ -62,26 +56,10 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
   const picked = d.compareReal ?? [];
   const compare = (job: RealJob) => update((dd) => ({ compareReal: flipCompare(dd.compareReal ?? [], job, (x) => x.id === job.id) }));
 
-  /** 공고 본문을 가져와 '공고 직접 분석'으로 넘긴다 */
-  const analyze = async (job: RealJob) => {
-    if (opening) return;
-    setOpening(job.id);
-    try {
-      const posting = await importRealJob(job);
-      sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({
-        text: posting.text, segment: job.entry ? "신입" : job.years ? "경력" : d.profile.segment || "경력",
-        source: { source: posting.source, url: job.url, company: posting.company },
-      }));
-      router.push(newAnalysis());
-    } catch (error) {
-      toast.error((error as Error).message, { action: { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") } });
-    } finally { setOpening(null); }
-  };
-
   return (
     <div>
       <PageHeader title="공고 검색" desc="회사들이 채용 페이지에 직접 올린 한국 근무 공고예요. 공고 분석을 누르면 입사 후 미리보기와 나와의 적합도를 볼 수 있어요."
-        eyebrow={<><Badge tone="success">무료 기능</Badge><Badge tone="success" size="sm">실제 공고</Badge></>} actions={tabs} />
+        eyebrow={tabs && <><Badge tone="success">무료 기능</Badge><Badge tone="success" size="sm">실제 공고</Badge></>} actions={tabs} />
 
       <div className="flex flex-col gap-3 md:flex-row md:items-center">
         <div className="relative flex-1"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="기업명, 직무명, 키워드 (예: 쿠팡, 마케팅, PM)" className="pl-10" aria-label="실제 공고 검색" />{q && <button onClick={() => { setQ(""); setPage(1); }} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted" aria-label="지우기"><X className="size-4" /></button>}</div>
@@ -121,7 +99,7 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
       {isLoading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="공고를 읽고 있어요">{Array.from({ length: 6 }).map((_, i) => <Card key={i} className="space-y-3 p-5"><Skeleton className="h-9 w-9" /><Skeleton className="w-2/3" /><Skeleton className="w-1/2" /><Skeleton className="h-12" /></Card>)}</div>
       ) : isError || !jobs.length ? (
-        <Card><Empty title="실제 공고를 불러오지 못했어요." desc="잠시 후 다시 시도해 주세요. 예시 공고는 그대로 볼 수 있어요." action={<Button size="sm" onClick={() => void refetch()}>다시 시도</Button>} /></Card>
+        <Card><Empty title={tabs ? "실제 공고를 불러오지 못했어요." : "공고를 불러오지 못했어요."} desc={tabs ? "잠시 후 다시 시도해 주세요. 예시 공고는 그대로 볼 수 있어요." : "잠시 후 다시 시도해 주세요. 보고 있는 공고가 있으면 공고 직접 분석에 링크나 글을 넣어도 돼요."} action={<Button size="sm" onClick={() => void refetch()}>다시 시도</Button>} /></Card>
       ) : reco && !top.length ? (
         <Card><Empty icon={<Sig size={64} mood="thinking" />} title="아직 추천할 직무가 없어요." desc="내 경험에 경력기술서를 올리면, 프로젝트와 어울리는 직무의 공고만 골라 드려요." action={<div className="flex flex-wrap justify-center gap-2"><Button size="sm" onClick={() => setReco(false)}>모든 공고 보기</Button><Link href="/career/experience" className={buttonVariants({ size: "sm", variant: "secondary" })}>자료 넣으러 가기</Link></div>} /></Card>
       ) : list.length === 0 ? (

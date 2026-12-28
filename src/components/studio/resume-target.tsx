@@ -20,7 +20,7 @@ export interface Target { companyName: string; jobTitle: string; jdText?: string
 
 /** 화면에서 문서(doc.id)마다 key를 달리해 쓴다: 다른 문서로 바뀌면 칸도 그 문서 값으로 시작한다 */
 export function ResumeTarget({ current, resumes, onOpen, onImport }: { current: Target; resumes: Resume[]; onOpen: (t: Target) => void; onImport: () => void }) {
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const [company, setCompany] = React.useState(current.companyName);
   const [title, setTitle] = React.useState(current.jobTitle);
   const [jd, setJd] = React.useState<string | undefined>();
@@ -28,7 +28,7 @@ export function ResumeTarget({ current, resumes, onOpen, onImport }: { current: 
   const name = company.trim(), job = title.trim();
   const history = d.jobHistory ?? [];
   const known = COMPANIES.find((c) => c.name === name);
-  const jobs = known ? JOBS.filter((j) => j.companyId === known.id) : [];
+  const jobs = known && !mine ? JOBS.filter((j) => j.companyId === known.id) : [];
   const customs = resumes.filter((r) => r.custom);
   const hasDoc = (n: string, t: string) => resumes.some((r) => (r.custom ? r.custom.companyName === n && r.custom.jobTitle === t : !!r.jobId && JOBS.some((j) => j.id === r.jobId && j.title === t && COMPANIES.find((c) => c.id === j.companyId)?.name === n)));
 

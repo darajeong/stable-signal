@@ -8,6 +8,7 @@ import type { CompanyCardInfo } from "@/features/dart/cards";
 import { pctText, ratios, shortWon, type DartSummary } from "@/features/dart/data";
 import { JOBS } from "@/mocks/jobs";
 import { cn } from "@/lib/utils";
+import { useUserData } from "@/stores/data";
 
 /** 카드 오른쪽 위 미니 그래프: 5개년 매출. 세로축을 데이터 범위에 맞춰 오르내림이 보이게, 마우스를 올리면 연도별 매출 */
 function RevenueSpark({ years }: { years: DartSummary["years"] }) {
@@ -41,6 +42,7 @@ const stockOf = (c: CompanyCardInfo) => (c.dart ? [c.dart.market, c.dart.stockCo
 const emptyText = (c: CompanyCardInfo) => (c.dart ? "DART에 재무제표 숫자가 없는 회사예요." : "누르면 5년치 재무제표와 공시를 지금 불러와요.");
 
 export function CompanyCards({ items, view }: { items: CompanyCardInfo[]; view: "card" | "table" }) {
+  const { mine } = useUserData();
   if (!items.length) return null;
   if (view === "table") return (
     <Card className="overflow-x-auto">
@@ -66,7 +68,7 @@ export function CompanyCards({ items, view }: { items: CompanyCardInfo[]; view: 
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       {items.map((c) => {
-        const y = c.dart?.years.at(-1), r = y && ratios(y, c.dart!.years.at(-2)), jobs = JOBS.filter((j) => j.companyId === c.id);
+        const y = c.dart?.years.at(-1), r = y && ratios(y, c.dart!.years.at(-2)), jobs = mine ? [] : JOBS.filter((j) => j.companyId === c.id);
         return (
           <Card key={c.id} className="group relative h-full p-5 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]">
             <div className="flex items-start gap-3">

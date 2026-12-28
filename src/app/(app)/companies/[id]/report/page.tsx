@@ -8,7 +8,7 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAx
 import { eokText, filingUrl, NO_YEAR, pctText, ratios, shortWon, type DartCompany } from "@/features/dart/data";
 import { statementOf, useCompany } from "@/features/dart/use-dart";
 import { useUserData } from "@/stores/data";
-import { buildReport, reportLines, type RBlock, type RPage } from "@/features/report";
+import { buildReport, reportLines, withoutSampleJobs, type RBlock, type RPage } from "@/features/report";
 import { CompanyWait, ReadReport } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor, useJourney } from "@/components/journey/journey";
@@ -99,7 +99,7 @@ function readMarks(key: string): string[] {
 function Report({ c, dart, live }: { c: Company; dart: DartCompany; live: boolean }) {
   const sp = useSearchParams();
   const id = c.id;
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const journey = useJourney();
   const [mode, setMode] = React.useState<Mode>(sp.get("mode") === "brief" ? "brief" : "deep");
   const [page, setPage] = React.useState(0);
@@ -116,7 +116,7 @@ function Report({ c, dart, live }: { c: Company; dart: DartCompany; live: boolea
   const schedules = context ? scheduledInterviews(d.calendar, d.applications, d.userId, context.job.id, today) : [];
   const interview = schedules.find((item) => item.id === sp.get("event")) ?? schedules[0];
   const project = context?.topProject;
-  const pages = buildReport(c, dart, d.projects.filter((project) => !project.archived), posting);
+  const pages = buildReport(c, mine ? withoutSampleJobs(dart) : dart, d.projects.filter((project) => !project.archived), posting);
   const { note } = dart;
   const fs = statementOf(dart); const y = fs.years.at(-1) ?? NO_YEAR; const r = ratios(y, fs.years.at(-2));
   const hits = q ? pages.filter((pg) => JSON.stringify(pg).toLowerCase().includes(q.toLowerCase())) : [];
@@ -125,7 +125,7 @@ function Report({ c, dart, live }: { c: Company; dart: DartCompany; live: boolea
   const cur = pages[page];
   const briefBody = (
     <section className="space-y-5" aria-label="면접 전날 1페이지">
-      <div><p className="text-sm text-muted">면접 전날 1페이지 · 시뮬레이션</p><h2 className="text-[22px] font-bold">{c.name}{posting ? ` · ${posting.title}` : ""} · 면접 브리핑</h2></div>
+      <div><p className="text-sm text-muted">면접 전날 1페이지{!mine && " · 시뮬레이션"}</p><h2 className="text-[22px] font-bold">{c.name}{posting ? ` · ${posting.title}` : ""} · 면접 브리핑</h2></div>
       {interview ? <div className="rounded-lg bg-primary-surface p-4 text-sm"><b>{interview.date === shiftDemoDate(today, 1) ? "내일 면접" : "예정된 면접"}</b> · {fmtDate(interview.date)} · {interview.time ?? "시간 확인 필요"}<p className="mt-1">{interview.title}</p>{interview.memo && <p className="mt-1 whitespace-pre-wrap">{interview.memo}</p>}</div> : <p className="text-sm text-muted">이 공고에 연결된 예정 면접이 없어요. 준비용 브리핑을 보여드려요.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <div className="rounded-lg bg-surface-2 p-4"><h3 className="text-sm font-semibold">기업 수치 · DART 재무제표</h3>{y.year > 0 ? <><p className="mt-2 text-sm">매출 {shortWon(y.revenue)}원 · 영업이익률 {pctText(r.opMargin)} · 성장률 {pctText(r.growth, 1, true)}</p><p className="mt-1 text-xs text-muted">{y.year}년 {fs.basis} 기준</p></> : <p className="mt-2 text-sm">DART에서 재무제표 숫자를 읽지 못했어요.</p>}</div>

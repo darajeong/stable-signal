@@ -56,7 +56,7 @@ function Inner() {
     const co = COMPANIES.find((c) => c.id === q.companyId);
     return (
       <Card key={q.id} className={cn("overflow-hidden", open === q.id && "border-border-strong")}>
-        <button onClick={() => setOpen(open === q.id ? null : q.id)} className="flex w-full items-start gap-3 px-5 py-4 text-left" aria-expanded={open === q.id}>
+        <button onClick={() => setOpen(open === q.id ? null : q.id)} className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-surface-2/50" aria-expanded={open === q.id}>
           <div className="flex shrink-0 flex-col gap-1"><Badge size="sm">{q.type}</Badge></div>
           <div className="min-w-0 flex-1"><div className="text-[15px] font-medium">{q.question}</div><div className="mt-1 flex flex-wrap gap-2 text-[12px] text-muted"><span>{q.interviewer}</span>{co && <span>· {co.name}</span>}<span>· 의도: {q.intent}</span><span>· 난이도 {"●".repeat(q.difficulty)}{"○".repeat(3 - q.difficulty)}</span></div></div>
           <ChevronDown className={cn("mt-1 size-4 text-muted transition", open === q.id && "rotate-180")} />

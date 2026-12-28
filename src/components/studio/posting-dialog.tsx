@@ -59,7 +59,7 @@ function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingA
 type Add = (o: { text: string; company: string; title: string } & Pick<JobRecord, "via" | "source" | "filename">) => void;
 
 function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: SheetTarget[]; target?: SheetTarget; onPick: (key: string) => void; onAdd: Add; onDirect: () => void }) {
-  const { d } = useUserData();
+  const { d, mine: signedIn } = useUserData();
   const real = useQuery(REAL_JOBS);
   const [q, setQ] = React.useState("");
   const [opening, setOpening] = React.useState("");
@@ -69,7 +69,7 @@ function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: She
   const mine = [...targets.filter((t) => t.group === "내 공고"), ...JOBS.filter((j) => d.favoriteJobs.includes(j.id) && !targets.some((t) => t.key === `job:${j.id}`)).map((j) => ({ key: `job:${j.id}`, label: `${companyNameOf(j)} · ${j.title}` }))].filter((t) => hit(t.label));
   const roles = targets.filter((t) => t.group === "희망 직무" && hit(t.label));
   const jobs = searchRealJobs(real.data?.jobs ?? [], { q, segment: "전체", sort: "추천순", industry: [], place: [], remote: [] }, top), shown = jobs.slice(0, query ? MOST : FIRST);
-  const samples = JOBS.filter((j) => !mine.some((t) => t.key === `job:${j.id}`) && hit([companyNameOf(j), j.title, j.department, ROLES[j.roleKey]?.name].join(" ")));
+  const samples = signedIn ? [] : JOBS.filter((j) => !mine.some((t) => t.key === `job:${j.id}`) && hit([companyNameOf(j), j.title, j.department, ROLES[j.roleKey]?.name].join(" ")));
   const nothing = !mine.length && !roles.length && !samples.length && !jobs.length && !real.isLoading;
 
   const open = async (job: RealJob) => {

@@ -11,7 +11,7 @@ import { charCount } from "@/lib/utils";
 const EXAMPLE = "나는 일을 시작하면 끝까지 하는 편이고 사람들과 친해지는 걸 좋아해. 그런데 너무 완벽하게 하려다 시간이 오래 걸리기도 하고, 관심 있는 일이 생기면 여러 개를 한꺼번에 벌이는 편이야.";
 
 export default function PersonalityPage() {
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const update = useData((s) => s.update);
   const [text, setText] = React.useState(d.personalityInput || "");
   const [res, setRes] = React.useState<PersonalityResult | null>(null);
@@ -23,7 +23,7 @@ export default function PersonalityPage() {
       <div className="grid gap-5 lg:grid-cols-[1fr_1.2fr]">
         <Card className="h-fit p-5">
           <Textarea rows={10} value={text} onChange={(e) => setText(e.target.value)} placeholder={EXAMPLE} aria-label="자유 입력" className="text-[15px]" />
-          <div className="mt-2 flex items-center justify-between text-[12px] text-muted"><span>{charCount(text).withSpace}자</span><button onClick={() => setText(EXAMPLE)} className="text-primary">예시 입력 불러오기</button></div>
+          <div className="mt-2 flex items-center justify-between text-[12px] text-muted"><span>{charCount(text).withSpace}자</span>{!mine && <button onClick={() => setText(EXAMPLE)} className="text-primary">예시 입력 불러오기</button>}</div>
           <Button className="mt-4 w-full" onClick={run} loading={busy} disabled={text.trim().length < 10}><Sparkles />분석하기</Button>
           <Callout tone="info" className="mt-4">단점을 좋아 보이게 하려고 사실을 바꾸지 않아요. 실제 경험과 앞으로 실천할 개선 계획을 구분해서 보여드려요.</Callout>
         </Card>
