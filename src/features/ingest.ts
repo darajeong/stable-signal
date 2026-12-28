@@ -209,3 +209,26 @@ export function isDue(doc: CareerDocument, now = Date.now()): boolean {
   if (doc.failed) return rested && (!!doc.url || !!doc.extractedText?.trim());
   return !isRead(doc) || rested && (!!doc.url || doc.format !== READ_FORMAT);
 }
+
+/** 잠깐 막혀서 저절로 이어서 읽을 자료인지. 권한이 없거나 글자가 없는 자료는 기다려도 되지 않아서 뺀다 */
+export const retries = (doc: CareerDocument) => doc.inUse && !!doc.failed && !!(doc.waitUntil || doc.tries) && canAnalyze(doc);
+
+/** 자료를 다 읽었는지. all: 직접 넣고 쓰는 자료, read: 다 읽은 것, soon: 저절로 이어서 읽을 것, stuck: 기다려도 안 될 수 있는 것 */
+export function readingOf(docs: CareerDocument[]) {
+  const all = docs.filter((x) => x.inUse && !x.simulated && !x.away), left = all.filter((x) => !!x.failed || (canAnalyze(x) && !isRead(x)));
+  return { all, read: all.filter((x) => isRead(x) && !x.failed), soon: left.filter(retries), stuck: left.filter((x) => !retries(x)) };
+}
+
+/** 자료를 뺀 뒤의 프로젝트. 이 자료에서만 나온 것은 삭제하고, 다른 자료에도 나온 것은 근거에서 이 자료만 뺀다. 남은 자료를 모두 꺼 두었으면 숨긴다 */
+export function withoutDoc(d: { documents: CareerDocument[]; projects: Project[] }, docId: string): { projects: Project[]; deleted: number; kept: number } {
+  const others = new Map(d.documents.filter((x) => x.id !== docId).map((x) => [x.id, x]));
+  let deleted = 0, kept = 0;
+  const projects = d.projects.flatMap((p) => {
+    if (!p.evidence.includes(docId)) return [p];
+    const evidence = p.evidence.filter((id) => others.has(id));
+    if (!evidence.length) { deleted++; return []; }
+    kept++;
+    return [{ ...p, evidence, archived: p.archived || !evidence.some((id) => others.get(id)?.inUse) }];
+  });
+  return { projects, deleted, kept };
+}

@@ -2,13 +2,13 @@
 /**
  * 내 경험 위쪽 '재료' 칸: 파일 올리기, 노션·깃허브 링크 한 줄씩, 올린 자료 목록(접기).
  * 분석 단추는 없다. 넣으면 바로 읽고, 화면을 열 때 바뀐 링크가 있으면 그 부분만 다시 읽는다 (언제 읽을지는 features/ingest.ts isDue).
- * 자료를 빼면 이 자료에서 만든 프로젝트도 뺄지 묻는다.
+ * 자료를 빼면 이 자료에서만 나온 프로젝트도 함께 삭제한다. 빼기 전에 몇 개가 삭제되는지 알려 준다.
  */
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { get as idbGet } from "idb-keyval";
-import { ChevronDown, ExternalLink, Eye, FileText, GitBranch as Github, Image as ImageIcon, NotebookPen, Trash2, UploadCloud } from "lucide-react";
+import { ChevronDown, ExternalLink, Eye, FileText, GitBranch as Github, Image as ImageIcon, Loader2, NotebookPen, Trash2, UploadCloud } from "lucide-react";
 import type { CareerDocument, DocKind } from "@/types";
 import { useUserData } from "@/stores/data";
 import { Badge, Input, NativeSelect, Progress, SimBadge } from "@/components/ui/primitives";
@@ -17,7 +17,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { useIngest } from "@/components/career/use-ingest";
 import { NotionDialog, useNotionLink } from "@/components/career/notion-link";
-import { canAnalyze, isDue, isRead } from "@/features/ingest";
+import { canAnalyze, isDue, isRead, retries, withoutDoc } from "@/features/ingest";
 import { docSource, linkKind, linkName, NOT_SHARED, type LinkKind } from "@/features/read-link";
 import { cn, fmtDateTime } from "@/lib/utils";
 import { toast } from "sonner";
@@ -46,8 +46,10 @@ const USES: { what: string; where: { name: string; href: string }[]; note: strin
 const COLS = "lg:grid lg:grid-cols-[minmax(0,2.6fr)_minmax(136px,1.2fr)_minmax(116px,1fr)_minmax(84px,.8fr)_minmax(56px,.5fr)_minmax(76px,.7fr)_68px] lg:gap-x-5";
 
 type Tone = "primary" | "error" | "success" | "neutral" | "warning";
-function stateOf(doc: CareerDocument, busy: boolean): { label: string; tone: Tone } {
+function stateOf(doc: CareerDocument, busy: boolean, queued: boolean): { label: string; tone: Tone } {
   if (busy) return { label: "분석 중", tone: "primary" };
+  if (queued) return { label: "차례 기다림", tone: "primary" };
+  if (retries(doc) && !isRead(doc)) return { label: "곧 다시 읽음", tone: "warning" };
   if (doc.failed && canAnalyze(doc)) return isRead(doc) ? { label: "일부만 읽음", tone: "warning" } : { label: "읽지 못함", tone: "error" };
   if (isRead(doc)) return { label: "분석 완료", tone: "success" };
   if (doc.status === "추출 실패") return { label: "읽지 못함", tone: "error" };
@@ -57,7 +59,7 @@ function stateOf(doc: CareerDocument, busy: boolean): { label: string; tone: Ton
 export function Materials() {
   const { d } = useUserData();
   const focusDoc = useSearchParams().get("doc");
-  const { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run } = useIngest();
+  const { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, busy, queued, run } = useIngest();
   const notion = useNotionLink();
   const [connecting, setConnecting] = React.useState(false);
   const [drag, setDrag] = React.useState(false);
@@ -65,6 +67,7 @@ export function Materials() {
   const waiting = d.documents.filter((x) => x.inUse && !x.simulated && canAnalyze(x) && !isRead(x) && !x.failed);
   const read = d.documents.filter((x) => isRead(x) && !x.failed).length;
   const unread = d.documents.filter((x) => x.inUse && !x.simulated && !!x.failed && !isRead(x) && !busy.includes(x.id)).length;
+  const later = d.documents.filter((x) => !x.simulated && retries(x) && !isRead(x) && !busy.includes(x.id)).length; // 못 읽은 것 가운데 저절로 다시 읽을 것
   // 노션을 연결하기 전에는 노션 링크를 읽을 수 없다. 못 읽을 자료를 세어 두고 먼저 연결하도록 알린다
   const locked = (doc: CareerDocument) => docSource(doc) === "notion" && !notion.on;
   const blocked = waiting.filter(locked).length;
@@ -94,7 +97,6 @@ export function Materials() {
   const [removing, setRemoving] = React.useState<CareerDocument | null>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const madeFrom = (id: string) => d.projects.filter((p) => p.evidence.includes(id) && !p.archived).length;
-  const onlyHere = (id: string) => { const only = onlyFrom(id); return d.projects.filter((p) => !p.archived && only(p.evidence)).length; };
 
   const open = async (doc: CareerDocument) => {
     if (doc.url) { window.open(doc.url, "_blank", "noopener"); return; }
@@ -102,11 +104,12 @@ export function Materials() {
     try { const blob = await idbGet<Blob>(`ss-file-${d.userId}-${doc.id}`); if (blob) url = URL.createObjectURL(blob); } catch { /* ignore */ }
     setPreview({ doc, url });
   };
-  const doRemove = async (withProjects: boolean) => {
+  const gone = removing ? withoutDoc(d, removing.id) : { deleted: 0, kept: 0 };
+  const doRemove = async () => {
     if (!removing) return;
-    const n = onlyHere(removing.id);
-    await removeDoc(removing, withProjects);
-    toast(withProjects && n ? `자료를 지우고 프로젝트 ${n}개를 숨겼어요.` : "자료를 지웠어요.", { description: withProjects && n ? "프로젝트는 지우지 않았어요. 아래 '숨긴 프로젝트 보기'에서 체크를 풀면 다시 나와요." : undefined });
+    const n = gone.deleted;
+    await removeDoc(removing);
+    toast(n ? `자료와 프로젝트 ${n}개를 삭제했어요.` : "자료를 지웠어요.");
     setRemoving(null);
   };
 
@@ -176,7 +179,7 @@ export function Materials() {
       <div className="mt-3 rounded-[12px] border border-border bg-surface">
         <button type="button" onClick={() => setOpenList(!openList)} aria-expanded={openList} className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-[13px]">
           <ChevronDown className={cn("size-4 text-muted transition", openList && "rotate-180")} />
-          <span className="shrink-0 font-semibold">올린 자료 {d.documents.length}개</span>{waiting.length > 0 && <Badge size="sm" tone="warning">분석 전 {waiting.length}</Badge>}{unread > 0 && <Badge size="sm" tone="error">읽지 못함 {unread}</Badge>}{d.documents.some((x) => !x.inUse) && <span className="text-[12px] text-muted">· 사용 {d.documents.filter((x) => x.inUse).length}</span>}
+          <span className="shrink-0 font-semibold">올린 자료 {d.documents.length}개</span>{waiting.length > 0 && <Badge size="sm" tone="warning">분석 전 {waiting.length}</Badge>}{unread > later && <Badge size="sm" tone="error">읽지 못함 {unread - later}</Badge>}{later > 0 && <Badge size="sm" tone="warning">곧 다시 읽음 {later}</Badge>}{d.documents.some((x) => !x.inUse) && <span className="text-[12px] text-muted">· 사용 {d.documents.filter((x) => x.inUse).length}</span>}
         </button>
         {openList && (
           d.documents.length === 0 ? <p className="border-t border-border px-4 py-5 text-center text-[13px] text-muted">아직 올린 자료가 없어요. 경력기술서 하나면 충분해요.</p> : (
@@ -184,7 +187,7 @@ export function Materials() {
               <p className="px-4 pt-2.5 text-[12px] text-muted"><b className="font-semibold text-fg-2">지원서 사용</b>을 끄면 그 자료에서 만든 프로젝트도 같이 숨겨지고, 내 프로필 불러오기·추천 직무에도 쓰지 않아요. 다시 켜면 돌아와요. 자료 종류를 <b className="font-semibold text-fg-2">교육 자료</b>로 고르면 프로젝트를 만들지 않아요.</p>
               <div className={cn("mt-2 hidden border-b border-border px-4 pb-2 text-[12px] text-muted", COLS)} aria-hidden>{["자료", "자료 종류", "올린 시간", "분석 상태", "크기", "지원서 사용", ""].map((h) => <span key={h}>{h}</span>)}</div>
               <ul className="divide-y divide-border">{d.documents.map((doc) => {
-                const working = busy.includes(doc.id), state = stateOf(doc, working), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
+                const working = busy.includes(doc.id), state = stateOf(doc, working, queued.includes(doc.id)), done = isRead(doc), from = docSource(doc), made = madeFrom(doc.id);
                 const retry = !!doc.failed && !working && doc.inUse && !locked(doc) && (doc.url ? !!linkKind(doc.url) : !!doc.extractedText?.trim());
                 const pages = from === "notion" && doc.pages ? `${doc.pages}쪽${doc.more ? "까지" : ""} 읽음` : "";
                 const about = [from && SOURCE[from], doc.away && "다른 기기에서 넣음", done && !working && pages, done && !working && doc.kind !== "자격증" && (made ? `프로젝트 ${made}개` : "프로젝트 없음")].filter(Boolean).join(" · ");
@@ -202,7 +205,7 @@ export function Materials() {
                     </div>
                     <NativeSelect value={doc.kind} onChange={(e) => setKind(doc, e.target.value as DocKind)} className="h-8 w-[116px] text-[12.5px] sm:w-[136px]" aria-label={`${nameOf(doc)} 자료 종류`} title="AI가 내용을 보고 골랐어요. 다르면 바꿔 주세요">{!KINDS.includes(doc.kind) && <option value={doc.kind} disabled>{KIND_LABEL[doc.kind] ?? doc.kind}</option>}{KINDS.map((k) => <option key={k}>{k}</option>)}</NativeSelect>
                     <span className="num hidden text-[12.5px] text-fg-2 lg:block">{fmtDateTime(doc.uploadedAt)}</span>
-                    <span className="hidden lg:block"><Badge size="sm" tone={state.tone}>{state.label}</Badge></span>
+                    <span className="hidden lg:block"><Badge size="sm" tone={state.tone}>{working && <Loader2 className="size-3 animate-spin" />}{state.label}</Badge></span>
                     <span className="num hidden text-[12.5px] text-fg-2 lg:block" title={doc.url ? "읽어 온 글의 크기예요" : undefined}>{size(bytes(doc))}</span>
                     <span className="flex items-center gap-1.5 text-[12px] text-muted"><span className="lg:hidden">지원서 사용</span><Switch checked={doc.inUse} onCheckedChange={(v) => toggleUse(doc, v)} label={`${nameOf(doc)} 지원서 사용`} /></span>
                     <div className="ml-auto flex items-center gap-1 lg:ml-0">
@@ -223,11 +226,12 @@ export function Materials() {
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         {removing && (
-          <DialogContent title="자료 빼기" desc={removing.name} size="sm"
-            footer={onlyHere(removing.id) ? <><Button variant="secondary" size="sm" onClick={() => doRemove(false)}>자료만 지우기</Button><Button size="sm" variant="danger" onClick={() => doRemove(true)}>프로젝트도 숨기기</Button></> : <><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => doRemove(false)}>지우기</Button></>}>
-            <p className="text-[14px] text-fg-2">{onlyHere(removing.id)
-              ? <>이 자료에서만 나온 프로젝트 <b className="font-semibold text-fg">{onlyHere(removing.id)}개</b>도 숨길까요? 지우지는 않고 숨긴 프로젝트로 보관해요.</>
-              : "이 자료를 지울까요? 만들어 둔 프로젝트는 그대로 있어요."}</p>
+          <DialogContent title="자료 빼기" desc={nameOf(removing)} size="sm"
+            footer={<><Button variant="secondary" size="sm" onClick={() => setRemoving(null)}>취소</Button><Button size="sm" variant="danger" onClick={() => void doRemove()}>{gone.deleted ? "자료와 프로젝트 삭제" : "지우기"}</Button></>}>
+            <p className="text-[14px] text-fg-2">{gone.deleted
+              ? <>이 자료에서 나온 프로젝트 <b className="font-semibold text-fg">{gone.deleted}개</b>도 함께 삭제돼요. 직접 고친 내용도 지워지고, 되돌릴 수 없어요.</>
+              : "이 자료를 지울까요?"}</p>
+            {gone.kept > 0 && <p className="mt-2 text-[13px] text-muted">다른 자료에도 나온 프로젝트 {gone.kept}개는 남아요.</p>}
           </DialogContent>
         )}
       </Dialog>

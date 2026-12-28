@@ -14,7 +14,7 @@ import { create } from "zustand";
 import type { CareerDocument, DocKind } from "@/types";
 import { useData } from "@/stores/data";
 import { canRead, extractTextFromFile, guessKind } from "@/lib/file-extract";
-import { findDuplicate, isRead, joinAi, noProjects, partMark, READ_FORMAT, readDocument, splitText } from "@/features/ingest";
+import { findDuplicate, isRead, joinAi, noProjects, partMark, READ_FORMAT, readDocument, splitText, withoutDoc } from "@/features/ingest";
 import { busyText, joinRepos, linkKind, MAX_TEXT, readLink, type LinkKind, type LinkText } from "@/features/read-link";
 import { BackendError, wakeBackend } from "@/features/backend/client";
 import { hidePersonal, siteAi, siteAiError, type ReadAi } from "@/features/site-ai/client";
@@ -26,7 +26,7 @@ const TOGETHER = 4;
 const KIND: Record<LinkKind, DocKind> = { notion: "Notion 링크", github: "GitHub 링크" };
 
 /** 분석하는 중인 일. 다른 메뉴에 갔다 와도 이어서 보이게 화면 밖에 둔다. busy: 읽고 있는 자료, run: 몇 개 가운데 몇 개를 마쳤는지(part: 지금 자료를 얼마나 읽었는지 0~1, slow: 막힌 부분을 쉬었다가 다시 읽는 중) */
-const useWork = create<{ busy: string[]; run: { done: number; total: number; part: number; slow?: boolean } | null }>(() => ({ busy: [], run: null }));
+const useWork = create<{ busy: string[]; /** 차례를 기다리는 자료 */ queued: string[]; run: { done: number; total: number; part: number; slow?: boolean } | null }>(() => ({ busy: [], queued: [], run: null }));
 type Progress = (part: number, slow?: boolean) => void;
 type Got = { made: number; merged: number } | { failed: true };
 interface Job {
@@ -35,6 +35,7 @@ interface Job {
   go: (progress: Progress) => Promise<Got | null>;
 }
 const queue: Job[] = [];
+const waitingIds = () => queue.filter((x) => !x.quiet).map((x) => x.id);
 let reading = "", working: Promise<void> | null = null;
 
 /** 줄 선 자료를 차례로 읽고, 다 끝나면 결과를 한 번만 알린다 */
@@ -44,7 +45,7 @@ async function work() {
   for (let job = queue.shift(); job; job = queue.shift()) {
     reading = job.id;
     let shown = false;
-    const id = job.id, paint: Progress = (part, slow) => { shown = true; useWork.setState({ busy: [id], run: { done, total: done + 1 + queue.filter((x) => !x.quiet).length, part, slow } }); };
+    const id = job.id, paint: Progress = (part, slow) => { shown = true; useWork.setState({ busy: [id], queued: waitingIds(), run: { done, total: done + 1 + queue.filter((x) => !x.quiet).length, part, slow } }); };
     if (!job.quiet) paint(0);
     const got = await job.go(paint).catch(() => null);
     reading = "";
@@ -54,7 +55,7 @@ async function work() {
     else if (got) { sum.read++; sum.made += got.made; sum.merged += got.merged; }
   }
   working = null;
-  useWork.setState({ busy: [], run: null });
+  useWork.setState({ busy: [], queued: [], run: null });
   const found = [sum.made && `새 프로젝트 ${sum.made}개`, sum.merged && `이미 있던 프로젝트 ${sum.merged}개에 내용 추가`].filter(Boolean).join(", ");
   if (sum.read) toast.success(`자료 ${sum.read}개를 분석했어요.`, { description: [found && `${found}.` || "프로젝트로 만들 내용은 없었어요. 학력과 강점, 자격증은 경력기술서를 열면 빈 칸에 저절로 들어가요.", sum.failed && `못 읽은 자료 ${sum.failed}개는 목록에서 이유를 확인해 주세요.`].filter(Boolean).join(" ") });
   else if (sum.failed) toast.error(`자료 ${sum.failed}개를 읽지 못했어요.`, { description: "올린 자료 목록에서 이유를 확인해 주세요." });
@@ -121,7 +122,7 @@ export async function readAll<R>(parts: string[], read: (part: string) => Promis
 }
 
 export function useIngest() {
-  const { busy, run } = useWork();
+  const { busy, queued, run } = useWork();
   const update = useData((s) => s.update);
   const current = React.useCallback(() => {
     const state = useData.getState();
@@ -231,6 +232,7 @@ export function useIngest() {
       });
     }
     queue.sort((a, b) => a.order - b.order);
+    useWork.setState({ queued: waitingIds() });
     if (!working && queue.length) working = work();
     return working ?? Promise.resolve();
   }, [analyzeOne, current, setDoc]);
@@ -317,16 +319,16 @@ export function useIngest() {
     return (evidence: string[]) => evidence.includes(docId) && !evidence.some((id) => others.has(id));
   }, [current]);
 
-  /** 자료 빼기. withProjects면 이 자료에서 만든 프로젝트도 제외한다 (지우지 않음) */
-  const removeDoc = React.useCallback(async (doc: CareerDocument, withProjects: boolean) => {
-    const ud = current(), only = onlyFrom(doc.id);
+  /** 자료를 빼면 이 자료에서만 나온 프로젝트도 함께 삭제한다 (12/28 다라). 다른 자료에도 나온 프로젝트는 남긴다 */
+  const removeDoc = React.useCallback(async (doc: CareerDocument) => {
+    const ud = current();
     update((dd) => ({
       documents: dd.documents.filter((x) => x.id !== doc.id),
-      projects: withProjects ? dd.projects.map((p) => (only(p.evidence) ? { ...p, archived: true, fresh: false } : p)) : dd.projects,
+      projects: withoutDoc(dd, doc.id).projects,
       readResults: (dd.readResults ?? []).filter((r) => r.docId !== doc.id),
     }));
     try { if (ud) await idbDel(`ss-file-${ud.userId}-${doc.id}`); } catch { /* ignore */ }
-  }, [update, current, onlyFrom]);
+  }, [update, current]);
 
   /** 사용 켜기/끄기. 끄면 이 자료에서만 온 프로젝트를 제외하고(지우지 않음), 다시 켜면 돌려놓는다 */
   const toggleUse = React.useCallback((doc: CareerDocument, on: boolean) => {
@@ -353,5 +355,5 @@ export function useIngest() {
     else if (moved.size) toast(`프로젝트 ${moved.size}개를 다시 켰어요.`);
   }, [update, current, onlyFrom]);
 
-  return { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run };
+  return { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, busy, queued, run };
 }

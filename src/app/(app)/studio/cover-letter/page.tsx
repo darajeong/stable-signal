@@ -1,7 +1,8 @@
 "use client";
 /**
  * 자기소개서 작성: 공고(회사) 하나에 자기소개서 하나, 그 안에 문항 여러 개.
- * - 왼쪽: 공고·공통 설정(회사, 직무, 문체) + 문항 목록
+ * - 위: 어느 공고에 낼지. 회사와 직무는 여기서 고른 공고에서 가져와서 따로 묻지 않는다 (12/28 다라)
+ * - 왼쪽: 문체 + 문항 목록
  * - 오른쪽: 고른 문항의 답변. 문항을 읽고 알맞은 구조로 초안을 쓰고(소제목은 문항마다 켜고 끔), 데이터에 없는 내용은 짧게 물어본다
  * - 문항은 바로 저장된다(문항 하나 = coverLetters 한 줄, 같은 회사 문항끼리 한 자기소개서)
  */
@@ -21,7 +22,6 @@ import { compLabel } from "@/mocks/competencies";
 import { latestVersion } from "@/features/agent/engine";
 import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type DraftCompany, type Tone } from "@/features/cover-letter";
 import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, projectIdsOf, type QuestionKind } from "@/features/cover-letter-questions";
-import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
 import { CoverPostingBar } from "@/components/studio/cover-posting-bar";
 import { NO_TARGET, sheetTargets } from "@/features/career-sheet";
 import type { Company, Project, RoleKey } from "@/types";
@@ -96,23 +96,16 @@ function Inner() {
   const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? my?.record.title ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? (latest?.companyId === startId ? latest.jobTitle : undefined) ?? "");
   const job = jobsOf.find((j) => j.title === jobTitle.trim());
   const rec = history.find((r) => r.title === jobTitle.trim());
+  const wish = jobTitle.trim() || d.profile.desiredRoles[0] || ""; // 공고가 없으면 희망 직무로 쓴다
   const [roleOverride, setRoleOverride] = React.useState<RoleKey | null>(opened?.roleKey ?? null);
   // 공고(JD)를 직접 붙여넣으면 그 공고의 자격요건으로 경험을 맞추고, 직무 유형도 공고에서 정한다
   const [jdText, setJdText] = React.useState(opened?.jdText ?? my?.record.text ?? d.coverLetters.find((c) => c.companyId === startId && c.jdText)?.jdText ?? "");
   const jd = jdText.trim() ? parseJD(jdText) : null;
-  const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? jd?.roleKey ?? guessRoleKey(jobTitle);
-  const [need, setNeed] = React.useState(opened?.need ?? "");
+  const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? jd?.roleKey ?? guessRoleKey(wish);
+  const need = opened?.need ?? ""; // 전에 적어 둔 '공고에서 강조한 역량'
   const jdNeed = jd?.detected.length ? jd.detected.slice(0, 2).map((c) => compLabel(c.key)).join("·") : undefined;
   const draftCompany: Company | DraftCompany = company ?? { name: coName || "지원 회사", known: false, themes: [], products: [], need: need.trim() || jdNeed };
-  const title = jobTitle.trim() || ROLES[roleKey].name;
-  const companyOptions: ComboOption[] = [
-    ...COMPANIES.map((c) => ({ value: c.id, label: c.name, hint: "기업 분석" })),
-    ...[...new Set([...(d.jobHistory ?? []).map((r) => r.companyName), ...d.coverLetters.map((c) => c.companyName ?? "")])].filter((n) => n && !COMPANIES.some((c) => c.name === n)).map((n) => ({ value: `custom:${n}`, label: n, hint: "직접 입력" })),
-  ];
-  const jobOptions: ComboOption[] = [
-    ...jobsOf.map((j) => ({ value: j.id, label: j.title, hint: "공고" })),
-    ...history.filter((r) => !jobsOf.some((j) => j.title === r.title)).map((r) => ({ value: r.id, label: r.title, hint: "분석한 공고" })),
-  ];
+  const title = wish || ROLES[roleKey].name;
   const [tone, setTone] = React.useState<Tone>("기본");
 
   const items = d.coverLetters
@@ -132,25 +125,19 @@ function Inner() {
   /** AI 초안에서 내 자료로 확인하지 못한 표현 */
   const [doubt, setDoubt] = React.useState<{ id: string; text: string; phrases: string[] } | null>(null);
   const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
-  /** 회사를 적기 전에 쓴 문항은 회사를 정하면 따라간다. 이름을 한 글자씩 적는 동안에도 놓치지 않는다 */
-  const nameless = React.useRef<string[]>([]);
   /** 이번에 적은 문항. 아직 답을 쓰지 않았으면 공고를 고를 때 따라간다 */
   const justAdded = React.useRef<string[]>([]);
-  const changeCompany = (name: string) => {
-    if (companyId === "custom:") nameless.current = items.map((x) => x.id);
-    const ids = nameless.current, to = name.trim(), next = COMPANIES.find((c) => c.name === to)?.id ?? `custom:${to}`;
-    if (ids.length) update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (ids.includes(c.id) ? { ...c, companyId: next, companyName: to } : c)) }));
+  /** 다른 공고로 옮긴다. 공고를 고르기 전에 쓴 문항과, 방금 적고 아직 답을 쓰지 않은 문항은 따라간다 */
+  const moveTo = (to: { company: string; title: string; role: RoleKey | null; text: string; jobId?: string }) => {
+    const name = to.company.trim(), next = COMPANIES.find((c) => c.name === name)?.id ?? `custom:${name}`;
+    const ids = items.filter((x) => companyId === "custom:" || (justAdded.current.includes(x.id) && !x.text.trim())).map((x) => x.id);
+    if (ids.length) update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (ids.includes(c.id) ? { ...c, companyId: next, companyName: name, jobId: to.jobId, jobTitle: to.title || undefined, roleKey: to.role ?? undefined, jdText: to.text.trim() || undefined } : c)) }));
     setCompanyName(name);
+    setJobTitle(to.title);
+    setRoleOverride(to.role);
+    setJdText(to.text);
     setSelId(ids[0] ?? null);
     setReview(null);
-  };
-  const pickCompany = (name: string) => {
-    changeCompany(name);
-    nameless.current = [];
-    const known = COMPANIES.find((c) => c.name === name);
-    const firstJob = known && !mine ? JOBS.find((j) => j.companyId === known.id)?.title : (d.jobHistory ?? []).find((r) => r.companyName === name)?.title;
-    setJobTitle(firstJob ?? "");
-    setRoleOverride(null);
   };
 
   /* ── 어느 공고에 낼지 (맨 위) ── */
@@ -158,16 +145,11 @@ function Inner() {
   const usedRecord = jd && (d.jobHistory ?? []).find((r) => r.text?.trim() === jdText.trim());
   const targetKey = usedRecord ? `record:${usedRecord.id}` : job ? `job:${job.id}` : NO_TARGET;
   const pickPosting = (key: string) => {
-    if (key === NO_TARGET) { setJdText(""); setRoleOverride(null); if (job) setJobTitle(""); return; }
+    if (key === NO_TARGET) { moveTo({ company: "", title: "", role: null, text: "" }); return; }
     const now = useData.getState(), record = now.byUser[now.currentUserId].jobHistory?.find((r) => key === `record:${r.id}`); // 방금 넣은 공고일 수 있어 지금 값을 읽는다
     const sample = JOBS.find((j) => key === `job:${j.id}`), name = record?.companyName ?? COMPANIES.find((c) => c.id === sample?.companyId)?.name;
     if (!record && !sample) return;
-    nameless.current = items.filter((x) => justAdded.current.includes(x.id) && !x.text.trim()).map((x) => x.id);
-    changeCompany(name || companyName);
-    nameless.current = [];
-    setJobTitle(record?.title ?? sample!.title);
-    setRoleOverride(record?.roleKey ?? sample!.roleKey);
-    setJdText(record?.text ?? "");
+    moveTo({ company: name || companyName, title: record?.title ?? sample!.title, role: record?.roleKey ?? sample!.roleKey, text: record?.text ?? "", jobId: sample?.id });
     toast.success("이 공고에 맞춰 쓸게요.", { description: "맞는 경험을 골라 추천해요." });
   };
 
@@ -261,23 +243,11 @@ function Inner() {
     <div>
       <JourneyTop />
       <PageHeader title="자기소개서 작성" desc="문항을 적으면 종류에 맞는 구조로, 글자 수에 맞는 초안을 만들어요. 쓴 내용은 바로 저장돼요." />
-      <CoverPostingBar label={jd || job ? [coName, title].filter(Boolean).join(" · ") : undefined} note={jd?.required.length ? `필수 요건 ${jd.required.length}개${jd.preferred.length ? ` · 우대 ${jd.preferred.length}개` : ""}를 읽었어요.` : undefined}
+      <CoverPostingBar label={jd || job || coName ? [coName, jobTitle.trim()].filter(Boolean).join(" · ") || title : undefined} read={!!(jd || job)} note={jd?.required.length ? `필수 요건 ${jd.required.length}개${jd.preferred.length ? ` · 우대 ${jd.preferred.length}개` : ""}를 읽었어요.` : undefined}
         targets={targets} target={targets.find((t) => t.key === targetKey)} total={items.filter((i) => i.question.trim()).length} written={items.filter((i) => i.question.trim() && i.text.trim()).length} disabled={!!busyId} onPick={pickPosting} onPaste={() => setPasteOpen(true)} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card className="space-y-4 p-5">
-            <div onBlur={() => { nameless.current = []; }}><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { changeCompany(t); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
-            <div><Label htmlFor="cl-job">직무</Label><ComboInput id="cl-job" value={jobTitle} onChange={(t) => { setJobTitle(t); setRoleOverride(null); }} onPick={(o) => { setJobTitle(o.label); setRoleOverride(null); }} options={jobOptions} placeholder="직무 이름을 고르거나 입력" /></div>
-            {coName && !company && !jd && (
-              <div className="rounded-[10px] bg-surface-2 p-3">
-                <p className="text-[12px] leading-relaxed text-muted">기업 분석에 없는 회사예요. 회사에 대한 사실은 지어내지 않고, 아래에 적은 내용만 반영해요.</p>
-                <Label htmlFor="cl-need" className="mt-2">공고에서 강조한 역량 <span className="font-normal text-muted">(선택)</span></Label>
-                <Input id="cl-need" value={need} onChange={(e) => setNeed(e.target.value)} placeholder="예: 파트너십 협상·데이터 분석" />
-              </div>
-            )}
-            {jobTitle.trim() && !job && !rec && !jd && (
-              <div><Label htmlFor="cl-role">직무 유형</Label><NativeSelect id="cl-role" value={roleKey} onChange={(e) => setRoleOverride(e.target.value as RoleKey)}>{Object.values(ROLES).map((r) => <option key={r.key} value={r.key}>{r.name}</option>)}</NativeSelect><p className="mt-1 text-[12px] text-muted">직무 이름으로 짐작했어요. 경험 추천과 점검 키워드에 써요.</p></div>
-            )}
             <div><Label htmlFor="cl-tone">문체</Label><NativeSelect id="cl-tone" value={tone} onChange={(e) => { const t = e.target.value as Tone; setTone(t); if (cur?.text && t !== "기본") { patch(cur.id, { text: fitLength(changeTone(cur.text, t), cur.limit, cur.basis) }); toast(`'${t}' 문체로 바꿨어요.`); } }}>{TONES.map((t) => <option key={t}>{t}</option>)}</NativeSelect>
               {tone === "기본" && <p className="mt-1 text-[12px] text-muted">꾸밈 없이 사실 위주로 써요.</p>}
             </div>
