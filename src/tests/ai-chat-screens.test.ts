@@ -15,7 +15,7 @@ describe("AI 매니저: 화면별 맥락", () => {
     ["/jobs/history", "관심 공고", "jobsearch"],
     ["/my/strengths", "강점과 약점 분석", "self"],
     ["/my/values", "가치관 탐색", "self"],
-    ["/inbox", "시그 레이더", "home"],
+    ["/inbox", "받은 알림", "home"],
   ])("%s → %s", (path, label, kind) => {
     const c = contextFromPath(path);
     expect(c.label).toBe(label);

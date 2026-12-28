@@ -8,7 +8,7 @@ import { ALERT_KINDS } from "@/features/alert-kinds";
 import { useAlertWay } from "@/features/backend/alert-way";
 import { checkAlerts, readAlerts, type AlertRow } from "@/features/backend/alerts";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Badge, Card, SectionTitle } from "@/components/ui/primitives";
 
 const when = new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" });
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -42,10 +42,13 @@ export function AutoAlerts() {
   React.useEffect(() => { if (shown) void Promise.resolve().then(load); }, [shown, load]);
 
   if (to === "none") return mine ? (
-    <Card className="mb-5 flex flex-wrap items-center justify-between gap-3 p-5">
-      <div className="min-w-0 flex-1 basis-64"><div className="text-[15px] font-semibold">슬랙으로 보낸 알림</div><p className="mt-1 text-[13px] text-muted">내 슬랙을 연결하면 메일에서 고른 공고, 지원 결과와 면접 소식, 마감 알림을 슬랙으로 보내고 여기에도 모아 둬요.</p></div>
-      <Link href="/settings#slack" className={buttonVariants({ size: "sm", variant: "secondary" })}>내 슬랙 연결하기</Link>
-    </Card>
+    <section>
+      <SectionTitle>슬랙으로 보낸 알림</SectionTitle>
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <p className="min-w-0 flex-1 basis-64 text-[13px] text-fg-2">내 슬랙을 연결하면 메일에서 고른 공고, 지원 결과와 면접 소식, 마감 알림을 슬랙으로 보내고 여기에도 모아 둬요.</p>
+        <Link href="/settings#slack" className={buttonVariants({ size: "sm", variant: "secondary" })}>내 슬랙 연결하기</Link>
+      </Card>
+    </section>
   ) : null;
 
   const check = async () => {
@@ -67,23 +70,22 @@ export function AutoAlerts() {
   };
 
   return (
-    <Card className="mb-5 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2 text-[15px] font-semibold">슬랙으로 보낸 알림{!on && <Badge size="sm" tone="outline">저절로 오는 알림 꺼짐</Badge>}</div>
-          <p className="mt-1 text-[13px] text-muted">{to === "mine" ? "내 슬랙으로 간 알림이 모두 여기에 모여요. 메일에서 고른 공고, 지원 결과와 면접 메일, 마감과 새 공고, 예약한 알림이에요." : "실제 채용 공고와 내 일정을 매일 아침 확인해서 슬랙으로 보내요. 서류 합격과 지원 준비 완료는 바로 알려요."}</p>
-        </div>
-        <div className="flex gap-2">
+    <section>
+      <SectionTitle className="flex-wrap" desc={to === "mine" ? "내 슬랙으로 간 알림이 모두 여기에 모여요. 메일에서 고른 공고, 지원 결과와 면접 메일, 마감과 새 공고, 예약한 알림이에요." : "실제 채용 공고와 내 일정을 매일 아침 확인해서 슬랙으로 보내요. 서류 합격과 지원 준비 완료는 바로 알려요."}
+        action={<div className="flex gap-2">
           {on && <Button size="sm" variant="secondary" disabled={busy} onClick={check}>{busy ? "확인 중…" : "지금 확인하기"}</Button>}
           <Link href="/settings#notify" className={buttonVariants({ size: "sm", variant: "ghost" })}>알림 설정</Link>
-        </div>
-      </div>
-      {note && <p className="mt-3 text-[13px] text-warning">{note}</p>}
-      {shown && rows?.length === 0 && <p className="mt-4 border-t border-border pt-4 text-[13px] text-muted">아직 보낸 알림이 없어요. 새 소식이 있으면 슬랙으로 보내고 여기에도 남겨요.</p>}
-      {shown && rows && rows.length > 0 && (
-        <ul className="mt-4 divide-y divide-border border-t border-border">
+        </div>}>
+        <span className="inline-flex flex-wrap items-center gap-2">슬랙으로 보낸 알림{!on && <Badge size="sm" tone="outline">저절로 오는 알림 꺼짐</Badge>}</span>
+      </SectionTitle>
+      {note && <p className="mb-3 text-[13px] text-warning">{note}</p>}
+      {shown && (rows || !note) && <Card className="px-5 py-1">
+      {!rows && <p role="status" className="py-4 text-[13px] text-muted">불러오는 중…</p>}
+      {rows?.length === 0 && <p className="py-4 text-[13px] text-muted">아직 보낸 알림이 없어요. 새 소식이 있으면 슬랙으로 보내고 여기에도 남겨요.</p>}
+      {rows && rows.length > 0 && (
+        <ul className="divide-y divide-border">
           {(all ? rows : rows.slice(0, FEW)).map((r) => (
-            <li key={r.id} className="py-3 text-[13px]">
+            <li key={r.id} className="py-4 text-[13px]">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 flex-1 basis-64">{NAMES[r.kind] && <div className="mb-0.5 text-[12px] text-muted">{NAMES[r.kind]}</div>}<p className="whitespace-pre-line [overflow-wrap:anywhere]"><span className="font-medium">{r.text.split("\n")[0]}</span>{r.text.includes("\n") && <span className="text-fg-2">{r.text.slice(r.text.indexOf("\n"))}</span>}</p></div>
                 <span className="text-[12px] text-muted">{when.format(new Date(r.created_at))}{r.status !== "보냄" && ` · ${r.status}`}</span>
@@ -104,7 +106,8 @@ export function AutoAlerts() {
           ))}
         </ul>
       )}
-      {shown && rows && rows.length > FEW && <Button size="sm" variant="ghost" className="mt-1 w-full" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "접기" : `${rows.length - FEW}개 더 보기`}</Button>}
-    </Card>
+      {rows && rows.length > FEW && <Button size="sm" variant="ghost" className="mb-2 w-full" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "접기" : `${rows.length - FEW}개 더 보기`}</Button>}
+      </Card>}
+    </section>
   );
 }
