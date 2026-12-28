@@ -286,6 +286,23 @@ def test_a_day_has_a_limit(p, monkeypatch):
     assert len(p.check()["picks"]) == 1 and len(p.asked) == 1
 
 
+def test_old_mails_do_not_use_up_the_limit_for_new_ones(p, monkeypatch):
+    """12/28: 켜기 전 메일 40통이 하루 몫을 다 써서, 그날 온 메일은 읽고도 비교하지 않았다."""
+    monkeypatch.setattr(mail_pick, "MAX_A_DAY", 1)
+    p.answers = [BEST, BEST, BEST]
+    for n in (3, 2):
+        p.mail(f"old{n}", at=datetime.now(UTC) - timedelta(days=n))
+    p.case.check()
+    p.on()
+    assert len(p.asked) == 1  # 지난 메일은 하루 몫(1통)까지만
+    p.mail("new")
+    p.check()
+    p.picks.run(DARA)
+    with p.picks.engine.connect() as db:
+        done = set(db.execute(select(mail_pick.picks.c.mail_id)).scalars())
+    assert "new" in done and len(done) == 2
+
+
 def test_career_is_locked_and_removed_when_turned_off(p):
     p.on()
     p.mail()

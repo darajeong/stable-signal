@@ -87,12 +87,12 @@ export default function LandingPage() {
             <h2 className="mt-3 text-[22px] leading-snug font-bold tracking-[-0.03em]">접속하지 않는 동안에도<br />필요한 변화를 감지해요.</h2>
             <p className="mt-2 text-[14px] leading-relaxed text-fg-2">변화를 감지하면 할 일이 있는지 판단하고, 필요한 결과물을 먼저 만들어 승인을 기다려요.</p>
             <ul className="mt-5 flex flex-wrap gap-1.5 text-[12.5px]">{WATCH.map((w) => <li key={w} className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 font-medium"><BellRing className="size-3.5 text-primary" />{w}</li>)}</ul>
-            <span className="mt-6 inline-flex items-center gap-1 text-[13px] font-semibold text-primary group-hover:underline">시그 레이더가 움직이는 방식<ArrowRight className="size-3.5" /></span>
+            <span className="mt-6 inline-flex items-center gap-1 text-[13px] font-semibold text-primary group-hover:underline">어떻게 움직이는지 보기<ArrowRight className="size-3.5" /></span>
           </a>
         </div>
       </section>
 
-      {/* 시그 레이더 깊게 */}
+      {/* 시그가 스스로 움직이는 방식 */}
       <SignalSection />
 
       {/* 공고 하나로 이어지는 5단계 */}

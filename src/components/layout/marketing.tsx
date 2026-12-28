@@ -27,7 +27,7 @@ export function MarketingNav() {
     wide.addEventListener("change", shut);
     return () => { document.body.style.overflow = before; window.removeEventListener("keydown", onKey); wide.removeEventListener("change", shut); };
   }, [open]);
-  // 랜딩 섹션 순서와 같게: 두 가지 차별점 → 시그 레이더 → 공고 하나로 5단계 → 기업 분석
+  // 랜딩 섹션 순서와 같게: 두 가지 차별점 → AI 알림 → 공고 하나로 5단계 → 기업 분석
   const links = [["서비스 소개", "/#why"], ["AI 알림", "/#how"], ["이용 흐름", "/#flow"], ["기업 분석", "/#company"], ["요금제", "/pricing"]];
   return (
     <header className={cn("sticky top-0 z-50 transition", open ? "bg-bg" : scrolled ? "border-b border-border bg-bg/85 backdrop-blur-md" : "bg-transparent")}>

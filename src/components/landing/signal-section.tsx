@@ -1,6 +1,6 @@
 "use client";
 /**
- * 랜딩 · 시그 레이더 깊게 보기: 감지 → 판단 → 준비 → 승인.
+ * 랜딩 · 시그가 스스로 움직이는 방식: 감지 → 판단 → 준비 → 승인.
  * 오른쪽은 가상 공고 변경을 처리하는 단계를 예시로 보여 준다.
  */
 import * as React from "react";
@@ -83,9 +83,8 @@ export function SignalSection() {
     <section id="how" className="scroll-mt-20 border-t border-border bg-surface">
       <div className="mx-auto max-w-[1120px] px-5 py-24">
         <div className="max-w-2xl">
-          <Badge tone="primary"><BellRing />시그 레이더</Badge>
-          <h2 className="mt-4 text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">접속하지 않는 동안에도,<br />다음 할 일을 먼저 준비해요.</h2>
-          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">새 공고와 마감, 면접 일정은 매일 아침 스스로 확인해 슬랙으로 알려요. 공고가 바뀌면 필요한 결과물을 먼저 만들어 두고, 나는 확인하고 승인만 하면 돼요. 체험에서는 가상 공고로 보여 드려요.</p>
+          <h2 className="text-[30px] leading-tight font-bold tracking-[-0.035em] md:text-[38px]">접속하지 않는 동안에도,<br />다음 할 일을 먼저 준비해요.</h2>
+          <p className="mt-4 text-[16px] leading-relaxed text-fg-2">새 공고와 마감, 면접 일정은 매일 아침 스스로 확인해 슬랙으로 알려요. 맡긴 공고가 바뀌면 무엇이 달라졌는지도 알려 줘요. 결과물을 만들고 승인하는 과정은 체험에서 예시 공고로 볼 수 있어요.</p>
         </div>
 
         <div className="mt-8 flex flex-wrap gap-2" aria-label="지켜보는 변화">

@@ -40,7 +40,7 @@ from .naver_mail import MARK
 from .usage import track
 
 log = logging.getLogger(__name__)
-MAX_A_DAY = 40  # 한 사람이 하루에 비교할 메일. 남은 메일은 다음 날 한다
+MAX_A_DAY = 40  # 한 사람이 하루에 비교할 메일. 켜기 전에 온 메일과 켠 뒤에 온 메일을 따로 센다. 남은 메일은 다음 날 한다
 TRIES = 3  # 한 통을 이만큼 못 읽으면 그만두고 '비교하지 못함'으로 남긴다
 FRESH = timedelta(days=3)  # 이보다 오래된 메일은 슬랙으로 보내지 않는다
 MAX_REASONS, MAX_CHECKS, MAX_OTHERS = 3, 3, 4
@@ -476,9 +476,13 @@ class Picks:
             return False
         with self.engine.begin() as db:
             db.execute(delete(picks).where(picks.c.owner == owner, picks.c.received_at < (now - timedelta(days=KEEP_DAYS)).isoformat()))
-            used = db.execute(select(func.count()).where(picks.c.owner == owner, picks.c.created_at >= (now - timedelta(days=1)).isoformat())).scalar()
+            agreed, today = found[1]["agreed_at"], (picks.c.owner == owner) & (picks.c.created_at >= (now - timedelta(days=1)).isoformat())
+            used, used_old = (db.execute(select(func.count()).where(today, part)).scalar() for part in (picks.c.received_at >= agreed, picks.c.received_at < agreed))
             told = {key_of(row["best"]) for row in db.execute(select(picks.c.result).where(picks.c.owner == owner, picks.c.decision == PICK)).scalars()}
-        waiting = self._waiting(owner, now)[:min(4, MAX_A_DAY - used)] if used < MAX_A_DAY else []
+        # 켠 뒤에 온 메일부터 본다. 처음 켤 때 지난 메일이 하루 몫을 다 쓰면 새 메일의 슬랙이 하루 늦었다(12/28)
+        mails = self._waiting(owner, now)
+        new, old = [m for m in mails if m["received_at"] >= agreed], [m for m in mails if m["received_at"] < agreed]
+        waiting = [*new[:max(0, MAX_A_DAY - used)], *old[:max(0, MAX_A_DAY - used_old)]][:4]
         if not waiting:
             return False
         profile = found[0].model_dump()
