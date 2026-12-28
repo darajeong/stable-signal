@@ -21,11 +21,7 @@ const CLOSE_DELAY = 140;
 
 /** 하위 화면이 따로 없는 메뉴도 메뉴판에는 갈 곳을 보여 준다 */
 const PANEL_ONLY: Record<string, NavChild[]> = {
-  // 시그 레이더 화면 오른쪽 위의 전환 버튼(inbox/radar-switch.tsx)과 같은 두 화면
-  "시그 레이더": [
-    { label: "내 알림", href: "/inbox" },
-    { label: "시그 데모", href: "/demo" },
-  ],
+  "시그 레이더": [{ label: "받은 알림", href: "/inbox" }],
   "기업 분석": [{ label: "기업 검색", href: "/companies" }],
 };
 const panelItems = (item: NavItem) => item.children ?? PANEL_ONLY[item.label] ?? [];

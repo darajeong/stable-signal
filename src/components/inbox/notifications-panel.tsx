@@ -29,7 +29,7 @@ type Filter = "전체" | "안 읽음" | "ACTION" | "HOLD";
 
 /** 받은 알림 — 왼쪽 목록, 오른쪽에서 바로 확인·승인 */
 export function NotificationsPanel({ unreadOnly = false }: { unreadOnly?: boolean }) {
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const now = useApprovalClock(d.approvals);
   const markRead = useData((s) => s.markRead);
   const [f, setF] = React.useState<Filter>(unreadOnly ? "안 읽음" : "전체");
@@ -48,11 +48,14 @@ export function NotificationsPanel({ unreadOnly = false }: { unreadOnly?: boolea
     if (!n.read) markRead(n.id);
   };
 
+  // 로그인한 사람은 바로 위에 '슬랙으로 보낸 알림'이 있다. 사이트 알림이 없을 때 '받은 알림이 없어요'를 또 붙이지 않는다
+  if (mine && !d.notifications.length) return null;
+
   return (
     <div>
-      <SectionTitle desc="예시 공고로 만든 알림과 시그에게 부탁한 알림이에요. 챙길 일이 없으면 알리지 않고 ‘전체 처리 기록’에만 남겨요."
+      <SectionTitle desc={`${mine ? "시그에게 부탁한 알림과, 지원 상태가 바뀌었을 때 준비한 소식이에요." : "예시 공고로 만든 알림과 시그에게 부탁한 알림이에요."} 챙길 일이 없으면 알리지 않고 ‘전체 처리 기록’에만 남겨요.`}
         action={unread > 0 && <Button size="xs" variant="ghost" onClick={() => markRead()}><CheckCheck />모두 읽음</Button>}>
-        <span className="inline-flex items-center gap-2">시그 알림<SimBadge label="예시 포함" /></span>
+        <span className="inline-flex items-center gap-2">시그 알림{!mine && <SimBadge label="예시 포함" />}</span>
       </SectionTitle>
       <div className="mb-4 flex flex-wrap gap-1.5">{(["전체", "안 읽음", "ACTION", "HOLD"] as const).map((x) => <Chip key={x} active={f === x} onClick={() => { setF(x); setSel(null); }}>{x === "ACTION" ? "검토할 작업" : x === "HOLD" ? "확인 필요" : x}{x === "안 읽음" && <span className="num text-[11px] opacity-70">{unread}</span>}</Chip>)}</div>
       {d.notifications.length === 0 ? <Card><Empty icon={<Sig size={60} mood="calm" />} title="받은 알림이 없어요." desc="새 공고·공시·지원서 변화가 감지되면 여기로 알려 드릴게요." /></Card> : (

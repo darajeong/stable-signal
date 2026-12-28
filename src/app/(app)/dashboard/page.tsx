@@ -1,12 +1,11 @@
 "use client";
 import * as React from "react";
 import { callName } from "@/lib/my-workspace";
-import { simulationOutbox } from "@/features/agent/inbox";
 import { useApprovalClock } from "@/components/inbox/use-approval-clock";
-import { silentActivityHref } from "@/features/agent/silent-activity";
-import { briefingItems, unreadNotificationCount } from "@/features/agent/briefing";
+import { briefingItems } from "@/features/agent/briefing";
+import { homeTiles, type HomeTile } from "@/features/home-now";
 import Link from "next/link";
-import { ArrowUpRight, Bell, BellOff, CircleAlert, ClipboardCheck, ListChecks, Send } from "lucide-react";
+import { ArrowUpRight, CalendarClock, FolderKanban, Mic, PenLine, type LucideIcon } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import { Card, CardHeader, MockBadge } from "@/components/ui/primitives";
 import { RecommendedJobs, RecommendedShort } from "@/components/dashboard/recommended-jobs";
@@ -23,6 +22,7 @@ import { entryLink } from "@/lib/entry-navigation";
 import { fixJosa } from "@/lib/josa";
 import { cn, fmtDate } from "@/lib/utils";
 
+const TILE_ICON: Record<HomeTile["id"], LucideIcon> = { due: CalendarClock, interview: Mic, preparing: PenLine, career: FolderKanban };
 const FUNNEL = [
   { label: "관심 기업", stages: ["관심 기업"] },
   { label: "지원 준비", stages: ["지원 준비"] },
@@ -33,7 +33,7 @@ const FUNNEL = [
 ];
 
 /**
- * 홈: 오늘 무엇을 할지만 본다. 브리핑 → (맡긴 실제 공고가 있으면) 지켜보는 공고 → 오늘 할 일·캘린더 → 지원 현황 → 추천 공고.
+ * 홈: 오늘 무엇을 할지만 본다. 브리핑(가까운 마감·다음 면접·준비하는 공고·내 경험) → (맡긴 실제 공고가 있으면) 지켜보는 공고 → 오늘 할 일·캘린더 → 지원 현황 → 추천 공고.
  * 넓은 화면(xl)에서는 할 일 | 캘린더 | 지원 현황·추천 공고 3칸이다. 추천 공고는 짧은 목록이고, 자세히 보기를 누르면 아래에 펼쳐진다.
  * 준비한 작업·지켜보는 대상·활동 기록은 시그 레이더에, 공고 직접 분석은 직무 탐색에 있다.
  */
@@ -41,24 +41,14 @@ export default function DashboardPage() {
   const { d, user } = useUserData();
   const signedIn = useSignedIn();
   const now = useApprovalClock(d.approvals);
-  const { awaitingReview, needsAttention: holds, silentCount } = briefingItems(d, now);
-  const unread = unreadNotificationCount(d.notifications);
-  const lastRun = d.runs[0];
+  const { awaitingReview, needsAttention: holds } = briefingItems(d, now);
+  const tiles = homeTiles(d, new Date(now));
   // 넓은 화면에서 추천 공고 자세히 보기. 다른 화면에서 #recommended-jobs로 오면 펼친 채로 연다
   const [jobsOpen, setJobsOpen] = React.useState(false);
   React.useEffect(() => {
     if (window.location.hash === "#recommended-jobs") void Promise.resolve().then(() => setJobsOpen(true));
   }, []);
   React.useEffect(() => { if (jobsOpen) document.getElementById("recommended-jobs")?.scrollIntoView({ behavior: "smooth" }); }, [jobsOpen]);
-  const metrics = [
-    { label: "전체 처리", count: d.runs.length, href: "/inbox?tab=activity", icon: ListChecks, tone: "text-fg-2" },
-    { label: "검토 대기", count: awaitingReview.length, href: "/inbox?tab=approvals", icon: ClipboardCheck, tone: "text-primary" },
-    { label: "추가 확인", count: holds.length, href: "/inbox?tab=activity&filter=attention", icon: CircleAlert, tone: "text-warning" },
-    { label: "조용히 넘김", count: silentCount, href: silentActivityHref(), icon: BellOff, tone: "text-fg-2" },
-    { label: "보낸 기록", count: simulationOutbox(d.outbox).length, href: "/inbox?tab=outbox#simulation-outbox", icon: Send, tone: "text-fg-2" },
-    { label: "안 읽은 알림", count: unread, href: "/inbox?tab=notifications&filter=unread", icon: Bell, tone: "text-fg-2" },
-  ];
-
   const ended = d.applications.filter((a) => ["불합격", "지원 철회"].includes(a.stage)).length;
   const funnel = FUNNEL.map((f) => ({ ...f, n: d.applications.filter((a) => f.stages.includes(a.stage)).length }));
   const max = Math.max(...funnel.map((f) => f.n), 1);
@@ -79,26 +69,27 @@ export default function DashboardPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted">
                 <span>{fmtDate(new Date(), "yyyy년 M월 d일 EEEE")}</span>
-                <MockBadge label="시뮬레이션" />
+                {!signedIn && <MockBadge label="예시" />}
               </div>
               <h1 id="briefing-heading" className="mt-1 text-[25px] font-bold tracking-tight md:text-[30px]">{callName(user.name)}님의 커리어 브리핑</h1>
               <p className="mt-1.5 text-[14px] text-fg-2">
-                {awaitingReview.length > 0 && <>검토 대기 중인 작업이 <b>{awaitingReview.length}건</b> 있어요. </>}
-                {holds.length > 0 && <>추가로 확인할 항목이 <b>{holds.length}건</b> 있어요.</>}
-                {!awaitingReview.length && !holds.length && (lastRun ? "지금 검토하거나 추가로 확인할 항목이 없어요." : "아직 처리 기록이 없어요. 새 기록이 생기면 여기에 표시돼요.")}
+                {awaitingReview.length > 0 && <>시그가 준비한 결과물 <Link href="/inbox?tab=approvals" className="font-semibold text-primary hover:underline">{awaitingReview.length}건</Link>이 검토를 기다려요. </>}
+                {holds.length > 0 && <>정보가 빠져 확인할 것이 <Link href="/inbox?tab=activity&filter=attention" className="font-semibold text-primary hover:underline">{holds.length}건</Link> 있어요.</>}
+                {!awaitingReview.length && !holds.length && "마감과 면접, 준비하는 공고를 한눈에 볼 수 있어요."}
               </p>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-px border-t border-border bg-border sm:grid-cols-3 xl:grid-cols-6">
-            {metrics.map(({ label, count, href, icon: Icon, tone }) => (
-              <Link key={label} href={href} className="group relative min-w-0 bg-surface px-4 py-3.5 transition-colors hover:bg-surface-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary">
-                <span className={cn("flex items-center gap-1.5 text-[12px] font-medium", tone)}><Icon className="size-4 shrink-0" aria-hidden />{label}</span>
-                <span className="mt-1 flex items-baseline justify-between gap-2">
-                  <span className="num text-2xl font-semibold">{count}<span className="ml-0.5 text-[12px] font-medium text-muted">건</span></span>
+          <div className="grid grid-cols-2 gap-px border-t border-border bg-border lg:grid-cols-4">
+            {tiles.map(({ id, label, main, sub, href, empty }) => { const Icon = TILE_ICON[id]; return (
+              <Link key={id} href={href} className="group relative min-w-0 bg-surface px-4 py-3.5 transition-colors hover:bg-surface-2 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-primary sm:px-5">
+                <span className="flex items-center gap-1.5 text-[12px] font-medium text-fg-2"><Icon className="size-4 shrink-0" aria-hidden />{label}</span>
+                <span className="mt-1 flex items-center justify-between gap-2">
+                  <span className={cn("num min-w-0 truncate text-[17px] leading-8 font-semibold sm:text-xl", empty && "text-primary")}>{main}</span>
                   <ArrowUpRight className="size-4 shrink-0 text-muted group-hover:text-primary" aria-hidden />
                 </span>
+                <span className="line-clamp-2 text-[12px] break-keep text-muted sm:line-clamp-1" title={sub}>{sub}</span>
               </Link>
-            ))}
+            ); })}
           </div>
         </Card>
       </section>

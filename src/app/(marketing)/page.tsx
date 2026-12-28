@@ -55,7 +55,7 @@ export default function LandingPage() {
         <div className="dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_30%,#000_30%,transparent_75%)]" />
         <SeasonSky />
         <div className="relative mx-auto w-full max-w-[920px] px-5 pt-14 pb-20 text-center md:pt-20 md:pb-24">
-          <Link href="/demo" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11.5px] tracking-[-0.02em] whitespace-nowrap text-fg-2 sm:text-[13px] sm:tracking-normal shadow-[var(--shadow-sm)] transition hover:border-border-strong">
+          <Link href="/#how" className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[11.5px] tracking-[-0.02em] whitespace-nowrap text-fg-2 sm:text-[13px] sm:tracking-normal shadow-[var(--shadow-sm)] transition hover:border-border-strong">
             <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" /><span className="relative size-2 rounded-full bg-primary" /></span>
             새 공고부터 마감까지, 먼저 알려주는 AI 커리어 매니저
             <ArrowRight className="size-3.5" />

@@ -6,12 +6,13 @@ export function LogoMark({ size = 30, className }: { size?: number; className?: 
   return <SeasonSig size={size} className={className} />;
 }
 
+/** 글자는 시그와 같은 보라색 (12/28 다라) */
 export function Logo({ className, size = 30, wordmark = true }: { className?: string; size?: number; wordmark?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2", className)}>
       <LogoMark size={size} />
       {wordmark && (
-        <span className="font-[family-name:var(--font-geist-sans)] text-[19px] leading-none font-semibold tracking-[-0.05em] text-fg">
+        <span className="font-[family-name:var(--font-geist-sans)] text-[19px] leading-none font-semibold tracking-[-0.05em] text-primary">
           Stable Signal
         </span>
       )}

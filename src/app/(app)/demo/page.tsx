@@ -14,7 +14,6 @@ import { UserComparison } from "@/components/agents/user-comparison";
 import { DeadlineCard } from "@/components/dashboard/deadline-card";
 import { EveCard } from "@/components/dashboard/eve-card";
 import { DemoFold } from "@/components/agents/demo-fold";
-import { RadarSwitch } from "@/components/inbox/radar-switch";
 import { DemoNav } from "@/components/agents/demo-nav";
 import { BackendPanel } from "@/components/agents/backend-panel";
 import { BackendResultCard } from "@/components/agents/backend-result-card";
@@ -51,7 +50,7 @@ export default function DemoPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="시그 레이더" desc="시그가 상황마다 어떻게 판단하는지 직접 눌러 보세요." actions={<RadarSwitch current="demo" />} />
+      <PageHeader title="시그 데모" desc="시그가 상황마다 어떻게 판단하는지 직접 눌러 보세요." />
 
       <DemoNav />
 

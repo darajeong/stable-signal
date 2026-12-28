@@ -33,7 +33,6 @@ export function CommandPalette() {
     // 상단 메뉴에는 없지만 찾아 들어갈 수 있는 화면
     { label: "MY 커리어 › 내 경험 (자료·프로젝트)", href: "/career/experience" },
     { label: "환경설정", href: "/settings" },
-    { label: "시그 데모", href: "/demo" },
   ];
   const item = "flex cursor-pointer items-center gap-3 rounded-[8px] px-3 py-2.5 text-[14px] text-fg aria-selected:bg-surface-2 [&_svg]:size-4 [&_svg]:text-muted";
   const group = "[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted";
