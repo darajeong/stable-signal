@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Moon, NotebookPen, RefreshCw, ShieldAlert, Trash2, User } from "lucide-react";
+import { ArrowRight, Bell, Bot, Building2, CreditCard, Download, FileText, History, ImageUp, Link2, Moon, RefreshCw, ShieldAlert, Trash2, User } from "lucide-react";
 import { useData, useUserData, type Settings } from "@/stores/data";
 import { useUI, type Theme } from "@/stores/ui";
 import { Avatar, Badge, Callout, Card, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
@@ -12,9 +12,10 @@ import { CareerSaveButton, useSaved } from "@/components/career/career-save";
 import { pauseCareer } from "@/features/backend/career-sync";
 import { DeleteAccount } from "@/components/account/delete-account";
 import { AlertSettings } from "@/components/settings/alert-settings";
-import { ChannelLines, Line, useConnections } from "@/components/settings/connections";
+import { ChannelLines, useConnections } from "@/components/settings/connections";
 import { MailReading } from "@/components/settings/mail-reading";
 import { ModelSettings } from "@/components/settings/model-settings";
+import { NotionLine } from "@/components/settings/notion-line";
 import { interestLabel } from "@/mocks/company-directory";
 import { fileToDataUrl } from "@/lib/file-extract";
 import { cn, downloadText } from "@/lib/utils";
@@ -121,9 +122,7 @@ export default function SettingsPage() {
             <Card id="channels" className="scroll-mt-32 px-6 py-2">
               <div className="py-4 text-[16px] font-semibold">연동</div>
               <ChannelLines {...connections} />
-              <Line icon={<NotebookPen />} title="Notion" desc={s.notion.connected ? `연결됨 (모의) · ${s.notion.workspace}` : "지원 전략·기업 리서치를 Notion으로 내보내요."}>
-                {s.notion.connected ? <Button size="xs" variant="secondary" onClick={() => set({ notion: { connected: false, workspace: "" } })}>연결 해제</Button> : <Button size="xs" onClick={() => { set({ notion: { connected: true, workspace: `${user.name}의 워크스페이스` } }); toast.success("Notion을 연결했어요 (모의).", { description: "실제 OAuth는 백엔드 연결 후 제공돼요." }); }}>연결 (모의)</Button>}
-              </Line>
+              <NotionLine />
             </Card>
             <MailReading />
           </div>

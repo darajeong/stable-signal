@@ -45,7 +45,6 @@ export interface Settings {
   aiTone: "기본(상황별)" | "따뜻한 선배" | "담백한 전문가" | "직설적인 코치";
   writingStyle: "간결형" | "성과 중심" | "스토리텔링";
   autoScope: { roles: boolean; companies: boolean; keywords: string[] };
-  notion: { connected: boolean; workspace: string };
   email: { connected: boolean; address: string };
   plan: "Free" | "Pro";
   avatar?: string;
@@ -157,7 +156,7 @@ function seedUser(userId: string, account?: MyAccount): UserData {
       notifications: { action: true, hold: true, schedule: true, email: false, push: true },
       aiTone: "기본(상황별)", writingStyle: "성과 중심",
       autoScope: { roles: true, companies: true, keywords: userId === "dara" ? ["제휴", "플랫폼", "TVOD"] : [...engine.profile.desiredRoles] },
-      notion: { connected: false, workspace: "" }, email: { connected: false, address: "" }, plan: "Pro",
+      email: { connected: false, address: "" }, plan: "Pro",
     },
     demoResults: {},
     personalityInput: "",

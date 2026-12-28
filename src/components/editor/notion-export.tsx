@@ -31,7 +31,7 @@ export function NotionExport({ open, onOpenChange, title, preview }: { open: boo
           <div className="space-y-2">
             <div className="text-[13px] font-medium text-fg-2">대상 페이지 선택</div>
             {PAGES.map((p) => <button key={p} onClick={() => setTarget(p)} className={`flex w-full items-center gap-3 rounded-[10px] border px-4 py-3 text-left text-[14px] ${target === p ? "border-primary bg-primary-surface" : "border-border hover:bg-surface-2"}`}><Folder className="size-4 text-muted" />{p}{target === p && <Check className="ml-auto size-4 text-primary" />}</button>)}
-            <Callout tone="info" className="mt-3">Notion 연동은 환경설정에서 연결할 수 있어요. 현재는 연결 없이 모의로 생성합니다.</Callout>
+            <Callout tone="info" className="mt-3">이 내보내기는 아직 모의예요. 연결한 내 노션에는 만들어지지 않아요.</Callout>
           </div>
         )}
         {step === 2 && (

@@ -7,8 +7,10 @@ import { Input, Label } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { Press, Step } from "@/components/settings/guide-steps";
-import { connectNotion, disconnectNotion, notionStatus } from "@/features/read-link";
+import { connectNotion, disconnectNotion, docSource, notionStatus } from "@/features/read-link";
 import { useAccountId } from "@/features/backend/use-backend";
+import { wakeBackend } from "@/features/backend/client";
+import { useData } from "@/stores/data";
 
 export const PORTAL = "https://app.notion.com/developers/connections";
 const key = (account: string | null | undefined) => ["notion-link", account];
@@ -17,13 +19,19 @@ const key = (account: string | null | undefined) => ["notion-link", account];
 export function useNotionLink() {
   const account = useAccountId();
   const client = useQueryClient();
-  const { data } = useQuery({ queryKey: key(account), queryFn: notionStatus, enabled: !!account, staleTime: 5 * 60_000, retry: 1 });
+  const update = useData((s) => s.update);
+  const { data, isError } = useQuery({ queryKey: key(account), queryFn: async () => { await wakeBackend(); return notionStatus(); }, enabled: !!account, staleTime: 5 * 60_000, retry: 1 });
   const refresh = () => client.invalidateQueries({ queryKey: key(account) });
+  /** 막 연결했으면 막혀 있던 노션 링크를 다시 읽을 수 있게 한다 */
+  const connected = () => {
+    update((d) => ({ documents: d.documents.map((x) => (docSource(x) === "notion" && x.failed ? { ...x, failed: undefined } : x)) }));
+    void refresh();
+  };
   const disconnect = async () => {
     if (!window.confirm("노션 연결을 끊을까요? 이미 만든 프로젝트는 그대로 있어요.")) return;
     try { await disconnectNotion(); await refresh(); toast("노션 연결을 끊었어요."); } catch { toast.error("연결을 끊지 못했어요. 잠시 뒤 다시 해 주세요."); }
   };
-  return { signedIn: !!account, on: !!data?.on, name: data?.name ?? "", known: !!data, ready: data?.ready !== false, refresh, disconnect };
+  return { signedIn: !!account, on: !!data?.on, name: data?.name ?? "", known: !!data, failed: isError && !data, ready: data?.ready !== false, refresh, connected, disconnect };
 }
 
 export function NotionDialog({ open, onOpenChange, onConnected }: { open: boolean; onOpenChange: (v: boolean) => void; onConnected: () => void }) {
