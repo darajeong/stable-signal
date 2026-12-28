@@ -10,7 +10,7 @@ import { useSearchParams } from "next/navigation";
 import { get as idbGet } from "idb-keyval";
 import { ChevronDown, ExternalLink, Eye, FileText, GitBranch as Github, Image as ImageIcon, NotebookPen, Trash2, UploadCloud } from "lucide-react";
 import type { CareerDocument, DocKind } from "@/types";
-import { useData, useUserData } from "@/stores/data";
+import { useUserData } from "@/stores/data";
 import { Badge, Input, NativeSelect, Progress, SimBadge } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/overlay";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -57,7 +57,6 @@ function stateOf(doc: CareerDocument, busy: boolean): { label: string; tone: Ton
 export function Materials() {
   const { d } = useUserData();
   const focusDoc = useSearchParams().get("doc");
-  const update = useData((s) => s.update);
   const { uploadFiles, addLink, removeDoc, analyze, toggleUse, setKind, onlyFrom, busy, run } = useIngest();
   const notion = useNotionLink();
   const [connecting, setConnecting] = React.useState(false);
@@ -90,11 +89,6 @@ export function Materials() {
     if (!url || !addLink(url)) return;
     setTyped((t) => ({ ...t, [kind]: "" })); setOpenList(true);
     if (linkKind(url) === "notion" && notion.signedIn && notion.known && !notion.on) setConnecting(true);
-  };
-  /** 노션을 막 연결했으면 막혀 있던 노션 링크를 다시 읽을 수 있게 한다 */
-  const connected = () => {
-    update((dd) => ({ documents: dd.documents.map((x) => (docSource(x) === "notion" && x.failed ? { ...x, failed: undefined } : x)) }));
-    void notion.refresh();
   };
   const [preview, setPreview] = React.useState<{ doc: CareerDocument; url?: string } | null>(null);
   const [removing, setRemoving] = React.useState<CareerDocument | null>(null);
@@ -225,7 +219,7 @@ export function Materials() {
 
       <p className="mt-2 text-xs text-muted">첨부 원본과 추출한 본문은 이 브라우저에만 저장돼요. AI가 읽을 때는 본문을 서버와 OpenAI로 보내요(전화번호·이메일·주민등록번호·생년월일·성별은 가리고, 서버에는 저장하지 않아요).</p>
 
-      <NotionDialog open={connecting} onOpenChange={setConnecting} onConnected={connected} />
+      <NotionDialog open={connecting} onOpenChange={setConnecting} onConnected={notion.connected} />
 
       <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
         {removing && (
