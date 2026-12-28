@@ -12,9 +12,9 @@ import { NO_TARGET, type SheetTarget } from "@/features/career-sheet";
 import { REAL_JOBS } from "@/features/real-jobs/client";
 import { POSTING_FILES } from "@/hooks/use-posting-input";
 
-/** label: 고른 공고 이름. note: 그 공고에서 읽은 것 */
-export function CoverPostingBar({ label, note, targets, target, total, written, disabled, onPick, onPaste }: {
-  label?: string; note?: string; targets: SheetTarget[]; target?: SheetTarget; total: number; written: number; disabled?: boolean; onPick: (key: string) => void; onPaste: () => void;
+/** label: 고른 공고나 회사 이름. read: 공고를 읽었는지(전에 회사만 적고 쓴 글이면 아니다). note: 그 공고에서 읽은 것 */
+export function CoverPostingBar({ label, read, note, targets, target, total, written, disabled, onPick, onPaste }: {
+  label?: string; read?: boolean; note?: string; targets: SheetTarget[]; target?: SheetTarget; total: number; written: number; disabled?: boolean; onPick: (key: string) => void; onPaste: () => void;
 }) {
   const [ask, setAsk] = React.useState<PostingAsk | null>(null);
   const picker = React.useRef<HTMLInputElement>(null), client = useQueryClient();
@@ -26,13 +26,13 @@ export function CoverPostingBar({ label, note, targets, target, total, written, 
         <div className="min-w-0 flex-1 basis-[300px]">
           <h2 className="text-[17px] leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]">{label ?? "어느 공고에 낼 자기소개서인가요?"}</h2>
           <p className="mt-1 text-[13px] text-fg-2">{label
-            ? <>이 공고에 맞는 경험으로 써요.{note && ` ${note}`} <button type="button" disabled={disabled} className="font-medium text-primary hover:underline" onClick={() => onPick(NO_TARGET)}>공고 빼기</button></>
+            ? <>{read ? "이 공고에 맞는 경험으로 써요." : "아직 공고를 넣지 않았어요. 넣으면 요건에 맞는 경험을 골라 드려요."}{note && ` ${note}`} <button type="button" disabled={disabled} className="font-medium text-primary hover:underline" onClick={() => onPick(NO_TARGET)}>{read ? "공고 빼기" : "회사 빼기"}</button></>
             : "공고를 고르면 그 공고에 맞는 경험을 골라서 써요. 공고 없이 문항만 적어도 돼요."}</p>
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-col" onPointerEnter={() => void client.prefetchQuery(REAL_JOBS)}>
           {label ? (
             <Dropdown>
-              <DropdownTrigger asChild><Button variant="secondary" disabled={disabled}><RefreshCw />공고 바꾸기<ChevronDown /></Button></DropdownTrigger>
+              <DropdownTrigger asChild><Button variant="secondary" disabled={disabled}><RefreshCw />{read ? "공고 바꾸기" : "공고 넣기"}<ChevronDown /></Button></DropdownTrigger>
               <DropdownContent>{WAYS.map((w) => <DropdownItem key={w.way} icon={w.icon} onSelect={() => open(w.way)}>{w.name}</DropdownItem>)}</DropdownContent>
             </Dropdown>
           ) : WAYS.map((w) => <Button key={w.way} variant="secondary" disabled={disabled} onClick={() => open(w.way)}>{w.icon}{w.name}</Button>)}

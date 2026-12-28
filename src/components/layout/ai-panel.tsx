@@ -316,7 +316,7 @@ export function AIPanel() {
           <>
             <span className={cn("relative flex items-center justify-center rounded-full bg-white", small ? "size-10" : "size-11")}>
               <Sig size={small ? 32 : 36} mood="happy" />
-              <MailDot />
+              {mail.news && <MailDot />}
             </span>
             {!small && <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>}
           </>

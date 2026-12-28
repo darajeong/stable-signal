@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, Loader2, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, Eye, EyeOff, FileText, GitBranch, LayoutGrid, Link2, List, MessageSquareText, Mic, Minus, MoreHorizontal, NotebookPen, PenLine, Plus, Search, Sparkles, Star, Trash2, UserPen } from "lucide-react";
 import type { CompetencyKey, Project } from "@/types";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, Chip, Empty, Input, NativeSelect, PageHeader, Segmented } from "@/components/ui/primitives";
@@ -16,8 +16,8 @@ import { ProjectForm } from "@/components/career/project-form";
 import { ProjectSheet } from "@/components/career/project-sheet";
 import { linesOf, missingFormat, periodText, PROJECT_SORTS, sheetOf, sortProjects, type ProjectSort } from "@/features/project-format";
 import { CareerSaveLine } from "@/components/career/career-save";
+import { ProjectProgress } from "@/components/career/project-progress";
 import { Materials } from "@/components/career/materials";
-import { useIngest } from "@/components/career/use-ingest";
 import { DRAFT_TAG, SOURCE_LABEL, projectSource, searchProjects, type ProjectSource } from "@/features/projects-from-docs";
 
 const blank = (userId: string): Project => ({ id: uid("p"), userId, name: "", originalName: "", period: { start: "", end: "" }, org: "", purpose: "", problem: "", process: "", role: "", outcome: "", quantitative: [], qualitative: [], tools: [], competencies: [], industries: [], evidence: [], aiTags: [], updatedAt: new Date().toISOString() });
@@ -94,7 +94,6 @@ function ExperienceInner() {
 
   /** 방금 숨긴 프로젝트. 누르자마자 사라지면 카드가 당겨져 다른 것을 잘못 누르기 쉬워서, 다시 열 때까지 흐리게 둔다 */
   const [offNow, setOffNow] = React.useState<string[]>([]);
-  const { run } = useIngest();
 
   const src = React.useCallback((p: Project) => projectSource(p, d.documents), [d.documents]);
   const all = d.projects;
@@ -170,14 +169,14 @@ function ExperienceInner() {
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div className="min-w-0 flex-1 basis-[280px]">
             <h2 className="text-[20px] font-semibold tracking-tight">내 프로젝트 <span className="num text-primary">{applied.length}</span></h2>
-            <p className="mt-1 text-[13px] text-fg-2" aria-live="polite">{run ? <span className="inline-flex items-center gap-1.5 text-primary"><Loader2 className="size-3.5 shrink-0 animate-spin" />자료를 읽고 있어요. 찾은 프로젝트가 여기에 하나씩 나타나요.</span>
-              : all.length ? "위에 넣은 자료를 AI가 읽고 저절로 만든 프로젝트예요. 경력기술서와 지원서에 저절로 들어가요." : "위에 자료를 넣으면 AI가 읽고, 찾은 프로젝트를 여기에 저절로 만들어요."}</p>
+            <p className="mt-1 text-[13px] text-fg-2">{all.length ? "위에 넣은 자료를 AI가 읽고 저절로 만든 프로젝트예요. 경력기술서와 지원서에 저절로 들어가요." : "위에 자료를 넣으면 AI가 읽고, 찾은 프로젝트를 여기에 저절로 만들어요."}</p>
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" onClick={() => setEdit(blank(d.userId))}><Plus />직접 추가</Button>
             {applied.length > 0 && <Link href="/studio/resume/write" className={buttonVariants({ size: "sm" })}><PenLine />경력기술서 쓰기</Link>}
           </div>
         </div>
+        <ProjectProgress count={applied.length} />
       </div>
 
       <Card className="p-5">
