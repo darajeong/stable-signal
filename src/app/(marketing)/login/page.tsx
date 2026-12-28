@@ -10,7 +10,7 @@ import { Avatar, Callout, Card, Input, Label, Segmented } from "@/components/ui/
 import { Sig } from "@/components/brand/sig";
 import { useData } from "@/stores/data";
 import { USERS } from "@/mocks/users";
-import { demoUserId, LOCAL_WORKSPACE } from "@/lib/my-workspace";
+import { DEFAULT_DEMO_USER, LOCAL_WORKSPACE } from "@/lib/my-workspace";
 import { toast } from "sonner";
 import { supabase, type Provider } from "@/lib/supabase";
 import { LOGIN_OPTIONS } from "@/components/auth/providers";
@@ -86,7 +86,7 @@ function Inner() {
         </form>
         </>)}
         <div className="mt-6 border-t border-border pt-5">
-          <Button variant="dark" className="w-full" disabled={!!pending} onClick={() => go(demoUserId(useData.getState().currentUserId), true, "게스트 체험")}>게스트로 체험하기<ArrowRight /></Button>
+          <Button variant="dark" className="w-full" disabled={!!pending} onClick={() => go(DEFAULT_DEMO_USER, true, "게스트 체험")}>게스트로 체험하기<ArrowRight /></Button>
           <div className="mt-4 text-[12px] text-muted">또는 데모 사용자로 바로 시작</div>
           <div className="mt-2 grid grid-cols-2 gap-2">{USERS.map((u) => <button key={u.id} disabled={!!pending} onClick={() => go(u.id, true, `${u.name} 데모`)} className="flex flex-1 items-center gap-2 rounded-[10px] border border-border px-2.5 py-2 text-left text-[12px] hover:border-primary"><Avatar name={u.name} color={u.avatarColor} size={22} />{u.name}</button>)}</div>
           <Link href={destination ?? "/"} className="mt-4 inline-block text-sm text-primary hover:underline">{destination ? "← 보던 화면으로 돌아가기" : "← 처음으로"}</Link>

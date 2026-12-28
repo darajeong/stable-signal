@@ -23,7 +23,7 @@ const WAYS = [
 ] as const;
 
 /** left: 문서에 넣었지만 아직 다듬지 않은 프로젝트. made: 다듬은 글의 수 */
-export function PostingBar({ targets, target, sheet, left, shown, made, onPick, onRefine }: { targets: SheetTarget[]; target?: SheetTarget; sheet: CareerSheet; left: string[]; shown: number; made: number; onPick: (key: string) => void; onRefine: (ask: RefineAsk) => void }) {
+export function PostingBar({ targets, target, sheet, left, shown, made, onPick, onRefine }: { targets: SheetTarget[]; target?: SheetTarget; sheet: Pick<CareerSheet, "plan" | "run" | "matching" | "noMatch" | "match" | "here">; left: string[]; shown: number; made: number; onPick: (key: string) => void; onRefine: (ask: RefineAsk) => void }) {
   const [ask, setAsk] = React.useState<PostingAsk | null>(null);
   const picker = React.useRef<HTMLInputElement>(null), client = useQueryClient();
   const { run, matching, noMatch, plan } = sheet, posting = target?.posting, found = posting && plan.match;

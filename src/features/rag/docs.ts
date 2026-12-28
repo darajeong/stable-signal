@@ -5,6 +5,7 @@
  */
 import type { CareerProfile, JobVersion, Project } from "@/types";
 import type { UserData } from "@/stores/data";
+import { knownYears } from "@/features/career-years";
 import { linesOf } from "@/features/project-format";
 import { withoutPersonal } from "@/features/career-intro";
 import type { ChatContext } from "@/features/ai-chat";
@@ -43,7 +44,7 @@ export const projectDoc = (p: Project, max?: number): RagDoc => doc(p.id, "경�
 export const projectDocs = (projects: Project[]): RagDoc[] => projects.map((p) => projectDoc(p, Math.min(3000, Math.floor(54_000 / projects.length))));
 
 export const profileDoc = (p: CareerProfile): RagDoc => doc("profile", "프로필", "내 프로필", [
-  line("총 경력", `${p.totalYears}년`),
+  line("총 경력", knownYears(p) === null ? "적혀 있지 않음" : `${knownYears(p)}년`),
   line("지금 하는 일", [p.currentCompany, p.currentRole].filter(Boolean).join(" · ")),
   line("희망 직무", p.desiredRoles),
   line("보유 기술", p.skills),

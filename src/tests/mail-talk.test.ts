@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contextFromPath } from "@/features/ai-chat";
 import type { MailNews, MailPick, MailPosting, Mails } from "@/features/backend/mails";
-import { askedYears, careerYears, asksCheck, asksMail, followsMail, fromMail, knownYears, mailDocs, mailHere, mailHint, mailPosts, mailTell, MAIL_ASK, newsKey, newsOf, notYet, readPages, useMailTalk, wantsList, wantsPick } from "@/features/mail-talk";
+import { askedYears, careerYears, asksCheck, asksMail, followsMail, fromMail, mailDocs, mailHere, mailHint, mailPosts, mailTell, MAIL_ASK, newsKey, newsOf, notYet, readPages, useMailTalk, wantsList, wantsPick } from "@/features/mail-talk";
+import { knownYears } from "@/features/career-years";
 import type { RagAnswer } from "@/features/rag/client";
 
 const PAGE = "https://boards.greenhouse.io/gasang/jobs/1";

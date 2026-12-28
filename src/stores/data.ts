@@ -20,7 +20,7 @@ import { OLD_DEMO_VALUE_ANSWERS } from "@/mocks/personal";
 import type { CoverLetterDocument } from "@/features/cover-letter";
 import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
-import { clearOldDefaults, demoUserId, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
+import { clearOldDefaults, DEFAULT_DEMO_USER, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { dropNoise } from "@/features/skill-noise";
 import { uid } from "@/lib/utils";
@@ -248,7 +248,7 @@ export const useData = create<DataState>()(
         };
       }),
       // 내 작업 공간은 지우지 않고 남겨 두고(다시 로그인하면 이어서 쓴다), 화면은 게스트 데모로 돌린다
-      logout: () => set((s) => ({ loggedIn: false, isGuest: true, currentUserId: demoUserId(s.currentUserId), update: scopedUpdate(set) })),
+      logout: () => set(() => ({ loggedIn: false, isGuest: true, currentUserId: DEFAULT_DEMO_USER, update: scopedUpdate(set) })),
       forget: (userId) => set((s) => ({ byUser: Object.fromEntries(Object.entries(s.byUser).filter(([id]) => id !== userId)) })),
       switchUser: (userId) => set((s) => ({ update: scopedUpdate(set), currentUserId: userId, byUser: s.byUser[userId] ? s.byUser : { ...s.byUser, [userId]: seedUser(userId) } })),
       // 직접 적은 이름은 남긴다. 지우면 처음 온 사람으로 보고 안내 화면(/onboarding)으로 보낸다

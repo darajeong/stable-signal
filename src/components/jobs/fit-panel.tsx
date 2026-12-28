@@ -14,6 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useUserData } from "@/stores/data";
 import { compareRows, fitSummary, type CompareRow } from "@/features/fit";
+import { knownYears } from "@/features/career-years";
 import { ROLE_STRATEGY } from "@/mocks/role-insight";
 import { aiSec, JumpBar, Sec, type SecDef } from "@/components/jobs/sections";
 import { AiStatus } from "@/components/ai/ai-status";
@@ -84,7 +85,8 @@ export function FitPanel({ posting, m, rag, onRetry, jobId, companyId, companyNa
   const projects = d.projects.filter((p) => p.userId === d.userId && !p.archived);
   const projectById = new Map(projects.map((project) => [project.id, project]));
   const rows = compareRows(m, projects, d.profile);
-  const sum = fitSummary(rows, { companyName, responsibilities, yearsGap: Math.max(0, careerMin - d.profile.totalYears) });
+  const years = knownYears(d.profile);
+  const sum = fitSummary(rows, { companyName, responsibilities, yearsGap: careerMin && years === null ? null : Math.max(0, careerMin - (years ?? 0)) });
   // 지원 전략은 AI가 공고와 내 경험을 함께 읽고 쓴다. 못 쓰면 직무별로 준비한 기본 안내
   const plan = useSiteAi<StrategyAi>("strategy", projects.length ? { posting, documents: careerDocs(d.projects, d.profile) } : null);
   const strat = plan.data ?? ROLE_STRATEGY[roleKey];

@@ -7,6 +7,7 @@ import type { CareerProfile, CompetencyKey, MatchResult, Project, RoleKey } from
 import { compLabel } from "@/mocks/competencies";
 import { COMP_PREP, ROLE_PROFILE } from "@/mocks/role-insight";
 import { certName } from "@/features/career-rows";
+import { ADD_YEARS, knownYears, NO_YEARS } from "@/features/career-years";
 
 type Status = MatchResult["required"][number]["status"];
 export type Verdict = "지금 지원 가능" | "1~2년 준비 후 도전";
@@ -18,13 +19,14 @@ const yearsIn = (t: string) => { const m = t.match(/(\d+)\s*년\s*이상/); retu
 export function readiness(m: MatchResult, profile: CareerProfile, careerMin = 0) {
   const req = m.required.length ? m.required.reduce((s, r) => s + STATUS_SCORE[r.status], 0) / m.required.length : 1;
   const pref = m.preferred.length ? m.preferred.reduce((s, r) => s + STATUS_SCORE[r.status], 0) / m.preferred.length : 1;
-  const yearsGap = Math.max(0, careerMin - profile.totalYears);
-  const score = Math.round(req * 70 + pref * 20 + (yearsGap === 0 ? 10 : yearsGap === 1 ? 5 : 0));
+  const years = knownYears(profile), unknown = careerMin > 0 && years === null;
+  const yearsGap = Math.max(0, careerMin - (years ?? careerMin));
+  const score = Math.round(req * 70 + pref * 20 + (unknown || yearsGap === 1 ? 5 : yearsGap === 0 ? 10 : 0));
   const unmet = m.required.filter((r) => r.status === "미충족").length;
   const verdict: Verdict = score >= 60 && yearsGap <= 1 && unmet <= 1 ? "지금 지원 가능" : "1~2년 준비 후 도전";
   const reasons = [
     `필수 요건 ${m.required.length}개 중 ${m.requiredMet}개 충족${unmet ? ` · ${unmet}개는 근거 없음` : ""}`,
-    careerMin ? `요구 경력 ${careerMin}년 · 내 경력 ${profile.totalYears}년${yearsGap ? ` (${yearsGap}년 부족)` : ""}` : `경력 무관 · 내 경력 ${profile.totalYears}년`,
+    unknown ? `요구 경력 ${careerMin}년 · ${NO_YEARS}` : careerMin ? `요구 경력 ${careerMin}년 · 내 경력 ${years}년${yearsGap ? ` (${yearsGap}년 부족)` : ""}` : years === null ? "경력 무관" : `경력 무관 · 내 경력 ${years}년`,
     `우대 사항 ${m.preferred.length}개 중 ${m.preferred.filter((r) => r.status === "충족").length}개 충족`,
   ];
   return { verdict, score, yearsGap, reasons };
@@ -35,19 +37,22 @@ export interface CompareRow { id: string; evidence: MatchResult["required"][numb
 
 export function compareRows(m: MatchResult, projects: Project[], profile: CareerProfile): CompareRow[] {
   const byId = new Map(projects.map((p) => [p.id, p]));
+  const years = knownYears(profile);
   const row = (kind: CompareRow["kind"], r: MatchResult["required"][number]): CompareRow => {
     const comp = r.req.competencies[0] as CompetencyKey | undefined;
     const guide = comp ? COMP_PREP[comp] : undefined;
     const yr = yearsIn(r.req.text);
     const have = r.evidence.map((e) => { const p = byId.get(e.projectId); return p ? `${p.name} — ${p.quantitative[0] ?? p.outcome ?? "성과 미기재"}` : e.why; });
-    if (yr !== null && !r.note) have.unshift(`내 경력 ${profile.totalYears}년`);
+    const short = yr !== null && years !== null && years < yr;
+    if (yr !== null && years !== null && !r.note) have.unshift(`내 경력 ${years}년`);
     let lack = "—", prep = "근거 프로젝트를 지원서 앞쪽에 배치하기";
-    if (yr !== null && profile.totalYears < yr) { lack = `요구 경력보다 ${Math.round((yr - profile.totalYears) * 10) / 10}년 부족해요`; prep = "부족한 기간을 맡은 일의 범위와 숫자로 된 성과로 보완하기"; }
+    if (short) { lack = `요구 경력보다 ${Math.round((yr - years) * 10) / 10}년 부족해요`; prep = "부족한 기간을 맡은 일의 범위와 숫자로 된 성과로 보완하기"; }
+    else if (yr !== null && years === null && r.status !== "충족") { lack = NO_YEARS; prep = ADD_YEARS; }
     else if (r.status === "미충족") { lack = guide?.lack ?? "관련 근거가 없어요"; prep = guide?.prep ?? "해당하는 경험이나 자격이 있으면 내 경험·내 프로필에 적기"; }
     else if (r.status === "부분 충족") { lack = guide ? `일부만 근거가 있어요 · ${guide.lack}` : "일부만 근거가 있어요"; prep = guide?.prep ?? "부족한 부분을 보완할 경험 정리하기"; }
     else if (r.status === "확인 필요" && !r.evidence.length) { lack = "낱말만으로는 판단할 수 없는 요건이에요"; prep = "이 요건에 맞는 경험이나 자격이 있는지 확인하고 내 경험에 적기"; }
     else if (r.status === "확인 필요") { lack = "근거는 있지만 맡은 역할·성과 수치·근거 자료 중 빠진 게 있어요"; prep = "해당 프로젝트에 역할·숫자·자료를 채우기"; }
-    if (r.note && !(yr !== null && profile.totalYears < yr)) { lack = r.note; prep = r.note; }
+    if (r.note && !short) { lack = r.note; prep = r.note; }
     return { id: r.req.id, evidence: r.evidence, note: r.note, kind, text: r.req.text, status: r.status, have: have.length ? have : ["관련 경력·프로젝트가 아직 없어요"], lack, prep, comp, reason: r.reason, quotes: r.quotes };
   };
   return [...m.required.map((r) => row("필수", r)), ...m.preferred.map((r) => row("우대", r))];
@@ -80,7 +85,8 @@ export function objectiveItems(args: { roleKey: RoleKey; competencies: { key: Co
     const core = ["SQL", "Python", "Excel", "Figma", "Jira"].some((k) => name.startsWith(k));
     out.push({ id: `t:${name}`, name, group: "기술·도구", need: core ? 4 : 3, auto, current: levels[`t:${name}`] ?? auto, note: inProjects ? `프로젝트 ${inProjects}개에서 사용` : skill ? "보유 기술에 있어요" : "사용 근거가 없어요" });
   }
-  if (args.careerMin) out.push({ id: "years", name: "요구 경력", group: "경력·어학·자격", need: args.careerMin, auto: profile.totalYears, current: profile.totalYears, note: `공고 기준 ${args.careerMin}년 이상`, unit: "년" });
+  const years = knownYears(profile);
+  if (args.careerMin && years !== null) out.push({ id: "years", name: "요구 경력", group: "경력·어학·자격", need: args.careerMin, auto: years, current: years, note: `공고 기준 ${args.careerMin}년 이상`, unit: "년" });
   const texts = args.reqTexts.join(" ");
   if (/영어|English|글로벌|해외|외국어/.test(texts)) {
     const auto = profile.languages.length ? 3 + (profile.languages.some((l) => /OPIc AL|IH|토익스피킹 (8|7)|TOEIC 9/.test(l)) ? 1 : 0) : 1;
@@ -122,11 +128,12 @@ export function prepTop5(rows: CompareRow[], obj: ObjItem[], subj: SubjItem[], j
   const out: PrepItem[] = [];
   const seen = new Set<string>();
   const push = (key: string, it: PrepItem) => { if (seen.has(key) || out.length >= 5) return; seen.add(key); out.push(it); };
-  for (const r of rows.filter((x) => x.kind === "필수" && (x.status === "미충족" || x.lack.includes("년 부족"))))
+  if (rows.some((x) => x.kind === "필수" && x.lack === NO_YEARS)) push("years", { title: "총 경력 적기", how: ADD_YEARS, why: NO_YEARS, href: "/career/profile", tag: "필수 요건" });
+  for (const r of rows.filter((x) => x.kind === "필수" && x.lack !== NO_YEARS && (x.status === "미충족" || x.lack.includes("년 부족"))))
     push(r.comp ?? r.text, { title: r.comp ? `${COMP_PREP[r.comp].skill} 근거 만들기` : r.text, how: r.prep, why: `필수 요건 '${r.text}'`, href: r.comp ? WHERE_HREF(COMP_PREP[r.comp].where, jobId) : undefined, tag: "필수 요건" });
   for (const o of obj.filter((x) => !x.unit && x.need - x.current >= 2).sort((a, b) => b.need - b.current - (a.need - a.current)))
     push(o.id.startsWith("c:") ? o.id.slice(2) : o.id, { title: `${o.name} ${o.current} → ${o.need}단계로 올리기`, how: o.id.startsWith("c:") ? COMP_PREP[o.id.slice(2) as CompetencyKey].prep : `${o.name} 활용 경험을 작은 결과물로 만들어 프로젝트에 연결하기`, why: `필요 수준보다 ${o.need - o.current}단계 낮아요`, href: o.id.startsWith("c:") ? WHERE_HREF(COMP_PREP[o.id.slice(2) as CompetencyKey].where, jobId) : "/career/experience", tag: "수준 차이" });
-  for (const r of rows.filter((x) => x.kind === "필수" && (x.status === "부분 충족" || x.status === "확인 필요")))
+  for (const r of rows.filter((x) => x.kind === "필수" && x.lack !== NO_YEARS && (x.status === "부분 충족" || x.status === "확인 필요")))
     push(r.comp ?? r.text, { title: r.status === "확인 필요" ? `'${r.text}' 근거 채우기` : `'${r.text}' 근거 보강`, how: r.prep, why: r.lack, href: "/career/experience", tag: "필수 요건" });
   for (const s of subj.filter((x) => !x.ok)) push(`s:${s.name}`, { title: s.name, how: s.how, why: s.why, href: s.href, tag: "준비 습관" });
   for (const r of rows.filter((x) => x.kind === "우대" && x.status === "미충족"))
@@ -138,13 +145,14 @@ export function prepTop5(rows: CompareRow[], obj: ObjItem[], subj: SubjItem[], j
 const NO_EVIDENCE = "관련 경력·프로젝트가 아직 없어요";
 const label = (r: CompareRow) => (r.comp ? COMP_PREP[r.comp].skill : r.text);
 
-export function fitSummary(rows: CompareRow[], args: { companyName: string; responsibilities: string[]; yearsGap: number }) {
+/** yearsGap: 모자란 경력 연수. 총 경력을 적지 않아 모르면 null */
+export function fitSummary(rows: CompareRow[], args: { companyName: string; responsibilities: string[]; yearsGap: number | null }) {
   const ok = rows.filter((r) => r.status === "충족");
   const notOk = rows.filter((r) => r.status !== "충족");
   const reqMissing = rows.filter((r) => r.kind === "필수" && r.status === "미충족").length;
-  const verdict = reqMissing || args.yearsGap > 0
+  const verdict = reqMissing || (args.yearsGap ?? 0) > 0
     ? { text: "핵심 요건 보완 필요", tone: "error" as const }
-    : notOk.some((r) => r.kind === "필수")
+    : args.yearsGap === null || notOk.some((r) => r.kind === "필수")
       ? { text: "핵심 요건 확인 필요", tone: "warning" as const }
       : notOk.length ? { text: "지원 권장 · 일부 우대 보완", tone: "success" as const } : { text: "지원 권장", tone: "success" as const };
 
@@ -177,11 +185,11 @@ export function fitSummary(rows: CompareRow[], args: { companyName: string; resp
   const gaps: { name: string; how: string; status: CompareRow["status"]; kind: CompareRow["kind"] }[] = [];
   const gseen = new Set<string>();
   for (const r of [...notOk.filter((x) => x.kind === "필수"), ...notOk.filter((x) => x.kind === "우대")]) {
-    const years = r.lack.includes("년 부족");
+    const unknown = r.lack === NO_YEARS, years = unknown || r.lack.includes("년 부족");
     const key = years ? "years" : r.comp ?? r.text;
     if (gseen.has(key)) continue;
     gseen.add(key);
-    gaps.push({ name: years ? "실무 경력 요건" : label(r), how: years ? "과거 업무 중 관련 경험과 기간을 정리하고, 맡은 범위·성과 수치로 보완하기" : r.prep, status: r.status, kind: r.kind });
+    gaps.push({ name: years ? "실무 경력 요건" : label(r), how: years && !unknown ? "과거 업무 중 관련 경험과 기간을 정리하고, 맡은 범위·성과 수치로 보완하기" : r.prep, status: r.status, kind: r.kind });
   }
 
   const sName = strengths.map((s) => s.title).slice(0, 2).join("·");

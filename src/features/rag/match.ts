@@ -4,6 +4,7 @@
  */
 import type { CareerProfile, JobVersion, MatchResult, Project } from "@/types";
 import { hashString } from "@/lib/utils";
+import { knownYears } from "@/features/career-years";
 import { careerDocs } from "./docs";
 import type { RagMatch, RagMatchBody, RagStatus } from "./client";
 
@@ -12,7 +13,7 @@ const STATUS: Record<RagStatus, Row["status"]> = { 충족: "충족", "부분 충
 
 export function matchBody(version: Pick<JobVersion, "required" | "preferred">, projects: Project[], profile: CareerProfile): RagMatchBody {
   const pick = (kind: string, list: JobVersion["required"]) => list.map((r, i) => ({ id: `${kind}${i}`, text: r.text.trim().slice(0, 400) })).filter((r) => r.text.length >= 2);
-  return { requirements: [...pick("r", version.required), ...pick("p", version.preferred)].slice(0, 30), documents: careerDocs(projects, profile), years: profile.totalYears };
+  return { requirements: [...pick("r", version.required), ...pick("p", version.preferred)].slice(0, 30), documents: careerDocs(projects, profile), years: knownYears(profile) ?? undefined };
 }
 
 /** 공고 요건이나 내 경험이 바뀌면 값이 달라져서 다시 묻는다 */

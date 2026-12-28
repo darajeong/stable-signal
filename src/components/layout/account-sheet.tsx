@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 import * as D from "@radix-ui/react-dialog";
-import { ChevronRight, LogIn } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { Avatar } from "@/components/ui/primitives";
 import { useMe } from "@/stores/data";
 import { useUI } from "@/stores/ui";
@@ -61,12 +61,10 @@ export function AccountSheet() {
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))]">
             {sections.map((section, i) => (
               <div key={i} className={i > 0 ? "mt-2 border-t border-border pt-2" : undefined}>
-                {section.label && <div className="px-3 pt-1 pb-1.5 text-[12px] font-medium text-muted">{section.label}</div>}
-                {section.items.map((it) => (
+                {section.map((it) => (
                   <button key={it.key} type="button" onClick={() => { setAccountMenu(false); it.run(); }} className="flex h-12 w-full items-center gap-3 rounded-[12px] px-3 text-left text-[15px] text-fg transition active:bg-surface-2">
-                    <span className="flex w-6 shrink-0 justify-center text-fg-2 [&_svg]:size-5 [&>span]:scale-[1.3]">{it.icon ?? <LogIn />}</span>
+                    <span className="flex w-6 shrink-0 justify-center text-fg-2 [&_svg]:size-5">{it.icon}</span>
                     <span className="flex-1 truncate">{it.label}</span>
-                    {it.current && <span className="text-[12px] text-primary">현재</span>}
                     {it.page && <ChevronRight className="size-4 text-muted" />}
                   </button>
                 ))}

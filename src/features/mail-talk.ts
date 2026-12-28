@@ -9,14 +9,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { allPostings, changedOf, dueSoon, nameOf, newsNote, whyEmpty, type MailNews, type MailPosting, type Mails } from "@/features/backend/mails";
-import { yearsOf } from "@/features/backend/mail-pick";
 import { assistant } from "@/features/backend/reminders";
 import type { RagAnswer } from "@/features/rag/client";
 import type { RagDoc } from "@/features/rag/docs";
 import type { ImportedJob } from "@/features/job-import/parse";
 import { fromServer, type ChatContext } from "@/features/ai-chat";
 import type { ChatMessage } from "@/stores/data";
-import type { CareerProfile } from "@/types";
 import { seoulDay } from "@/lib/schedule";
 
 export const MAIL_LABEL = "메일로 온 공고";
@@ -167,8 +165,6 @@ export function careerYears(career = ""): number | null {
   const range = career.match(/(?<![\d.])(\d{1,2})\s*년?\s*[-~–∼〜]\s*\d{1,2}\s*년/);
   return range ? Number(range[1]) : (career.match(/(?<![\d.])(\d{1,2})\s*년\s*↑/)?.slice(1).map(Number)[0] ?? askedYears(career));
 }
-/** 프로필의 총 경력. 적지 않았으면 0년이 아니라 모르는 것이라 견주지 않는다 */
-export const knownYears = (p: Pick<CareerProfile, "totalYears" | "segment">): number | null => (yearsOf(p) === null ? null : p.totalYears);
 /** 햇수는 AI가 자주 틀려서 코드가 견준다 */
 function yearsLine(need: number | null, years: number | null): string {
   if (!need || years === null) return "";

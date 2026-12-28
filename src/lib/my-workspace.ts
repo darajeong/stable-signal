@@ -15,7 +15,7 @@ export const DEFAULT_DEMO_USER = "dara";
 
 export const workspaceIdOf = (accountId: string) => `${PREFIX}${accountId}`;
 export const isMyWorkspace = (userId: string) => userId.startsWith(PREFIX);
-/** 게스트로 열 데모 사용자. 내 작업 공간을 보고 있었으면 기본 데모 사용자로 돌아간다 */
+/** 게스트가 보고 있던 데모 사용자(시그 데모나 로그인 화면에서 고른 사람). 내 작업 공간을 보고 있었으면 기본 데모 사용자다. 게스트로 새로 들어갈 때는 늘 DEFAULT_DEMO_USER로 연다 */
 export const demoUserId = (currentUserId: string) => (!currentUserId || isMyWorkspace(currentUserId) ? DEFAULT_DEMO_USER : currentUserId);
 
 /** 소셜 로그인이 준 이름. 없으면 이메일 앞부분 */

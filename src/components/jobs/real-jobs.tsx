@@ -4,24 +4,24 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, BellRing, Bookmark, BookmarkCheck, Check, Clock, ExternalLink, GitCompareArrows, Loader2, MapPin, Search, X } from "lucide-react";
+import { BellRing, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { Sig } from "@/components/brand/sig";
 import { CompareTray, flipCompare } from "@/components/jobs/compare";
 import { FilterChips, Filters, FilterSelect, plain, RecoChip } from "@/components/jobs/filters";
 import { RealCompare, useSaveReal, useWatchReal } from "@/components/jobs/real-actions";
+import { RealJobCard } from "@/components/jobs/real-job-card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Badge, Card, CompanyMark, Empty, Input, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
+import { Badge, Card, Empty, Input, NativeSelect, PageHeader, Segmented, Skeleton } from "@/components/ui/primitives";
 import { topRecommended } from "@/features/job-recommend";
 import type { RealJob } from "@/features/real-jobs/boards";
 import { importRealJob, REAL_JOBS } from "@/features/real-jobs/client";
-import { NO_PLACE, PLACES } from "@/features/real-jobs/places";
+import { PLACES } from "@/features/real-jobs/places";
 import { JOB_GROUPS, jobGroupOf } from "@/features/real-jobs/groups";
 import { jobTitleOf } from "@/features/real-jobs/record";
 import { newToday, pageNumbers, searchRealJobs, type RealFilters } from "@/features/real-jobs/search";
-import { cn, fmtDateTime, fromNow, readAgo } from "@/lib/utils";
-import { ROLES } from "@/mocks/roles";
+import { cn, fmtDateTime, readAgo } from "@/lib/utils";
 import { useData, useUserData } from "@/stores/data";
 
 const PER = 9;
@@ -128,31 +128,9 @@ export function RealJobsScreen({ tabs }: { tabs: React.ReactNode }) {
         <Card><Empty icon={<Sig size={64} mood="thinking" />} title="조건에 맞는 공고가 없어요." desc="필터를 줄여 보거나, 다른 사이트에서 본 공고라면 URL·본문을 넣어 직접 분석해 보세요." action={<Link href="/jobs/analyze" className={buttonVariants({ size: "sm" })}>공고 직접 분석</Link>} /></Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {list.slice((now - 1) * PER, now * PER).map((job) => { const fav = save.isSaved(job), mon = watch.on(job), cmp = picked.some((x) => x.id === job.id); return (
-            <Card key={job.id} className={cn("group flex flex-col p-5 transition hover:border-border-strong hover:shadow-[var(--shadow-md)]", cmp && "border-primary ring-2 ring-[var(--ring)]")}>
-              <div className="flex items-start gap-3">
-                <CompanyMark name={job.company} color={job.color} size={40} />
-                <div className="min-w-0 flex-1"><div className="text-[13px] text-muted">{job.company} · {job.industry}</div><button type="button" onClick={() => void analyze(job)} className="mt-0.5 block text-left text-[16px] leading-snug font-semibold [overflow-wrap:anywhere] group-hover:text-primary">{job.title}</button></div>
-                <button type="button" onClick={() => void save.toggle(job)} disabled={save.busy === job.id} className="rounded-[8px] p-1 text-muted hover:bg-surface-2" aria-pressed={fav} aria-label={fav ? "저장 해제" : "저장하기"} title={fav ? "저장됨 · 직무 탐색 › 관심 공고에서 볼 수 있어요" : "저장하기"}>{save.busy === job.id ? <Loader2 className="size-[18px] animate-spin" /> : fav ? <BookmarkCheck className="size-[18px] text-primary" /> : <Bookmark className="size-[18px]" />}</button>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-1.5 text-[12px]">
-                {(job.entry || job.years) && <Badge size="sm" tone="outline">{job.type === "인턴" ? "인턴" : job.entry ? "신입" : `경력 ${job.years}년+`}</Badge>}
-                {job.place !== NO_PLACE && <Badge size="sm" tone="outline"><MapPin />{job.place}</Badge>}
-                {job.remote && <Badge size="sm" tone="outline">{job.remote}</Badge>}
-                {job.type && job.type !== "인턴" && <Badge size="sm" tone="outline">{job.type}</Badge>}
-                <Badge size="sm" tone="neutral" title="공고가 올라온 때"><Clock />{fromNow(job.on)}</Badge>
-              </div>
-              {job.summary && <p className="mt-3 line-clamp-2 text-[13px] text-fg-2">{job.summary}</p>}
-              {job.role && <div className="mt-3 rounded-[10px] bg-surface-2 px-3 py-2 text-[12px] text-fg-2">{topRoles.includes(job.role) && <><b className="text-primary">내 추천 직무</b> · </>}{ROLES[job.role].name}</div>}
-              <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4">
-                <Button size="xs" className="flex-1" disabled={!!opening} onClick={() => void analyze(job)}>{opening === job.id ? "공고 가져오는 중…" : "공고 분석"}</Button>
-                <a href={job.url} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: "xs", variant: "secondary" }), "flex-1")}><ExternalLink />원문 보기</a>
-                <Button size="xs" variant={cmp ? "soft" : "secondary"} onClick={() => compare(job)} aria-pressed={cmp} aria-label={cmp ? "비교함에서 빼기" : "비교함에 담기"} title={cmp ? "비교함에 담김 · 누르면 빠져요" : "비교함에 담기 · 2개부터 비교할 수 있어요"}>{cmp ? <Check /> : <GitCompareArrows />}</Button>
-                <Button size="xs" variant={mon ? "soft" : "secondary"} disabled={watch.busy === job.id} onClick={() => void watch.toggle(job)} aria-pressed={mon} aria-label={mon ? "변경 알림 끄기" : "변경 알림 켜기"} title={mon ? "변경 알림 켜짐 · 누르면 꺼요" : "변경 알림 켜기 · 공고가 바뀌거나 마감되면 알려드려요"}>{watch.busy === job.id ? <Loader2 className="animate-spin" /> : mon ? <BellRing /> : <Bell />}</Button>
-              </div>
-              <div className="mt-2 text-[11px] text-muted">출처 · {job.company} 채용 페이지 ({job.source})</div>
-            </Card>
-          ); })}
+          {list.slice((now - 1) * PER, now * PER).map((job) => <RealJobCard key={job.id} job={job} reco={!!job.role && topRoles.includes(job.role)} saved={save.isSaved(job)} compared={picked.some((x) => x.id === job.id)} watched={watch.on(job)}
+            opening={opening === job.id} locked={!!opening} saving={save.busy === job.id} watching={watch.busy === job.id}
+            onAnalyze={() => void analyze(job)} onSave={() => void save.toggle(job)} onCompare={() => compare(job)} onWatch={() => void watch.toggle(job)} />)}
         </div>
       )}
 
