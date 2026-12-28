@@ -13,12 +13,13 @@ import { Sig } from "@/components/brand/sig";
 import { useOpenFound } from "@/components/dashboard/mail-news";
 import { PostingSteps, StartSheet, type MailJob } from "@/components/jobs/start-posting";
 import { PostingStages } from "@/components/journey/my-posting";
-import { Badge, Callout, Card, CompanyMark, Empty, PageHeader, Skeleton } from "@/components/ui/primitives";
+import { Badge, Callout, Card, CompanyMark, Empty, MockBadge, PageHeader, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
-import { factsOf, mailLabel, nameOf, readPick, SAMPLE_PICK, type MailPick, type MailPosting } from "@/features/backend/mails";
+import { factsOf, inSite, mailLabel, nameOf, readPick, SAMPLE_PICK, type MailPick, type MailPosting } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
+import { exampleMails, useExampleUser } from "@/features/example-home";
 import { myPostingFor, recordOf } from "@/features/my-posting";
 import { entryLink } from "@/lib/entry-navigation";
 import { seoulDay } from "@/lib/schedule";
@@ -30,13 +31,15 @@ const HOME = <Link href={LIST} className={buttonVariants({ size: "sm", variant: 
 
 export function MailPickScreen() {
   const id = useSearchParams().get("pick");
-  const account = useAccountId();
+  const account = useAccountId(), guest = useExampleUser();
   const { data, error, isPending, refetch } = useQuery({
     queryKey: ["mail-pick", account, id], queryFn: () => readPick(id!), enabled: !!account && !!id && id !== SAMPLE_PICK.id,
     retry: (count, e) => count < 1 && !(e instanceof BackendError && e.status === 404),
   });
   if (!id) return <Empty icon={<Sig mood="thinking" size={56} />} title="어떤 공고인지 알 수 없어요." desc="'공고별 지원 준비'에서 다시 열어 주세요." action={HOME} />;
   if (id === SAMPLE_PICK.id) return <Picked p={SAMPLE_PICK} sample />;
+  const { picks = [], quiet = [] } = (guest && exampleMails(guest).pick) || {}, example = [...picks, ...quiet].find((p) => p.id === id);
+  if (example) return <Picked key={example.id} p={example} />;
   if (!account) return (
     <Empty icon={<Sig mood="wink" size={56} />} title="로그인하면 고른 공고를 볼 수 있어요." desc="알림을 받은 계정으로 로그인해 주세요. 로그인하면 이 공고로 바로 돌아와요."
       action={<Link href={entryLink("/login", `/jobs/mail?pick=${encodeURIComponent(id)}`)} className={buttonVariants({ size: "sm" })}><LogIn />로그인</Link>} />
@@ -67,10 +70,10 @@ function Picked({ p, sample }: { p: MailPick; sample?: boolean }) {
     <div className="mx-auto max-w-[920px] space-y-6">
       <Link href={LIST} className="mb-4 inline-flex items-center gap-1 text-[13px] font-medium text-fg-2 hover:text-primary"><ChevronLeft className="size-4" aria-hidden />공고별 지원 준비</Link>
       <PageHeader
-        eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {sample ? "예시" : checkedAt({ checked_at: p.received_at })}</span></>}
+        eyebrow={<><Badge tone="primary">{p.best ? "메일에서 고른 공고" : "조용히 넘긴 메일"}</Badge><span className="text-[12px] text-muted">{p.source} · {sample ? "예시" : checkedAt({ checked_at: p.received_at })}</span>{!sample && !p.mail && <MockBadge label="예시" />}</>}
         title={p.best ? nameOf(p.best) : `맞는 공고가 없어서 알리지 않았어요`}
         desc={p.best ? p.total > 1 ? `메일 속 공고 ${p.total}개 가운데 내 경력과 가장 잘 맞아요.` : "메일로 온 공고가 내 경력과 맞아요." : p.why}
-        actions={!sample && <a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />{mailLabel(p.mail)}</a>}
+        actions={!sample && p.mail && <a href={p.mail} target="_blank" rel="noreferrer" className={buttonVariants({ size: "sm", variant: "secondary" })}><ExternalLink />{mailLabel(p.mail)}</a>}
       />
       {sample && <Callout tone="info" title="시험 알림을 눌러서 연 예시 화면이에요">진짜 알림에서는 이 자리에 메일로 온 공고가 나오고, 아래 단추도 눌러져요. 지금은 지어낸 공고라 눌러지지 않아요. <Link href="/dashboard#mail-news" className="font-medium text-primary hover:underline">메일로 온 진짜 공고 보기</Link></Callout>}
       {p.best && (
@@ -160,7 +163,7 @@ function Prepare({ job, reasons, other, away }: { job: MailJob; reasons?: MailPi
       <div className={away ? "mt-4" : "mt-5 border-t border-border pt-5"}>
         <h3 className="text-[15px] font-semibold">{away ? "공고 글을 넣어 먼저 살펴볼 수 있어요" : "공고 글까지 넣으면 더 정확해요"}</h3>
         <p className="mt-1 mb-4 text-[13px] leading-relaxed text-fg-2">메일에는 공고의 일부만 있어요. {away ? "공고 글을 넣으면 회사가 찾는 사람과 필요한 기술을 정리해 드려요." : "공고 글을 넣으면 요건 하나하나를 내 경력과 비교하고, 자기소개서와 면접 준비까지 이 공고에 맞춰 이어 가요."}</p>
-        {posting.found ? (
+        {inSite(posting.link) ? <Link href={posting.link} className={buttonVariants({ variant: "secondary" })}><Sparkles />공고 분석 보기</Link> : posting.found ? (
           <div className="flex flex-wrap items-center gap-3">
             <Button variant="secondary" onClick={() => void open(posting.found!.url)} loading={opening}>{!opening && <Sparkles />}{opening ? "공고를 불러오는 중" : "공고 불러와서 분석하기"}</Button>
             <span className="text-[12px] text-muted">회사 채용 페이지에서 같은 공고를 찾았어요.</span>

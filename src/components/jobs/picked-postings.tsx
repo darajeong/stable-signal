@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, ExternalLink, Loader2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/primitives";
+import { MailAnchor } from "@/components/jobs/mail-anchor";
+import { Badge, MockBadge } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { factsOf, mailLabel, mailsKey, nameOf, sendPick, slackState, type MailPick, type MailPicks, type Mails } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
@@ -17,19 +18,19 @@ const reason = (e: unknown) => ({ description: e instanceof Error && e.message ?
 
 /** '메일 보기'. 메일을 보여 주는 곳마다 오른쪽 끝에 같은 모양으로 둔다 */
 export function MailLink({ href, className }: { href: string; className?: string }) {
-  return <a href={href} target="_blank" rel="noreferrer" className={cn("inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary hover:underline", className)}>{mailLabel(href)}<ExternalLink className="size-3.5" aria-hidden /></a>;
+  return <MailAnchor href={href} className={cn("inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-primary hover:underline", className)}>{mailLabel(href)}<ExternalLink className="size-3.5" aria-hidden /></MailAnchor>;
 }
 
 /** 고르는 기준. 이 목록과 홈의 시그가 고른 공고 아래에 똑같이 적는다 */
 export const PICK_RULE = "채용 메일 한 통마다, 그 안의 공고를 내 프로젝트와 희망 조건에 비교해 가장 잘 맞는 하나를 골라요. 맞는 것이 없으면 고르지 않아요.";
 
 /** 시그가 고른 공고 목록과, 조용히 넘긴 메일의 이유 */
-export function PickedPostings({ pick, account }: { pick: MailPicks; account: string }) {
+export function PickedPostings({ pick, account, example }: { pick: MailPicks; account: string | null; example?: boolean }) {
   const [all, setAll] = React.useState(false);
   const { picks, quiet } = pick, queryKey = mailsKey(account);
   return (
     <section aria-labelledby="picked-heading">
-      <h2 id="picked-heading" className="text-[17px] font-semibold">시그가 고른 공고 <span className="num text-primary">{picks.length}</span></h2>
+      <h2 id="picked-heading" className="flex scroll-mt-24 items-center gap-2 text-[17px] font-semibold"><span>시그가 고른 공고 <span className="num text-primary">{picks.length}</span></span>{example && <MockBadge label="예시" />}</h2>
       <p className="mt-1 mb-3 text-[13px] text-fg-2">{PICK_RULE}</p>
       {pick.working && <p role="status" className="flex items-center gap-2 pb-3 text-[13px] text-primary"><Loader2 className="size-4 animate-spin" aria-hidden />메일 속 공고를 내 경력과 비교하고 있어요.</p>}
       {picks.length > 0 && !pick.slack && <p className="pb-3 text-[13px] text-fg-2">슬랙을 연결하면 고를 때마다 바로 알려 드려요. <Link href="/settings#slack" className="font-medium text-primary hover:underline">내 슬랙 연결하기</Link></p>}

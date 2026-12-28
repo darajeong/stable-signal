@@ -25,7 +25,7 @@ const STATUS: { v: CareerStatus; d: string }[] = [{ v: "신입", d: "첫 직장�
  */
 const STEPS = [
   { key: "name", label: "이름", title: "이름을 알려 주세요", desc: "경력기술서에 들어가니 실제 이름으로 적어 주세요." },
-  { key: "status", label: "현재 상태", title: "지금 어떤 상황인가요?", desc: "상황에 맞춰 분석 기준과 말투를 조정해요." },
+  { key: "status", label: "현재 상태", title: "지금 어떤 상황인가요?", desc: "신입인지 경력인지, 몇 년 일했는지를 공고가 찾는 경력과 비교해요." },
 ] as const;
 
 export default function OnboardingPage() {
@@ -83,7 +83,7 @@ function Onboarding() {
     <div className="min-h-screen bg-bg">
       <header className="flex h-16 items-center px-6"><Logo /></header>
       <div className="mx-auto max-w-[680px] px-5 pt-6 pb-20">
-        <div className="mb-2 flex items-center justify-between text-[12px] text-muted"><span>STEP {step + 1} / {steps.length} · {label}</span><span>고르지 않고 넘어가도 돼요</span></div>
+        <div className="mb-2 flex items-center justify-between text-[12px] text-muted"><span>STEP {step + 1} / {steps.length} · {label}</span><button type="button" onClick={finish} className="-my-2 rounded-[6px] py-2 pl-3 text-[13px] font-medium text-fg-2 hover:text-primary">건너뛰기</button></div>
         <Progress value={((step + 1) / steps.length) * 100} />
         <div className="mt-3 flex flex-wrap gap-x-2 gap-y-1">{steps.map((s, i) => <span key={s.key} className={cn("flex items-center gap-1 text-[12px]", i <= step ? "text-fg" : "text-muted")}>{i < step ? <Check className="size-3.5 text-success" /> : <span className={cn("size-1.5 rounded-full", i === step ? "bg-primary" : "bg-border-strong")} />}{s.label}</span>)}</div>
         <div className="mt-10 flex items-start gap-4"><Sig size={48} mood="happy" /><div><h1 className="text-[26px] font-bold tracking-[-0.03em]">{title}</h1><p className="mt-1 text-[14px] text-fg-2">{desc}</p></div></div>
@@ -103,7 +103,6 @@ function Onboarding() {
           {step > 0 && <Button variant="secondary" className="min-w-[104px]" onClick={() => setStep(step - 1)}><ArrowLeft />이전</Button>}
           <Button className="ml-auto min-w-[104px]" onClick={last ? finish : next}>다음<ArrowRight /></Button>
         </div>
-        <div className="mt-8 text-center"><Button variant="ghost" size="sm" className="text-muted" onClick={finish}>건너뛰기</Button></div>
       </div>
     </div>
   );

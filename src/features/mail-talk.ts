@@ -101,7 +101,7 @@ const facts = (n: TalkNews) => [n.place, n.career, n.day ? `${day(`${n.day}T12:0
 const note = (n: TalkNews) => (inMail(n) ? [n.change, facts(n)].filter(Boolean).join(" · ") : newsNote(n as MailNews));
 const kindsOf = (p: MailPost) => [...new Set(p.news.map((n) => n.kind))];
 const row = (p: MailPost) => { const about = [...new Set(p.news.map(note).filter(Boolean))].join(" / "); return `• **${kindsOf(p).join(", ")}** ${nameOf(p)}${about ? `\n  ${about}` : ""}`; };
-const linksOf = (posts: MailPost[]) => posts.slice(0, 3).map((p) => ({ label: p.title.slice(0, 24), href: p.href }));
+const linksOf = (posts: MailPost[]) => posts.filter((p) => p.href).slice(0, 3).map((p) => ({ label: p.title.slice(0, 24), href: p.href }));
 const FIRST: Partial<Record<TalkNews["kind"], string>> = { "바뀜": "바뀐 공고부터 확인해 보세요. ", "마감 임박": "마감이 가까운 공고부터 챙겨 보세요. " };
 
 /** '하나만 고르기'로 이미 골라 둔 공고 가운데, 지금 말하는 소식에 있는 것. 최근에 고른 것부터 */
@@ -117,7 +117,7 @@ function listed(intro: string, items: TalkNews[], mails: Mails): ChatMessage {
     { tone: "커리어 매니저", mail: true, asks: [MAIL_ASK], evidence: [...(picked ? [{ label: "고른 이유 보기", href: `/jobs/mail?pick=${picked.id}` }] : []), ...(all.length > 1 ? [{ label: `고른 공고 ${all.length}개 보기`, href: "/applications/prepare" }] : []), ...linksOf(posts)], context: MAIL_LABEL });
 }
 /** 대화창을 열었을 때 시그가 먼저 하는 말 */
-export const mailTell = (items: TalkNews[], mails: Mails) => listed(`메일로 공고 소식이 왔어요. 모두 ${mailPosts(items).length}개예요.`, items, mails);
+export const mailTell = (items: TalkNews[], mails: Mails) => listed(`메일로 공고 소식이 왔어요${mails.example ? "(예시 메일이에요)" : ""}. 모두 ${mailPosts(items).length}개예요.`, items, mails);
 
 /** 말풍선 한 줄 */
 export function mailHint(items: TalkNews[]): string {

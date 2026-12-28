@@ -1,7 +1,7 @@
 "use client";
 /**
  * 지원 관리 › 공고별 지원 준비: 지원서를 쓰고 있는 공고와, 시그가 메일에서 고른 공고.
- * 공고 하나를 누르면 그 공고의 지원 준비 화면(/jobs/mail?pick=)이나 쓰던 문서가 열린다. 게스트에게는 예시 지원 건을 보여 준다.
+ * 공고 하나를 누르면 그 공고의 지원 준비 화면(/jobs/mail?pick=)이나 쓰던 문서가 열린다. 게스트에게는 예시 지원 건과 예시로 고른 공고를 보여 준다.
  */
 import * as React from "react";
 import Link from "next/link";
@@ -13,6 +13,7 @@ import { Badge, Card, CompanyMark, Empty, PageHeader, Skeleton } from "@/compone
 import { buttonVariants } from "@/components/ui/button";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useMails } from "@/features/backend/use-mails";
+import { exampleMails, useExampleUser } from "@/features/example-home";
 import type { JobRecord } from "@/features/job-history";
 import { myPostingFor, startedPostings, withRecord } from "@/features/my-posting";
 import { co, job } from "@/lib/lookup";
@@ -22,7 +23,7 @@ import { useUserData } from "@/stores/data";
 
 export default function PreparePage() {
   const { d } = useUserData();
-  const account = useAccountId();
+  const account = useAccountId(), guest = useExampleUser();
   const started = startedPostings(d);
   const nothing = !started.length && !d.applications.length;
   return (
@@ -45,7 +46,7 @@ export default function PreparePage() {
             </Link></li>); })}</ul></Card>
         </section>
       )}
-      {account ? <Picked key={account} account={account} nothing={nothing} /> : nothing && <Nothing />}
+      {account ? <Picked key={account} account={account} nothing={nothing} /> : guest ? <PickedPostings pick={exampleMails(guest).pick!} account={null} example /> : nothing && <Nothing />}
     </div>
   );
 }

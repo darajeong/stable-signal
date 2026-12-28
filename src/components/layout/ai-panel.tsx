@@ -67,8 +67,8 @@ export function AIChat({ compact }: { compact?: boolean }) {
     const askMail = async (extra = false) => {
       if (!account) return reply(needsLogin());
       const queryKey = mailsKey(account);
-      const mails = asksCheck(text) ? await checkMails() : await client.fetchQuery({ queryKey, queryFn: () => readMails(() => setTyping("깨우는 중")) });
-      if (asksCheck(text)) client.setQueryData(queryKey, mails);
+      const mails = myMails?.example ? myMails : asksCheck(text) ? await checkMails() : await client.fetchQuery({ queryKey, queryFn: () => readMails(() => setTyping("깨우는 중")) });
+      if (!mails.example && asksCheck(text)) client.setQueryData(queryKey, mails);
       const now = extra ? null : mailHere(text, mails), news = mails.on ? newsOf(mails) : [];
       if (now) { tell(account, news); return reply(now); }
       if (!news.length) return ask();
@@ -104,7 +104,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
     if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
     setTyping("찾는 중");
     (last?.mail && account ? askMail(true) : ask()).catch(fail); // 메일 공고를 말한 바로 뒤의 질문에는 그 공고도 함께 보여 준다
-  }, [account, client, contextKey, ctx, data, path, tell, typing, update, user.name]);
+  }, [account, client, contextKey, ctx, data, myMails, path, tell, typing, update, user.name]);
 
   React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
   // 메일로 온 공고가 있으면 시그가 먼저 말한다. 이미 무언가 물어봤으면 다음에 열 때 말한다
@@ -242,7 +242,7 @@ export const MailCount = ({ n }: { n: number }) => <span className="num absolute
 function useMailBubble() {
   const home = usePathname() === "/dashboard";
   const open = useUI((s) => s.aiPanelOpen);
-  const { account, untold, fresh: read } = useMailNews(home || open);
+  const { account, mails, untold, fresh: read } = useMailNews(home || open);
   const hint = useMailTalk((s) => s.hint);
   const known = useMailTalk((s) => (account ? s.hinted[account] : undefined));
   const fresh = notYet(untold, known);
@@ -253,7 +253,7 @@ function useMailBubble() {
     const timer = setTimeout(dismiss, 15_000);
     return () => clearTimeout(timer);
   }, [show, dismiss]);
-  return { show, dismiss, text: show ? mailHint(fresh) : "", count: mailPosts(untold).length };
+  return { show, dismiss, text: show ? mailHint(fresh) : "", count: mailPosts(untold).length, example: !!mails?.example };
 }
 
 export function AIPanel() {
@@ -282,7 +282,7 @@ export function AIPanel() {
             <button type="button" onClick={mail.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="메일 소식 닫기"><X className="size-3.5" /></button>
             <button type="button" onClick={() => { mail.dismiss(); setAiPanel(true); }} className="flex items-start gap-2.5 text-left">
               <Sig size={32} mood="wink" className="shrink-0" />
-              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 메일로 공고 소식이 왔어요</b><br />{mail.text} <span className="font-medium whitespace-nowrap text-primary">시그와 보기</span></span>
+              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 메일로 공고 소식이 왔어요{mail.example && " (예시)"}</b><br />{mail.text} <span className="font-medium whitespace-nowrap text-primary">시그와 보기</span></span>
             </button>
             <span className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-r border-b border-border bg-surface lg:right-10 lg:left-auto lg:translate-x-0" aria-hidden />
           </div>
