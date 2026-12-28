@@ -8,6 +8,7 @@ import { JD_DETAIL } from "@/mocks/jd-detail";
 const JD_TASK_MEANING = Object.values(JD_DETAIL).flatMap((d) => d.tasks.map((t) => [t.text, t.meaning] as const));
 import { COMPANIES } from "@/mocks/companies";
 import { findCompany } from "@/features/company-match";
+import { sortedPart, withoutPrintMarks } from "@/features/job-import/tidy";
 import { knownYears } from "@/features/career-years";
 
 /* ─────────────────────────────────────────────
@@ -58,7 +59,9 @@ export function guessRole(comps: { key: CompetencyKey; hits: number }[]): RoleKe
   return best;
 }
 
-export function parseJD(text: string): ParsedJD {
+export function parseJD(raw: string): ParsedJD {
+  // 인쇄한 채용 사이트 화면은 첫 줄이 메뉴라서, 쪽마다 찍힌 페이지 제목에서 회사와 제목을 먼저 찾는다
+  const { text, page } = withoutPrintMarks(sortedPart(raw)), sorted = raw !== sortedPart(raw);
   const lines: string[] = [];
   for (const line of text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)) {
     // 글머리표만 있는 줄은 다음 줄과 한 줄이다
@@ -69,14 +72,14 @@ export function parseJD(text: string): ParsedJD {
   let section: "none" | "intro" | "notice" | "resp" | "req" | "pref" | "doc" = "none";
   const resp: string[] = [], reqs: string[] = [], prefs: string[] = [], intro: string[] = [], loose: string[] = [];
   let docs: string[] | undefined;
-  let title = "";
-  let companyName: string | undefined;
+  let title = page?.title ?? "";
+  let companyName = page?.company;
   for (const raw of lines) {
     const l = raw.replace(MARK, "").trim();
     if (isNotice(raw)) { section = "notice"; continue; }
     if (raw.length < 30 && !isItem(raw) && H_INTRO.test(bare(raw))) { section = "intro"; continue; }
     // '[회사] 가나다컴퍼니', '회사명: 가나다컴퍼니', '[포지션] 파트너십 매니저', '모집 직무: …' 같은 이름표 줄
-    const co = raw.match(/^\s*\[?\s*(?:회사|회사명|기업|기업명)\s*\]?\s*[:：]?\s*(.+)$/) ?? raw.match(/^\s*company(?:\s*name)?\s*[:：]\s*(.+)$/i);
+    const co = raw.match(/^\s*\[?\s*(?:회사|기업)명?\s*(?:\]\s*[:：]?|[:：]|\s)\s*(?!정보|소개|문화|분석|규모|구분|형태|리뷰|위치)(\S.*)$/) ?? raw.match(/^\s*company(?:\s*name)?\s*[:：]\s*(.+)$/i);
     if (co && !companyName) { companyName = co[1].trim(); continue; }
     const pos = raw.match(/^\s*\[?\s*(?:포지션|모집\s*직무|직무명|직무|공고명|채용\s*포지션)\s*\]?\s*[:：]?\s*(.+)$/) ?? raw.match(/^\s*(?:job\s*title|position|role)\s*[:：]\s*(.+)$/i);
     if (pos && !title) { title = pos[1].trim(); continue; }
@@ -112,7 +115,7 @@ export function parseJD(text: string): ParsedJD {
   return {
     title: title || "직접 입력한 채용공고",
     companyName,
-    responsibilities: resp.slice(0, 8),
+    responsibilities: resp.slice(0, sorted ? 30 : 8),
     required: toReq(reqs.length ? reqs : resp.slice(0, 4), "r"),
     preferred: toReq(prefs, "p"),
     documents: docs,

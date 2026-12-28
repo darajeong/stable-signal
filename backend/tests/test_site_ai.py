@@ -311,6 +311,14 @@ def test_ocr_takes_only_image_contents(images):
         site_ai.OcrBody(images=images)
 
 
+def test_sort_keeps_only_what_the_posting_says():
+    text = "페이지 제목: 가나솔루션 · AI 개발 채용\n담당 업무 - 모델 엔지니어\n- 모델 학습과\n배포\n자격 요건\n- Python 경력 3년 이상\n우대 사항\n- SQL 사용 경험"
+    job = {"name": "모델 엔지니어", "responsibilities": ["모델 학습과 배포", "매장 청소와 진열"], "required": ["Python 경력 3년 이상", "Python 경력 5년 이상"], "preferred": ["SQL 사용 경험"]}
+    made = run("sort", {"text": text}, {"company": "가나솔루션", "title": "없는 제목입니다", "positions": [job, {"name": "없는 직무", "responsibilities": [], "required": [], "preferred": []}]})
+    assert made["company"] == "가나솔루션" and made["title"] == ""
+    assert made["positions"] == [{"name": "모델 엔지니어", "responsibilities": ["모델 학습과 배포"], "required": ["Python 경력 3년 이상"], "preferred": ["SQL 사용 경험"]}]
+
+
 def test_traits_keep_only_what_the_person_wrote():
     body = {"text": "나는 일을 시작하면 끝까지 하는 편이야. 가끔 꼼꼼해서 오래 걸려.", "projects": [{"id": "p-ott", "name": "OTT 제휴", "text": "제공사 6곳과 협상"}]}
     good = {"name": "끈기", "quote": "일을 시작하면 끝까지 하는 편", "work": "긴 협상을 마무리해요.", "projects": [1, 9], "letter": "맡은 일을 끝까지 합니다.", "interview": "협상을 마친 경험을 말해요."}
