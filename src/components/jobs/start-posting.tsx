@@ -8,6 +8,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, PenLine } from "lucide-react";
 import { AnalyzeInput } from "@/components/dashboard/analyze-input";
+import { MailAnchor } from "@/components/jobs/mail-anchor";
 import { PostingStages } from "@/components/journey/my-posting";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
@@ -37,7 +38,7 @@ export function PostingSteps({ job: { posting, source, mail } }: { job: MailJob 
     <ol className="space-y-4 text-[14px]">
       <li className="flex gap-3"><Num n={1} /><div className="min-w-0 flex-1">
         <p>공고를 열고 공고 글을 복사하세요. 글이 그림으로 되어 있으면 화면을 캡처하거나 PDF로 저장해도 돼요.</p>
-        <a href={posting.link ?? mail} target="_blank" rel="noreferrer" className={cn(buttonVariants({ size: "sm", variant: "secondary" }), "mt-2")}><ExternalLink />{posting.link ? `${source}에서 공고 열기` : mailLabel(mail)}</a>
+        <MailAnchor href={posting.link ?? mail} className={cn(buttonVariants({ size: "sm", variant: "secondary" }), "mt-2")}><ExternalLink />{posting.link ? `${source}에서 공고 열기` : mailLabel(mail)}</MailAnchor>
       </div></li>
       <li className="flex gap-3"><Num n={2} /><div className="min-w-0 flex-1">
         <p className="mb-2">여기에 붙여넣고 화살표를 누르세요. 바로 분석된 화면이 열려요.</p>

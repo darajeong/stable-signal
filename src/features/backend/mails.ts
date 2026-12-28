@@ -63,7 +63,7 @@ export interface ApplyMail {
 export interface ApplyMails { ready: boolean; /** 내가 동의하고 켰는지 */ on: boolean; /** 내 슬랙을 연결했는지 */ slack: boolean; items: ApplyMail[] }
 /** 이어 둔 메일함. email은 읽는 주소, error는 다시 이어야 하는 이유 */
 export interface MailBox { ready: boolean; on: boolean; email: string | null; error: string | null }
-export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[]; /** 옛 서버에는 없다 */ pick?: MailPicks; /** 옛 서버에는 없다 */ apply?: ApplyMails;
+export interface Mails { /** 로그인하지 않은 사람에게 보여 주는 예시 (features/example-home.ts) */ example?: boolean; /** 서버에 켜 두었는지 */ ready: boolean; /** 내가 켰는지 */ on: boolean; /** 메일을 읽는 채용 사이트. 옛 서버에는 없다 */ sites?: string[]; checked_at: string | null; error: string | null; items: MailNews[]; /** 옛 서버에는 없다 */ pick?: MailPicks; /** 옛 서버에는 없다 */ apply?: ApplyMails;
   /** 뒤에서 새 메일을 읽는 중 */ checking?: boolean; /** 최근 2주에 온 메일과 그 안의 공고. 새 메일부터. 옛 서버에는 없다 */ mails?: MailGroup[];
   /** 최근 2주에 읽은 채용 사이트 메일 수 */ read?: number; /** 읽는 주소. 둘이면 쉼표로 잇는다 */ email?: string | null;
   /** 메일함마다의 상태. 옛 서버에는 없다 */ boxes?: { gmail: MailBox; naver: MailBox } }
@@ -188,6 +188,8 @@ export function findPostings(all: FoundPosting[], q: string, source = "", today 
   }).sort((a, b) => over(a) - over(b));
 }
 
+/** 둘러보기의 예시 공고는 이 사이트 안의 화면으로 이어진다 */
+export const inSite = (link: string | null | undefined): link is string => !!link?.startsWith("/");
 export const nameOf = (p: { company: string; title: string }) => [p.company, p.title].filter(Boolean).join(" · ");
 /** 메일에 적혀 있던 지역·경력·마감만 */
 export const factsOf = (p: MailPosting) => [p.place, p.career, p.deadline].filter(Boolean).join(" · ");

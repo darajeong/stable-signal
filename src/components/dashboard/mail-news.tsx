@@ -5,6 +5,7 @@
  * - 메일 속 공고는 고르기를 켰든 아니든 모두 볼 수 있고, 회사·직무·지역으로 찾는다. '공고 글 넣기'는 그 공고의 창을 연다(start-posting.tsx)
  * - 마감 임박: 관심 공고 가운데 오늘부터 3일 안에 마감되는 것. 지난 마감은 보이지 않는다. 바뀐 공고는 있을 때만 (backend/app/alert_mails.py)
  * - 지원한 회사가 보낸 메일을 켰으면 그 메일에서 챙길 것을 맨 위에(apply-mails.tsx)
+ * 로그인하지 않고 둘러보는 사람에게는 같은 칸을 예시로 채워 보여 준다(features/example-home.ts). 서버를 부르지 않는다
  * 서버의 답을 기다리는 동안에는 지난번에 본 목록을 보여 준다. 다른 칸보다 늦게 끼어들어 화면을 밀지 않게 자리도 먼저 잡는다
  */
 import * as React from "react";
@@ -14,18 +15,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Inbox, Loader2, Mail, Search, Target, X } from "lucide-react";
 import { toast } from "sonner";
 import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
+import { exampleOnly, MailAnchor } from "@/components/jobs/mail-anchor";
 import { MailLink, PICK_RULE } from "@/components/jobs/picked-postings";
 import { AddPostingDialog, type MailJob } from "@/components/jobs/start-posting";
-import { Badge, Card, CardHeader, Chip, Input, Skeleton } from "@/components/ui/primitives";
+import { Badge, Card, CardHeader, Chip, Input, MockBadge, Skeleton } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { BackendError } from "@/features/backend/client";
 import { ApplyMailsCard } from "@/components/dashboard/apply-mails";
 import { ApplyConsent } from "@/components/settings/apply-consent";
 import { PickConsent } from "@/components/settings/pick-consent";
-import { allPostings, boxesOf, changedOf, checkMails, DUE_DAYS, dueSoon, factsOf, findPostings, mailLabel, mailsKey, nameOf, newsBadge, newsNote, whyEmpty, type MailGroup, type MailNews, type MailPicks } from "@/features/backend/mails";
+import { allPostings, boxesOf, changedOf, checkMails, DUE_DAYS, dueSoon, factsOf, findPostings, inSite, mailLabel, mailsKey, nameOf, newsBadge, newsNote, whyEmpty, type MailGroup, type MailNews, type MailPicks, type Mails } from "@/features/backend/mails";
 import { checkedAt } from "@/features/backend/real-postings";
 import { useAccountId } from "@/features/backend/use-backend";
 import { useMails } from "@/features/backend/use-mails";
+import { exampleMails, useExampleUser } from "@/features/example-home";
 import type { ImportedJob } from "@/features/job-import/parse";
 import { seoulDay } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
@@ -38,8 +41,9 @@ const HIDE_KEY = "ss-mail-invite-hidden", HIDE_APPLY_KEY = "ss-mail-apply-hidden
 const reason = (e: unknown) => ({ description: e instanceof Error && e.message ? e.message : undefined });
 
 export function MailNewsCard() {
-  const account = useAccountId();
-  return account ? <News key={account} account={account} /> : null; // 게스트에게는 서버를 깨우지 않는다
+  const account = useAccountId(), guest = useExampleUser();
+  if (account) return <News key={account} account={account} />;
+  return guest ? <NewsView key={guest.userId} data={exampleMails(guest)} check={() => exampleOnly("예시라서 새로 확인할 메일이 없어요.")} /> : null;
 }
 
 function News({ account }: { account: string }) {
@@ -48,8 +52,6 @@ function News({ account }: { account: string }) {
   const { data, isError, waiting, refetch } = useMails(account);
   const [busy, setBusy] = React.useState(false);
   const [asking, setAsking] = React.useState<"pick" | "apply" | null>(null);
-  const [adding, setAdding] = React.useState<MailJob | null>(null);
-  const [noApply, setNoApply] = React.useState(() => window.localStorage.getItem(HIDE_APPLY_KEY) === "1");
   const shown = !!data?.on;
   React.useEffect(() => { // 슬랙의 '이어서 준비하기'로 들어왔으면, 이 칸이 생긴 뒤에 자리로 옮긴다
     if (shown && window.location.hash === "#mail-news") document.getElementById("mail-news")?.scrollIntoView();
@@ -65,27 +67,40 @@ function News({ account }: { account: string }) {
     }
     finally { setBusy(false); }
   };
+  return (
+    <>
+      <NewsView data={data} failed={isError} looking={busy || waiting} check={() => void check()} ask={setAsking} />
+      <PickConsent account={account} slack={!!data.pick?.slack} open={asking === "pick"} onOpenChange={(open) => setAsking(open ? "pick" : null)} />
+      <ApplyConsent account={account} slack={!!data.apply?.slack} open={asking === "apply"} onOpenChange={(open) => setAsking(open ? "apply" : null)} />
+    </>
+  );
+}
+
+/** 로그인한 사람의 메일과 예시가 같이 쓰는 모양 */
+function NewsView({ data, failed, looking: busy, check, ask }: { data: Mails; failed?: boolean; looking?: boolean; check: () => void; ask?: (what: "pick" | "apply") => void }) {
+  const [adding, setAdding] = React.useState<MailJob | null>(null);
+  const [noApply, setNoApply] = React.useState(() => window.localStorage.getItem(HIDE_APPLY_KEY) === "1");
   const pick = data.pick?.on ? data.pick : null;
   const groups = data.mails ?? [];
   // 새 공고는 고른 결과나 메일별 목록에 있다. 같은 공고를 두 번 늘어놓지 않는다
   const due = dueSoon(data.items), changed = changedOf(data.items);
-  const looking = busy || waiting || !!data.checking;
+  const looking = busy || !!data.checking;
   const nothing = !due.length && !changed.length && !groups.length && !pick?.picks.length && !pick?.quiet.length && !pick?.working;
   const last = data.checked_at ? ` 마지막 확인 ${checkedAt(data)}` : "";
   return (
     <>
-      {data.apply?.on && <ApplyMailsCard apply={data.apply} />}
+      {data.apply?.on && <ApplyMailsCard apply={data.apply} example={data.example} />}
       <Card id="mail-news" className="scroll-mt-24">
-        <CardHeader icon={<Mail className="size-[18px] text-primary" />} title="메일로 온 공고"
+        <CardHeader icon={<Mail className="size-[18px] text-primary" />} title={<>메일로 온 공고{data.example && <MockBadge label="예시" />}</>}
           desc={`채용 사이트에서 온 메일 속 공고를 모두 모아 보여 드려요.${last}`}
-          action={<Button size="xs" variant="secondary" onClick={() => void check()} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
-        {isError && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
+          action={<Button size="xs" variant="secondary" onClick={check} disabled={looking || pick?.working}>{looking ? "확인하는 중…" : "지금 확인"}</Button>} />
+        {failed && <p role="status" className="px-5 pb-3 text-[13px] text-warning">지금은 새로 확인하지 못했어요. 지난번에 본 목록이에요.</p>}
         {data.error && <p role="status" className="px-5 pb-3 text-[13px] text-warning">{data.error}{boxesOf(data).naver.error && <> <Link href="/settings#mails" className="whitespace-nowrap font-medium underline">다시 연결하기</Link></>}</p>}
         {data.pick?.ready && !data.pick.on && (
           <div className="mx-5 mb-4 flex flex-wrap items-center gap-3 rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
             <Target className="size-4 shrink-0 text-primary" aria-hidden />
             <span className="min-w-0 flex-1 basis-[170px]">공고가 많아도 내 경력과 가장 잘 맞는 하나만 골라 이유와 함께 알려 드릴 수 있어요.</span>
-            <Button size="xs" onClick={() => setAsking("pick")}>켜기</Button>
+            <Button size="xs" onClick={() => ask?.("pick")}>켜기</Button>
           </div>
         )}
         {pick && data.apply?.ready && !data.apply.on && !noApply && (
@@ -93,19 +108,17 @@ function News({ account }: { account: string }) {
             <Inbox className="size-4 shrink-0 text-primary" aria-hidden />
             <span className="min-w-0 flex-1 basis-[170px]">지원한 회사가 보낸 면접 안내, 결과, 답장할 메일도 놓치지 않게 알려 드릴 수 있어요.</span>
             <span className="flex shrink-0 items-center gap-1">
-              <Button size="xs" onClick={() => setAsking("apply")}>켜기</Button>
+              <Button size="xs" onClick={() => ask?.("apply")}>켜기</Button>
               <button type="button" onClick={() => { window.localStorage.setItem(HIDE_APPLY_KEY, "1"); setNoApply(true); }} aria-label="이 안내 닫기" className="rounded-[8px] p-1.5 text-muted hover:bg-surface-3 hover:text-fg"><X className="size-4" /></button>
             </span>
           </div>
         )}
-        {pick && <PickLine pick={pick} />}
+        {pick && <PickLine pick={pick} example={data.example} />}
         {nothing && !data.error && <p className="px-5 pb-5 text-[13px] text-muted">{whyEmpty(data)} <Link href="/settings#mails" className="whitespace-nowrap font-medium text-primary hover:underline">읽는 곳 보기</Link></p>}
         <Section title="마감 임박" note={`${DUE_DAYS}일 안에 마감되는 관심 공고예요.`} items={due} onAdd={setAdding} />
         <Section title="바뀐 공고" note="저장한 공고의 내용이 바뀌었어요." items={changed} onAdd={setAdding} />
         {groups.length > 0 && <Groups groups={groups} onAdd={setAdding} />}
         <AddPostingDialog job={adding} onClose={() => setAdding(null)} />
-        <PickConsent account={account} slack={!!data.pick?.slack} open={asking === "pick"} onOpenChange={(open) => setAsking(open ? "pick" : null)} />
-        <ApplyConsent account={account} slack={!!data.apply?.slack} open={asking === "apply"} onOpenChange={(open) => setAsking(open ? "apply" : null)} />
       </Card>
     </>
   );
@@ -200,10 +213,12 @@ function PostingLine({ job, from, onAdd }: { job: MailJob; from?: string; onAdd:
   const facts = [posting.company, factsOf(over ? { ...posting, deadline: "마감 지남" } : posting), from].filter(Boolean).join(" · ");
   return (
     <>
-      <a href={posting.link ?? mail} target="_blank" rel="noreferrer" title={posting.title} className={cn("block truncate text-[14px] font-medium hover:text-primary", over && "text-muted")}>{posting.title}</a>
+      {inSite(posting.link) ? <Link href={posting.link} title={posting.title} className="block truncate text-[14px] font-medium hover:text-primary">{posting.title}</Link>
+        : <a href={posting.link ?? mail} target="_blank" rel="noreferrer" title={posting.title} className={cn("block truncate text-[14px] font-medium hover:text-primary", over && "text-muted")}>{posting.title}</a>}
       <span className="flex items-baseline justify-between gap-3 text-[12px]">
         <span className="min-w-0 truncate text-muted" title={facts}>{facts}</span>
-        {!over && <button type="button" disabled={opening} onClick={() => (posting.found ? void open(posting.found.url) : onAdd(job))} className="shrink-0 font-medium text-primary hover:underline disabled:opacity-50">{!posting.found ? "공고 글 넣기" : opening ? "여는 중…" : "분석하고 맡기기"}</button>}
+        {inSite(posting.link) ? <Link href={posting.link} className="shrink-0 font-medium text-primary hover:underline">분석 보기</Link>
+          : !over && <button type="button" disabled={opening} onClick={() => (posting.found ? void open(posting.found.url) : onAdd(job))} className="shrink-0 font-medium text-primary hover:underline disabled:opacity-50">{!posting.found ? "공고 글 넣기" : opening ? "여는 중…" : "분석하고 맡기기"}</button>}
       </span>
     </>
   );
@@ -226,13 +241,13 @@ function Invite() {
 }
 
 /** 시그가 고른 공고는 '공고별 지원 준비'에 모아 두고, 홈에는 몇 개인지와 최근 것, 고르는 기준만 알린다 */
-function PickLine({ pick }: { pick: MailPicks }) {
+function PickLine({ pick, example }: { pick: MailPicks; example?: boolean }) {
   const open = pick.picks.filter((p) => !p.best?.day || p.best.day >= seoulDay());
   return (
     <>
       {pick.working && <p role="status" className="flex items-center gap-2 px-5 pb-3 text-[13px] text-primary"><Loader2 className="size-4 animate-spin" aria-hidden />메일 속 공고를 내 경력과 비교하고 있어요.</p>}
       {open.length > 0 ? (
-        <Link href="/applications/prepare" className="group mx-5 mb-4 block rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
+        <Link href={example ? "/applications/prepare#picked-heading" : "/applications/prepare"} className="group mx-5 mb-4 block rounded-[12px] bg-primary-surface/60 px-4 py-3 text-[13px]">
           <span className="flex items-center gap-3">
             <Target className="size-4 shrink-0 text-primary" aria-hidden />
             <span className="min-w-0 flex-1"><b className="font-semibold">시그가 고른 공고 <span className="num text-primary">{open.length}</span></b><span className="block truncate text-fg-2">최근: {nameOf(open[0].best!)}</span></span>
@@ -272,10 +287,10 @@ function Row({ item, onAdd }: { item: MailNews; onAdd: Add }) {
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5">
       <Badge tone="warning" size="sm" className="num w-[62px] shrink-0 justify-center">{newsBadge(item)}</Badge>
       <span className="min-w-0 flex-1 basis-[150px]">
-        <a href={item.link ?? item.mail} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium hover:text-primary">{nameOf(item)}</a>
+        <MailAnchor href={item.link ?? item.mail} className="block max-w-full truncate text-left text-[14px] font-medium hover:text-primary">{nameOf(item)}</MailAnchor>
         <span className="block truncate text-[12px] text-muted" title={newsNote(item)}>{newsNote(item)}</span>
         <span className="block text-[12px] text-muted">
-          {item.source} · {checkedAt({ checked_at: item.received_at })} · <a href={item.mail} target="_blank" rel="noreferrer" className="text-[13px] font-medium whitespace-nowrap text-primary hover:underline">{mailLabel(item.mail)}</a>
+          {item.source} · {checkedAt({ checked_at: item.received_at })} · <MailAnchor href={item.mail} className="text-[13px] font-medium whitespace-nowrap text-primary hover:underline">{mailLabel(item.mail)}</MailAnchor>
           {item.found && " · 회사 채용 페이지에서 같은 공고를 찾았어요"}
         </span>
       </span>

@@ -59,7 +59,7 @@ export function CareerSaveNotice() {
   return (
     <Dialog open onOpenChange={(open) => { if (!open) setLater(true); }}>
       <DialogContent title="이제 내 경험이 계정에 저장돼요" desc="따로 누르지 않아도 휴대폰과 컴퓨터에서 똑같이 보여요."
-        footer={<><Button variant="ghost" loading={busy} disabled={busy} onClick={() => void onlyHere()}>이 기기에만 둘게요</Button><Button disabled={busy} onClick={() => void agreeCareer(account)}>좋아요</Button></>}>
+        footer={<><Button variant="ghost" loading={busy} disabled={busy} onClick={() => void onlyHere()}>이 기기에만 저장</Button><Button disabled={busy} onClick={() => void agreeCareer(account)}>계정에 저장</Button></>}>
         <WhatIsSaved />
       </DialogContent>
     </Dialog>
