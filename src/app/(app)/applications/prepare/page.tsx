@@ -16,7 +16,8 @@ import { useMails } from "@/features/backend/use-mails";
 import { exampleMails, useExampleUser } from "@/features/example-home";
 import type { JobRecord } from "@/features/job-history";
 import { myPostingFor, startedPostings, withRecord } from "@/features/my-posting";
-import { co, job } from "@/lib/lookup";
+import { recordFor } from "@/features/my-application";
+import { appInfo } from "@/lib/lookup";
 import { fromNow } from "@/lib/utils";
 import { COMPANIES } from "@/mocks/companies";
 import { useUserData } from "@/stores/data";
@@ -25,7 +26,9 @@ export default function PreparePage() {
   const { d } = useUserData();
   const account = useAccountId(), guest = useExampleUser();
   const started = startedPostings(d);
-  const nothing = !started.length && !d.applications.length;
+  // 준비하고 있는 공고에 이미 있으면 아래 목록에 또 보이지 않는다
+  const applied = d.applications.filter((a) => !started.includes(recordFor(d.jobHistory, a)!));
+  const nothing = !started.length && !applied.length;
   return (
     <div className="mx-auto max-w-[920px] space-y-8">
       <PageHeader title="공고별 지원 준비" desc="지원서를 쓰고 있는 공고와, 시그가 메일에서 고른 공고를 모았어요." />
@@ -35,13 +38,13 @@ export default function PreparePage() {
           <ul className="space-y-3">{started.map((r) => <Started key={r.id} r={r} />)}</ul>
         </section>
       )}
-      {d.applications.length > 0 && (
+      {applied.length > 0 && (
         <section aria-labelledby="applied-heading">
-          <h2 id="applied-heading" className="mb-3 text-[17px] font-semibold">지원 현황에 있는 공고 <span className="num text-primary">{d.applications.length}</span></h2>
-          <Card><ul className="divide-y divide-border">{d.applications.map((a) => { const c = co(a.companyId); return (
+          <h2 id="applied-heading" className="mb-3 text-[17px] font-semibold">지원 현황에 있는 공고 <span className="num text-primary">{applied.length}</span></h2>
+          <Card><ul className="divide-y divide-border">{applied.map((a) => { const c = appInfo(a); return (
             <li key={a.id}><Link href={`/applications/${a.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-surface-2/50">
               <CompanyMark name={c.name} color={c.color} size={32} />
-              <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{c.name} · {job(a.jobId).title}</span><span className="block text-[12px] text-muted">{fromNow(a.updatedAt)}</span></span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[14px] font-semibold">{c.label}</span><span className="block text-[12px] text-muted">{fromNow(a.updatedAt)}</span></span>
               <Badge size="sm" tone="outline">{a.stage}</Badge><ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
             </Link></li>); })}</ul></Card>
         </section>

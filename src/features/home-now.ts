@@ -4,7 +4,8 @@
  */
 import { acceptsNewSubmission } from "@/features/application-status";
 import { startedPostings } from "@/features/my-posting";
-import { co, job } from "@/lib/lookup";
+import { recordFor } from "@/features/my-application";
+import { appInfo } from "@/lib/lookup";
 import { seoulDay, seoulDaysBetween } from "@/lib/schedule";
 import type { UserData } from "@/stores/data";
 
@@ -22,7 +23,7 @@ const others = (n: number) => (n > 1 ? ` 외 ${n - 1}곳` : "");
 
 export function homeTiles(d: Source, now = new Date()): HomeTile[] {
   const today = seoulDay(now), clock = new Date(now.getTime() + 9 * 3_600_000).toISOString().slice(11, 16);
-  const nameOf = (a: UserData["applications"][number]) => `${co(a.companyId).name} · ${job(a.jobId).title}`;
+  const nameOf = (a: UserData["applications"][number]) => appInfo(a).label;
 
   // 지원 건의 마감과, 캘린더에 직접 적은 마감 가운데 가장 가까운 것
   const [due] = [
@@ -37,9 +38,10 @@ export function homeTiles(d: Source, now = new Date()): HomeTile[] {
   }).sort((a, b) => `${a.c.date} ${a.c.time ?? "99:99"}`.localeCompare(`${b.c.date} ${b.c.time ?? "99:99"}`));
   const nextDays = next ? seoulDaysBetween(today, next.c.date) : 0;
 
+  const started = startedPostings(d);
   const preparing = [
-    ...startedPostings(d).map((r) => [r.companyName, r.title].filter(Boolean).join(" · ")),
-    ...d.applications.filter((a) => a.stage === "지원 준비").map(nameOf),
+    ...started.map((r) => [r.companyName, r.title].filter(Boolean).join(" · ")),
+    ...d.applications.filter((a) => a.stage === "지원 준비" && !started.includes(recordFor(d.jobHistory, a)!)).map(nameOf),
   ];
   const projects = d.projects.filter((p) => !p.archived).length;
 
@@ -49,7 +51,7 @@ export function homeTiles(d: Source, now = new Date()): HomeTile[] {
       : { main: "마감일 적어 두기", sub: "캘린더에 적으면 남은 날을 세어 드려요.", href: "/applications?view=calendar", empty: true }) },
     { id: "interview", label: "다음 면접", ...(next
       ? { main: `${dayLabel(nextDays)}${next.c.time && nextDays < 2 ? ` ${next.c.time}` : ""}`, sub: `${next.c.title}${nextDays > 1 ? ` · ${dateText(next.c.date)}` : ""}`, empty: false,
-        href: next.app ? `/interview?job=${encodeURIComponent(next.app.jobId)}&event=${encodeURIComponent(next.c.id)}` : "/interview/questions" }
+        href: next.app ? `/interview?${next.app.posting ? "app" : "job"}=${encodeURIComponent(next.app.posting ? next.app.id : next.app.jobId)}&event=${encodeURIComponent(next.c.id)}` : "/interview/questions" }
       : { main: "미리 연습하기", sub: "AI 면접관의 질문에 답해 봐요.", href: "/interview/practice", empty: true }) },
     { id: "preparing", label: "준비하는 공고", ...(preparing.length
       ? { main: `${preparing.length}곳`, sub: `${preparing[0]}${others(preparing.length)}`, href: "/applications/prepare", empty: false }

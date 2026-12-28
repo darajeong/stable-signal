@@ -309,3 +309,15 @@ def test_ocr_joins_pages_in_order_and_drops_empty_ones():
 def test_ocr_takes_only_image_contents(images):
     with pytest.raises(ValueError):
         site_ai.OcrBody(images=images)
+
+
+def test_traits_keep_only_what_the_person_wrote():
+    body = {"text": "나는 일을 시작하면 끝까지 하는 편이야. 가끔 꼼꼼해서 오래 걸려.", "projects": [{"id": "p-ott", "name": "OTT 제휴", "text": "제공사 6곳과 협상"}]}
+    good = {"name": "끈기", "quote": "일을 시작하면 끝까지 하는 편", "work": "긴 협상을 마무리해요.", "projects": [1, 9], "letter": "맡은 일을 끝까지 합니다.", "interview": "협상을 마친 경험을 말해요."}
+    weak = {"name": "속도", "quote": "꼼꼼해서 오래 걸려", "risk": "늦어질 수 있어요.", "improve": "중간에 먼저 공유해 보세요.", "work": "계약 검토", "letter": "속도를 맞추려 합니다.", "interview": "솔직하게 말해요."}
+    answer = {"strengths": [good, {**good, "name": "지어낸 말", "quote": "리더십이 뛰어나"}, {**good, "name": "없는 숫자", "letter": "매출을 90% 높였습니다."}], "weaknesses": [weak], "questions": ["언제 가장 힘들었나요?", " "]}
+    made = run("traits", body, answer, answer)
+    assert [(s["name"], s["projects"]) for s in made["strengths"]] == [("끈기", ["p-ott"])]
+    assert [w["name"] for w in made["weaknesses"]] == ["속도"] and made["questions"] == ["언제 가장 힘들었나요?"]
+    with pytest.raises(ValueError):
+        run("traits", {"text": "짧아"}, answer)

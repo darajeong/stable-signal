@@ -26,7 +26,7 @@ export interface CompanyState {
  * 기업 분석 화면의 회사 하나.
  * 갖춰 둔 회사는 저장한 자료를 먼저 보여 주고, DART에서 지금 받은 공시와 재무가 오면 바꾼다. 그 밖의 회사(DART 고유번호)는 모두 지금 받는다.
  */
-export function useCompany(id: string): CompanyState {
+export function useCompany(id: string, /** 정리한 글이 필요 없으면 false. AI를 부르지 않는다 */ read = true): CompanyState {
   const ours = COMPANIES.find((x) => x.id === id), kept = isSaved(id), outside = !kept && isCorpCode(id), known = kept || outside;
   const saved = useQuery({ queryKey: ["dart", id], queryFn: () => loadDart(id), enabled: kept, staleTime: Infinity });
   const now = useQuery({ queryKey: ["dart-now", id], queryFn: () => live<DartOverview>(id), enabled: known, ...again });
@@ -34,7 +34,7 @@ export function useCompany(id: string): CompanyState {
 
   // AI가 정리한 글: 다른 사람이 이미 정리했으면 그것을, 아니면 여는 대로 읽는다. 갖춰 둔 회사와 똑같이 보이게 단추를 두지 않는다
   const report = outside ? now.data?.report : null, shared = now.data?.read;
-  const ai = useSiteAi<CompanyReading>("company", report && !shared ? { company: id } : null, 0, report?.no);
+  const ai = useSiteAi<CompanyReading>("company", read && report && !shared ? { company: id } : null, 0, report?.no);
 
   const count = (found?: DartFinance) => (found ? found["연결"].years.length + found["별도"].years.length : 0);
   let data: DartCompany | undefined;

@@ -5,7 +5,7 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { Clock, GripVertical, Sparkles, Star } from "lucide-react";
 import { Badge, CompanyMark, NativeSelect } from "@/components/ui/primitives";
 import { applicationDeadline } from "@/features/application-status";
-import { co, job } from "@/lib/lookup";
+import { appInfo } from "@/lib/lookup";
 import { cn, fmtDate, fromNow } from "@/lib/utils";
 import { APP_STAGES, type AppStage, type Application } from "@/types";
 
@@ -14,7 +14,7 @@ const STAGE_DOT: Record<AppStage, string> = { "관심 기업": "bg-muted", "지�
 /** plain: 끌기 손잡이 없이 (휴대폰 리스트) */
 export function AppCard({ a, overlay, plain, onMove }: { a: Application; overlay?: boolean; plain?: boolean; onMove?: (id: string, stage: AppStage) => void }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: a.id });
-  const c = co(a.companyId); const j = job(a.jobId);
+  const c = appInfo(a), j = c;
   return (
     <div ref={setNodeRef} className={cn("rounded-[12px] border border-border bg-surface p-3 shadow-[var(--shadow-sm)] transition active:cursor-grabbing", isDragging && !overlay && "opacity-30", overlay && "rotate-2 shadow-pop")}>
       <div className="flex items-start gap-2.5">
@@ -23,7 +23,7 @@ export function AppCard({ a, overlay, plain, onMove }: { a: Application; overlay
         <div className="min-w-0 flex-1"><div className="flex items-center gap-1 text-[13px] font-semibold">{c.name}{a.starred && <Star className="size-3 fill-warning text-warning" />}</div><Link href={`/applications/${a.id}`} onPointerDown={(e) => e.stopPropagation()} className="block truncate text-[12px] text-fg-2 hover:text-primary">{j.title}</Link></div>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <Badge size="sm" tone={applicationDeadline(a) === "접수 마감" ? "neutral" : "outline"}><Clock />{fmtDate(a.deadline, "M/d")} · {applicationDeadline(a)}</Badge>
+        <Badge size="sm" tone={applicationDeadline(a) === "접수 마감" ? "neutral" : "outline"}><Clock />{a.deadline && `${fmtDate(a.deadline, "M/d")} · `}{applicationDeadline(a)}</Badge>
         {a.aiStatus !== "최신" && <Badge size="sm" tone={a.aiStatus === "확인 필요" ? "warning" : "primary"}><Sparkles />{a.aiStatus}</Badge>}
         <span className="ml-auto text-[11px] text-muted">{fromNow(a.updatedAt)}</span>
       </div>

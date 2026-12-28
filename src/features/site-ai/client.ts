@@ -66,10 +66,13 @@ export interface HistoryAi {
 }
 /** 그림이나 스캔 PDF에서 읽은 글자 */
 export interface OcrAi { text: string }
+/** 적은 글에서 찾은 강점과 보완할 점. quote는 내가 적은 글 그대로, projects는 보낸 프로젝트의 id */
+interface TraitRow { name: string; quote: string; work: string; letter: string; interview: string }
+export interface TraitsAi { strengths: (TraitRow & { projects: string[] })[]; weaknesses: (TraitRow & { risk: string; improve: string })[]; questions: string[] }
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "company" | "fortune" | "kpi" | "match" | "sheet" | "history";
+export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "company" | "fortune" | "kpi" | "match" | "sheet" | "history" | "traits";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */

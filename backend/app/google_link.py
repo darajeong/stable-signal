@@ -66,6 +66,13 @@ class HomeEvent(BaseModel):
         return {"summary": self.title, "description": self.memo, "start": start, "end": end}
 
 
+class OutMail(BaseModel):
+    """인사팀에 보내는 메일. 화면에서 사용자가 쓰고 확인한 것만 온다."""
+    to: str = Field(max_length=200, pattern=r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=10_000)
+
+
 class GoogleError(Exception):
     """화면에 그대로 보여 줘도 되는 이유. 구글이 돌려준 글이나 토큰은 넣지 않는다."""
 
@@ -185,8 +192,12 @@ class Google:
         row = self._row(owner)
         if not row:
             raise GoogleError("구글이 연결되어 있지 않아요.")
+        self.send_mail(owner, row["email"], subject, text)
+
+    def send_mail(self, owner: str, to: str, subject: str, text: str) -> None:
+        """본인 Gmail에서 한 사람에게 보낸다. 본인이 아닌 주소로는 화면에서 보내기를 누른 때(main.py /google/send)만 부른다."""
         message = EmailMessage()
-        message["To"] = row["email"]
+        message["To"] = to
         message["Subject"] = " ".join(subject.split())
         message.set_content(text)
         raw = base64.urlsafe_b64encode(message.as_bytes()).decode()

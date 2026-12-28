@@ -15,13 +15,18 @@ import { DISCLOSURES } from "@/mocks/disclosures";
 import { Badge, Card, CardHeader, CompanyMark, NativeSelect, PageHeader, Progress } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
 import { Sig } from "@/components/brand/sig";
+import { MyInterview } from "@/components/interview/my-interview";
 import { cn, dday } from "@/lib/utils";
 
 /** 세 줄이 같은 세로선을 쓴다. 오른쪽 칸은 역질문이 한 줄에 들어가도록 조금 넓다. */
 const COLUMNS = "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)]";
 
 export default function InterviewHome() {
-  return <React.Suspense><Inner /></React.Suspense>;
+  return <React.Suspense><Home /></React.Suspense>;
+}
+function Home() {
+  const { mine } = useUserData();
+  return mine ? <MyInterview /> : <Inner />;
 }
 function Inner() {
   const sp = useSearchParams();

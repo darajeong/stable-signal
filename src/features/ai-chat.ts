@@ -39,7 +39,7 @@ export function contextFromPath(path: string, data?: UserData, query = new URLSe
   const job = coId && requested?.companyId !== coId ? undefined : requested;
   const company = COMPANIES.find((item) => item.id === (coId ?? job?.companyId ?? query.get("company")));
   const title = job && data?.jobVersions ? latestVersion(data, job.id)?.title ?? job.title : job?.title;
-  const identity = [company?.name, title].filter(Boolean).join(" · ");
+  const identity = app?.posting ? `${app.posting.company} · ${app.posting.title}` : [company?.name, title].filter(Boolean).join(" · ");
   const scoped = { companyId: company?.id, jobId: job?.id, appId: app?.id };
   if (app) return { ...scoped, kind: "workspace", label: identity || "지원 건", tone: "커리어 매니저" };
   if (coId && company) return { ...scoped, kind: "company", label: [identity, "기업 분석"].filter(Boolean).join(" · "), tone: "애널리스트" };

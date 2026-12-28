@@ -346,3 +346,11 @@ def test_radar_lists_everything_sent_to_my_slack_newest_first(me):
     assert kinds["reminder"]["text"] == "🔔 가상상점 제출"
     for place in (me.picks, me.case.client.app.state.apply, me.case.client.app.state.reminders):
         assert place.sent(OTHER, 40) == []
+
+
+def test_passed_message_does_not_claim_work_that_was_not_done(me):
+    """로그인한 사람의 면접 준비 자료는 저절로 만들지 않는다 (12/28 다라)."""
+    me.link()
+    me.save()
+    assert me.call("POST", "/alerts/now", json={"id": ID, "kind": "passed", "company": "가상상점", "ref": "me-1:app-7"}).json() == {"slack": "보냄"}
+    assert "만들어 뒀" not in str(me.sent[-1]) and "예상 질문으로 연습" in str(me.sent[-1])

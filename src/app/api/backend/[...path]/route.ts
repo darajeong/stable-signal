@@ -44,7 +44,7 @@ const ALLOWED = [
   /^alerts\/watch\/[\w-]{8,64}$/,
   /^connections$/, // 구글·슬랙 연결과 예약 알림 (backend/app/reminders.py). reminders/run은 GitHub Actions가 직접 부른다
   /^google$/,
-  /^google\/(start|connect)$/,
+  /^google\/(start|connect|send)$/, // send: 인사팀에 보내는 메일을 본인 Gmail에서 보내기
   /^calendar$/, // 홈 캘린더와 구글 캘린더 (backend/app/google_link.py)
   /^calendar\/[\w-]{5,200}$/,
   /^mails$/, // 채용 사이트 알림 메일 (backend/app/alert_mails.py)

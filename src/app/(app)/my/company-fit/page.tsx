@@ -2,6 +2,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { MyCompanyFit } from "@/components/companies/my-company-fit";
 import { Badge, Card, NativeSelect, PageHeader } from "@/components/ui/primitives";
 import { withJob } from "@/features/job-journey";
 import { COMPANIES } from "@/mocks/companies";
@@ -9,7 +10,8 @@ import { JOBS } from "@/mocks/jobs";
 import { useUserData } from "@/stores/data";
 
 export default function CompanyFitPage() {
-  return <Suspense><CompanyFit /></Suspense>;
+  const { mine } = useUserData();
+  return <Suspense>{mine ? <MyCompanyFit /> : <CompanyFit />}</Suspense>;
 }
 
 function CompanyFit() {

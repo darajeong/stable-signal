@@ -8,7 +8,10 @@ import * as React from "react";
 import { BookOpen, Flag, MessageSquareQuote, Target } from "lucide-react";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Card, NativeSelect, PageHeader, Progress, InferBadge } from "@/components/ui/primitives";
-import { co, job } from "@/lib/lookup";
+import { recordFor } from "@/features/my-application";
+import { judgeText } from "@/features/real-jobs/record";
+import { appInfo } from "@/lib/lookup";
+import { JOBS } from "@/mocks/jobs";
 import { ROLES } from "@/mocks/roles";
 import { cn } from "@/lib/utils";
 
@@ -26,10 +29,10 @@ function OnboardingInner() {
   const app = requested ? candidates.find((a) => a.id === requested) : candidates[0];
   if (!app) return <Empty title="입사 준비를 시작할 지원 건이 없어요." desc="최종 합격 이후 이 지원 건의 입사 준비를 열 수 있어요." action={<Link href="/applications?view=list" className="text-primary hover:underline">지원 현황 보기</Link>} />;
   const appId = app.id;
-  const currentTitle = latestVersion(d, app.jobId)?.title ?? job(app.jobId).title;
+  const currentTitle = app.posting?.title ?? latestVersion(d, app.jobId)?.title ?? appInfo(app).title;
   const calendarStart = d.calendar.find((item) => item.applicationId === appId && item.kind === "입사");
   const offerStart = d.offers.find((item) => applicationForOffer(item, candidates)?.id === appId && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate));
-  const j = job(app.jobId); const c = co(app.companyId); const rt = ROLES[j.roleKey];
+  const c = appInfo(app); const rt = ROLES[JOBS.find((x) => x.id === app.jobId)?.roleKey ?? recordFor(d.jobHistory, app)?.roleKey ?? judgeText(d, { company: c.name, title: c.title, text: c.title }).roleKey];
   const phases = [
     { k: "pre", t: "입사 전 준비", items: ["회사 최근 공시·IR 자료 다시 읽기", `${rt.terms.slice(0, 2).map((x) => x.term).join("·")} 용어 정리`, "첫 주 일정·장비 수령 확인", "이전 회사 인수인계 마무리"] },
     { k: "d30", t: "1~30일 · 조직과 업무 이해", items: ["팀 KPI와 보고 체계 파악", "주요 이해관계자 1:1 미팅 8회", rt.longTerm[1].tasks[0], "기존 문서·대시보드 접근 권한 확보"] },
@@ -40,7 +43,7 @@ function OnboardingInner() {
   const done = all.filter((k) => d.checklist90[k]).length;
   return (
     <div>
-      <PageHeader title="입사 준비" desc="First 90 Days 계획을 직무와 기업에 맞춰 만들어 드려요." actions={<NativeSelect value={appId} onChange={(e) => router.push(`/applications/onboarding?app=${e.target.value}`)} aria-label="입사 준비 지원 건" className="w-[280px]">{candidates.map((a) => <option key={a.id} value={a.id}>{co(a.companyId).name} · {job(a.jobId).title}</option>)}</NativeSelect>} eyebrow={<InferBadge />} />
+      <PageHeader title="입사 준비" desc="First 90 Days 계획을 직무와 기업에 맞춰 만들어 드려요." actions={<NativeSelect value={appId} onChange={(e) => router.push(`/applications/onboarding?app=${e.target.value}`)} aria-label="입사 준비 지원 건" className="w-[280px]">{candidates.map((a) => <option key={a.id} value={a.id}>{appInfo(a).label}</option>)}</NativeSelect>} eyebrow={<InferBadge />} />
       <Card className="mb-5 flex flex-col gap-3 p-5 md:flex-row md:items-center"><div className="flex-1"><div className="text-[16px] font-semibold">{c.name} · {currentTitle}</div><Badge size="sm">{app.stage}</Badge><Link href={`/applications/${app.id}`} className="ml-2 text-sm text-primary hover:underline">지원 상세</Link><div className="text-[13px] text-muted">진행률 {done}/{all.length}</div></div><Progress value={(done / all.length) * 100} className="md:w-[320px]" /></Card>
       <div className="grid gap-4 lg:grid-cols-4">
         {phases.map((p, idx) => (

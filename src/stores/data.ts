@@ -24,6 +24,7 @@ import { clearOldDefaults, DEFAULT_DEMO_USER, isMyWorkspace, myUser, type MyAcco
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
 import { defaultWatchRules } from "@/features/agent/watch-rules";
 import { dropNoise } from "@/features/skill-noise";
+import { moveStage } from "@/features/my-application";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
 import type { WorkspaceLocation } from "@/features/workspace-navigation";
@@ -319,6 +320,11 @@ export const useData = create<DataState>()(
         const d = s.byUser[s.currentUserId];
         const app = d.applications.find((a) => a.id === appId);
         if (!app || app.stage === stage) return null;
+        // 로그인한 사람의 지원 건은 단계와 이력만 바꾼다. 아래의 시그 작업은 예시 자료로 보여 주는 것이다
+        if (isMyWorkspace(s.currentUserId)) {
+          set((st) => mutateUser(st, (dd) => ({ applications: dd.applications.map((a) => (a.id === appId ? moveStage(a, stage) : a)) })));
+          return null;
+        }
         const v = latestVersion(d, app.jobId);
         const r = processEvent(d, makeEvent(s.currentUserId, "APPLICATION_STATUS_CHANGED", app.jobId, v.version, { toStage: stage, applicationId: appId }, "사용자 상태 변경"));
         set((st) => mutateUser(st, () => r.state));

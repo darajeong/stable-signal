@@ -1185,14 +1185,73 @@ def ocr(body: OcrBody, model: BaseChatModel) -> dict:
     return {"text": "\n".join(text for page in pages if (text := ImageText.model_validate(page).text.strip()))}
 
 
-# 10. 주소와 이어 주기 -------------------------------------------------------------
+# 10. 강점과 약점 -----------------------------------------------------------------
+
+class TraitsBody(BaseModel):
+    text: str = Field(min_length=10, max_length=4000)  # 나에 대해 편하게 적은 글
+    projects: list[MatchProject] = Field(default=[], max_length=40)
+
+
+class Strength(BaseModel):
+    name: str = Field(description="강점 이름. 12자 이내의 명사")
+    quote: str = Field(description="이 강점이 드러난 부분. 지원자가 적은 글을 글자 그대로 옮긴다. 60자 이내")
+    work: str = Field(description="이 강점을 살릴 수 있는 업무 한 문장")
+    projects: list[int] = Field(description="이 강점이 실제로 드러난 프로젝트 번호. 자료에 그렇게 적힌 것만. 없으면 빈 목록")
+    letter: str = Field(description="자기소개서에 쓸 한 문장. '~습니다'로 끝낸다")
+    interview: str = Field(description="면접에서 어떻게 말하면 좋은지 한두 문장, 해요체")
+
+
+class Weakness(BaseModel):
+    name: str = Field(description="보완할 점 이름. 12자 이내의 명사")
+    quote: str = Field(description="이 점이 드러난 부분. 지원자가 적은 글을 글자 그대로 옮긴다. 60자 이내")
+    risk: str = Field(description="일할 때 생길 수 있는 어려움 한 문장")
+    improve: str = Field(description="앞으로 해 볼 수 있는 구체적인 방법 한 문장. 이미 하고 있다고 쓰지 않는다")
+    work: str = Field(description="이 성향이 오히려 도움이 되는 업무 한 문장")
+    letter: str = Field(description="자기소개서에 솔직하게 쓸 한 문장. '~습니다'로 끝낸다. 하지 않은 노력을 했다고 쓰지 않는다")
+    interview: str = Field(description="면접에서 어떻게 말하면 좋은지 한두 문장, 해요체")
+
+
+class Traits(BaseModel):
+    strengths: list[Strength] = Field(description="강점 0~4개. 글에 드러난 것만")
+    weaknesses: list[Weakness] = Field(description="보완할 점 0~3개. 글에 드러난 것만")
+    questions: list[str] = Field(description="더 알면 좋은 것을 묻는 질문 2~4개, 해요체")
+
+
+def traits(body: TraitsBody, model: BaseChatModel) -> dict:
+    """편하게 적은 글에서 강점과 보완할 점을 찾는다. 글에 없는 말을 근거로 댄 것은 버린다."""
+    mine = dict(enumerate(body.projects, 1))
+    shown = "\n\n".join(f"{n}. {p.name}\n{p.text}" for n, p in mine.items())
+    source, squeeze = f"{body.text}\n{shown}", lambda text: re.sub(r"[\s\"'“”‘’.…]+", "", text)
+    whole = squeeze(body.text)
+
+    def bad(item: Strength | Weakness) -> bool:
+        quote = squeeze(item.quote)
+        return not quote or quote not in whole or bool(unknown_numbers(" ".join(v for v in item.model_dump().values() if isinstance(v, str)), source))
+
+    def problems(made: Traits) -> list[str]:
+        wrong = [x.name for x in [*made.strengths, *made.weaknesses] if bad(x)]
+        return [f"{', '.join(wrong)}: quote는 지원자가 적은 글을 글자 그대로 옮기고, 자료에 없는 숫자는 쓰지 않는다."] if wrong else []
+
+    made = _write(model, Traits, """너는 지원자를 존중하면서도 솔직한 커리어 코치다. 지원자가 편하게 적은 글에서 일할 때의 강점과 보완할 점을 찾는다.
+- 글에 드러난 것만 말한다. 드러나지 않으면 적게 고르거나 비워 둔다.
+- 단점을 좋아 보이게 하려고 사실을 바꾸지 않는다. 실제 경험과 앞으로의 계획을 섞지 않는다.
+- 성격, 건강, 심리 상태를 진단하지 않는다.
+- 프로젝트는 그 강점이 실제로 적힌 것만 고른다. 있는 척하지 않는다.""", f"지원자가 적은 글\n{body.text}\n\n지원자의 프로젝트\n\n{shown or '(없음)'}", problems)
+    return {
+        "strengths": [x.model_dump() | {"projects": list(dict.fromkeys(mine[n].id for n in x.projects if n in mine))} for x in made.strengths if not bad(x)][:4],
+        "weaknesses": [x.model_dump() for x in made.weaknesses if not bad(x)][:3],
+        "questions": [q.strip() for q in made.questions if q.strip()][:4],
+    }
+
+
+# 11. 주소와 이어 주기 -------------------------------------------------------------
 
 TASKS: dict[str, tuple[type[BaseModel], Callable[..., dict]]] = {
     "posting": (PostingBody, posting), "preview": (PreviewBody, preview), "strategy": (StrategyBody, strategy),
     "resume": (ResumeBody, resume), "picks": (PicksBody, picks), "cover": (CoverBody, cover), "read": (ReadBody, read), "history": (HistoryBody, history),
     "kpi": (KpiBody, kpi), "match": (MatchBody, match), "sheet": (SheetBody, sheet),
     "questions": (QuestionsBody, questions), "answer": (AnswerBody, answer), "feedback": (FeedbackBody, feedback),
-    "today": (TodayBody, today), "ocr": (OcrBody, ocr),
+    "today": (TodayBody, today), "ocr": (OcrBody, ocr), "traits": (TraitsBody, traits),
 }
 
 # 글을 읽고 옮기는 일이라 깊이 생각하지 않아도 결과가 비슷했다(12/23 공고 2개로 비교, 23~30초 → 5~8초. 12/27 경력기술서 18초 → 10초)
