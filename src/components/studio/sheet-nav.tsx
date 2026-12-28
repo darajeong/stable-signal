@@ -1,5 +1,5 @@
 "use client";
-/** 경력기술서 바로 가기 메뉴. 다른 화면의 탭(ui/overlay TabsList)과 같은 모양이다. 스크롤해도 맨 위에 남아 있고, 지금 보는 곳에 밑줄을 긋는다. 문서에 있는 부분만 나온다 */
+/** 경력기술서 바로 가기 메뉴. 공고 분석의 항목 바로가기(jobs/sections JumpBar)와 같은 모양이다. 스크롤해도 맨 위에 남아 있고, 지금 보는 곳을 검정으로 채운다. 문서에 있는 부분만 나온다 */
 import * as React from "react";
 import { partId } from "@/components/studio/sheet-paper";
 import { INTRO_PARTS } from "@/features/career-intro";
@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils";
 
 /** 문서의 제목과 같은 영어 이름을 쓴다 */
 const NAME: Record<string, string> = { ...Object.fromEntries(INTRO_PARTS.map((x) => [x.key, x.title])), projects: "Project Experience" };
-/** 화면 위의 메뉴 두 줄(56 + 40) 아래로 조금 여유. 제목이 이 선을 넘으면 그 부분을 보는 중이다 */
-const LINE = 140;
+/** 화면 위의 메뉴 두 줄(56 + 53) 아래로 조금 여유. 제목이 이 선을 넘으면 그 부분을 보는 중이다 */
+const LINE = 153;
 
 export function SheetNav({ parts }: { parts: FinalPart[] }) {
   const items = parts.filter((p) => p.key in NAME).map((p) => p.key), keys = items.join(" ");
@@ -48,10 +48,10 @@ export function SheetNav({ parts }: { parts: FinalPart[] }) {
     document.getElementById(partId(key))?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   return (
-    <nav ref={bar} aria-label="경력기술서 바로 가기" className="sticky top-14 z-20 mt-5 flex items-center gap-1 overflow-x-auto overflow-y-hidden border-b border-border bg-bg [scrollbar-width:none]">
+    <nav ref={bar} aria-label="경력기술서 바로 가기" className="sticky top-14 z-20 mt-5 -mx-1 flex items-center gap-1.5 overflow-x-auto overflow-y-hidden border-b border-border bg-bg/90 px-1 py-2.5 backdrop-blur-md [scrollbar-width:none]">
       {items.map((key) => (
         <button key={key} type="button" onClick={() => go(key)} aria-current={active === key ? "location" : undefined}
-          className={cn("inline-flex h-10 shrink-0 items-center border-b-2 px-3 text-[14px] font-medium whitespace-nowrap transition hover:text-fg", active === key ? "border-fg text-fg" : "border-transparent text-muted")}>{NAME[key]}</button>
+          className={cn("shrink-0 rounded-full px-3 py-1.5 text-[13px] whitespace-nowrap transition", active === key ? "bg-fg font-medium text-bg" : "text-fg-2 hover:bg-surface-2")}>{NAME[key]}</button>
       ))}
     </nav>
   );

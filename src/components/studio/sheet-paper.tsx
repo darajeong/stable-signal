@@ -78,10 +78,10 @@ export function SheetPaper({ parts, projects, sheet, target, looking, open, onOp
     <div className="force-light rounded-[14px] border border-border bg-white px-2 py-6 text-fg sm:px-7 sm:py-8">
       {parts.map((part, i) => {
         const id = part.key.startsWith("project:") ? part.key.slice(8) : null, project = id && projects.find((x) => x.id === id);
-        if (!project) return <section key={part.key} id={partId(part.key)} className={cn("scroll-mt-28 px-3", i > 0 && "mt-6")}><div className={PROSE}>{intro[part.key as IntroPart]?.()}</div></section>;
+        if (!project) return <section key={part.key} id={partId(part.key)} className={cn("scroll-mt-32 px-3", i > 0 && "mt-6")}><div className={PROSE}>{intro[part.key as IntroPart]?.()}</div></section>;
         const item = sheet.items[project.id], status = statusOf(project, item), on = open === project.id, busy = sheet.isBusy(project.id);
         return (
-          <section key={part.key} id={`sheet-${project.id}`} onFocus={(e) => focus(project.id, e.currentTarget)} className={cn("relative mt-3 scroll-mt-28 rounded-[12px] px-3 py-2.5", on && "ring-2 ring-primary/40")}>
+          <section key={part.key} id={`sheet-${project.id}`} onFocus={(e) => focus(project.id, e.currentTarget)} className={cn("relative mt-3 scroll-mt-32 rounded-[12px] px-3 py-2.5", on && "ring-2 ring-primary/40")}>
             <ProjectText project={project} item={item} sheet={sheet} busy={busy} />
             <Badge size="sm" tone={busy ? "primary" : STATUS_TONE[status]} className="absolute top-2.5 right-3">{busy ? "쓰는 중" : STATUS_NAME[status]}</Badge>
             {on && <ProjectTools project={project} sheet={sheet} hasPosting={!!target?.posting} onWrite={(ask) => onWrite(project.id, ask)} onCompare={() => onCompare(project.id)} onClose={() => { (document.activeElement as HTMLElement | null)?.blur(); onOpen(null); }} />}
