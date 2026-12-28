@@ -4,9 +4,10 @@ import * as React from "react";
 import { toast } from "sonner";
 import { extractTextFromFile } from "@/lib/file-extract";
 import { fileParts } from "@/lib/page-images";
-import { isUrlOnly, JOB_PDF_PAGES, JOB_URL_LIMIT, jobFileError, jobInputError } from "@/features/job-import/input";
+import { isUrlOnly, JOB_PDF_PAGES, JOB_TEXT_LIMIT, JOB_URL_LIMIT, jobFileError, jobInputError } from "@/features/job-import/input";
+import { pageName, tidyPosting, withoutPrintMarks } from "@/features/job-import/tidy";
 import { parseJobUrl, type ImportedJob } from "@/features/job-import/parse";
-import { siteAi, siteAiError, type OcrAi } from "@/features/site-ai/client";
+import { siteAi, siteAiError, type OcrAi, type PostingSortAi } from "@/features/site-ai/client";
 
 /** 실제 공고의 출처(불러온 채용 페이지나 메일로 온 채용 사이트). 분석 화면에 "실제 공고 · Greenhouse"로 표시한다. */
 export type ImportSource = { source: string } & Pick<ImportedJob, "url" | "company">;
@@ -66,17 +67,21 @@ export function usePostingInput(initial = "") {
           return got?.text ?? "";
         } catch (cause) { failed ||= siteAiError(cause); return ""; }
       }));
-      const text = read.map((x) => x.trim()).filter(Boolean).join("\n\n");
-      if (!text) {
+      const plain = withoutPrintMarks(read.map((x) => x.trim()).filter(Boolean).join("\n\n"));
+      if (!plain.text) {
         setError(failed ? `${failed} 공고 본문을 직접 붙여넣어 주세요.` : "파일에서 글자를 찾지 못했어요. 공고 본문을 직접 붙여넣어 주세요.");
         return;
       }
+      // 회사와 제목은 채용 사이트의 페이지 제목에서, 업무·필수·우대는 AI가 나눈다. AI를 못 쓰면 규칙으로 나눈다(parseJD)
+      const page = plain.page ?? pageName(f.name);
+      const sorted = plain.text.length < 20 ? null : await siteAi<PostingSortAi>("sort", { text: [page && `페이지 제목: ${[page.company, page.title].filter(Boolean).join(" · ")}`, plain.text].filter(Boolean).join("\n").slice(0, JOB_TEXT_LIMIT) }).catch(() => null);
+      const tidy = tidyPosting(plain.text, page, sorted), text = tidy.length > JOB_TEXT_LIMIT && plain.text.length <= JOB_TEXT_LIMIT ? tidy.slice(0, JOB_TEXT_LIMIT) : tidy;
       setValue(text);
       setFilename(f.name);
       setError(failed ? `${failed} 그림으로 된 부분은 읽지 못했으니, 빠진 글을 직접 넣어 주세요.` : jobInputError(text) ?? "");
       setSource(null);
       if (failed) return;
-      toast.success(`${f.name}에서 글자를 읽었어요.`, { description: more ? "파일이 길어서 앞부분만 읽었어요. 빠진 부분은 이어서 붙여넣어 주세요." : ocr ? "그림으로 된 부분은 AI가 읽었어요. 틀린 곳이 없는지 봐 주세요." : "브라우저 안에서 읽었고, 파일은 밖으로 보내지 않았어요." });
+      toast.success(sorted?.positions.length ? `${f.name}에서 업무와 요건을 찾았어요.` : `${f.name}에서 글자를 읽었어요.`, { description: more ? "파일이 길어서 앞부분만 읽었어요. 빠진 부분은 이어서 붙여넣어 주세요." : sorted && sorted.positions.length > 1 ? `모집하는 직무가 ${sorted.positions.length}개예요. 지원할 직무만 남기면 더 정확해요.` : sorted?.positions.length ? "AI가 맨 위에 나눠 적었어요. 틀린 곳이 없는지 봐 주세요." : ocr ? "그림으로 된 부분은 AI가 읽었어요. 틀린 곳이 없는지 봐 주세요." : "틀린 곳이 없는지 봐 주세요." });
     } catch (cause) {
       setError(cause instanceof Error && cause.message === "PDF_PAGE_LIMIT"
         ? "PDF는 30쪽까지 읽을 수 있어요. 공고에 해당하는 쪽만 첨부해 주세요."

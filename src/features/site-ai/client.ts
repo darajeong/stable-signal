@@ -3,6 +3,7 @@
  * 서버가 자고 있으면 깨운 뒤 한 번 더 부른다. ai=false(모델 없음)나 실패면 화면은 규칙으로 만든 기본 결과를 보여 주고 'AI' 표시를 붙이지 않는다.
  */
 import { api, BackendError, wakeBackend } from "@/features/backend/client";
+import { fullPart } from "@/features/job-import/tidy";
 import { companyDoc, type RagDoc } from "@/features/rag/docs";
 import type { RagEvidence } from "@/features/rag/client";
 import type { CareerProfile, DocKind, InterviewQuestion, Interviewer, InterviewType, JobVersion, Project, RoleLine } from "@/types";
@@ -66,13 +67,15 @@ export interface HistoryAi {
 }
 /** 그림이나 스캔 PDF에서 읽은 글자 */
 export interface OcrAi { text: string }
+/** 공고 글을 회사·제목과 직무별 업무·필수·우대로 나눈 것. 직무가 하나면 positions도 하나다 */
+export interface PostingSortAi { company: string; title: string; positions: { name: string; responsibilities: string[]; required: string[]; preferred: string[] }[] }
 /** 적은 글에서 찾은 강점과 보완할 점. quote는 내가 적은 글 그대로, projects는 보낸 프로젝트의 id */
 interface TraitRow { name: string; quote: string; work: string; letter: string; interview: string }
 export interface TraitsAi { strengths: (TraitRow & { projects: string[] })[]; weaknesses: (TraitRow & { risk: string; improve: string })[]; questions: string[] }
 export interface FortuneAi { summary: string; career: string; interview: string; caution: string; mission: string }
 
 /** 부르는 주소. 운세는 형준이 만든 주소(backend/app/fortune.py)를 그대로 쓴다 */
-export type SiteAiTask = "posting" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "company" | "fortune" | "kpi" | "match" | "sheet" | "history" | "traits";
+export type SiteAiTask = "posting" | "sort" | "preview" | "strategy" | "resume" | "picks" | "cover" | "read" | "questions" | "answer" | "feedback" | "today" | "ocr" | "filing" | "company" | "fortune" | "kpi" | "match" | "sheet" | "history" | "traits";
 type Reply<T> = { ai: boolean } & T;
 
 /** 환경설정의 문서 작성 스타일 → 서버 이름(backend/app/models.py STYLES). 자기소개서와 경력기술서에만 보낸다 */
@@ -112,7 +115,7 @@ export function postingOf(o: { companyName: string; title: string; version: Pick
   return {
     company: o.companyName.slice(0, 100), title: o.title.slice(0, 200), company_info: o.companyInfo ?? ((o.companyId && companyDoc(o.companyId)?.text) || ""),
     responsibilities: lines(o.version.responsibilities), required: lines(o.version.required.map((r) => r.text)), preferred: lines(o.version.preferred.map((r) => r.text)),
-    text: o.text?.trim().slice(0, 8000) ?? "",
+    text: fullPart(o.text ?? "").trim().slice(0, 8000),
   };
 }
 

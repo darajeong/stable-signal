@@ -145,7 +145,7 @@ function PasteJob({ file, about, onClose, onAdd }: { file?: File; about?: Postin
         <Button variant="secondary" size="xs" disabled={busy} onClick={() => picker.current?.click()}><FileUp />PDF·그림 고르기</Button>
         <input ref={picker} type="file" accept={POSTING_FILES} className="hidden" aria-label="이 창에서 공고 파일 고르기" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onFile(f); }} />
         <div className="text-[13px]" aria-live="polite">
-          {reading ? <p className="inline-flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" />AI가 그림에서 글자를 읽고 있어요. 10초쯤 걸려요.</p>
+          {reading ? <p className="inline-flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" />AI가 그림에서 글자를 읽고 업무와 요건을 나누고 있어요. 잠시만 기다려 주세요.</p>
             : busy ? <p className="inline-flex items-center gap-2 text-primary"><Loader2 className="size-4 animate-spin" />공고를 읽고 있어요.</p>
               : error ? <p role="alert" className="text-error">{error}</p>
                 : importable ? <p className="text-primary">본문을 가져올 수 있는 링크예요. ‘공고 불러오기’를 눌러 주세요.</p>

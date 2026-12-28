@@ -295,7 +295,7 @@ export function AnalyzeInput({ variant = "hero", className, initialValue = "", a
       </div>
       {filename && <p className="mt-2 text-xs text-muted">첨부 자료 · {filename}</p>}
       {!landing && <p className="mt-2 text-xs text-muted">본문 20~20,000자 · PDF·그림·TXT 최대 10MB · PDF 최대 30쪽(스캔은 {OCR_PDF_PAGES}쪽)</p>}
-      {reading && <p role="status" className="mt-2 text-sm text-primary">AI가 그림에서 글자를 읽고 있어요. 10초쯤 걸려요.</p>}
+      {reading && <p role="status" className="mt-2 text-sm text-primary">AI가 그림에서 글자를 읽고 업무와 요건을 나누고 있어요. 잠시만 기다려 주세요.</p>}
       {error && <p role="alert" className="mt-2 text-sm text-error">{error}</p>}
       {landing && <AuthDialog open={authOpen} onOpenChange={setAuthOpen} pendingText={value} />}
     </div>
