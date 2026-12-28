@@ -2,15 +2,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, ChevronDown, ExternalLink, FileInput, MessageCircleQuestion, Trash2, X } from "lucide-react";
 import { callName } from "@/lib/my-workspace";
 import { useUI } from "@/stores/ui";
 import { useData, useMe, type ChatMessage } from "@/stores/data";
 import { boldParts, contextFromPath, fromServer, respond, suggestions } from "@/features/ai-chat";
-import { askDocs } from "@/features/rag/docs";
+import { askDocs, careerDocs, trim } from "@/features/rag/docs";
 import { ragAsk, ragError } from "@/features/rag/client";
 import { asksList, listReply, mayBeReminder, parsedReply, parseReminder } from "@/features/backend/reminders";
 import { actHere, cancelTargets, closeCard, closeChangeCards, mayChange, targetsOf, toneKey } from "@/features/sig-actions";
+import { asksCheck, asksMail, followsMail, fromMail, knownYears, mailDocs, mailHere, mailHint, mailPosts, mailTell, MAIL_ASK, needsLogin, newsOf, notYet, readPages, useMailTalk, wantsPick } from "@/features/mail-talk";
+import { checkMails, mailsKey, readMails } from "@/features/backend/mails";
+import { useMailNews } from "./use-mail-news";
 import { SigOptions } from "./sig-options";
 import { ReminderCard } from "@/components/reminders/reminder-card";
 import { Sig } from "@/components/brand/sig";
@@ -29,16 +33,21 @@ export function AIChat({ compact }: { compact?: boolean }) {
   const update = useData((s) => s.update);
   const ctx = React.useMemo(() => contextFromPath(path, data, new URLSearchParams(query.toString())), [path, data, query]);
   const [input, setInput] = React.useState("");
-  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "알림" | "깨우는 중">(false);
+  const [typing, setTyping] = React.useState<false | "바로" | "찾는 중" | "알림" | "메일" | "깨우는 중">(false);
   const listRef = React.useRef<HTMLDivElement>(null);
   const draft = useUI((s) => s.aiDraft);
   const consume = useUI((s) => s.consumeDraft);
   const chat = data?.chat ?? [];
+  const client = useQueryClient();
+  const { account, mails: myMails, items: mailNews, untold, fresh: mailsFresh } = useMailNews(true);
+  const tell = useMailTalk((s) => s.tell);
+  const asked = React.useRef(false); // 이번에 연 창에서 이미 말을 걸었는지
   // 화면에 연 공고·기업·경력기술서만 질문과 같이 보낸다(rag/docs.ts askDocs). 그 화면에서만 함께 본다고 말한다
   const readsScreen = ctx.channel ? ctx.channel === "resume" : !!(ctx.jobId || ctx.companyId);
 
   const send = React.useCallback((text: string) => {
     if (!text.trim() || !data || typing) return;
+    asked.current = true;
     const userId = data.userId;
     const u: ChatMessage = { id: uid("msg"), role: "user", text, at: new Date().toISOString(), context: ctx.label, contextKey };
     const before = data.chat.slice(-6).map((c) => ({ role: c.role, text: c.text.slice(0, 800) }));
@@ -52,6 +61,25 @@ export function AIChat({ compact }: { compact?: boolean }) {
     const ask = () => ragAsk({ question: text.trim().slice(0, 500), documents: askDocs(text, ctx, data, path, window.location.search), history: before, screen: ctx.label }, () => setTyping("깨우는 중"), toneKey(data.settings.aiTone))
       .then((a) => reply(fromServer(a, ctx)));
     const fail = (error: unknown) => reply({ id: uid("msg"), role: "assistant", text: ragError(error), at: new Date().toISOString() });
+    // 메일로 온 공고: 찾아 둔 소식과 내 경험을 함께 보고 답한다 (features/mail-talk.ts)
+    const last = data.chat.at(-1);
+    const aboutMail = asksMail(text) || (!!last?.mail && followsMail(text) && !mayBeReminder(text));
+    const askMail = async (extra = false) => {
+      if (!account) return reply(needsLogin());
+      const queryKey = mailsKey(account);
+      const mails = asksCheck(text) ? await checkMails() : await client.fetchQuery({ queryKey, queryFn: () => readMails(() => setTyping("깨우는 중")) });
+      if (asksCheck(text)) client.setQueryData(queryKey, mails);
+      const now = extra ? null : mailHere(text, mails), news = mails.on ? newsOf(mails) : [];
+      if (now) { tell(account, news); return reply(now); }
+      if (!news.length) return ask();
+      setTyping(extra ? "찾는 중" : "메일");
+      const posts = mailPosts(news), full = await readPages(posts), letters = mailDocs(posts, full, knownYears(data.profile));
+      const mine = extra ? askDocs(text, ctx, data, path, window.location.search) : careerDocs(data.projects, data.profile);
+      const answer = await ragAsk({ question: text.trim().slice(0, 500), documents: trim([...letters, ...mine]).slice(0, 60), history: before, screen: ctx.label, pick: wantsPick(text, posts) }, () => setTyping("깨우는 중"), toneKey(data.settings.aiTone));
+      tell(account, news);
+      reply(fromMail(answer, ctx, posts, full));
+    };
+    if (aboutMail) { setTyping("메일"); askMail().catch(fail); return; }
     // 알림 부탁: 할 일과 시각을 읽어 확인 카드를 보여 준다. 부탁이 아니면 평소처럼 답한다
     const answering = !!data.chat.at(-1)?.asksTime;
     const here = asksList(text) ? listReply(data.reminders) : actHere(text, data, update);
@@ -75,10 +103,19 @@ export function AIChat({ compact }: { compact?: boolean }) {
     const local = here ?? respond(text, ctx, data, user.name);
     if (local) { setTyping("바로"); setTimeout(() => reply(local), 400); return; }
     setTyping("찾는 중");
-    ask().catch(fail);
-  }, [contextKey, ctx, data, path, typing, update, user.name]);
+    (last?.mail && account ? askMail(true) : ask()).catch(fail); // 메일 공고를 말한 바로 뒤의 질문에는 그 공고도 함께 보여 준다
+  }, [account, client, contextKey, ctx, data, path, tell, typing, update, user.name]);
 
   React.useEffect(() => { if (draft && !typing) { const d = consume(); if (d) send(d); } }, [draft, typing, consume, send]);
+  // 메일로 온 공고가 있으면 시그가 먼저 말한다. 이미 무언가 물어봤으면 다음에 열 때 말한다
+  React.useEffect(() => {
+    if (!account || !myMails || !mailsFresh || !untold.length || draft || typing || asked.current) return;
+    const fresh = notYet(untold, useMailTalk.getState().told[account]);
+    if (!fresh.length) return;
+    tell(account, fresh);
+    update((d) => ({ chat: [...d.chat, mailTell(fresh, myMails)].slice(-60) }));
+  }, [account, draft, mailsFresh, myMails, tell, typing, untold, update]);
+  const asks = mailNews.length ? [MAIL_ASK, ...suggestions(ctx)] : suggestions(ctx);
   React.useEffect(() => { listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" }); }, [chat.length, typing]);
 
   return (
@@ -100,7 +137,7 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <div className="mt-4 pl-[38px]">
               <div className="mb-1.5 text-[11px] font-medium text-muted">이런 걸 물어볼 수 있어요</div>
               <ul className="space-y-1.5">
-                {suggestions(ctx).slice(0, 4).map((q) => (
+                {asks.slice(0, 4).map((q) => (
                   <li key={q}>
                     <button type="button" onClick={() => send(q)} className="flex w-full items-center gap-2 rounded-[12px] border border-primary/25 bg-primary-surface/50 px-3 py-2 text-left text-[13px] text-primary transition hover:border-primary/50 hover:bg-primary-surface">
                       <MessageCircleQuestion className="size-3.5 shrink-0" />{q}
@@ -131,11 +168,15 @@ export function AIChat({ compact }: { compact?: boolean }) {
                   {m.contextKey === contextKey && path === "/studio/resume" && m.actions?.map((a) => (
                     <button key={a.label} onClick={() => { window.dispatchEvent(new CustomEvent(APPLY_EVENT, { detail: a.payload })); toast.success("현재 문서에 반영했어요.", { description: "경력기술서 편집 화면에서 확인할 수 있어요." }); }} className="inline-flex h-7 items-center gap-1 rounded-[7px] bg-primary px-2.5 text-[12px] font-medium text-primary-fg"><FileInput className="size-3.5" />{a.label}</button>
                   ))}
-                  {m.evidence?.map((e) => (
-                    <Link key={e.href} href={e.href} onClick={() => closePanel(false)} className="inline-flex h-7 items-center gap-1 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:text-fg"><ExternalLink className="size-3" />{e.label}</Link>
-                  ))}
+                  {m.evidence?.map((e) => {
+                    const look = "inline-flex h-7 items-center gap-1 rounded-[7px] border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:text-fg";
+                    return e.href.startsWith("http") // 채용 사이트의 공고나 받은 메일은 새 창으로
+                      ? <a key={e.href} href={e.href} target="_blank" rel="noreferrer" className={look}><ExternalLink className="size-3" />{e.label}</a>
+                      : <Link key={e.href} href={e.href} onClick={() => closePanel(false)} className={look}><ExternalLink className="size-3" />{e.label}</Link>;
+                  })}
                 </div>
               ) : null}
+              {m.asks?.map((q) => <button key={q} type="button" disabled={!!typing} onClick={() => send(q)} className="mt-2 inline-flex min-h-8 items-center rounded-[9px] bg-primary px-3 py-1 text-left text-[12.5px] font-medium text-primary-fg disabled:opacity-50">{q}</button>)}
             </div>
           </div>
         ))}
@@ -144,14 +185,14 @@ export function AIChat({ compact }: { compact?: boolean }) {
             <Sig size={28} mood="working" />
             <div role="status" className="flex items-center gap-1 rounded-[14px] border border-border bg-surface-2 px-3.5 py-3">
               {[0, 1, 2].map((i) => <span key={i} className="size-1.5 rounded-full bg-muted animate-pulse-dot" style={{ animationDelay: `${i * 0.18}s` }} />)}
-              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : typing === "알림" ? "알림 시각을 읽는 중" : "내 자료에서 찾는 중"}</span>}
+              {typing !== "바로" && <span className="ml-1.5 text-[12px] text-muted">{typing === "깨우는 중" ? "서버를 깨우는 중이에요 (1분쯤)" : typing === "알림" ? "알림 시각을 읽는 중" : typing === "메일" ? "메일로 온 공고를 보는 중" : "내 자료에서 찾는 중"}</span>}
             </div>
           </div>
         )}
       </div>
       <div className="border-t border-border p-3">
         <div className={cn("mb-2 flex gap-1.5 overflow-x-auto scroll-thin", chat.length === 0 && "hidden")}>
-          {suggestions(ctx).map((s) => (
+          {asks.map((s) => (
             <button key={s} onClick={() => send(s)} className="h-7 shrink-0 rounded-full border border-border bg-surface px-2.5 text-[12px] text-fg-2 hover:border-primary hover:text-primary">{s}</button>
           ))}
         </div>
@@ -194,9 +235,31 @@ const onScroll = (cb: () => void) => { window.addEventListener("scroll", cb, { p
 /** 화면을 조금이라도 내렸는지. 내려서 읽는 동안에는 버튼을 얼굴만 남겨 다른 버튼을 덜 가린다 */
 const useScrolled = () => React.useSyncExternalStore(onScroll, () => window.scrollY > 40, () => false);
 
+/** 시그가 아직 말하지 않은 메일 공고 수 */
+export const MailCount = ({ n }: { n: number }) => <span className="num absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface bg-error px-1 text-[10px] leading-none font-bold text-white" aria-hidden>{n > 9 ? "9+" : n}</span>;
+
+/** 메일로 온 공고가 있으면 홈에서 한 번 보이는 말풍선. 휴대폰에서도 보인다 */
+function useMailBubble() {
+  const home = usePathname() === "/dashboard";
+  const open = useUI((s) => s.aiPanelOpen);
+  const { account, untold, fresh: read } = useMailNews(home || open);
+  const hint = useMailTalk((s) => s.hint);
+  const known = useMailTalk((s) => (account ? s.hinted[account] : undefined));
+  const fresh = notYet(untold, known);
+  const show = home && !open && read && fresh.length > 0;
+  const dismiss = React.useCallback(() => { if (account) hint(account, untold); }, [account, hint, untold]);
+  React.useEffect(() => {
+    if (!show) return;
+    const timer = setTimeout(dismiss, 15_000);
+    return () => clearTimeout(timer);
+  }, [show, dismiss]);
+  return { show, dismiss, text: show ? mailHint(fresh) : "", count: mailPosts(untold).length };
+}
+
 export function AIPanel() {
   const { aiPanelOpen, setAiPanel } = useUI();
   const { user } = useMe();
+  const mail = useMailBubble();
   const hello = useHelloBubble(aiPanelOpen);
   const dismissHello = hello.dismiss;
   const small = useScrolled() && !aiPanelOpen;
@@ -213,7 +276,19 @@ export function AIPanel() {
   const launcher = "fixed right-6 bottom-6 z-[61] hidden items-center rounded-full bg-gradient-to-br from-[#7c6cf6] via-primary to-[#4338ca] text-white shadow-[0_12px_32px_-10px_rgba(79,70,229,0.75)] outline-offset-4 transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_36px_-10px_rgba(79,70,229,0.85)] active:translate-y-0 lg:inline-flex";
   return (
     <>
-      {hello.show && (
+      {mail.show && (
+        <div className="fixed inset-x-4 bottom-[calc(92px+env(safe-area-inset-bottom))] z-[49] mx-auto max-w-[340px] animate-slide-up lg:inset-x-auto lg:right-6 lg:bottom-[92px] lg:z-[61] lg:w-[320px]" role="status">
+          <div className="relative rounded-[16px] border border-border bg-surface p-3.5 pr-9 shadow-pop">
+            <button type="button" onClick={mail.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label="메일 소식 닫기"><X className="size-3.5" /></button>
+            <button type="button" onClick={() => { mail.dismiss(); setAiPanel(true); }} className="flex items-start gap-2.5 text-left">
+              <Sig size={32} mood="wink" className="shrink-0" />
+              <span className="text-[13px] leading-relaxed text-fg-2"><b className="font-semibold text-fg">{callName(user.name)}님, 메일로 공고 소식이 왔어요</b><br />{mail.text} <span className="font-medium whitespace-nowrap text-primary">시그와 보기</span></span>
+            </button>
+            <span className="absolute -bottom-1.5 left-1/2 size-3 -translate-x-1/2 rotate-45 border-r border-b border-border bg-surface lg:right-10 lg:left-auto lg:translate-x-0" aria-hidden />
+          </div>
+        </div>
+      )}
+      {hello.show && !mail.show && (
         <div className="fixed right-6 bottom-[92px] z-[61] hidden w-[280px] animate-slide-up lg:block" role="status">
           <div className="relative rounded-[16px] border border-border bg-surface p-3.5 pr-8 shadow-pop">
             <button type="button" onClick={hello.dismiss} className="absolute top-2 right-2 rounded-[6px] p-1 text-muted hover:bg-surface-2 hover:text-fg" aria-label="안내 닫기"><X className="size-3.5" /></button>
@@ -230,7 +305,7 @@ export function AIPanel() {
         onClick={() => setAiPanel(!aiPanelOpen)}
         aria-expanded={aiPanelOpen}
         aria-controls="ai-manager"
-        aria-label={aiPanelOpen ? "AI 매니저 닫기" : "AI 매니저 열기"}
+        aria-label={aiPanelOpen ? "AI 매니저 닫기" : mail.count ? `AI 매니저 열기, 메일로 온 공고 ${mail.count}개` : "AI 매니저 열기"}
         className={cn(launcher, aiPanelOpen ? "size-14 justify-center" : small ? "size-12 justify-center" : "h-14 gap-2.5 pr-5 pl-1.5")}
         title={small ? "AI 매니저" : undefined}
       >
@@ -240,7 +315,7 @@ export function AIPanel() {
           <>
             <span className={cn("relative flex items-center justify-center rounded-full bg-white", small ? "size-10" : "size-11")}>
               <Sig size={small ? 32 : 36} mood="happy" />
-              <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />
+              {mail.count ? <MailCount n={mail.count} /> : <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />}
             </span>
             {!small && <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>}
           </>
