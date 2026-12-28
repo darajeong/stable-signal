@@ -12,7 +12,7 @@ import { Switch } from "@/components/ui/overlay";
 import type { CareerSheet } from "@/components/studio/use-career-sheet";
 import { INTRO_PARTS, introLines, type IntroPart } from "@/features/career-intro";
 import { differing, unsure } from "@/features/career-history";
-import { emptyYears, hiddenParts, isOn, setOn, sheetText, statusOf, type SheetSort, type SheetStatus } from "@/features/career-sheet";
+import { emptyYears, hiddenParts, isOn, setOn, SHEET_SORTS, sheetText, statusOf, type SheetSort, type SheetStatus } from "@/features/career-sheet";
 import { useUserData } from "@/stores/data";
 import { cn } from "@/lib/utils";
 
@@ -57,8 +57,8 @@ export function SheetOutline({ projects, sheet, hasPosting, looking, onEdit, onI
         </ul>
         <div className="mt-3 flex items-center gap-2 border-t border-border pt-4">
           <h2 className="flex-1 text-[14px] font-semibold">프로젝트 <span className="num">{on.length}</span>개</h2>
-          <NativeSelect aria-label="프로젝트 순서" className="h-9 w-auto rounded-[9px] pl-3 text-[12.5px]" value={plan.sort} onChange={(e) => { const sort = e.target.value as SheetSort; setPlan(() => ({ sort, ...(sort === "custom" && { order: projects.map((p) => p.id) }) })); }}>
-            <option value="recent">최근 순</option>{(hasPosting || plan.sort === "fit") && <option value="fit">{hasPosting ? "공고에 가까운 순" : "직무에 가까운 순"}</option>}<option value="custom">정해 둔 순서</option>
+          <NativeSelect aria-label="프로젝트 순서" className="h-9 w-auto rounded-[9px] pl-3 text-[12.5px]" value={plan.sort} onChange={(e) => { const sort = e.target.value as SheetSort; setPlan(() => ({ sort, ...(sort === "custom" && !plan.order.length && { order: projects.map((p) => p.id) }) })); }}>
+            {SHEET_SORTS.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}{(hasPosting || plan.sort === "fit") && <option value="fit">{hasPosting ? "공고에 가까운 순" : "직무에 가까운 순"}</option>}{(plan.sort === "custom" || plan.order.length > 0) && <option value="custom">정해 둔 순서</option>}
           </NativeSelect>
         </div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

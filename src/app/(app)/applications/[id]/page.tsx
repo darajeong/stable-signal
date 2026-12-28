@@ -102,7 +102,6 @@ function Inner() {
 
       <div className="mt-4 flex flex-wrap gap-3 text-sm">
         <Link className="text-primary hover:underline" href="/applications?view=list">지원 목록으로</Link>
-        <Link className="text-primary hover:underline" href={`/my/company-fit?job=${job.id}`}>기업 궁합 보기</Link>
         {canCompareOffers(app.stage) && <><Link className="text-primary hover:underline" href={`/applications/offers?app=${app.id}`}>이 지원 건의 처우 비교</Link><Link className="text-primary hover:underline" href={`/applications/onboarding?app=${app.id}`}>이 지원 건의 입사 준비</Link></>}
         {(app.stage === "지원 철회" || app.stage === "불합격") && <Link className="text-primary hover:underline" href={`/applications/${app.id}?tab=history`}>종료 사유와 재도전 근거</Link>}
       </div>

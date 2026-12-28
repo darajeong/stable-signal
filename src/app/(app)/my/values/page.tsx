@@ -47,7 +47,7 @@ function ValueQuestions() {
       <Callout tone="primary" title="왜 미리 정리해 둬야 할까요?" className="mb-5">
         면접에서는 준비한 답 뒤에 더 깊은 질문이 이어져요. 평소에 내 생각을 적어 두면, 어떤 질문이 와도 내 기준으로 답할 수 있어요.
       </Callout>
-      <div className="mb-3 flex flex-wrap gap-3 text-sm text-primary"><Link href="/my/company-fit" className="hover:underline">기업 궁합 비교</Link><Link href="/my/fortune" className="hover:underline">오늘의 면접 운세</Link></div>
+      <div className="mb-3 flex flex-wrap gap-3 text-sm text-primary"><Link href="/my/fortune" className="hover:underline">오늘의 면접 운세</Link></div>
       <div className="mb-5 flex items-center gap-3"><span className="num text-[13px] text-muted">{progress} / 30 답변</span><Progress value={(progress / 30) * 100} className="flex-1" /></div>
       <div className="grid gap-5 lg:grid-cols-[1fr_380px]">
         {mode !== "all" ? (

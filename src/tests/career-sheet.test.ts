@@ -51,7 +51,7 @@ describe("경력기술서 쓰기", () => {
     expect(ids("custom", ["mid", "old"])).toEqual(["mid", "old", "now"]);
     // 기본 경력기술서는 전에 '직무에 가까운 순'이었어도 최근 것부터 놓는다
     const fit: SheetPlan = { ...EMPTY_PLAN, sort: "fit" };
-    expect([basePlan("none", fit).sort, basePlan("job:1", fit).sort, basePlan("none", { ...fit, sort: "custom" }).sort]).toEqual(["recent", "fit", "custom"]);
+    expect([basePlan("none", fit).sort, basePlan("job:1", fit).sort, basePlan("none", { ...fit, sort: "custom" }).sort]).toEqual(["name", "fit", "custom"]);
   });
 
   it("작성 기준은 권하기만 한다", () => {

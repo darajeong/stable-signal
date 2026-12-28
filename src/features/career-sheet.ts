@@ -6,13 +6,15 @@
 import { INTRO_PARTS, introLines, TAIL_PARTS, type IntroFacts, type IntroPart } from "@/features/career-intro";
 import { careerPosting, type PostingSource } from "@/features/career-target";
 import type { JobRecord } from "@/features/job-history";
-import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, type SheetText } from "@/features/project-format";
+import { MAX_ROLES, periodText, rolesOf, sheetLines, sheetOf, sortProjects as byProjectSort, type ProjectSort, type SheetText } from "@/features/project-format";
 import type { Block } from "@/features/resume";
 import { hidePersonal, type AiPosting, type MatchAi, type SheetAi } from "@/features/site-ai/client";
 import type { Project, ProjectNote, Resume } from "@/types";
 import { hashString } from "@/lib/utils";
 
-export type SheetSort = "recent" | "fit" | "custom";
+/** name·period·added는 내 경험과 같은 정렬이다. recent는 전에 쓰던 기본값이라 이름순으로 읽는다 (basePlan) */
+export type SheetSort = "name" | "period" | "added" | "recent" | "fit" | "custom";
+export const SHEET_SORTS: { value: SheetSort; label: ProjectSort }[] = [{ value: "name", label: "프로젝트 이름순" }, { value: "period", label: "프로젝트 기간순" }, { value: "added", label: "입력 최신순" }];
 export interface SheetItem extends SheetAi {
   /** AI가 쓴 시각. 처음부터 직접 썼으면 없다 */ madeAt?: string;
   /** 내가 확인했거나 고친 시각 */ checkedAt?: string;
@@ -24,7 +26,7 @@ export interface SheetItem extends SheetAi {
 /** 공고를 읽고 고른 것. seen은 그때 있던 프로젝트. 나중에 생긴 프로젝트는 직접 켜기 전까지 넣지 않는다 */
 export interface SheetMatch extends MatchAi { seen: string[]; at: string }
 export interface SheetPlan { match?: SheetMatch; items: Record<string, SheetItem>; sort: SheetSort; order: string[]; excluded: string[]; /** 문서에서 뺄 소개 부분(학력, 강점 등). 정하지 않았으면 있는 것을 모두 넣는다 */ hide?: IntroPart[]; /** 예전 스위치. false면 소개를 모두 뺀 것 */ facts?: boolean }
-export const EMPTY_PLAN: SheetPlan = { items: {}, sort: "recent", order: [], excluded: [] };
+export const EMPTY_PLAN: SheetPlan = { items: {}, sort: "name", order: [], excluded: [] };
 
 /* ── 지원 직무 ── */
 export interface SheetTarget { key: string; label: string; group: "희망 직무" | "내 공고"; role?: string; posting?: AiPosting; jobId?: string; custom?: Resume["custom"]; /** 내가 넣은 공고의 기록. brief가 있으면 공고 글은 아직 없다 */ record?: JobRecord }
@@ -155,11 +157,16 @@ export function editItem(p: Project, item: SheetItem | undefined, patch: Partial
 }
 
 /* ── 순서와 점검 ── */
-/** 공고 없이 쓰는 기본 경력기술서는 최근 것부터 놓는다. 전에 희망 직무로 쓰던 글을 옮겨 오면 '직무에 가까운 순'이 남아 있다 */
-export const basePlan = (key: string, plan: SheetPlan = EMPTY_PLAN): SheetPlan => (key === NO_TARGET && plan.sort === "fit" ? { ...plan, sort: "recent" } : plan);
+/** 처음에는 이름순으로 놓는다. 전에 희망 직무로 쓰던 글을 옮겨 오면 '직무에 가까운 순'이 남아 있다 */
+export const basePlan = (key: string, plan: SheetPlan = EMPTY_PLAN): SheetPlan => (plan.sort === "recent" || (key === NO_TARGET && plan.sort === "fit") ? { ...plan, sort: "name" } : plan);
 const endOf = (p: Project) => (p.period.end === "현재" ? "9999" : p.period.end || p.period.start);
 const FIT = { 높음: 0, 보통: 1, 낮음: 2 };
 export function sortProjects(projects: Project[], plan: Pick<SheetPlan, "items" | "sort" | "order">): Project[] {
+  const same = SHEET_SORTS.find((x) => x.value === plan.sort);
+  if (same) { // 다듬은 이름이 있으면 화면에 보이는 그 이름으로 늘어놓는다
+    const own = new Map(projects.map((p) => [p.id, p]));
+    return byProjectSort(projects.map((p) => ({ ...p, name: sheetText(p, plan.items[p.id]).name })), same.label).map((p) => own.get(p.id)!);
+  }
   const recent = (a: Project, b: Project) => endOf(b).localeCompare(endOf(a)) || b.period.start.localeCompare(a.period.start);
   const fit = (p: Project) => FIT[plan.items[p.id]?.fit ?? "보통"];
   const at = (p: Project) => { const i = plan.order.indexOf(p.id); return i < 0 ? plan.order.length : i; };
