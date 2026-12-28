@@ -224,7 +224,7 @@ function ProfileInner() {
           <div className="sm:col-span-2"><FieldLabel htmlFor="desiredRoles" uses={mine ? "추천 공고 · 새 공고 알림 · 메일 속 공고 고르기" : "다른 직무 공고는 조용히 넘겨요"}>희망 직무</FieldLabel><Controller control={control} name="desiredRoles" render={({ field }) => <RolePicker id="desiredRoles" value={field.value} onChange={field.onChange} />} /></div>
           <div><FieldLabel htmlFor="locations" uses={mine ? "추천 공고 · 메일 속 공고 고르기 · '서울'은 서울 전체" : "다른 지역 공고는 조용히 넘겨요 · '서울'은 서울 전체"}>근무 지역</FieldLabel>{tags("locations", REGIONS)}</div>
           <div><FieldLabel htmlFor="workStyle" uses={mine ? "추천 공고 · 메일 속 공고 고르기 · 하이브리드는 원격도 포함" : "다른 근무 형태는 조용히 넘겨요 · 하이브리드는 원격도 포함"}>근무 형태</FieldLabel>{tags("workStyle", ["출근", "하이브리드", "원격"])}</div>
-          <div><FieldLabel htmlFor="companySize" uses={mine ? "기업 궁합 · 대기업 1,000명↑, 중견 300명↑" : "다른 규모는 조용히 넘겨요 · 대기업 1,000명↑, 중견 300명↑"}>기업 규모</FieldLabel>{tags("companySize", ["대기업", "중견", "스타트업", "유니콘", "외국계"])}</div>
+          <div><FieldLabel htmlFor="companySize" uses={mine ? "대기업 1,000명↑, 중견 300명↑" : "다른 규모는 조용히 넘겨요 · 대기업 1,000명↑, 중견 300명↑"}>기업 규모</FieldLabel>{tags("companySize", ["대기업", "중견", "스타트업", "유니콘", "외국계"])}</div>
           <div><FieldLabel htmlFor="desiredSalary" uses={mine ? "처우 협의 · 받은 제안과 비교하는 기준" : "공고 연봉 상한이 이보다 낮으면 알림 대신 '확인 필요'"}>희망 연봉 (만원)</FieldLabel><Input id="desiredSalary" type="number" {...register("desiredSalary")} /></div>
           <div className="sm:col-span-2">
             <FieldLabel htmlFor="interestCompanies" uses={mine ? "추천 공고 맨 앞에 와요. 지역·근무 형태가 달라도 보여 드려요 (직무는 맞아야 해요) · 목록에 없으면 이름 그대로 추가" : "여기 고른 회사는 지역·근무 형태·규모가 달라도 알려요 (직무는 맞아야 해요) · 목록에 없으면 이름 그대로 추가"}>관심 기업</FieldLabel>
