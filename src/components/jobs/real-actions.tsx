@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { ANALYZE_KEY } from "@/components/dashboard/analyze-input";
 import { CompareDialog } from "@/components/jobs/compare";
 import { readState, wakeBackend, type RealPosting } from "@/features/backend/client";
 import { samePosting, unwatchReal, watchReal } from "@/features/backend/real-postings";
@@ -42,6 +43,28 @@ export function useSaveReal() {
     } catch (error) { toast.error("저장하지 못했어요.", { description: why(error) }); } finally { setBusy(""); }
   };
   return { isSaved: (job: RealJob) => !!savedRecord(d.jobHistory, job), busy, toggle };
+}
+
+/** 공고 본문을 가져와 '공고 직접 분석'으로 넘긴다. 공고 검색과 홈의 추천 공고가 같이 쓴다 */
+export function useAnalyzeReal() {
+  const { d } = useUserData();
+  const router = useRouter();
+  const [opening, setOpening] = React.useState<string | null>(null);
+  const analyze = async (job: RealJob) => {
+    if (opening) return;
+    setOpening(job.id);
+    try {
+      const posting = await importRealJob(job);
+      sessionStorage.setItem(ANALYZE_KEY, JSON.stringify({
+        text: posting.text, segment: job.entry ? "신입" : job.years ? "경력" : d.profile.segment || "경력",
+        source: { source: posting.source, url: job.url, company: posting.company },
+      }));
+      router.push(`/jobs/analyze?t=${Date.now()}`); // 같은 화면이 열려 있어도 새 분석이 시작되게 때를 붙인다
+    } catch (error) {
+      toast.error((error as Error).message, { action: { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") } });
+    } finally { setOpening(null); }
+  };
+  return { analyze, opening };
 }
 
 /** 변경 알림. 켜면 서버가 매일 아침 그 공고를 다시 읽는다 (backend/app/recheck.py) */

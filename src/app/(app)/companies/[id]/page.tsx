@@ -10,6 +10,7 @@ import { statementOf, useCompany } from "@/features/dart/use-dart";
 import { latestVersion } from "@/features/agent/engine";
 import { withJob } from "@/features/job-journey";
 import { JOBS, currentVersion } from "@/mocks/jobs";
+import { withoutSampleJobs } from "@/features/report";
 import { useData, useUserData } from "@/stores/data";
 import { CompanyWait, ReadReport } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
@@ -35,7 +36,7 @@ export default function CompanyPage() {
 function Inner() {
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const state = useCompany(id);
   const { c, data: dart, live } = state;
   const [theme, setTheme] = React.useState<number | null>(null);
@@ -47,14 +48,14 @@ function Inner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- c와 settled는 그릴 때마다 새로 만들어진다. 내용이 바뀔 때만 적는다
   }, [c?.id, settled?.fetchedAt, settled?.noted, update]);
   if (!c || !dart) return <CompanyWait state={state} />;
-  const { note, noted, profile, employees, segments, rnd, report } = dart;
+  const { note, noted, profile, employees, segments, rnd, report } = mine ? withoutSampleJobs(dart) : dart;
   const fs = statementOf(dart), hasFs = fs.years.length > 0;
   const y = fs.years.at(-1) ?? NO_YEAR, p = fs.years.at(-2);
   const r = ratios(y, p), pr = p && ratios(p, fs.years.at(-3));
   const src = sourceLine(fs);
   const reportSrc = `자료 출처 · 금융감독원 DART ${report?.title ?? ""}`;
   const dis = dart.disclosures;
-  const jobs = JOBS.filter((j) => j.companyId === c.id);
+  const jobs = mine ? [] : JOBS.filter((j) => j.companyId === c.id);
   const comps = COMPANIES.filter((x) => c.competitors.includes(x.id) && dartSummary(x.id));
   const growth = segments && segments.years.length > 1 ? segmentGrowth(segments) : [];
   const gap = (a: number | null, b?: number | null) => (a === null || b === null || b === undefined ? undefined : a - b);

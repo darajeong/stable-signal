@@ -264,7 +264,8 @@ export function JobPicker() {
 
 /** 기업 화면 맨 아래 (주소를 읽으므로 스스로 Suspense) */
 export function CompanyNextStepFor({ companyId, name }: { companyId: string; name?: string }) {
-  if (isCorpCode(companyId)) return ( // DART에서 찾은 회사에는 예제 공고가 없다. 본인이 찾은 공고를 넣게 한다
+  const { mine } = useUserData();
+  if (mine || isCorpCode(companyId)) return ( // 로그인한 사람과 DART에서 찾은 회사에는 예제 공고를 쓰지 않는다. 본인이 찾은 공고를 넣게 한다
     <NextBox className="mt-8" title={`${name} 공고가 있나요?`} desc="공고 링크나 글을 넣으면 내 경험과 비교하고, 지원서와 면접 준비까지 이어서 할 수 있어요.">
       <Link href="/jobs/analyze"><Button size="sm">공고 넣기<ArrowRight /></Button></Link>
     </NextBox>

@@ -73,20 +73,22 @@ const TONES: Tone[] = ["기본", "진정성 있는", "논리적인", "열정적�
 
 function Inner() {
   const sp = useSearchParams();
-  const { d } = useUserData();
+  const { d, mine } = useUserData();
   const update = useData((s) => s.update);
   const opened = d.coverLetters.find((c) => c.id === sp.get("id"));
   // 회사·직무: 목록에서 고르거나 직접 입력. 기업 분석 목록에 없는 회사는 companyId가 'custom:회사명'
   const askedJob = JOBS.find((j) => j.id === sp.get("job"));
   const my = useMyPosting(); // 직접 넣은 공고로 이어 왔을 때(?record=)
-  const startId = opened?.companyId ?? askedJob?.companyId ?? my?.companyId ?? sp.get("company") ?? "lg";
-  const [companyName, setCompanyName] = React.useState(opened?.companyName ?? COMPANIES.find((c) => c.id === startId)?.name ?? (startId.startsWith("custom:") ? startId.slice(7) : "LG전자"));
+  /** 로그인한 사람이 그냥 열면 마지막으로 쓰던 회사부터. 처음이면 비워 두고 시작한다 */
+  const latest = mine ? [...d.coverLetters].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0] : undefined;
+  const startId = opened?.companyId ?? askedJob?.companyId ?? my?.companyId ?? sp.get("company") ?? (mine ? latest?.companyId ?? "" : "lg");
+  const [companyName, setCompanyName] = React.useState(opened?.companyName ?? COMPANIES.find((c) => c.id === startId)?.name ?? (startId.startsWith("custom:") ? startId.slice(7) : mine ? "" : "LG전자"));
   const coName = companyName.trim();
   const company = COMPANIES.find((c) => c.name === coName);
   const companyId = company ? company.id : `custom:${coName}`;
-  const jobsOf = company ? JOBS.filter((j) => j.companyId === company.id) : [];
+  const jobsOf = company && !mine ? JOBS.filter((j) => j.companyId === company.id) : [];
   const history = (d.jobHistory ?? []).filter((r) => r.companyName === coName);
-  const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? my?.record.title ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? "");
+  const [jobTitle, setJobTitle] = React.useState(opened?.jobTitle ?? my?.record.title ?? JOBS.find((j) => j.id === (opened?.jobId ?? sp.get("job")))?.title ?? jobsOf[0]?.title ?? (latest?.companyId === startId ? latest.jobTitle : undefined) ?? "");
   const job = jobsOf.find((j) => j.title === jobTitle.trim());
   const rec = history.find((r) => r.title === jobTitle.trim());
   const [roleOverride, setRoleOverride] = React.useState<RoleKey | null>(opened?.roleKey ?? null);
@@ -137,7 +139,7 @@ function Inner() {
   const pickCompany = (name: string) => {
     setCompanyName(name);
     const known = COMPANIES.find((c) => c.name === name);
-    const firstJob = known ? JOBS.find((j) => j.companyId === known.id)?.title : (d.jobHistory ?? []).find((r) => r.companyName === name)?.title;
+    const firstJob = known && !mine ? JOBS.find((j) => j.companyId === known.id)?.title : (d.jobHistory ?? []).find((r) => r.companyName === name)?.title;
     setJobTitle(firstJob ?? "");
     setRoleOverride(null);
     setSelId(null);

@@ -153,7 +153,7 @@ export default function SettingsPage() {
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.billing = el; }}>
             <div className="py-4 text-[16px] font-semibold">구독 관리</div>
-            <Row title={`현재 플랜 · ${s.plan}`} desc={`${mine ? "지금은" : "게스트 데모에서는"} 모든 유료 기능이 열려 있어요. 실제 결제는 연결되지 않아요.`}><div className="flex gap-2"><Segmented size="sm" value={s.plan} onChange={(v) => { set({ plan: v }); toast(`${v} 플랜으로 전환했어요 (모의).`); }} options={[{ value: "Free", label: "Free" }, { value: "Pro", label: "Pro" }]} /><Link href="/pricing"><Button size="xs" variant="secondary"><FileText />요금제</Button></Link></div></Row>
+            {mine ? <Row title="무료로 쓰고 있어요" desc="지금은 모든 기능을 무료로 쓸 수 있어요. 카드를 등록하거나 결제할 일이 없어요."><Link href="/pricing"><Button size="xs" variant="secondary"><FileText />요금제</Button></Link></Row> : <Row title={`현재 플랜 · ${s.plan}`} desc={`${mine ? "지금은" : "게스트 데모에서는"} 모든 유료 기능이 열려 있어요. 실제 결제는 연결되지 않아요.`}><div className="flex gap-2"><Segmented size="sm" value={s.plan} onChange={(v) => { set({ plan: v }); toast(`${v} 플랜으로 전환했어요 (모의).`); }} options={[{ value: "Free", label: "Free" }, { value: "Pro", label: "Pro" }]} /><Link href="/pricing"><Button size="xs" variant="secondary"><FileText />요금제</Button></Link></div></Row>}
           </Card>
           <Card className="scroll-mt-32 px-6 py-2" ref={(el) => { refs.current.history = el; }}>
             <div className="py-4 text-[16px] font-semibold">승인 및 실행 이력</div>

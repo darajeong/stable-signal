@@ -13,6 +13,7 @@ import { CompanyNextStepFor } from "@/components/journey/journey";
 import { Badge, Card, Chip, Empty, InferBadge, SourceBadge } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn, fmtDate } from "@/lib/utils";
+import { useUserData } from "@/stores/data";
 
 type Filter = FilingKind | "정정";
 const KINDS: Filter[] = ["정기보고서", "주요사항", "거래소 공시", "감사보고서", "정정"];
@@ -25,6 +26,7 @@ function Inner() {
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
   const state = useCompany(id);
+  const { mine } = useUserData();
   const { c, data: dart, live } = state;
   const [kind, setKind] = React.useState<Filter | null>(null);
   const [count, setCount] = React.useState(20);
@@ -37,7 +39,7 @@ function Inner() {
   const sel = selection?.entry === entry ? selection.no : entry;
   // 처음에는 ChatGPT가 정리해 둔 공시를 보여 준다
   const cur = list.find((x) => x.no === sel) ?? list.find((x) => dart.filings[x.no]) ?? list[0];
-  const demo = !isCorpCode(id) && (
+  const demo = !mine && !isCorpCode(id) && (
     <details key="demo" className="mt-6 rounded-[14px] border border-dashed border-border px-5 py-4" open={!!demoEntry}>
       <summary className="cursor-pointer text-sm font-medium text-fg-2">시연용 · 예시 공시로 시그의 알림 흐름 보기 <span className="font-normal text-muted">(실제 공시가 아니에요)</span></summary>
       <div className="mt-4"><DemoDisclosures id={id} entry={demoEntry} /></div>

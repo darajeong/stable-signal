@@ -185,6 +185,18 @@ body {
 
 *:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 6px; }
 
+/* 누를 수 있는 것에는 손가락 모양이 나온다. 컴포넌트가 정한 모양(끌기 손잡이의 grab 등)이 이것을 이긴다 */
+@layer base {
+  :where(button, summary, select, label:has(> input:is([type="checkbox"], [type="radio"], [type="file"])), input:is([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]),
+    [role="button"], [role="tab"], [role="switch"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { cursor: pointer; }
+  ::-webkit-calendar-picker-indicator { cursor: pointer; }
+  :where(button, select, input, textarea):disabled, [aria-disabled="true"], [data-disabled] { cursor: not-allowed; }
+  /* 스스로 정한 음영(hover:)이 없는 단추·링크·접는 제목도 마우스를 올리면 살짝 옅어진다. 이미 고른 탭과, 안쪽이 스스로 바뀌는 것은 뺀다 */
+  @media (hover: hover) {
+    :where(button, a[href], summary, label:has(> input:is([type="checkbox"], [type="radio"], [type="file"]))):where(:not([class*="hover:"], :disabled, [aria-selected="true"], [aria-pressed="true"], [aria-current], [data-state="active"])):where(:not(:has([class*="hover:"]))):hover { opacity: .72; }
+  }
+}
+
 .skeleton {
   background: linear-gradient(90deg, var(--surface-2) 0px, var(--surface-3) 120px, var(--surface-2) 240px);
   background-size: 800px 100%;

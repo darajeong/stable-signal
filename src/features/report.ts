@@ -22,6 +22,9 @@ export function projectFor(need: string, projects: Project[]): Project | undefin
     .filter((x) => x.hit > 0).sort((a, b) => b.hit - a.hit)[0]?.p;
 }
 
+/** 로그인한 사람의 화면: 예제 공고와 이어 쓴 '채용 배경'을 뺀다. 공시와 재무로 쓴 나머지는 그대로다 */
+export const withoutSampleJobs = (dart: DartCompany): DartCompany => (dart.note.hiring.length ? { ...dart, note: { ...dart.note, hiring: [] } } : dart);
+
 export function buildReport(c: Company, dart: DartCompany, projects: Project[], posting?: JobVersion): RPage[] {
   const { note, profile, employees, segments, rnd, report, filings } = dart;
   const fs = mainStatement(dart.finance);
