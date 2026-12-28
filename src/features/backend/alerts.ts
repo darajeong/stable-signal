@@ -43,23 +43,24 @@ export interface AlertRow {
 /** 서버에 맡길 것만 고른다. 경력기술서, 프로젝트, 메모는 넣지 않는다. */
 export function alertWatch(d: Pick<UserData, "applications" | "calendar" | "profile" | "settings">, name: string, today = seoulDay()): AlertWatch {
   const on = (kind: AlertKind) => alertOn(d.settings, kind);
-  const titleOf = (a: Application) => (getJob(a.jobId)?.title ?? "").slice(0, 200);
+  const nameOf = (a: Application) => (a.posting?.company ?? co(a.companyId)?.name ?? "").slice(0, 100);
+  const titleOf = (a: Application) => (a.posting?.title ?? getJob(a.jobId)?.title ?? "").slice(0, 200);
   const refOf = (a?: Application) => (a && /^[\w-]{1,120}$/.test(a.id) ? { ref: a.id } : {});
-  const known = d.applications.filter((a) => co(a.companyId));
+  const known = d.applications.filter(nameOf);
   return {
     name, roles: d.profile.desiredRoles.map((r) => r.slice(0, 100)).slice(0, 20), years: yearsOf(d.profile),
     jobs: on("new") || on("retry"), new: on("new"), retry: on("retry"), change: on("change"), due: on("deadline"), days: autoAlerts(d.settings).days,
     deadlines: !on("deadline") ? [] : known.filter((a) => a.stage === "지원 준비" && seoulDay(a.deadline) >= today)
-      .map((a) => ({ company: co(a.companyId).name, title: titleOf(a), date: seoulDay(a.deadline), ...refOf(a) })).slice(0, 100),
+      .map((a) => ({ company: nameOf(a), title: titleOf(a), date: seoulDay(a.deadline), ...refOf(a) })).slice(0, 100),
     interviews: !on("eve") ? [] : d.calendar.filter((c) => c.kind === "면접" && seoulDay(c.date) >= today).flatMap((c) => {
       const app = d.applications.find((a) => a.id === c.applicationId);
       if (app && ENDED.has(app.stage)) return [];
       // 지원 건과 이어지지 않은 일정은 제목으로 부른다: '카카오 1차 면접' → '카카오 1차'
-      const company = (app && co(app.companyId)?.name) || c.title.replace(/\s*면접\s*$/, "").trim();
+      const company = (app && nameOf(app)) || c.title.replace(/\s*면접\s*$/, "").trim();
       return company ? [{ company: company.slice(0, 100), title: c.title.slice(0, 200), date: seoulDay(c.date), ...refOf(app) }] : [];
     }).slice(0, 100),
     past: known.filter((a) => (a.stage === "불합격" || a.stage === "지원 철회") && a.outcome?.reason?.trim())
-      .map((a) => ({ company: co(a.companyId).name, title: titleOf(a), reason: a.outcome!.reason!.trim().slice(0, 1000) })).slice(0, 30),
+      .map((a) => ({ company: nameOf(a), title: titleOf(a), reason: a.outcome!.reason!.trim().slice(0, 1000) })).slice(0, 30),
   };
 }
 
@@ -135,8 +136,7 @@ export async function readAlerts() {
   return api<{ slack: boolean; alerts: AlertRow[] }>(`alerts?id=${alertId()}`, { headers: keyHeader() });
 }
 
-async function tellNow(kind: "passed" | "ready", companyId: string, target: string, fullName: string) {
-  const company = co(companyId)?.name;
+async function tellNow(kind: "passed" | "ready", company: string | undefined, target: string, fullName: string) {
   if (!company || !alertsOn() || !alertOn(current().settings, kind)) return;
   try {
     await wakeBackend();
@@ -152,10 +152,10 @@ async function tellNow(kind: "passed" | "ready", companyId: string, target: stri
 }
 
 /** 서류 합격으로 바꿔 면접 준비 자료가 만들어졌을 때 */
-export const tellPassed = (app: Pick<Application, "id" | "companyId">, fullName: string) => tellNow("passed", app.companyId, app.id, fullName);
+export const tellPassed = (app: Pick<Application, "id" | "companyId" | "posting">, fullName: string) => tellNow("passed", app.posting?.company ?? co(app.companyId)?.name, app.id, fullName);
 
 /** 아직 내지 않은 공고의 지원서 수정안을 승인했을 때 */
 export function tellReady(a: Pick<ApprovalRequest, "id" | "kind" | "companyId" | "jobId">, fullName: string) {
   const app = current()?.applications.find((x) => x.jobId === a.jobId);
-  if (a.kind === "경력기술서 수정안" && (!app || acceptsNewSubmission(app.stage))) void tellNow("ready", a.companyId, a.id, fullName);
+  if (a.kind === "경력기술서 수정안" && (!app || acceptsNewSubmission(app.stage))) void tellNow("ready", co(a.companyId)?.name, a.id, fullName);
 }

@@ -3,14 +3,15 @@ import { BackendResultCard } from "@/components/agents/backend-result-card";
 import { applicationDeadline, canCompareOffers } from "@/features/application-status";
 import { tellPassed } from "@/features/backend/alerts";
 import { coverLetterHref, coverLetterJob } from "@/features/cover-letter";
+import { AddMail, OutcomeForm } from "@/components/applications/parts";
+import { MyApplication } from "@/components/applications/my-application";
 import * as React from "react";
 import { fixJosa } from "@/lib/josa";
 import Link from "next/link";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
-import { ArrowRight, Bookmark, BookmarkCheck, FileText, Inbox, Landmark, Mail, PenLine, RefreshCw, RotateCcw, Send, Sparkles } from "lucide-react";
-import { APP_STAGES, type AppStage, type ApprovalRequest, type CompetencyKey } from "@/types";
+import { ArrowRight, Bookmark, BookmarkCheck, FileText, Inbox, Landmark, Mail, PenLine, RotateCcw, Send, Sparkles } from "lucide-react";
+import { APP_STAGES, type AppStage, type ApprovalRequest } from "@/types";
 import { RetryView, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
-import { COMPETENCIES } from "@/mocks/competencies";
 import { useData, useUserData } from "@/stores/data";
 import { Badge, Callout, Card, CardHeader, CompanyMark, Empty, Input, Label, MockBadge, NativeSelect, Stat, Textarea } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ import { analyzeVersion, matchJob } from "@/features/analysis";
 import { buildBaseResumeHtml } from "@/features/resume";
 import { dartSummary, pctText, ratios, shortWon } from "@/features/dart/data";
 import { journeyFor, tailoredQuestions } from "@/features/job-journey";
-import { cn, fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
+import { fmtDate, fmtDateTime, fromNow, uid } from "@/lib/utils";
 import { toast } from "sonner";
 
 export default function WorkspacePage() {
@@ -37,7 +38,7 @@ function Inner() {
   const { id } = useParams<{ id: string }>();
   const sp = useSearchParams();
   const router = useRouter();
-  const { d, user } = useUserData();
+  const { d, user, mine } = useUserData();
   const update = useData((s) => s.update);
   const move = useData((s) => s.moveApplication);
   const app = d.applications.find((a) => a.id === id);
@@ -54,6 +55,7 @@ function Inner() {
   }, [fallback, router, sp]);
   if (!app && fallback) return <Empty icon={<Sig mood="happy" size={56} />} title="지금 사용자의 작업 공간으로 이동하고 있어요." desc="사용자별 작업 공간은 서로 분리돼요." />;
   if (!app) return <Empty icon={<Sig mood="concerned" size={56} />} title="지원 건을 찾을 수 없어요." desc="다른 사용자의 지원 건이거나 삭제되었을 수 있어요. 사용자별 작업 공간은 서로 분리돼요." action={<Link href="/applications"><Button size="sm">지원 현황으로</Button></Link>} />;
+  if (mine) return <MyApplication app={app} tab={requestedTab} setTab={setTab} />;
   const c = co(app.companyId);
   const job = getJob(app.jobId);
   const versions = d.jobVersions[app.jobId];
@@ -261,16 +263,6 @@ function HRTab({ appId, companyName }: { appId: string; companyName: string }) {
   );
 }
 
-function AddMail({ appId }: { appId: string }) {
-  const update = useData((s) => s.update);
-  const [open, setOpen] = React.useState(false);
-  const [text, setText] = React.useState("");
-  if (!open) return <Button size="xs" variant="secondary" onClick={() => setOpen(true)}><RefreshCw />HR 메일 붙여넣기</Button>;
-  return (
-    <div className="space-y-2"><Textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder="받은 메일 본문을 붙여넣으세요" /><div className="flex gap-2"><Button size="xs" onClick={() => { if (!text.trim()) return; update((dd) => ({ applications: dd.applications.map((a) => (a.id === appId ? { ...a, hrMails: [{ id: uid("mail"), at: new Date().toISOString(), from: "붙여넣은 메일", subject: text.split("\n")[0].slice(0, 40), body: text, direction: "수신" as const }, ...a.hrMails] } : a)) })); setText(""); setOpen(false); toast.success("메일을 등록했어요."); }}>등록</Button><Button size="xs" variant="ghost" onClick={() => setOpen(false)}>취소</Button></div></div>
-  );
-}
-
 /** 승인된 공시 기반 면접 포인트 */
 function InsightsCard({ appId, pendingCount, companyId }: { appId: string; pendingCount: number; companyId: string }) {
   const { d } = useUserData();
@@ -288,27 +280,6 @@ function InsightsCard({ appId, pendingCount, companyId }: { appId: string; pendi
           </li>
         ))}</ul>
       )}
-    </Card>
-  );
-}
-
-const WEAK_OPTIONS: CompetencyKey[] = ["data", "sql", "communication", "strategy", "partnership", "global", "pm", "leadership", "research", "performance"];
-
-/** 탈락·철회 사유 기록 — 재도전 판단(사건 2)의 근거가 된다 */
-function OutcomeForm({ appId }: { appId: string }) {
-  const { d } = useUserData();
-  const setOutcome = useData((s) => s.setOutcome);
-  const app = d.applications.find((a) => a.id === appId)!;
-  const [reason, setReason] = React.useState(app.outcome?.reason ?? "");
-  const [weak, setWeak] = React.useState<CompetencyKey[]>(app.outcome?.weakComps ?? []);
-  return (
-    <Card className="p-5">
-      <div className="flex items-center gap-2 text-[15px] font-semibold"><RotateCcw className="size-4 text-primary" />{app.stage === "불합격" ? "탈락" : "철회"} 사유 기록</div>
-      <p className="mt-1 text-[13px] text-muted">같은 회사에 새 자리가 열리면 이 기록을 바탕으로 지난번과 비교해 재도전 전략을 준비해요. 기록이 없으면 판단을 보류해요.</p>
-      <Textarea className="mt-3" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="예: 1차 면접에서 SQL 분석 과정을 구체적으로 설명하지 못함" aria-label="사유" />
-      <div className="mt-3 text-[12px] font-medium text-fg-2">아쉬웠던 역량</div>
-      <div className="mt-1.5 flex flex-wrap gap-1.5">{WEAK_OPTIONS.map((k) => { const on = weak.includes(k); return <button key={k} type="button" aria-pressed={on} onClick={() => setWeak((w) => (on ? w.filter((x) => x !== k) : [...w, k]))} className={cn("rounded-full border px-2.5 py-1 text-[12px] transition", on ? "border-primary bg-primary-surface text-primary" : "border-border text-fg-2 hover:border-border-strong")}>{COMPETENCIES[k]?.label ?? k}</button>; })}</div>
-      <Button size="sm" className="mt-4" disabled={!reason.trim()} onClick={() => { setOutcome(appId, { reason: reason.trim(), weakComps: weak }); toast.success("사유를 기록했어요.", { description: "같은 회사의 새 공고가 오면 재도전 비교에 사용돼요." }); }}>저장</Button>
     </Card>
   );
 }

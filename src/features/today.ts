@@ -8,7 +8,7 @@ import { notificationHref } from "@/features/agent/inbox";
 import { upcomingDeadlines } from "@/features/agent/preparation";
 import { approvalReviewHref, holdReviewHref } from "@/features/agent/review";
 import { applicationDeadline } from "@/features/application-status";
-import { co, job } from "@/lib/lookup";
+import { appInfo } from "@/lib/lookup";
 import { seoulDay, seoulDaysBetween } from "@/lib/schedule";
 import type { UserData } from "@/stores/data";
 
@@ -52,15 +52,15 @@ export function todayItems(d: Source, now = new Date()): TodayItem[] {
     found.push({
       id: `cal:${c.id}:${c.date}`, kind: interview ? "면접" : c.kind === "마감" ? "마감" : "일정", when: `${dayLabel(days)}${c.time && days < 2 ? ` ${c.time}` : ""}`, title: c.title,
       todo: past ? "어땠는지 면접 기록 남기기" : interview ? (days === 0 ? "예상 질문 마지막으로 훑어보기" : "예상 질문으로 연습하기") : TODO[c.kind] ?? "일정 확인하기",
-      href: past ? "/interview/history" : interview && app ? `/interview?job=${encodeURIComponent(app.jobId)}&event=${encodeURIComponent(c.id)}` : app ? `/applications/${app.id}` : "/applications?view=calendar",
+      href: past ? "/interview/history" : interview && app ? `/interview?${app.posting ? "app" : "job"}=${encodeURIComponent(app.posting ? app.id : app.jobId)}&event=${encodeURIComponent(c.id)}` : app ? `/applications/${app.id}` : "/applications?view=calendar",
       due: days === 0 && !past, rank: past ? 45 : days * 20 + (interview ? 0 : 2),
     });
   }
   for (const { application, days } of upcomingDeadlines(d.applications, d.userId, today, d.watchRules)) {
     if (days > 3 || applicationDeadline(application, now) === "접수 마감") continue;
-    const documents = d.jobVersions ? latestVersion(d as UserData, application.jobId)?.documents : undefined;
+    const documents = d.jobVersions && !application.posting ? latestVersion(d as UserData, application.jobId)?.documents : undefined;
     found.push({
-      id: `due:${application.id}`, kind: "마감", when: days === 0 ? "오늘 마감" : `D-${days}`, title: `${co(application.companyId).name} · ${job(application.jobId).title}`,
+      id: `due:${application.id}`, kind: "마감", when: days === 0 ? "오늘 마감" : `D-${days}`, title: appInfo(application).label,
       todo: application.stage === "관심 기업" ? "지원할지 정하기" : documents?.length ? `제출 서류 확인하기 (${documents.slice(0, 3).join(", ")})` : "지원서 마무리하기",
       href: `/applications/${application.id}`, due: days === 0, rank: days * 20 + 1,
     });

@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { appInfo } from "@/lib/lookup";
 import { Command } from "cmdk";
 import * as D from "@radix-ui/react-dialog";
 import { useRouter } from "next/navigation";
@@ -65,7 +66,7 @@ export function CommandPalette() {
               <Command.Group heading="기업" className={group}>
                 {COMPANIES.map((c) => <Command.Item key={c.id} value={`${c.name} ${c.nameEn} ${c.industry}`} className={item} onSelect={() => go(`/companies/${c.id}`)}><Building2 />{c.name}<span className="ml-auto text-[12px] text-muted">{c.industry}</span></Command.Item>)}
               </Command.Group>
-              {data && <><Command.Group heading="내 지원 건" className={group}>{data.applications.map((app) => { const posting = JOBS.find((j) => j.id === app.jobId); const company = COMPANIES.find((c) => c.id === app.companyId); return <Command.Item key={app.id} value={`지원 건 ${company?.name} ${posting?.title} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{company?.name} · {posting?.title}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
+              {data && <><Command.Group heading="내 지원 건" className={group}>{data.applications.map((app) => { const { label } = appInfo(app); return <Command.Item key={app.id} value={`지원 건 ${label} ${app.stage} ${app.id}`} className={item} onSelect={() => go(`/applications/${app.id}`)}><Briefcase />{label}<span className="ml-auto text-xs text-muted">{app.stage}</span></Command.Item>; })}</Command.Group>
               <Command.Group heading="최근 항목" className={group}>{(data.recentLocations ?? []).slice(0, 5).map((entry) => <Command.Item key={entry.href} value={`최근 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group>
               <Command.Group heading="즐겨찾기" className={group}>{workspaceFavorites(data).slice(0, 10).map((entry) => <Command.Item key={entry.href} value={`즐겨찾기 ${entry.label} ${entry.href}`} className={item} onSelect={() => go(entry.href)}>{entry.label}</Command.Item>)}</Command.Group></>}
               {mine ? <Command.Group heading="내 공고" className={group}>

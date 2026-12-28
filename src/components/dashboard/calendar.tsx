@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { co, job } from "@/lib/lookup";
+import { appInfo } from "@/lib/lookup";
 import { calendarConflicts, sortCalendar, upcomingCalendar } from "@/features/agent/calendar";
 import { seoulDay } from "@/lib/schedule";
 import { seoulDisplayDate } from "@/lib/utils";
@@ -215,7 +215,7 @@ function EventDialog({ ev, events, google, onClose, onSave, onDelete, isNew }: {
             <label className="text-sm font-medium">소요 시간(분)<Input className="mt-1" type="number" min={1} max={1440} disabled={!f.time} value={f.durationMinutes ?? ""}
               onChange={e => setF({ ...f, durationMinutes: e.target.value ? Number(e.target.value) : undefined })} /></label>
           </div>
-          {(f.kind === "면접" || f.kind === "입사") && <label className="block text-sm font-medium">연결할 지원 공고<NativeSelect className="mt-1 w-full" value={f.applicationId ?? ""} onChange={(event) => setF({ ...f, applicationId: event.target.value || undefined })}><option value="">연결하지 않음</option>{applications.map((app) => <option key={app.id} value={app.id}>{co(app.companyId)?.name ?? app.companyId} · {job(app.jobId)?.title ?? app.jobId}</option>)}</NativeSelect></label>}
+          {(f.kind === "면접" || f.kind === "입사") && <label className="block text-sm font-medium">연결할 지원 공고<NativeSelect className="mt-1 w-full" value={f.applicationId ?? ""} onChange={(event) => setF({ ...f, applicationId: event.target.value || undefined })}><option value="">연결하지 않음</option>{applications.map((app) => <option key={app.id} value={app.id}>{appInfo(app).label}</option>)}</NativeSelect></label>}
           <label className="block text-sm font-medium">메모<Textarea className="mt-1" rows={3} value={f.memo ?? ""} onChange={e => setF({ ...f, memo: e.target.value })} /></label>
           {google && (ev.googleId ? <p className="text-xs text-muted">구글 캘린더에도 있는 일정이에요. 고치거나 삭제하면 구글에서도 똑같이 바뀌어요.</p>
             : <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={share} onChange={e => setShare(e.target.checked)} className="size-4 accent-[var(--primary)]" />내 구글 캘린더에도 넣기</label>)}

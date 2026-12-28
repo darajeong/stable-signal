@@ -11,6 +11,7 @@ export function acceptsNewSubmission(stage: AppStage) {
 }
 
 export function applicationDeadline(app: Pick<Application, "deadline" | "stage">, now = new Date()) {
+  if (!app.deadline) return "마감일 모름";
   if (!acceptsNewSubmission(app.stage)) return "공고 마감일";
   const deadline = app.deadline.includes("T") ? Date.parse(app.deadline) : Date.parse(`${app.deadline}T23:59:59.999+09:00`);
   if (deadline < now.getTime()) return "접수 마감";

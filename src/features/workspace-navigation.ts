@@ -1,3 +1,4 @@
+import { appInfo } from "@/lib/lookup";
 import type { UserData } from "@/stores/data";
 import { COMPANIES } from "@/mocks/companies";
 import { JOBS } from "@/mocks/jobs";
@@ -18,7 +19,7 @@ export function workspaceLocation(path: string, query: URLSearchParams, data: Us
   if (!page || path === "/jobs/analyze" && !job) return undefined;
   if (job && path.startsWith("/jobs/")) savedQuery.set("instant", "1");
   const suffix = savedQuery.toString();
-  return { href: path + (suffix ? `?${suffix}` : ""), label: [...new Set([company?.name, job?.title, page].filter(Boolean))].join(" · ") };
+  return { href: path + (suffix ? `?${suffix}` : ""), label: [...new Set([app?.posting?.company ?? company?.name, app?.posting?.title ?? job?.title, page].filter(Boolean))].join(" · ") };
 }
 
 export function rememberLocation(recent: WorkspaceLocation[], entry: WorkspaceLocation) {
@@ -42,9 +43,7 @@ export function workspaceFavorites(data: UserData): WorkspaceLocation[] {
       return name ? [{ href: `/companies/${id}`, label: name }] : [];
     }),
     ...data.applications.filter((item) => item.starred).map((app) => {
-      const posting = JOBS.find((job) => job.id === app.jobId);
-      const company = COMPANIES.find((item) => item.id === app.companyId);
-      return { href: `/applications/${app.id}`, label: `지원 건 · ${company?.name ?? ""} · ${posting?.title ?? ""}` };
+      return { href: `/applications/${app.id}`, label: `지원 건 · ${appInfo(app).label}` };
     }),
   ];
 }

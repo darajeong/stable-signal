@@ -98,7 +98,7 @@ export function companyDoc(companyId: string, pin = false): RagDoc | null {
 export function statusDoc(d: UserData): RagDoc {
   const jobName = (id: string) => { const j = JOBS.find((x) => x.id === id); return j ? `${companyName(j.companyId)} ${j.title}` : id; };
   return doc("status", "지원 현황", "내 지원 현황과 일정", [
-    ...d.applications.slice(0, 15).map((a) => line("지원", `${jobName(a.jobId)} · ${a.stage} · 마감 ${a.deadline.slice(0, 10)}${a.notes ? ` · 메모: ${a.notes}` : ""}`)),
+    ...d.applications.slice(0, 15).map((a) => line("지원", `${a.posting ? `${a.posting.company} ${a.posting.title}` : jobName(a.jobId)} · ${a.stage}${a.deadline ? ` · 마감 ${a.deadline.slice(0, 10)}` : ""}${a.notes ? ` · 메모: ${a.notes}` : ""}`)),
     ...d.approvals.filter((a) => a.status === "대기").slice(0, 8).map((a) => line("승인 대기", `${a.title} — ${a.change}`)),
     ...d.calendar.slice().sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10).map((c) => line("일정", `${c.date.slice(0, 10)}${c.time ? ` ${c.time}` : ""} ${c.title}`)),
     line("관심 공고", d.favoriteJobs.map(jobName)),

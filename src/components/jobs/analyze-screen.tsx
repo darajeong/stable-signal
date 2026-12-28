@@ -7,6 +7,7 @@ import { callName } from "@/lib/my-workspace";
 import { services } from "@/services";
 import { useData, useUserData } from "@/stores/data";
 import { recordId, setSaved } from "@/features/job-history";
+import { AddToBoard } from "@/components/applications/add-to-board";
 import { putRecord, withRecord } from "@/features/my-posting";
 import { parseJobUrl } from "@/features/job-import/parse";
 import { RecordCard, useAllRecords, useRecordSave } from "@/components/jobs/job-records";
@@ -199,6 +200,7 @@ function AnalyzeInner({ jobId }: { jobId?: string }) {
       {res.job && <Link href={withJob("/studio", res.job.id)} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
       {/* 직접 넣은 공고: 최근 기록에서 밀려나지 않게 관심 공고에 담고 자기소개서로 이어 간다 */}
       {!res.job && recId && <Link href={withRecord("/studio/cover-letter", recId)} onClick={() => update((dd) => ({ jobHistory: setSaved(dd.jobHistory, recId, true) }))} className={buttonVariants({ size: "sm" })}><PenLine />이 공고로 지원 시작</Link>}
+      {!res.job && recId && <AddToBoard recordId={recId} />}
       {companyId && <Link href={withJob(`/companies/${companyId}`, res.job?.id)} className={buttonVariants({ variant: "secondary", size: "sm" })}><Building2 />{res.companyName} 기업 분석</Link>}
       </div>
       {phase === "done" && !res.job && source && parseJobUrl(source.url) && <SigCard key={source.url} url={source.url} />}

@@ -82,6 +82,11 @@ export async function finishGoogle(search: string) {
   await wakeBackend();
   return api<Connections["google"]>("google/connect", { method: "POST", body: { code, redirect_uri: redirectUri() } });
 }
+/** 연결한 내 Gmail에서 메일 하나를 보낸다. 두 번 가지 않게, 먼저 깨우고 한 번만 부른다 */
+export async function sendMail(mail: { to: string; subject: string; body: string }) {
+  await wakeBackend();
+  return api<{ ok: boolean }>("google/send", { method: "POST", body: mail });
+}
 /** on: 아직 읽는 다른 메일함(네이버)이 있는지 */
 export const disconnectGoogle = () => call<{ ok: boolean; on?: boolean }>("google", { method: "DELETE" });
 

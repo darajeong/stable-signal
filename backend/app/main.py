@@ -361,6 +361,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(502, "답을 만들지 못했어요. 다시 시도해 주세요.") from None
 
     ai_limit = career_rag.DailyLimit(settings.rag_limit, settings.rag_limit_total)
+    out_mail_limit = career_rag.DailyLimit(20, 500)  # 화면에서 직접 보내는 메일
     naver_limit = career_rag.DailyLimit(NAVER_TRIES, NAVER_TRIES_ALL)
     slack_test_limit = career_rag.DailyLimit(SLACK_TESTS, SLACK_TESTS_ALL)
 
@@ -796,6 +797,20 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         if linked["mail"] and not (before["mail"] and linked["email"] == before["email"]):
             request.app.state.mails.fresh.add(owner)
         return linked
+
+    @app.post("/google/send")
+    def google_send(body: google_link.OutMail, request: Request, access: AccessDep):
+        """지원 상세에서 쓴 메일을 본인 Gmail로 보낸다. 내용은 저장하거나 로그에 남기지 않는다."""
+        google, owner = request.app.state.reminders.google, access.account()
+        if not google.status(owner)["gmail"]:
+            raise HTTPException(409, "Gmail이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
+        if not out_mail_limit.use(owner):
+            raise HTTPException(429, "오늘 보낼 수 있는 메일을 모두 보냈어요. 내일 다시 보낼 수 있어요.")
+        try:
+            google.send_mail(owner, body.to, body.subject, body.body)
+        except google_link.GoogleError as error:
+            raise HTTPException(502, str(error)) from None
+        return {"ok": True}
 
     @app.delete("/google")
     def google_disconnect(request: Request, access: AccessDep):

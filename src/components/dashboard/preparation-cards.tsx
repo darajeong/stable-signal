@@ -13,7 +13,7 @@ import { latestVersion } from "@/features/agent/engine";
 import { seoulDay, shiftDemoDate } from "@/lib/schedule";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { applicationDeadline } from "@/features/application-status";
-import { co, job } from "@/lib/lookup";
+import { appInfo } from "@/lib/lookup";
 
 function useSeoulToday() {
   const [today, setToday] = useState(() => seoulDay());
@@ -59,7 +59,7 @@ export function PreparationCards() {
                 <li key={application.id} className="py-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={days <= 1 ? "error" : "warning"}>{days === 0 ? "D-Day" : `D-${days}`}</Badge>
-                    <Link href={`/applications/${application.id}`} className="text-sm font-semibold hover:text-primary">{co(application.companyId).name} · {job(application.jobId).title}</Link>
+                    <Link href={`/applications/${application.id}`} className="text-sm font-semibold hover:text-primary">{appInfo(application).label}</Link>
                   </div>
                   <p className="mt-1 text-xs text-muted">{fmtDateTime(application.deadline)} 마감 · {application.stage}</p>
                   <p className="mt-1 text-sm text-fg-2">{documents?.length ? `제출 서류 확인 · ${documents.join(", ")}` : "제출 서류는 공고 원문에서 확인해 주세요."}{pending > 0 && ` · 검토할 요청 ${pending}건`}</p>

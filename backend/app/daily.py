@@ -404,6 +404,8 @@ class Daily:
         text = notify.passed_text(body.company) if body.kind == "passed" else notify.ready_text(body.company)
         if not owner:
             return self.tell(body.name or body.id, body.kind, (body.ref,), text)
+        if body.kind == "passed":  # 로그인한 사람의 준비 자료는 저절로 만들지 않으니, 만들어 뒀다고 말하지 않는다
+            text = f"{body.company} 서류 합격을 축하해요!\n면접 일정을 적어 두고 예상 질문으로 연습해 보세요."
         target = body.ref.rsplit(":", 1)[-1]
         page = f"/applications/{target}" if body.kind == "passed" and re.fullmatch(r"[\w-]{1,120}", target) else "/applications"
         message = self.card("🎉" if body.kind == "passed" else "✅", text, (), [("면접 준비하기" if body.kind == "passed" else "지원서 보기", page)])

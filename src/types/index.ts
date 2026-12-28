@@ -348,12 +348,15 @@ export interface Application {
   jobVersion: number;
   createdAt: string;
   updatedAt: string;
+  /** 실제 공고는 마감일을 모르면 빈 글 */
   deadline: string;
   starred: boolean;
   notes: string;
   history: { at: string; from?: AppStage; to: AppStage; note?: string }[];
   aiStatus: "최신" | "검토 대기" | "분석 중" | "확인 필요";
-  hrMails: { id: ID; at: string; from: string; subject: string; body: string; direction: "수신" | "발신(모의)" }[];
+  hrMails: { id: ID; at: string; from: string; subject: string; body: string; direction: "수신" | "발신" | "발신(모의)" }[];
+  /** 로그인한 사람이 넣은 실제 공고. 있으면 jobId는 예시 공고가 아니다. recordId: 공고 글을 분석한 기록(jobHistory) (features/my-application.ts) */
+  posting?: { company: string; title: string; url?: string; recordId?: ID };
   /** 불합격·지원 철회 시 기록한 사유 (재도전 판단에 사용) */
   outcome?: { reason?: string; weakComps?: CompetencyKey[] };
   /** 재도전 승인으로 만들어진 지원 건이면, 지난 지원과의 비교 */

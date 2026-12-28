@@ -1,6 +1,7 @@
 """채용 사이트 알림 메일 읽기(app/alert_mails.py). 메일은 모두 지어낸 것이다."""
 import base64
 import json
+from email import message_from_bytes
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -435,3 +436,25 @@ def test_same_job_needs_one_clear_match():
     assert alert_mails.same_job("데이터 분석가 채용", jobs) == {"url": "a", "title": "[쿠팡] 데이터 분석가 (Ads) - 3년이상"}
     assert alert_mails.same_job("백엔드 개발자", jobs) is None and alert_mails.same_job("디자이너", jobs) is None
     assert alert_mails.board_of("(주)쿠팡")[2] == "coupang" and alert_mails.board_of("KRAFTON")[2] == "krafton" and alert_mails.board_of("") is None
+
+
+def test_a_mail_goes_out_only_from_my_own_gmail(case):  # 지원 상세에서 '내 Gmail로 보내기' (12/28 다라)
+    sent, box = [], case.gmail
+
+    def google(request):
+        if request.url.path.endswith("/messages/send"):
+            sent.append(json.loads(request.content)["raw"])
+            return httpx.Response(200, json={"id": "m1"})
+        return box(request)
+
+    case.service.google.http = httpx.Client(transport=httpx.MockTransport(google))
+    mail = {"to": "hr@example.com", "subject": "[면접 일정 확인]\n김시그", "body": "참석하겠습니다."}
+    send = lambda head=None, **more: case.client.post("/google/send", json=mail | more, headers=head or case.head)  # noqa: E731
+    guest = {"Authorization": f"Bearer {case.client.post('/sessions').json()['session_id']}"}
+    assert send(guest).status_code == 403 and send().status_code == 409 and sent == []
+    case.connect()
+    assert send().json() == {"ok": True}
+    got = message_from_bytes(base64.urlsafe_b64decode(sent[0]))
+    assert got["To"] == "hr@example.com" and got.get_payload(decode=True).decode().strip() == "참석하겠습니다."
+    assert [send(to=bad).status_code for bad in ("hr@example.com, x@example.com", "a@b.com\nBcc: x@example.com", "주소")] == [422, 422, 422]
+    assert [send().status_code for _ in range(20)][-2:] == [200, 429] and len(sent) == 20

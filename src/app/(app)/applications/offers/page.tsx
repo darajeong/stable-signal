@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleHelp, FileInput, Mail, Plus, Send, Trash2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { co, job } from "@/lib/lookup";
+import { MailComposer } from "@/components/applications/mail-composer";
+import { appInfo } from "@/lib/lookup";
 import { applicationForOffer, canCompareOffers } from "@/features/application-status";
 import { Empty, NativeSelect } from "@/components/ui/primitives";
 import type { ApprovalRequest, Offer } from "@/types";
@@ -44,14 +45,14 @@ function OfferRoute() {
 function Inner() {
   const router = useRouter();
   const sp = useSearchParams();
-  const { d, user } = useUserData();
+  const { d, user, mine } = useUserData();
   const update = useData((s) => s.update);
   const act = useApprovalActions();
   const candidates = d.applications.filter((a) => canCompareOffers(a.stage));
   const requested = sp.get("app");
   const app = requested ? candidates.find((a) => a.id === requested) : candidates.find((a) => a.stage === "처우 협의") ?? candidates[0];
-  const [text, setText] = React.useState(app?.hrMails[0]?.body ?? "");
-  const [label, setLabel] = React.useState(app ? `${co(app.companyId).name} 제안` : "새 오퍼");
+  const [text, setText] = React.useState(app?.hrMails.find((m) => m.direction === "수신")?.body ?? "");
+  const [label, setLabel] = React.useState(app ? `${appInfo(app).name} 제안` : "새 오퍼");
   const offers = d.offers.filter((o) => !o.applicationId || candidates.some((a) => a.id === o.applicationId));
   const linked = offers.filter((o) => app && applicationForOffer(o, candidates)?.id === app.id);
   const [targetId, setTargetId] = React.useState("");
@@ -63,7 +64,8 @@ function Inner() {
   const cur = offers.find((o) => o.isCurrent);
   // 내 프로필 › 희망 조건의 희망 연봉 (협상 기준선)
   const want = d.profile.desiredSalary;
-  const draft = target ? { 협상: `안녕하세요, ${target.company} 채용 담당자님.\n\n좋은 제안에 감사드립니다. 제안해 주신 조건을 신중히 검토했습니다.\n현재 기본 연봉(${cur?.base.toLocaleString() ?? "-"}만원)과 역할 범위를 고려해, 기본 연봉 ${Math.max(Math.round(target.base * 1.06), want).toLocaleString()}만원 수준으로 조정이 가능할지 여쭙고 싶습니다.\n아울러 ${target.unknown.slice(0, 2).join(", ") || "세부 조건"}에 대해서도 안내 부탁드립니다.\n\n${user.name} 드림`, 수락: `안녕하세요, ${target.company} 채용 담당자님.\n\n제안해 주신 조건을 감사히 수락하겠습니다. 입사 예정일(${target.startDate})에 맞춰 준비하겠습니다.\n필요한 서류와 절차를 안내해 주시면 감사하겠습니다.\n\n${user.name} 드림`, 거절: `안녕하세요, ${target.company} 채용 담당자님.\n\n귀한 제안에 진심으로 감사드립니다. 오랜 고민 끝에 이번에는 제안을 정중히 고사하기로 결정했습니다.\n전형 과정에서 보여주신 배려에 감사드리며, 좋은 인연으로 다시 뵙기를 바랍니다.\n\n${user.name} 드림` }[kind] : "";
+  const drafts = target && { 협상: `안녕하세요, ${target.company} 채용 담당자님.\n\n좋은 제안에 감사드립니다. 제안해 주신 조건을 신중히 검토했습니다.\n${!mine || cur?.base ? `현재 기본 연봉(${cur?.base.toLocaleString() ?? "-"}만원)과 역할 범위` : "맡게 될 역할 범위"}를 고려해, 기본 연봉 ${Math.max(Math.round(target.base * 1.06), want).toLocaleString()}만원 수준으로 조정이 가능할지 여쭙고 싶습니다.\n아울러 ${target.unknown.slice(0, 2).join(", ") || "세부 조건"}에 대해서도 안내 부탁드립니다.\n\n${user.name} 드림`, 수락: `안녕하세요, ${target.company} 채용 담당자님.\n\n제안해 주신 조건을 감사히 수락하겠습니다. ${mine && target.startDate === "확인 필요" ? "안내해 주시는 입사일" : `입사 예정일(${target.startDate})`}에 맞춰 준비하겠습니다.\n필요한 서류와 절차를 안내해 주시면 감사하겠습니다.\n\n${user.name} 드림`, 거절: `안녕하세요, ${target.company} 채용 담당자님.\n\n귀한 제안에 진심으로 감사드립니다. 오랜 고민 끝에 이번에는 제안을 정중히 고사하기로 결정했습니다.\n전형 과정에서 보여주신 배려에 감사드리며, 좋은 인연으로 다시 뵙기를 바랍니다.\n\n${user.name} 드림` };
+  const draft = drafts ? drafts[kind] : "";
   const [body, setBody] = React.useState(draft);
   React.useEffect(() => setBody(draft), [kind, target?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const reqs = d.approvals.filter((a) => a.applicationId === app?.id && a.kind === "HR 메일 발송" && a.title.includes("처우"));
@@ -74,13 +76,13 @@ function Inner() {
   if (requested && !app) return <Empty title="이 지원 건은 처우 비교 단계가 아니에요." desc="최종 합격 이후 해당 지원 건의 오퍼를 등록할 수 있어요." action={<Link href="/applications?view=list" className="text-primary hover:underline">지원 현황 보기</Link>} />;
   return (
     <div>
-      <PageHeader title="처우 협의" desc="HR 메일이나 오퍼레터를 붙여넣으면 조건을 추출해 확정 보상과 변동 보상을 나눠 비교해요." actions={candidates.length > 0 && <NativeSelect aria-label="처우 비교 지원 건" value={app?.id ?? ""} onChange={(e) => router.push(`/applications/offers?app=${e.target.value}`)}>{candidates.map((item) => <option key={item.id} value={item.id}>{co(item.companyId).name} · {job(item.jobId).title}</option>)}</NativeSelect>} />
+      <PageHeader title="처우 협의" desc="HR 메일이나 오퍼레터를 붙여넣으면 조건을 추출해 확정 보상과 변동 보상을 나눠 비교해요." actions={candidates.length > 0 && <NativeSelect aria-label="처우 비교 지원 건" value={app?.id ?? ""} onChange={(e) => router.push(`/applications/offers?app=${e.target.value}`)}>{candidates.map((item) => <option key={item.id} value={item.id}>{appInfo(item).label}</option>)}</NativeSelect>} />
       {app && <div className="mb-4 flex flex-wrap gap-3 text-sm"><Badge>{app.stage}</Badge><Link className="text-primary hover:underline" href={`/applications/${app.id}`}>지원 상세</Link><Link className="text-primary hover:underline" href={`/applications/onboarding?app=${app.id}`}>입사 준비</Link></div>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
         <Card className="h-fit p-5">
           <div className="flex items-center gap-2 text-[14px] font-semibold"><FileInput className="size-4" />오퍼 입력</div>
-          <div className="mt-3 space-y-3"><div><Label>이름</Label><Input aria-label="오퍼 이름" value={label} onChange={(e) => setLabel(e.target.value)} /></div><Textarea aria-label="오퍼 원문" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 기본 연봉 7,400만원, 성과급 0~20%, 복지포인트 연 300만원…" /><Button className="w-full" onClick={() => { if (!text.trim()) return; const parsed = parseOffer(text, label.trim() || (app ? `${co(app.companyId).name} 제안` : "새 오퍼")); const o = app ? { ...parsed, applicationId: app.id, company: co(app.companyId).name } : parsed; if (!o.base) { toast.error("기본 연봉을 찾지 못했어요.", { description: "'기본 연봉 0,000만원' 형식이 포함되어야 해요." }); return; } update((dd) => ({ offers: [...dd.offers, o] })); setTargetId(o.id); toast.success("오퍼 조건을 추출했어요.", { description: `미확인 조건 ${o.unknown.length}개` }); }}><Plus />조건 추출해 비교에 추가</Button></div>
-          <Callout tone="info" className="mt-3">추출은 규칙 기반 시뮬레이션이에요. 원문과 다르면 비교표에서 직접 확인하세요.</Callout>
+          <div className="mt-3 space-y-3"><div><Label>이름</Label><Input aria-label="오퍼 이름" value={label} onChange={(e) => setLabel(e.target.value)} /></div><Textarea aria-label="오퍼 원문" rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder="예: 기본 연봉 7,400만원, 성과급 0~20%, 복지포인트 연 300만원…" /><Button className="w-full" onClick={() => { if (!text.trim()) return; const parsed = parseOffer(text, label.trim() || (app ? `${appInfo(app).name} 제안` : "새 오퍼")); const o = app ? { ...parsed, applicationId: app.id, company: appInfo(app).name } : parsed; if (!o.base) { toast.error("기본 연봉을 찾지 못했어요.", { description: "'기본 연봉 0,000만원' 형식이 포함되어야 해요." }); return; } update((dd) => ({ offers: [...dd.offers, o] })); setTargetId(o.id); toast.success("오퍼 조건을 추출했어요.", { description: `미확인 조건 ${o.unknown.length}개` }); }}><Plus />조건 추출해 비교에 추가</Button></div>
+          <Callout tone="info" className="mt-3">{mine ? "붙여넣은 글에서 숫자와 조건을 찾아 옮겨요. 원문과 같은지 비교표에서 꼭 확인해 주세요." : "추출은 규칙 기반 시뮬레이션이에요. 원문과 다르면 비교표에서 직접 확인하세요."}</Callout>
         </Card>
         <div className="space-y-4">
           <Card className="overflow-x-auto">
@@ -101,7 +103,10 @@ function Inner() {
             <Card className="p-5"><div className="flex items-center gap-2 text-[14px] font-semibold"><CircleHelp className="size-4 text-warning" />미확인 조건 · HR에 확인할 질문</div><ul className="mt-2 space-y-1.5 text-[13px]">{offers.filter((o) => !o.isCurrent).flatMap((o) => o.unknown.map((u) => <li key={o.id + u}>• {fixJosa(`[${o.company}] ${u}을(를) 확인할 수 있을까요?`)}</li>))}{!offers.some((o) => o.unknown.length) && <li className="text-muted">{offers.some((o) => !o.isCurrent) ? "모든 조건이 확인됐어요." : "오퍼를 추가하면 확인할 질문을 알려 드려요."}</li>}</ul></Card>
             <Card className="p-5"><div className="text-[14px] font-semibold">판단 가이드</div><ul className="mt-2 space-y-1.5 text-[13px] text-fg-2"><li>• 변동 보상은 평가·회사 실적에 따라 0이 될 수 있어요.</li><li>• 스톡옵션은 행사가·베스팅·행사 기간을 확인하기 전 금액으로 환산하지 않아요.</li><li>• 최종 결정은 사용자가 내려요. AI는 비교 근거만 제공해요.</li></ul></Card>
           </div>
-          {app && target ? <Card className="p-5">
+          {mine && app && target && drafts ? <div className="space-y-2">
+            {linked.length > 1 && <NativeSelect aria-label="메일을 쓸 오퍼" value={target.id} onChange={(e) => setTargetId(e.target.value)}>{linked.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</NativeSelect>}
+            <MailComposer key={target.id} app={app} templates={(["협상", "수락", "거절"] as const).map((k) => ({ label: k, subject: `[처우 ${k}] ${user.name}`, body: drafts[k] }))} />
+          </div> : app && target ? <Card className="p-5">
             <NativeSelect className="mb-2" aria-label="메일 초안 대상 오퍼" value={target.id} onChange={(e) => setTargetId(e.target.value)}>{linked.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</NativeSelect>
             <CardHeader className="px-0 pt-0" icon={<Mail className="size-4" />} title={`이메일 초안 · ${target?.company ?? ""}`} action={<Segmented size="sm" value={kind} onChange={setKind} options={[{ value: "협상", label: "협상" }, { value: "수락", label: "수락" }, { value: "거절", label: "거절" }]} />} />
             <Textarea rows={9} value={body} onChange={(e) => setBody(e.target.value)} />
