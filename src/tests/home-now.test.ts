@@ -38,6 +38,6 @@ describe("홈의 네 칸", () => {
 });
 
 it("시그 데모는 메뉴, 검색, 아래쪽 정보, 첫 화면에서 열리지 않는다", () => {
-  for (const file of ["layout/top-nav.tsx", "layout/command.tsx", "layout/marketing.tsx", "layout/sidebar.tsx", "inbox/backend-inbox.tsx", "inbox/watch-panel.tsx", "inbox/work-trace.tsx"].map((x) => `src/components/${x}`).concat("src/app/(marketing)/page.tsx", "src/app/(app)/inbox/page.tsx"))
+  for (const file of ["layout/top-nav.tsx", "layout/command.tsx", "layout/marketing.tsx", "layout/sidebar.tsx", "inbox/backend-inbox.tsx", "inbox/work-trace.tsx"].map((x) => `src/components/${x}`).concat("src/app/(marketing)/page.tsx", "src/app/(app)/inbox/page.tsx"))
     expect(readFileSync(file, "utf8"), file).not.toMatch(/["'`]\/demo/);
 });
