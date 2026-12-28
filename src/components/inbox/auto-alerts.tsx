@@ -3,9 +3,9 @@ import * as React from "react";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
-import { useMe } from "@/stores/data";
+import { useData, useMe } from "@/stores/data";
 import { checkAlerts } from "@/features/backend/alerts";
-import { alertName, useSentAlerts } from "@/features/backend/sent-alerts";
+import { alertName, newestAlert, useSentAlerts } from "@/features/backend/sent-alerts";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge, Card, SectionTitle } from "@/components/ui/primitives";
 
@@ -16,11 +16,14 @@ const FEW = 5;
 
 /** 슬랙으로 보낸 알림을 모두 모은다: 저절로 오는 알림, 메일에서 고른 공고, 지원 결과·면접 메일, 예약한 알림. 슬랙을 연결하지 않았으면 연결하는 곳을 알려 준다 */
 export function AutoAlerts() {
-  const { user, mine } = useMe();
+  const { user, mine, data } = useMe();
   const { to, on, shown, rows, slack, failed, reload } = useSentAlerts();
   const note = failed ? "알림 기록을 불러오지 못했어요." : slack !== false ? "" : to === "mine" ? "슬랙이 알림을 받지 않고 있어요. 알림 설정에서 내 슬랙을 다시 연결해 주세요." : "서버의 슬랙 설정이 꺼져 있어서 지금은 알림이 가지 않아요.";
   const [busy, setBusy] = React.useState(false);
   const [all, setAll] = React.useState(false);
+  // 여기서 봤으면 종의 빨간 숫자에서 뺀다
+  const update = useData((s) => s.update), seen = mine ? newestAlert(rows, data?.alertsSeenAt) : undefined;
+  React.useEffect(() => { if (seen) update(() => ({ alertsSeenAt: seen })); }, [seen, update]);
 
   if (to === "none") return mine ? (
     <section>
