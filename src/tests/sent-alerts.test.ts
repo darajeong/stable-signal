@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import type { AlertRow } from "@/features/backend/alerts";
-import { alertName, newsOf } from "@/features/backend/sent-alerts";
+import { alertName, freshAlerts, newestAlert, newsOf } from "@/features/backend/sent-alerts";
 import type { Notification } from "@/types";
 
 const site = (id: string, at: string) => ({ id, at, title: id, body: "", read: false, kind: "ACTION" }) as unknown as Notification;
@@ -28,4 +28,17 @@ it("무엇을 알린 것인지 이름이 있다", () => {
 
 it("종은 눌렀을 때만 서버에 묻는다", () => {
   expect(readFileSync("src/components/layout/header.tsx", "utf8")).toContain("useSentAlerts(notifOpen)");
+});
+
+it("종의 빨간 숫자는 아직 보지 않은 슬랙 소식을 센다", () => {
+  const now = Date.parse("2026-12-28T06:00:00Z"), rows = [sent("new", "2026-12-28T05:00:00+00:00", "change"), sent("old", "2026-12-26T05:00:00+00:00")];
+  const ids = (...a: Parameters<typeof freshAlerts>) => freshAlerts(...a).map((x) => x.id);
+  expect(ids(rows, undefined, [], now)).toEqual(["new"]); // 처음이면 하루 안의 것만
+  expect(ids(rows, "2026-12-25T00:00:00+00:00", [], now)).toEqual(["new", "old"]);
+  expect(newestAlert(rows)).toBe("2026-12-28T05:00:00+00:00");
+  expect(ids(rows, newestAlert(rows), [], now)).toEqual([]);
+  expect(newestAlert(rows, newestAlert(rows))).toBeUndefined();
+  // 직접 눌러 보낸 것, 보내지 못한 것, 사이트에도 온 예약 알림은 세지 않는다
+  const here = { ...site("n", "2026-12-28T05:00:00.000Z"), kind: "일정" } as Notification;
+  expect(ids([sent("p", rows[0].created_at, "passed"), { ...rows[0], status: "실패" }, sent("r", rows[0].created_at, "reminder")], undefined, [here], now)).toEqual([]);
 });

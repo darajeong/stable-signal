@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Bell, Menu, Search, CheckCheck, CheckCircle2, Loader2 } from "lucide-react";
 import { notificationHref } from "@/features/agent/inbox";
 import { cn, fromNow } from "@/lib/utils";
-import { alertName, newsOf, useSentAlerts } from "@/features/backend/sent-alerts";
+import { alertName, freshAlerts, newestAlert, newsOf, useSentAlerts } from "@/features/backend/sent-alerts";
 import type { AlertRow } from "@/features/backend/alerts";
 import { useBellCount, usePendingCount } from "@/components/inbox/use-approval-clock";
 import { useUI } from "@/stores/ui";
@@ -25,9 +25,15 @@ export function NotificationCenter() {
   const pending = usePendingCount();
   const sent = useSentAlerts(notifOpen);
   const list = newsOf(data?.notifications ?? [], sent.rows);
-  const count = useBellCount();
+  // 슬랙으로 온 새 소식도 센다. 목록을 닫거나 '모두 읽음'을 누르면 본 것으로 적는다
+  const update = useData((s) => s.update);
+  const fresh = mine && sent.to === "mine" ? freshAlerts(sent.rows, data?.alertsSeenAt, data?.notifications) : [];
+  const freshIds = new Set(fresh.map((a) => a.id));
+  const seen = () => { const at = mine ? newestAlert(sent.rows, data?.alertsSeenAt) : undefined; if (at) update(() => ({ alertsSeenAt: at })); };
+  const toggle = (open: boolean) => { if (!open) seen(); setNotif(open); };
+  const count = useBellCount() + fresh.length;
   return (
-    <Popover open={notifOpen} onOpenChange={setNotif}>
+    <Popover open={notifOpen} onOpenChange={toggle}>
       <PopoverTrigger asChild>
         <button className="relative inline-flex size-9 items-center justify-center rounded-[9px] text-fg-2 hover:bg-surface-2 hover:text-fg" aria-label={`확인할 알림 ${count}건`}>
           <Bell className="size-[18px]" />
@@ -37,10 +43,10 @@ export function NotificationCenter() {
       <PopoverContent className="w-[380px] max-w-[calc(100vw-24px)] p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-3">
           <div className="text-[14px] font-semibold">받은 알림</div>
-          <button onClick={() => markRead()} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg"><CheckCheck className="size-3.5" />모두 읽음</button>
+          <button onClick={() => { markRead(); seen(); }} className="inline-flex items-center gap-1 text-[12px] text-muted hover:text-fg"><CheckCheck className="size-3.5" />모두 읽음</button>
         </div>
         {pending > 0 && (
-          <button onClick={() => { setNotif(false); router.push("/inbox?tab=approvals"); }} className="flex w-full items-center gap-2 border-b border-border bg-primary-surface px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:underline">
+          <button onClick={() => { toggle(false); router.push("/inbox?tab=approvals"); }} className="flex w-full items-center gap-2 border-b border-border bg-primary-surface px-4 py-2.5 text-left text-[13px] font-medium text-primary hover:underline">
             <CheckCircle2 className="size-4" /><span className="flex-1">승인 대기 <span className="num">{pending}</span>건</span>확인하기 →
           </button>
         )}
@@ -50,8 +56,8 @@ export function NotificationCenter() {
           {list.length === 0 && !sent.loading && !sent.failed && (mine && sent.to === "none"
             ? <div className="p-6 text-center text-[13px] text-muted">새로운 알림이 없어요.<br />내 슬랙을 연결하면 메일에서 고른 공고와 면접 소식이 여기에도 모여요.<Link href="/settings#slack" onClick={() => setNotif(false)} className="mt-2 block font-medium text-primary hover:underline">내 슬랙 연결하기</Link></div>
             : <div className="p-8 text-center text-[13px] text-muted">새로운 알림이 없어요.</div>)}
-          {list.map(({ site: n, sent: a }) => a ? <SentRow key={a.id} a={a} onGo={() => setNotif(false)} /> : (
-            <button key={n.id} onClick={() => { markRead(n.id); setNotif(false); const href = data ? notificationHref(n, data) : n.href; if (href) router.push(href); }} className={cn("flex w-full gap-3 border-b border-border px-4 py-3 text-left transition last:border-0 hover:bg-surface-2", !n.read && "bg-primary-surface/40")}>
+          {list.map(({ site: n, sent: a }) => a ? <SentRow key={a.id} a={a} fresh={freshIds.has(a.id)} onGo={() => toggle(false)} /> : (
+            <button key={n.id} onClick={() => { markRead(n.id); toggle(false); const href = data ? notificationHref(n, data) : n.href; if (href) router.push(href); }} className={cn("flex w-full gap-3 border-b border-border px-4 py-3 text-left transition last:border-0 hover:bg-surface-2", !n.read && "bg-primary-surface/40")}>
               <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.kind === "ACTION" ? "bg-primary" : n.kind === "HOLD" ? "bg-warning" : "bg-muted", n.read && "opacity-30")} />
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-medium text-fg">{n.title}</span>
@@ -63,7 +69,7 @@ export function NotificationCenter() {
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
           <span className="text-[11px] text-muted">챙길 일이 없는 소식은 기록만 남아요.</span>
-          <button onClick={() => { setNotif(false); router.push("/inbox"); }} className="shrink-0 text-[12px] font-medium text-primary hover:underline">전체 보기 →</button>
+          <button onClick={() => { toggle(false); router.push("/inbox"); }} className="shrink-0 text-[12px] font-medium text-primary hover:underline">전체 보기 →</button>
         </div>
       </PopoverContent>
     </Popover>
@@ -71,11 +77,11 @@ export function NotificationCenter() {
 }
 
 /** 슬랙으로 보낸 알림 한 줄. 누르면 그 알림이 가리키는 곳으로, 없으면 받은 알림으로 간다 */
-function SentRow({ a, onGo }: { a: AlertRow; onGo: () => void }) {
+function SentRow({ a, fresh, onGo }: { a: AlertRow; /** 아직 보지 않은 소식인지 */ fresh: boolean; onGo: () => void }) {
   const [title, ...rest] = a.text.split("\n"), url = a.detail.url, name = alertName(a);
   const row = { onClick: onGo, className: "flex w-full gap-3 border-b border-border px-4 py-3 text-left transition last:border-0 hover:bg-surface-2" };
   const body = <>
-    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-muted opacity-30" />
+    <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", fresh ? "bg-primary" : "bg-muted opacity-30")} />
     <span className="min-w-0 flex-1">
       <span className="block text-[13px] font-medium text-fg [overflow-wrap:anywhere]">{title}</span>
       {rest.length > 0 && <span className="mt-0.5 line-clamp-2 text-[12px] text-fg-2 [overflow-wrap:anywhere]">{rest.filter(Boolean).join(" · ")}</span>}

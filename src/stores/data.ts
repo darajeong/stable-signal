@@ -62,6 +62,8 @@ export interface UserData extends EngineState {
   interviewRecords: InterviewRecord[];
   practice: PracticeSession[];
   valueAnswers: ValueAnswer[];
+  /** 슬랙으로 보낸 알림을 여기까지 봤다. 종의 빨간 숫자에 쓴다 */
+  alertsSeenAt?: string;
   valueKeywords: string[];
   valuesUseInApplications: boolean;
   fortunes: FortuneResult[];
