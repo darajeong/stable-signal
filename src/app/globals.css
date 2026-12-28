@@ -190,6 +190,8 @@ body {
   :where(button, summary, select, label:has(> input:is([type="checkbox"], [type="radio"], [type="file"])), input:is([type="checkbox"], [type="radio"], [type="file"], [type="range"], [type="color"]),
     [role="button"], [role="tab"], [role="switch"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) { cursor: pointer; }
   ::-webkit-calendar-picker-indicator { cursor: pointer; }
+  /* 링크나 단추 안의 그래프. recharts가 화살표 모양을 직접 적어 넣어서 !important로 이긴다 */
+  :is(a, button) .recharts-wrapper { cursor: pointer !important; }
   :where(button, select, input, textarea):disabled, [aria-disabled="true"], [data-disabled] { cursor: not-allowed; }
   /* 스스로 정한 음영(hover:)이 없는 단추·링크·접는 제목도 마우스를 올리면 살짝 옅어진다. 이미 고른 탭과, 안쪽이 스스로 바뀌는 것은 뺀다 */
   @media (hover: hover) {
