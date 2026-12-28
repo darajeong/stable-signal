@@ -118,7 +118,9 @@ function ExperienceInner() {
     toast(hidden ? `${what} 숨겼어요.` : `${what} 다시 보여 줘요.`, { id: TOLD, description: hidden ? "경력기술서, 자기소개서, 추천 공고, 면접 질문에 나오지 않아요. 지우지 않았어요." : "경력기술서, 자기소개서, 추천 공고, 면접 질문에 다시 써요.", action: { label: "되돌리기", onClick: () => { setArchived(ids, !hidden); toast.dismiss(TOLD); } } });
   };
   /** 지금 목록에 보이는 것을 한꺼번에. 모두 숨겨져 있을 때만 모두 푼다 */
-  const hideAll = () => { const hidden = shownCount > 0; hide(list.filter((p) => !p.archived === hidden), hidden); };
+  const hideAll = () => { const hidden = shownCount > 0;
+    if (hidden && shownCount === applied.length && !window.confirm(`프로젝트 ${shownCount}개를 모두 숨길까요? 숨기면 경력기술서와 지원서에 쓸 경험이 없어져요.`)) return;
+    hide(list.filter((p) => !p.archived === hidden), hidden); };
   const toggleOpen = (p: Project) => {
     setOpenIds((ids) => (ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id]));
     if (p.fresh) { setSeen((ids) => [...ids, p.id]); upsert({ ...p, fresh: false }); }

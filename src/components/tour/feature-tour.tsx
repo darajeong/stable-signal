@@ -35,6 +35,8 @@ export const TOUR: Step[] = [
   { where: "지원 관리 › 지원 현황", href: "/applications", title: "지원한 곳을 한곳에서 챙겨요", picture: "applications",
     how: ["지원 준비부터 합격까지, 카드를 끌어서 옮겨요.", "공고별 지원 준비에는 시그가 메일에서 고른 공고와 쓰고 있는 공고가 모여요."] },
 ];
+/** 여러 기능 가운데 핵심만 골랐다는 것을 장마다 알린다 (12/28 다라) */
+export const TOUR_TITLE = `Stable Signal 핵심 기능 ${TOUR.length}가지`;
 const TODO = [
   { href: "/career/experience", icon: FileUp, title: "자료 넣기", desc: "PDF, 깃허브, 노션. 하나만 넣어도 시작할 수 있어요." },
   { href: "/settings#slack", icon: BellRing, title: "슬랙과 메일 연결하기", desc: "켜 두어야 공고와 면접 알림이 와요." },
@@ -62,7 +64,7 @@ function Tour({ onClose, onLeave }: { onClose: () => void; onLeave: () => void }
   const leave = () => { onLeave(); toast("안내는 보던 곳부터 다시 볼 수 있어요.", { description: "오른쪽 위 내 사진 › 기능 안내를 눌러 주세요." }); };
   return (
     <DialogContent size="lg"
-      title={step ? `${at + 1}. ${step.title}` : "먼저 이것부터 해 두면 좋아요"}
+      title={<><span className="mb-1 block text-[13px] font-semibold tracking-normal text-primary">{step ? TOUR_TITLE : "시작하기 전에"}</span>{step ? `${at + 1}. ${step.title}` : "먼저 이것부터 해 두면 좋아요"}</>}
       desc={step ? <Link href={step.href} onClick={leave} className="inline-flex items-center gap-1 font-medium text-primary hover:underline">{step.where} 바로 가기<ArrowRight className="size-3.5" aria-hidden /></Link> : "하나씩 해도 되고, 나중에 해도 돼요."}
       footer={
         <div className="flex w-full items-center gap-2">

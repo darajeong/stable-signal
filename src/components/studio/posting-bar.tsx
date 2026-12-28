@@ -16,7 +16,7 @@ import { POSTING_FILES } from "@/hooks/use-posting-input";
 const LINK = "font-medium text-primary hover:underline";
 
 /** 공고를 넣는 세 가지 방법. 고른 공고가 있으면 '공고 바꾸기' 안에 넣는다 */
-const WAYS = [
+export const WAYS = [
   { way: "search", name: "공고 검색", icon: <Search /> },
   { way: "direct", name: "링크·본문 붙여 넣기", icon: <Link2 /> },
   { way: "file", name: "PDF·그림 올리기", icon: <FileUp /> },

@@ -89,6 +89,8 @@ export interface UserData extends EngineState {
   demoResults: Record<string, ScenarioResult>;
   personalityInput: string;
   onboarded: boolean;
+  /** 모두 숨겨진 프로젝트를 한 번 되돌렸는지 (showHidden) */
+  shownAgain?: boolean;
   checklist90: Record<string, boolean>;
   interviewChecklist: Record<string, boolean>;
   coverLetters: CoverLetterDocument[];
@@ -108,6 +110,8 @@ export interface UserData extends EngineState {
 
 /** '지켜보는 대상' 탭을 없앴다(12/28 다라). 거기서만 고르던 제외 기업과 끈 알림은 되돌릴 곳이 없으니 처음 값으로 둔다. 마감 기간은 환경설정에서 고른다 */
 const openWatch = (d: UserData): UserData => (d.watchRules ? { ...d, watchRules: { ...defaultWatchRules, deadlineDays: d.watchRules.deadlineDays } } : d);
+/** 새벽 버전에서는 체크가 '보여 주기'였다가 '숨기기'로 바뀌었다. 그때 체크를 모두 푼 사람은 전부 숨겨진 채로 남아서, 한 번만 다시 보여 준다 (12/28 다라) */
+export const showHidden = (id: string, d: UserData): UserData => (!isMyWorkspace(id) || d.shownAgain ? d : { ...d, shownAgain: true, projects: d.projects?.length > 1 && d.projects.every((p) => p.archived) ? d.projects.map((p) => ({ ...p, archived: false })) : d.projects });
 const clearDefaults = (d: UserData): UserData => (d.profile ? { ...d, profile: clearOldDefaults(d.profile) } : d);
 
 const demoUser = (userId: string) => USERS.find((u) => u.id === userId)!;
@@ -142,6 +146,7 @@ function seedUser(userId: string, account?: MyAccount): UserData {
       ] : []),
     ],
     interviewRecords: structuredClone(INTERVIEW_RECORDS.filter(r => r.userId === userId).map(r => ({ ...r, date: shiftDemoDate(r.date, offset) }))),
+    ...(mine && { shownAgain: true }),
     practice: [],
     valueAnswers: [],
     valueKeywords: [],
@@ -382,7 +387,7 @@ export const useData = create<DataState>()(
       merge: (saved, current) => {
         const s = saved as Partial<DataState> | undefined;
         if (!s?.byUser) return { ...current, ...s };
-        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, openWatch(dropNoise(clearDefaults(dropDemoAnswers(moveLgDeadline(d)))))])) };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, showHidden(id, openWatch(dropNoise(clearDefaults(dropDemoAnswers(moveLgDeadline(d))))))])) };
       },
       // 이미 읽은 탭이 다른 탭을 따라갈 때는 다시 쓰지 않는다. 되쓰면 그사이 다른 탭이 저장한 내용이 사라진다
       onRehydrateStorage: () => (state) => { if (!state?.hydrated) state?.setHydrated(); },
