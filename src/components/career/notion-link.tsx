@@ -74,7 +74,7 @@ function Steps({ onConnected }: { onConnected: () => void }) {
           <Press tone={blue} items={[{ name: "Content access", note: "위쪽 탭" }, { name: "Edit access", go: true }, { name: "페이지 고르기" }]} />
         </Step>
         <Step n={3} title="토큰 복사하기">
-          <p>같은 화면의 <b className="font-semibold text-fg">Capabilities</b>에서 <b className="font-semibold text-fg">Read content</b>를 켜 주세요. 경력기술서를 노션에 넣고 싶으면 <b className="font-semibold text-fg">Insert content</b>도 켜 주세요.</p>
+          <p>같은 화면의 <b className="font-semibold text-fg">Capabilities</b>에서 <b className="font-semibold text-fg">Read content</b>를 켜 주세요. 경력기술서나 기업 리서치를 노션에 넣고 싶으면 <b className="font-semibold text-fg">Insert content</b>도 켜 주세요.</p>
           <Press tone={blue} items={[{ name: "Configuration", note: "위쪽 탭" }, { name: "API token 복사" }]} />
         </Step>
         <Step n={4} title="여기에 붙여넣기">

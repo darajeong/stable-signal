@@ -8,13 +8,13 @@ import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, XAx
 import { eokText, filingUrl, NO_YEAR, pctText, ratios, shortWon, type DartCompany } from "@/features/dart/data";
 import { statementOf, useCompany } from "@/features/dart/use-dart";
 import { useUserData } from "@/stores/data";
-import { buildReport, reportToText, type RBlock, type RPage } from "@/features/report";
+import { buildReport, reportLines, type RBlock, type RPage } from "@/features/report";
 import { CompanyWait, ReadReport } from "@/components/companies/company-gate";
 import { CompanyHeader } from "@/components/companies/company-header";
 import { CompanyNextStepFor, useJourney } from "@/components/journey/journey";
 import { Badge, Card, Input, Segmented, InferBadge, SourceBadge } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
-import { NotionExport } from "@/components/editor/notion-export";
+import { NotionSend } from "@/components/career/notion-send";
 import { SERIES, axisProps, gridProps } from "@/components/charts/chart-kit";
 import { exportPdf } from "@/lib/export";
 import { scheduledInterviews } from "@/features/agent/preparation";
@@ -191,7 +191,7 @@ function Report({ c, dart, live }: { c: Company; dart: DartCompany; live: boolea
           {mode === "brief" ? briefBody : (mode === "deep" ? pages : mode === "detail" ? pages.filter((pg) => /^s/.test(pg.id)) : pages.slice(0, 2)).map((pg) => <div key={pg.id} className="mb-10"><PageView pg={pg} dart={dart} /></div>)}
         </div>
       </div>
-      <NotionExport open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} preview={reportToText(c, pages)} />
+      <NotionSend open={notion} onOpenChange={setNotion} title={`${c.name} 기업 리서치`} lines={reportLines(pages)} instead="PDF로 내려받아 주세요." />
       <CompanyNextStepFor companyId={c.id} name={c.name} />
     </div>
   );

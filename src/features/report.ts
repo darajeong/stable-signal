@@ -56,6 +56,17 @@ export function buildReport(c: Company, dart: DartCompany, projects: Project[], 
   return pages.filter((pg) => pg !== false).map((pg, i) => ({ ...pg, no: i + 1 }));
 }
 
-export function reportToText(c: Company, pages: RPage[]) {
-  return pages.map((pg) => [`## ${pg.no}. ${pg.title}`, ...pg.blocks.map((b) => b.t === "p" ? b.v : b.t === "ul" ? b.v.map((x) => `- ${x}`).join("\n") : b.t === "table" ? [b.head.join(" | "), ...b.rows.map((r) => r.join(" | "))].join("\n") : b.t === "kpi" ? b.v.map(([k, v]) => `${k}: ${v}`).join(" · ") : `[차트: ${b.kind}]`)].join("\n")).join("\n\n");
+type ReportLine = { tag: "h2" | "h3" | "p" | "li"; text: string };
+/** 노션에 넣을 줄. 노션 페이지 이름이 표지를 대신하고, 표는 한 줄씩 풀어 쓴다. 차트는 바로 아래 표에 같은 숫자가 있어서 뺀다 */
+export function reportLines(pages: RPage[]): ReportLine[] {
+  const li = (text: string): ReportLine => ({ tag: "li", text });
+  const row = (head: string[], [first, ...rest]: string[]) =>
+    rest.length === 1 ? (head[1].startsWith("근거") ? `${first} (근거: ${rest[0]})` : `${first}: ${rest[0]}`) : `${first}: ${rest.map((x, i) => `${head[i + 1]} ${x}`).join(" · ")}`;
+  return pages.flatMap((pg) => [
+    ...(pg.id === "cover" ? [] : [{ tag: "h2" as const, text: pg.title }]),
+    ...pg.blocks.flatMap((b): ReportLine[] => b.t === "p" ? [{ tag: b.v === "약점" || b.v === "위협" ? "h3" : "p", text: b.v }]
+      : b.t === "ul" ? b.v.map(li)
+      : b.t === "table" ? b.rows.map((r) => li(row(b.head, r.map((x) => typeof x === "number" ? x.toLocaleString() : x))))
+      : b.t === "kpi" ? [{ tag: "p", text: b.v.map(([k, v]) => `${k} ${v}`).join(" · ") }] : []),
+  ]);
 }

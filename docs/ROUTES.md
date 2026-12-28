@@ -19,7 +19,7 @@
 | 기업 분석 | 기업 상세 | `/companies/[id]` | 정상 (`id`는 12개 이름표나 DART 고유번호 8자리. 최대 11개 탭, DART에 자료가 없는 탭은 뺌) |
 | 기업 분석 | 재무 분석 | `/companies/[id]/finance` | 정상 |
 | 기업 분석 | 공시 분석 | `/companies/[id]/disclosures` | 정상 (금융감독원 DART) |
-| 기업 분석 | 심층 리포트 | `/companies/[id]/report` | 정상 (PDF 실제 다운로드, Notion 모의) |
+| 기업 분석 | 심층 리포트 | `/companies/[id]/report` | 정상 (PDF 다운로드, 내 노션에 넣기) |
 | 지원서 스튜디오 | 문서 홈 | `/studio` | 정상 |
 | 지원서 스튜디오 | 경력기술서 | `/studio/resume/write` | 정상 (한 화면: 공고 넣고 맞춰 쓰기, 문서에서 바로 고치기, PDF·Word·노션) |
 | 지원서 스튜디오 | 문서 보관함에 저장한 경력기술서 열기 | `/studio/resume?doc=` | 정상. 저장한 문서가 없으면 경력기술서로 이동 |

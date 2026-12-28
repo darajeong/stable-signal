@@ -20,7 +20,7 @@
 | AI 매니저 채팅 | 규칙 기반 응답 | LangGraph 에이전트 (스트리밍) | `features/ai-chat.ts` → `/api/agent/chat` |
 | 이벤트 판단 엔진 | 브라우저 순수 함수 | LangGraph 그래프 + 작업 큐 | `features/agent/engine.ts` |
 | 실행 추적 | 시뮬레이션 기록 | LangSmith trace | `AgentRun.steps` ← trace 요약 |
-| Notion 내보내기 | 모의 생성 | Notion API (OAuth) | `NotionExport` 승인 이후 |
+| 노션에 넣기 | 실제 (내 토큰으로 연결) | Notion API | `backend/app/my_notion.py` |
 | 이메일 | 모의 발송함 | 이메일 API (발송은 승인 이후만) | `approve()` 이후 outbox 처리기 |
 | 인증 | 시뮬레이션 | Supabase Auth / NextAuth (Google·Kakao·Naver) | `/login`, `useData.login` |
 | 저장소 | localStorage·IndexedDB. 내 경험은 본인이 켜면 계정에도(`features/backend/career-sync.ts` ↔ `backend/app/my_career.py`) | Supabase/PostgreSQL + 객체 스토리지 | `stores/data.ts` → TanStack Query mutation |

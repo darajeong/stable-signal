@@ -14,7 +14,7 @@ export function NotionLine() {
   return (
     <>
       <Line icon={<NotebookPen />} title="Notion"
-        desc={notion.on ? `${notion.name || "내 노션"} · 허락한 페이지만 읽고, ‘노션에 넣기’를 누르면 경력기술서를 새 페이지로 만들어요.` : "내 경험에 넣은 노션 링크를 읽고, 경력기술서를 내 노션에 새 페이지로 넣어요."}
+        desc={notion.on ? `${notion.name || "내 노션"} · 허락한 페이지만 읽고, ‘노션에 넣기’를 누르면 경력기술서나 기업 리서치를 새 페이지로 만들어요.` : "내 경험에 넣은 노션 링크를 읽고, 경력기술서와 기업 리서치를 내 노션에 새 페이지로 넣어요."}
         extra={<>
           {!notion.signedIn && <p className="mt-1 text-[12px] text-muted">로그인하면 내 노션을 연결할 수 있어요.</p>}
           {notion.failed && <p role="status" className="mt-1 text-[12px] text-warning">연결 상태를 불러오지 못했어요. <button type="button" className="font-medium underline" onClick={() => void notion.refresh()}>다시 확인</button></p>}
