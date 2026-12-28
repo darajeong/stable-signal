@@ -1,5 +1,5 @@
 "use client";
-/** 환경설정 › 알림: 채용 사이트 알림 메일을 읽을 메일함(Gmail, 네이버) 잇고 끊기. 서버에 켜 두지 않았거나 로그인하지 않았으면 보이지 않는다 */
+/** 환경설정 › 연동: 채용 사이트 알림 메일을 읽을 메일함(Gmail, 네이버) 잇고 끊기. 서버에 켜 두지 않았거나 로그인하지 않았으면 보이지 않는다 */
 import * as React from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
@@ -32,11 +32,6 @@ function Reading({ account }: { account: string }) {
   const { data } = useMails(account);
   const [busy, setBusy] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
-  const ready = !!data?.ready;
-  React.useEffect(() => { // 이 칸은 서버 답이 온 뒤에 생겨서, #mails로 들어왔으면 여기서 자리로 옮긴다
-    const spot = window.location.hash.slice(1);
-    if (ready && ["mails", "mail-pick", "mail-apply"].includes(spot)) document.getElementById(spot)?.scrollIntoView({ block: "start" });
-  }, [ready]);
   if (!data?.ready) return null;
   const { gmail, naver } = boxesOf(data);
   /** 끊으면 함께 지워지는 것. 다른 메일함이 남아 있으면 맡긴 경력 요약은 그대로 둔다 */

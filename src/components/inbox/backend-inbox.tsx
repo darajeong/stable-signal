@@ -3,12 +3,10 @@
  * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
  * 화면에는 사건 번호와 ACTION·SILENT·HOLD 대신 쉬운 이름을 쓴다. 번호는 펼친 상세에만 둔다.
  * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
- * - outbox: 백엔드 보낸 기록 (GET /state의 outbox)
  * - activity: 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
  * 아래 목업 목록은 그대로 둔다. 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
  */
 import * as React from "react";
-import Link from "next/link";
 import { ArrowRight, CheckCircle2, ChevronDown, Circle, CircleDot, ExternalLink, Loader2, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Card } from "@/components/ui/primitives";
@@ -21,7 +19,7 @@ import { BackendError, type BackendRun, type BackendState } from "@/features/bac
 import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { cn, fromNow } from "@/lib/utils";
 
-type Tab = "approvals" | "outbox" | "activity";
+type Tab = "approvals" | "activity";
 
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
 
@@ -42,7 +40,7 @@ export function BackendInbox({ tab }: { tab: Tab }) {
     setBusy(run.id);
     try {
       const next = await decide(run.id, approved);
-      if (next.status === "발송됨") toast.success("승인했어요. 보낸 기록에 1건 남겼어요(실제 발송 없음).");
+      if (next.status === "발송됨") toast.success("승인했어요. 전체 처리 기록에 남겼어요(실제 발송 없음).");
       else if (next.status === "거절") toast.message("거절했어요. 발송하지 않아요.");
       else toast.warning(`처리되지 않았어요: ${next.status}`, { description: next.result.outcome_reason });
     } catch (e) {
@@ -82,25 +80,6 @@ export function BackendInbox({ tab }: { tab: Tab }) {
                   <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하기</Button>
                   <Button size="xs" variant="secondary" onClick={() => onDecide(run, false)} disabled={!!busy}><XCircle />거절</Button>
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    );
-  }
-
-  if (tab === "outbox") {
-    return (
-      <Card className="mb-5 p-4">
-        {header(state.outbox.length)}
-        {state.outbox.length === 0 ? <p className="mt-2 text-[12px] text-muted">보낸 기록이 비어 있어요. 승인하면 여기에 1건씩 남아요.</p> : (
-          <ul className="mt-3 divide-y divide-border text-[13px]">
-            {state.outbox.map((row) => (
-              <li key={row.run_id} className="flex flex-wrap items-center gap-2 py-2">
-                <Badge tone="success" size="sm">보냄</Badge>
-                <span className="font-medium">{row.subject}</span>
-                <span className="text-[12px] text-muted">→ {row.recipient || "받는 곳 없음"} · {fromNow(row.created_at)}</span>
               </li>
             ))}
           </ul>
@@ -151,6 +130,7 @@ function ActivityRow({ run, state }: { run: BackendRun; state: BackendState }) {
       </button>
       {open && (
         <div className="space-y-3 border-t border-border p-3 text-[12px]">
+          {run.result.draft && <div className="text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-mono text-muted">{run.event_id} · 실행 ID {run.id}</span>
             {trace

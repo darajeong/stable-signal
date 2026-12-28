@@ -22,6 +22,7 @@ import { appendResumeVersion } from "@/features/resume-versions";
 import { buildBaseResumeHtml } from "@/features/resume";
 import { clearOldDefaults, DEFAULT_DEMO_USER, isMyWorkspace, myUser, type MyAccount } from "@/lib/my-workspace";
 import { FIXTURE_DAY, seoulDay, seoulDaysBetween, shiftDemoDate } from "@/lib/schedule";
+import { defaultWatchRules } from "@/features/agent/watch-rules";
 import { dropNoise } from "@/features/skill-noise";
 import { uid } from "@/lib/utils";
 import type { ReadResult } from "@/features/ingest";
@@ -105,6 +106,8 @@ export interface UserData extends EngineState {
   history?: SavedHistory;
 }
 
+/** '지켜보는 대상' 탭을 없앴다(12/28 다라). 거기서만 고르던 제외 기업과 끈 알림은 되돌릴 곳이 없으니 처음 값으로 둔다. 마감 기간은 환경설정에서 고른다 */
+const openWatch = (d: UserData): UserData => (d.watchRules ? { ...d, watchRules: { ...defaultWatchRules, deadlineDays: d.watchRules.deadlineDays } } : d);
 const clearDefaults = (d: UserData): UserData => (d.profile ? { ...d, profile: clearOldDefaults(d.profile) } : d);
 
 const demoUser = (userId: string) => USERS.find((u) => u.id === userId)!;
@@ -374,7 +377,7 @@ export const useData = create<DataState>()(
       merge: (saved, current) => {
         const s = saved as Partial<DataState> | undefined;
         if (!s?.byUser) return { ...current, ...s };
-        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, dropNoise(clearDefaults(dropDemoAnswers(moveLgDeadline(d))))])) };
+        return { ...current, ...s, byUser: Object.fromEntries(Object.entries(s.byUser).map(([id, d]) => [id, openWatch(dropNoise(clearDefaults(dropDemoAnswers(moveLgDeadline(d)))))])) };
       },
       // 이미 읽은 탭이 다른 탭을 따라갈 때는 다시 쓰지 않는다. 되쓰면 그사이 다른 탭이 저장한 내용이 사라진다
       onRehydrateStorage: () => (state) => { if (!state?.hydrated) state?.setHydrated(); },

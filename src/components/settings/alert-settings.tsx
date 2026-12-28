@@ -10,15 +10,13 @@ import { useData, useUserData, type Settings } from "@/stores/data";
 import { Badge, Card } from "@/components/ui/primitives";
 import { Switch } from "@/components/ui/overlay";
 import { cn } from "@/lib/utils";
-import { BookedReminders, ChannelLines, Line, useConnections } from "./connections";
-import { MailReading } from "./mail-reading";
+import { BookedReminders, Line, type useConnections } from "./connections";
 import { KEPT_FOR_ALERTS } from "./my-slack";
 
-/** 환경설정 › 알림: 저절로 오는 알림(직접 예약한 것 포함), 받을 곳, 사이트 안 알림을 한곳에서 */
-export function AlertSettings() {
+/** 환경설정 › 알림: 저절로 오는 알림, 내가 예약한 알림, 사이트 안 알림. 받을 곳은 바로 위의 '연동'에서 잇는다 */
+export function AlertSettings({ connections }: { connections: ReturnType<typeof useConnections> }) {
   const { d, user } = useUserData();
   const update = useData((s) => s.update);
-  const connections = useConnections();
   const { to, on } = useAlertWay();
   const slack = to !== "none";
   const [busy, setBusy] = React.useState(false);
@@ -68,7 +66,6 @@ export function AlertSettings() {
                 : <>아직 슬랙과 연결되지 않아서 지금은 내가 예약한 알림만 와요. <a href="#slack" className="font-medium text-primary hover:underline">내 슬랙을 연결</a>하면 골라 둔 알림이 내 슬랙으로 와요.</>}
           </p>
         )}
-        <BookedReminders {...connections} />
         {ALERT_KINDS.filter((k) => k.id !== "change" || to !== "team").map((k) => (
           <Line key={k.id} title={k.label} desc={k.mine && to !== "team" ? `${k.desc} ${k.mine}` : k.desc} extra={k.id === "deadline" && slackDeadline && days}>
             <Switch checked={!stopped && !choice.off.includes(k.id)} disabled={stopped} onCheckedChange={(v) => save(switchKind(choice, k.id, v))} label={`${k.label} 알림`} />
@@ -76,11 +73,7 @@ export function AlertSettings() {
         ))}
         <p className="py-3 text-[12px] text-muted">어떤 공고를 고를지는 <Link href="/career/profile#prefs" className="font-medium text-primary hover:underline">희망 조건</Link>으로, 보낸 알림은 <Link href="/inbox" className="font-medium text-primary hover:underline">시그 레이더</Link>에서 볼 수 있어요.</p>
       </Card>
-      <Card id="channels" className="scroll-mt-32 px-6 py-2">
-        <div className="py-4 text-[16px] font-semibold">받을 곳</div>
-        <ChannelLines {...connections} />
-      </Card>
-      <MailReading />
+      <Card className="px-6 py-2"><BookedReminders {...connections} /></Card>
       <Card className="px-6 py-2">
         <div className="py-4 text-[16px] font-semibold">사이트 안 알림</div>
         <Line title="마감 임박" desc={`지원 준비 중인 공고의 마감이 ${siteDeadlineDays(choice.days)}일 안으로 다가오면 사이트에 띄워요.`} extra={site.schedule && !slackDeadline && days}><Switch checked={site.schedule} onCheckedChange={(v) => saveSite({ schedule: v })} label="사이트 마감 알림" /></Line>

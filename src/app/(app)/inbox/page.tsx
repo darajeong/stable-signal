@@ -1,30 +1,27 @@
 "use client";
-import { simulationOutbox } from "@/features/agent/inbox";
 import { useApprovalClock } from "@/components/inbox/use-approval-clock";
 import { briefingItems, unreadNotificationCount } from "@/features/agent/briefing";
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bell, CheckCircle2, ListChecks, Radar, Send } from "lucide-react";
+import { Bell, CheckCircle2, ListChecks } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import { PageHeader } from "@/components/ui/primitives";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/overlay";
 import { NotificationsPanel } from "@/components/inbox/notifications-panel";
 import { ApprovalsPanel } from "@/components/inbox/approvals-panel";
-import { WatchPanel } from "@/components/inbox/watch-panel";
-import { OutboxPanel } from "@/components/inbox/outbox-panel";
 import { HoldReview } from "@/components/inbox/work-review";
 import { ActivityPanel } from "@/components/inbox/activity-panel";
 import { AutoAlerts } from "@/components/inbox/auto-alerts";
 import { BackendInbox } from "@/components/inbox/backend-inbox";
 
-const TABS = ["notifications", "approvals", "outbox", "activity", "watch"] as const;
+const TABS = ["notifications", "approvals", "activity"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function InboxPage() {
   return <React.Suspense><Inner /></React.Suspense>;
 }
 
-/** 시그 레이더 — 받은 알림 · 승인 대기 · 보낸 기록 · 전체 처리 기록을 한 화면에서 */
+/** 시그 레이더 — 받은 알림 · 승인 대기 · 전체 처리 기록을 한 화면에서. 승인하고 남긴 기록은 그 요청의 검토 패널에 있다. 없앤 탭의 옛 주소(outbox, watch)는 받은 알림을 연다 */
 function Inner() {
   const sp = useSearchParams();
   const router = useRouter();
@@ -45,22 +42,18 @@ function Inner() {
 
   return (
     <div>
-      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인한 것만 보낸 기록에 남아요." />
+      <PageHeader title="시그 레이더" desc="시그가 공고 변경·합격·마감 소식을 지켜보다가, 챙길 일이 생기면 알리고 결과물을 준비해요. 승인하기 전에는 아무것도 보내지 않아요." />
       <Tabs value={tab} onValueChange={(v) => go(v)}>
         <TabsList>
           <TabsTrigger value="notifications"><Bell className="mr-1.5 size-4" />받은 알림{count(unread, "primary")}</TabsTrigger>
           <TabsTrigger value="approvals"><CheckCircle2 className="mr-1.5 size-4" />승인 대기{count(pending, "primary")}</TabsTrigger>
-          <TabsTrigger value="outbox"><Send className="mr-1.5 size-4" />보낸 기록{count(simulationOutbox(d.outbox).length)}</TabsTrigger>
           <TabsTrigger value="activity"><ListChecks className="mr-1.5 size-4" />전체 처리 기록{count(d.runs.length)}</TabsTrigger>
-          <TabsTrigger value="watch"><Radar className="mr-1.5 size-4" />지켜보는 대상</TabsTrigger>
         </TabsList>
         <div className="pt-6">
           {/* 탭을 바꿀 때마다 새로 그려 URL의 focus·run 값을 다시 읽는다 */}
           <TabsContent value="notifications">{tab === "notifications" && <><AutoAlerts /><NotificationsPanel key={sp.get("filter") ?? ""} unreadOnly={sp.get("filter") === "unread"} /></>}</TabsContent>
           <TabsContent value="approvals">{tab === "approvals" && <>{!focusedApproval && <BackendInbox tab="approvals" />}<ApprovalsPanel key={sp.get("focus") ?? ""} /></>}</TabsContent>
-          <TabsContent value="outbox">{tab === "outbox" && <><BackendInbox tab="outbox" /><OutboxPanel key={sp.get("approval") ?? ""} approvalId={sp.get("approval") ?? undefined} /></>}</TabsContent>
           <TabsContent value="activity">{tab === "activity" && <>{focusedHold ? <HoldReview run={focusedHold} /> : <>{sp.get("from") !== "review" && sp.get("filter") !== "silent" && <BackendInbox tab="activity" />}<ActivityPanel key={`${sp.get("run") ?? ""}:${sp.get("filter") ?? ""}:${sp.get("reason") ?? ""}`} /></>}</>}</TabsContent>
-          <TabsContent value="watch">{tab === "watch" && <WatchPanel />}</TabsContent>
         </div>
       </Tabs>
     </div>

@@ -35,19 +35,12 @@ const noop = () => {};
 const Then = ({ children }: { children: React.ReactNode }) => <p className="mt-4 mb-2.5 pl-7 text-[13px] text-muted">{children}</p>;
 const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 
-/** 환경설정 › 알림 */
+/** 환경설정 › 연동과 알림 */
 function Alerts() {
   return (
     <div className="space-y-4">
       <Card className="px-6 py-2">
-        <div className="flex items-center justify-between gap-3 py-4">
-          <div className="text-[16px] font-semibold">저절로 오는 알림</div>
-          <span data-mark="slack-on" className="flex items-center gap-2 text-[13px] text-muted">슬랙으로 받기<Switch checked onCheckedChange={noop} /></span>
-        </div>
-        <Line title={ALERT_KINDS[0].label} desc={ALERT_KINDS[0].desc}><Switch checked onCheckedChange={noop} /></Line>
-      </Card>
-      <Card className="px-6 py-2">
-        <div className="py-4 text-[16px] font-semibold">받을 곳</div>
+        <div className="py-4 text-[16px] font-semibold">연동</div>
         <Line icon={<MessageSquare />} title="Slack" desc="메일에서 고른 공고, 저절로 오는 알림, 예약한 알림을 내 슬랙으로 받아요."><Button size="xs">내 슬랙 연결</Button></Line>
       </Card>
       <Card className="px-6 py-2">
@@ -56,6 +49,13 @@ function Alerts() {
           <p className="mt-1 text-[13px] text-fg-2">채용 사이트가 보낸 메일을 찾아, 메일 속 공고를 모두 홈에 보여 줘요. 마감이 가깝거나 바뀐 공고도 알려 줘요.</p>
         </div>
         <Line icon={<Mail />} title="Gmail" desc="켜면 구글 동의 화면이 열려요. 거기서 메일 읽기에 체크해 주세요."><span data-mark="gmail" className="block"><Switch checked onCheckedChange={noop} /></span></Line>
+      </Card>
+      <Card className="px-6 py-2">
+        <div className="flex items-center justify-between gap-3 py-4">
+          <div className="text-[16px] font-semibold">저절로 오는 알림</div>
+          <span data-mark="slack-on" className="flex items-center gap-2 text-[13px] text-muted">슬랙으로 받기<Switch checked onCheckedChange={noop} /></span>
+        </div>
+        <Line title={ALERT_KINDS[0].label} desc={ALERT_KINDS[0].desc}><Switch checked onCheckedChange={noop} /></Line>
       </Card>
     </div>
   );

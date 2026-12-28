@@ -45,7 +45,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     try {
       const done = await waitRun((await sendEvent(userId, event.event_id)).id);
       const d = done.result.decision;
-      if (d?.action === "ACTION") toast.success("실제 서버: 공시 면접 포인트를 준비했어요.", { description: "아래 카드에서 승인하면 보낸 기록에 남아요." });
+      if (d?.action === "ACTION") toast.success("실제 서버: 공시 면접 포인트를 준비했어요.", { description: "아래 카드에서 승인하면 처리 기록에 남아요." });
       else if (d?.action === "HOLD") toast.warning("실제 서버: 정정 공시라 판단을 보류했어요.", { description: d.reason });
       else if (d) toast(d.reason);
       else if (done.status === "실패") toast.error("면접 포인트를 만들지 못했어요.", { description: done.result.error });
@@ -67,7 +67,7 @@ export function DisclosureBackendCard({ className }: { className?: string }) {
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 보낸 기록에 남겼어요(실제 메일은 보내지 않아요).");
+      if (done.status === "발송됨") toast.success("승인했어요. 처리 기록에 남겼어요(실제 메일은 보내지 않아요).");
       else if (done.status === "거절") toast.message("거절했어요. 보내지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {

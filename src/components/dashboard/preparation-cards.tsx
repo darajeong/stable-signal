@@ -44,7 +44,7 @@ export function PreparationCards() {
       <Card>
         <CardHeader icon={<AlarmClock className="size-[18px] text-primary" />} title="마감 준비"
           desc={rules.deadlineDays ? `${fmtDate(today, "M월 d일")} 기준 · ${rules.deadlineDays}일 이내 마감하는 지원 건` : "마감 알림이 꺼져 있어요."}
-          action={<Link href="/inbox?tab=watch" className="whitespace-nowrap text-sm text-primary hover:underline">마감 조건 관리</Link>} />
+          action={<Link href="/settings#notify" className="whitespace-nowrap text-sm text-primary hover:underline">마감 조건 관리</Link>} />
         {deadlines.length === 0 ? (
           <Empty title={rules.deadlineDays ? "다가오는 지원 마감이 없어요." : "마감 기간을 설정하면 여기에 표시돼요."} />
         ) : (
