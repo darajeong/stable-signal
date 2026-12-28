@@ -32,7 +32,7 @@ const COPIED: [PictureName, string, string[]][] = [
   ["resume", "src/app/(app)/studio/resume/write/page.tsx", ["경력기술서", "내 경험에 넣은 자료로 써요. 글을 누르면 바로 고칠 수 있고, 다른 곳을 누르면 저장돼요.", "내보내기"]],
   ["resume", "src/components/studio/sheet-outline.tsx", ["적은 그대로"]],
   ["resume", "src/components/studio/sheet-paper.tsx", ["1. 기간", "2. 핵심성과"]],
-  ["interview", "src/app/(app)/interview/practice/page.tsx", ["면접관", "난이도", "질문 개수", "면접 시작", "20년 차 팀장", "꼬리 질문", "답변을 입력하세요. 결론 → 근거(수치) → 배운 점 순서를 추천해요.", "마이크 입력", "일시정지", "답변 종료", "답변 제출"]],
+  ["interview", "src/app/(app)/interview/practice/page.tsx", ["면접관", "난이도", "질문 개수", "면접 시작", "20년 차 팀장", "꼬리 질문", "AI 피드백", "답변을 입력하세요. 결론 → 근거(수치) → 배운 점 순서를 추천해요.", "마이크 입력", "일시정지", "답변 종료", "답변 제출"]],
   ["applications", "src/app/(app)/applications/prepare/page.tsx", ["공고별 지원 준비", "지원서를 쓰고 있는 공고와, 시그가 메일에서 고른 공고를 모았어요."]],
 ];
 

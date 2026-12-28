@@ -63,7 +63,7 @@ export function MarketingNav() {
   );
 }
 
-/** 사이트 아래 정보. 대시보드 안(inApp)에서는 '데모 체험'이 게스트로 바꾸지 않고 시뮬레이터로 바로 간다 */
+/** 사이트 아래 정보. 대시보드 안(inApp)에서는 본문과 같은 폭을 쓰고, 정책을 보고 나면 보던 화면으로 돌아온다 */
 export function MarketingFooter({ inApp = false, className }: { inApp?: boolean; className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -86,7 +86,7 @@ export function MarketingFooter({ inApp = false, className }: { inApp?: boolean;
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">서비스</div>
-          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/" onClick={() => { if (pathname === "/") window.scrollTo({ top: 0 }); }} className="hover:text-fg">서비스 소개</Link></li><li>{policyLink("/pricing", "요금제")}</li><li><Link href="/demo" className="hover:text-fg">데모 체험</Link></li></ul>
+          <ul className="space-y-2 text-[13px] text-muted"><li><Link href="/" onClick={() => { if (pathname === "/") window.scrollTo({ top: 0 }); }} className="hover:text-fg">서비스 소개</Link></li><li>{policyLink("/pricing", "요금제")}</li></ul>
         </div>
         <div>
           <div className="mb-3 text-[13px] font-semibold">정책</div>

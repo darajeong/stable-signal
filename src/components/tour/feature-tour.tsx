@@ -9,7 +9,6 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BellRing, ChevronRight, FileUp, Target } from "lucide-react";
 import { toast } from "sonner";
-import { Sig } from "@/components/brand/sig";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/overlay";
 import { useUI } from "@/stores/ui";
@@ -32,7 +31,7 @@ export const TOUR: Step[] = [
   { where: "지원서 작성 › 경력기술서", href: "/studio/resume/write", title: "내 경험으로 경력기술서를 써요", picture: "resume",
     how: ["낼 공고를 골라요. 고르지 않아도 쓸 수 있어요.", "공고가 찾는 경험이 먼저 보이게 AI가 다듬어요. 하지 않은 일은 넣지 않아요.", "글을 누르면 바로 고치고, PDF·Word·노션으로 내보내요."] },
   { where: "면접 준비 › AI 모의 면접", href: "/interview/practice", title: "AI 면접관과 실전처럼 연습해요", picture: "interview",
-    how: ["면접관과 난이도를 골라요.", "말이나 글로 답해요.", "답을 듣고 꼬리 질문과 피드백을 드려요."] },
+    how: ["면접관과 난이도를 고르고 시작해요.", "질문이 나오면 말이나 글로 답해요.", "답하면 AI가 꼬리 질문을 이어서 하고, 면접이 끝나면 질문마다 점수와 피드백을 드려요."] },
   { where: "지원 관리 › 지원 현황", href: "/applications", title: "지원한 곳을 한곳에서 챙겨요", picture: "applications",
     how: ["지원 준비부터 합격까지, 카드를 끌어서 옮겨요.", "공고별 지원 준비에는 시그가 메일에서 고른 공고와 쓰고 있는 공고가 모여요."] },
 ];
@@ -91,13 +90,13 @@ function Tour({ onClose, onLeave }: { onClose: () => void; onLeave: () => void }
               </Link></li>
             ))}
           </ul>
-          <section aria-labelledby="tour-again" className="mt-4 grid items-start gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1fr)_300px]">
+          {/* 글과 그림을 칸 하나에 담는다. 따로 두었을 때는 그림만 오른쪽에 떠 보였다 */}
+          <section aria-labelledby="tour-again" className={cn(FRAME, "mt-4 grid items-center gap-x-6 gap-y-4 px-5 sm:grid-cols-[minmax(0,1fr)_300px]")}>
             <div>
               <h3 id="tour-again" className="mb-3 text-[15px] font-semibold">이 안내를 다시 보고 싶으면</h3>
               <Steps items={AGAIN} />
-              <Sig size={72} mood="cheer" animate className="mt-5 max-sm:hidden" />
             </div>
-            <div className={FRAME}><Picture name="menu" /></div>
+            <Picture name="menu" />
           </section>
         </>}
       </div>

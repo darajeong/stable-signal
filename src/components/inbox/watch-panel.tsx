@@ -100,7 +100,6 @@ export function WatchPanel() {
             <p>{result.reason}</p>
             <Link className="text-primary hover:underline" href={`/inbox?tab=activity&run=${encodeURIComponent(result.id)}`}>처리 기록 보기</Link>
           </div>}
-          <Link className="text-sm text-primary hover:underline" href="/demo">공고·공시·지원 상태 예제 실행 보기</Link>
         </form>
       </Card>
     </div>

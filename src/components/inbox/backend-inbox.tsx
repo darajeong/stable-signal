@@ -57,7 +57,6 @@ export function BackendInbox({ tab }: { tab: Tab }) {
       <Server className="size-4 text-primary" />AI 실제 실행
       <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${user.name}`}</Badge>
       {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
-      <Link href="/demo" className="ml-auto text-[12px] font-normal text-primary hover:underline">시그 데모에서 실행하기 →</Link>
     </div>
   );
 

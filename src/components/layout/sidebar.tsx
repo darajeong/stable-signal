@@ -80,7 +80,7 @@ interface AccountItem { key: string; label: string; icon: React.ReactNode; run: 
 /**
  * 사용자 메뉴 항목. PC 드롭다운(UserMenu)과 휴대폰의 아래에서 올라오는 메뉴(AccountSheet)가 같이 쓴다.
  * 게스트와 로그인한 사람이 같은 메뉴를 본다(12/28 다라). 맨 아래만 로그인·회원가입과 로그아웃으로 다르다.
- * 내 프로필은 상단 메뉴 MY 커리어에, 게스트 자료 초기화는 환경설정 › 개인정보에, 데모 사용자 고르기는 시그 데모에 있다.
+ * 내 프로필은 상단 메뉴 MY 커리어에, 게스트 자료 초기화는 환경설정 › 개인정보에, 데모 사용자 고르기는 메뉴에 없는 시그 데모(/demo)에 있다.
  */
 export function useAccountMenu() {
   const { user } = useMe();

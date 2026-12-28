@@ -11,6 +11,7 @@ import { Sig } from "@/components/brand/sig";
 import { CompanyCards } from "@/components/companies/company-cards";
 import { FilterChips, Filters, plain, RecoChip } from "@/components/jobs/filters";
 import { RealJobCard } from "@/components/jobs/real-job-card";
+import { AiBadge } from "@/components/jobs/sections";
 import { useAccountMenu } from "@/components/layout/sidebar";
 import { Line } from "@/components/settings/connections";
 import { PostingBar } from "@/components/studio/posting-bar";
@@ -60,10 +61,11 @@ function Alerts() {
   );
 }
 
-/** MY 커리어 › 내 경험 */
+/** MY 커리어 › 내 경험. 점선 세 개의 양끝이 맞고 글에 닿지 않게, 자리마다 같은 폭(ROW)을 준다 */
+const ROW = "-mx-1.5 px-1.5";
 function Materials() {
   const link = (name: string, icon: React.ReactNode, hint: string, note: string) => (
-    <li className="px-4 py-2.5">
+    <li className="px-4 py-2.5"><div data-mark={name} className={ROW}>
       <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <span className="flex flex-1 shrink-0 basis-[40%] items-center gap-2 text-[13px] font-medium sm:w-[116px] sm:flex-none sm:basis-auto [&_svg]:size-4 [&_svg]:text-muted">{icon}{name}</span>
         <Input readOnly placeholder={hint} className="order-2 h-9 min-w-0 flex-1 basis-[65%] sm:order-none sm:basis-0" />
@@ -71,24 +73,24 @@ function Materials() {
         <Button variant="ghost" size="sm" className="sm:w-[128px]">{name} 열기<ExternalLink /></Button>
       </div>
       <p className="mt-1.5 text-[12px] text-muted sm:pl-[124px]">{note}</p>
-    </li>
+    </div></li>
   );
   return (
     <div className="overflow-hidden rounded-[14px] border border-border bg-surface">
       <div className="p-4 pb-3">
-        <div data-mark="files" className="flex items-center gap-4 rounded-[12px] border-2 border-dashed border-border px-5 py-5">
+        <div data-mark="files" className={ROW}><div className="flex items-center gap-4 rounded-[12px] border-2 border-dashed border-border px-5 py-5">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-[12px] bg-primary-surface text-primary"><UploadCloud className="size-5" /></span>
           <div className="min-w-0">
             <div className="text-[15px] font-semibold">경력기술서·이력서·포트폴리오를 끌어 놓거나 클릭하세요</div>
             <div className="mt-0.5 text-[12.5px] text-muted">PDF·Word(.docx)·TXT·MD를 여러 개 한꺼번에 올려도 돼요. 한글(HWP) 파일과 포트폴리오 사이트는 PDF로 저장해서 올려 주세요.</div>
           </div>
-        </div>
+        </div></div>
       </div>
-      <ul data-mark="links" className="divide-y divide-border border-t border-border">
+      <ul className="divide-y divide-border border-t border-border">
         {link("노션", <NotebookPen />, "노션 페이지 링크", "노션 글을 읽으려면 로그인한 뒤 한 번 연결해야 해요. PDF로 내보내서 올려도 돼요.")}
         {link("깃허브", <Github />, "https://github.com/내아이디", "공개 저장소의 코드, 문서, 내가 올린 작업 기록을 읽어요. 내 프로필 주소를 넣으면 최근 저장소 10개까지, 저장소 주소를 넣으면 그 하나만 읽어요.")}
       </ul>
-      <div className="border-t border-border bg-primary-surface/40 px-4 py-3.5"><div data-mark="made">
+      <div className="border-t border-border bg-primary-surface/40 px-4 py-3.5"><div data-mark="made" className={ROW}>
         <div className="text-[14px] font-semibold">자료를 넣으면 바로 분석해요</div>
         <div className="mt-0.5 text-[12.5px] text-fg-2">프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리하고, 아래 ‘내 프로젝트’에 저절로 만들어요.</div>
       </div></div>
@@ -157,12 +159,13 @@ function Resume() {
   );
 }
 
-/** 면접 준비 › AI 모의 면접: 시작하기 전 화면과, 답한 뒤 꼬리 질문이 나온 화면 */
+/** 면접 준비 › AI 모의 면접: 시작하기 전, 첫 질문에 답하는 화면, 답한 뒤에 나오는 꼬리 질문과 끝난 뒤의 피드백. 실제로 나오는 순서다 */
+const QUESTION = "가장 크게 고친 화면과 그 결과를 말씀해 주세요.";
 function Interview() {
   return (
     <div>
-      <Card className="p-6">
-        <div data-mark="setup" className="grid gap-4 sm:grid-cols-2">
+      <Card data-mark="setup" className="p-6">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div><Label>면접관</Label><NativeSelect defaultValue="20년 차 팀장"><option>20년 차 팀장</option></NativeSelect></div>
           <div><Label>난이도</Label><NativeSelect defaultValue="보통"><option>보통</option></NativeSelect></div>
         </div>
@@ -172,12 +175,12 @@ function Interview() {
         </div>
       </Card>
       <Then>시작하면</Then>
-      <Card className="p-6">
-        <div className="flex items-start gap-4"><Sig size={52} mood="thinking" /><div data-mark="follow" className="flex-1">
-          <div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">직무</Badge>20년 차 팀장<Badge tone="warning" size="sm">꼬리 질문</Badge></div>
-          <div className="mt-2 text-[19px] leading-snug font-semibold">문의가 줄었다고 하셨는데, 그 숫자는 어떻게 재셨나요?</div>
+      <Card data-mark="answer" className="p-6">
+        <div className="flex items-start gap-4"><Sig size={52} mood="calm" /><div className="flex-1">
+          <div className="flex items-center gap-2 text-[12px] text-muted"><Badge size="sm">직무</Badge>20년 차 팀장</div>
+          <div className="mt-2 text-[19px] leading-snug font-semibold">{QUESTION}</div>
         </div></div>
-        <div data-mark="answer" className="mt-5">
+        <div className="mt-4">
           <Textarea readOnly rows={2} className="text-[15px]" placeholder="답변을 입력하세요. 결론 → 근거(수치) → 배운 점 순서를 추천해요." />
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button variant="secondary" size="sm"><Mic />마이크 입력</Button>
@@ -186,6 +189,18 @@ function Interview() {
           </div>
         </div>
       </Card>
+      <Then>답하면 꼬리 질문, 면접이 끝나면 피드백</Then>
+      <div data-mark="follow" className="grid gap-4 sm:grid-cols-2">
+        <Card className="p-5"><div className="flex items-start gap-3"><Sig size={44} mood="thinking" /><div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-[12px] text-muted">20년 차 팀장<Badge tone="warning" size="sm">꼬리 질문</Badge></div>
+          <div className="mt-2 text-[16px] leading-snug font-semibold break-keep">문의가 줄었다고 하셨는데, 그 숫자는 어떻게 재셨나요?</div>
+        </div></div></Card>
+        <Card className="p-5">
+          <div className="flex items-start justify-between gap-3"><div className="min-w-0 truncate text-[15px] font-semibold">Q1. {QUESTION}</div><Badge tone="success">78점</Badge></div>
+          <div className="mt-3"><AiBadge label="AI 피드백" /></div>
+          <ul className="mt-2 text-[13px]"><li>• 줄어든 문의 수를 숫자로 말해서 좋아요.</li></ul>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -241,11 +256,11 @@ function MyMenu() {
 /** marks: 설명의 1, 2, 3과 같은 순서 */
 export const PICTURES = {
   alerts: { View: Alerts, marks: [["내 슬랙 연결"], ["gmail"], ["slack-on"]], scale: 0.71 },
-  materials: { View: Materials, marks: [["files"], ["links"], ["made"]], scale: 0.8 },
+  materials: { View: Materials, marks: [["files"], [["노션", "깃허브"]], ["made"]], scale: 0.8 },
   jobs: { View: Jobs, marks: [["내 추천 직무만"], ["비교함에 담기"], ["변경 알림 켜기"]], scale: 0.78 },
   company: { View: Company, marks: [["search"], ["money"], ["points"]], scale: 0.7 },
   resume: { View: Resume, marks: [[["공고 검색", "링크·본문 붙여 넣기", "PDF·그림 올리기"]], ["AI로 다듬기"], ["paper", "내보내기"]], scale: 0.78 },
-  interview: { View: Interview, marks: [["setup"], ["answer"], ["follow"]], scale: 0.74 },
+  interview: { View: Interview, marks: [["setup"], ["answer"], ["follow"]], scale: 0.66 },
   applications: { View: Applications, marks: [["board"], ["prepare"]], scale: 0.8 },
   menu: { View: MyMenu, marks: [["me"], ["tour"]], scale: 0.78 },
 } satisfies Record<string, { View: () => React.ReactNode; marks: Mark[]; scale: number }>;
