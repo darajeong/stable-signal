@@ -71,7 +71,7 @@ export function AlertSettings({ connections }: { connections: ReturnType<typeof 
             <Switch checked={!stopped && !choice.off.includes(k.id)} disabled={stopped} onCheckedChange={(v) => save(switchKind(choice, k.id, v))} label={`${k.label} 알림`} />
           </Line>
         ))}
-        <p className="py-3 text-[12px] text-muted">어떤 공고를 고를지는 <Link href="/career/profile#prefs" className="font-medium text-primary hover:underline">희망 조건</Link>으로, 보낸 알림은 <Link href="/inbox" className="font-medium text-primary hover:underline">시그 레이더</Link>에서 볼 수 있어요.</p>
+        <p className="py-3 text-[12px] text-muted">어떤 공고를 고를지는 <Link href="/career/profile#prefs" className="font-medium text-primary hover:underline">희망 조건</Link>으로, 보낸 알림은 <Link href="/inbox" className="font-medium text-primary hover:underline">받은 알림</Link>에서 볼 수 있어요.</p>
       </Card>
       <Card className="px-6 py-2"><BookedReminders {...connections} /></Card>
       <Card className="px-6 py-2">

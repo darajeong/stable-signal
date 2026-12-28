@@ -120,7 +120,7 @@ function newsReply(text: string, data: UserData): ChatMessage | null {
     unread.length ? `안 읽은 소식 ${unread.length}건이에요.\n\n${unread.slice(0, 5).map((n) => `• ${n.title}\n  ${n.body}`).join("\n")}${unread.length > 5 ? `\n그 밖에 ${unread.length - 5}건` : ""}` : "안 읽은 새 소식은 없어요.",
     waiting.length ? `승인을 기다리는 결과물은 ${waiting.length}건이에요.\n${waiting.slice(0, 3).map((a) => `• ${a.title}`).join("\n")}` : "",
   ];
-  return assistant(lines.filter(Boolean).join("\n\n"), { tone: "커리어 매니저", evidence: [{ label: "시그 레이더 열기", href: "/inbox" }, ...(waiting.length ? [{ label: "승인하기", href: "/inbox?tab=approvals" }] : [])] });
+  return assistant(lines.filter(Boolean).join("\n\n"), { tone: "커리어 매니저", evidence: [{ label: "받은 알림 열기", href: "/inbox" }, ...(waiting.length ? [{ label: "승인하기", href: "/inbox?tab=approvals" }] : [])] });
 }
 
 export const TONES: { id: Settings["aiTone"]; short: string; word: RegExp; key: string }[] = [

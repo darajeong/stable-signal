@@ -92,14 +92,14 @@ export function exampleMails(d: UserData, now = new Date()): Mails {
 }
 
 export interface WatchedRow { id: string; company: string; title: string; href: string; now: Watched }
-/** 예시 사용자가 지켜보는 공고. 검토를 기다리는 작업이 있으면 시그 레이더의 그 작업으로 이어진다 */
+/** 예시 사용자가 지켜보는 공고. 검토를 기다리는 작업이 있으면 그 작업으로 이어진다 */
 export function exampleWatched(d: UserData): WatchedRow[] {
   const { awaitingReview, needsAttention } = briefingItems(d);
   const ids = d.monitoredJobs.length ? d.monitoredJobs : recommendJobs(d, Date.now(), 2).map((x) => x.job.id);
   return ids.map((id) => {
     const job = jobOf(id), version = latestVersion(d, id) ?? job.versions.at(-1)!, note = version.changeNote ?? "";
     const now: Watched = awaitingReview.some((a) => a.jobId === id) ? { label: "바뀜", tone: "warning", note: note || "준비한 수정안이 있어요.", waiting: true }
-      : needsAttention.some((r) => r.jobId === id) ? { label: "확인 필요", tone: "warning", note: note || "시그 레이더에서 확인해 주세요." }
+      : needsAttention.some((r) => r.jobId === id) ? { label: "확인 필요", tone: "warning", note: note || "빠진 정보가 있어서 확인이 필요해요." }
       : { label: "그대로", tone: "outline", note: "바뀐 곳이 없어요." };
     return { id, company: co(job.companyId).name, title: version.title, href: `/jobs/${id}`, now };
   });

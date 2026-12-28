@@ -1,5 +1,4 @@
 "use client";
-import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -22,7 +21,6 @@ export function isActive(path: string, href: string) {
 
 export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const path = usePathname();
-  const pending = usePendingCount();
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
   return (
     <nav className="flex flex-col gap-5" aria-label="주요 메뉴">
@@ -34,14 +32,11 @@ export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onN
               const active = item.children ? item.children.some((c) => isActive(path, c.href)) || isActive(path, item.href) : isActive(path, item.href);
               const expanded = open[item.label] ?? active;
               const Icon = item.icon;
-              const badge = item.badgeKey === "approvals" && pending > 0 ? pending : null;
               const row = (
                 <div className={cn("group flex h-9 items-center gap-2.5 rounded-[9px] px-3 text-[14px] font-medium transition", active ? "bg-surface-2 text-fg" : "text-fg-2 hover:bg-surface-2 hover:text-fg", collapsed && "justify-center px-0")}>
                   <Icon className={cn("size-[18px] shrink-0", active ? "text-primary" : "text-muted group-hover:text-fg-2")} />
                   {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
-                  {!collapsed && badge && <span className="num rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-fg">{badge}</span>}
                   {!collapsed && item.children && <ChevronDown className={cn("size-4 text-muted transition", expanded && "rotate-180")} />}
-                  {collapsed && badge && <span className="absolute top-1 right-1 size-2 rounded-full bg-primary" />}
                 </div>
               );
               return (

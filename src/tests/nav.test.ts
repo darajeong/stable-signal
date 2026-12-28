@@ -25,13 +25,13 @@ const CASES: [string, string | undefined, string | undefined][] = [
   ["/jobs/mail", "지원 관리", "공고별 지원 준비"], // 슬랙 단추가 여는 화면
   ["/applications/offers", "지원 관리", "처우 협의"],
   ["/applications/onboarding", "지원 관리", "입사 준비"],
-  ["/inbox", "시그 레이더", undefined],
+  ["/inbox", undefined, undefined],
   ["/my/values", "더보기", "가치관 탐색"],
   ["/my/strengths", "더보기", "강점과 약점 분석"],
   ["/my/fortune", "더보기", "오늘의 면접 운세"],
   ["/dashboard", undefined, undefined],
   ["/settings", undefined, undefined],
-  ["/demo", "시그 레이더", undefined],
+  ["/demo", undefined, undefined],
 ];
 
 it("경력기술서를 누르면 한 화면짜리 경력기술서가 바로 나온다", () => {
@@ -39,8 +39,8 @@ it("경력기술서를 누르면 한 화면짜리 경력기술서가 바로 나�
 });
 
 describe("상단 메뉴와 하위 탭", () => {
-  it("상단 메뉴는 8개, 순서 고정", () => {
-    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["MY 커리어", "직무 탐색", "기업 분석", "지원서 작성", "면접 준비", "지원 관리", "시그 레이더", "더보기"]);
+  it("상단 메뉴는 7개, 순서 고정", () => {
+    expect(NAV_ITEMS.map((i) => i.label)).toEqual(["MY 커리어", "직무 탐색", "기업 분석", "지원서 작성", "면접 준비", "지원 관리", "더보기"]);
   });
   it.each(CASES)("%s → %s / %s", (path, top, child) => {
     const sec = navSection(path);

@@ -1,4 +1,4 @@
-import { UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, Radar, MoreHorizontal, type LucideIcon } from "lucide-react";
+import { UserRound, Compass, Building2, PenLine, Mic, KanbanSquare, MoreHorizontal, type LucideIcon } from "lucide-react";
 
 export interface NavChild {
   label: string;
@@ -13,15 +13,14 @@ export interface NavItem {
   match: RegExp;
   children?: NavChild[];
   icon: LucideIcon;
-  badgeKey?: "approvals" | "hold";
   /** true면 PC에서 하위 탭 줄 대신 마우스를 올렸을 때 가로 메뉴로 보인다 (더보기) */
   hoverMenu?: boolean;
 }
 
 /**
- * 상단 메뉴 8개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
+ * 상단 메뉴 7개 (2026-12 개편). 누르면 첫 화면(href)으로 가고, 하위 메뉴는 헤더 아래 탭 줄에 보인다.
  * 홈은 로고, 환경설정은 프로필 메뉴로 들어간다. 시그 데모(/demo)는 메뉴에서 뺐고(12/28 다라) README의 주소로만 열린다.
- * 시그 레이더(지원 관리와 더보기 사이): 묻지 않아도 알아차리고 준비한 일을 승인받는 곳이라 이 서비스의 핵심이다. 승인 대기 수를 같이 보여 준다.
+ * 받은 알림(/inbox)은 헤더의 종 버튼으로 들어간다. 시그 레이더라는 상단 메뉴였는데 남는 것이 알림뿐이라 뺐다(12/28 다라).
  */
 export const NAV: { group?: string; items: NavItem[] }[] = [
   {
@@ -58,7 +57,6 @@ export const NAV: { group?: string; items: NavItem[] }[] = [
         { label: "처우 협의", href: "/applications/offers" },
         { label: "입사 준비", href: "/applications/onboarding" },
       ] },
-      { label: "시그 레이더", href: "/inbox", match: /^\/(inbox|demo)(\/|$)/, icon: Radar, badgeKey: "approvals" },
       { label: "더보기", href: "/my/values", match: /^\/my(\/|$)/, icon: MoreHorizontal, hoverMenu: true, children: [
         { label: "강점과 약점 분석", href: "/my/strengths" },
         { label: "가치관 탐색", href: "/my/values" },
@@ -111,8 +109,8 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/my\/strengths/, ["더보기", "강점과 약점 분석"]],
   [/^\/my\/fortune/, ["더보기", "오늘의 면접 운세"]],
   [/^\/settings/, ["환경설정"]],
-  [/^\/inbox/, ["시그 레이더", "받은 알림"]],
-  [/^\/demo/, ["시그 레이더", "시그 데모"]],
+  [/^\/inbox/, ["받은 알림"]],
+  [/^\/demo/, ["시그 데모"]],
 ];
 
 export const crumbs = (path: string) => ROUTE_LABELS.find(([re]) => re.test(path))?.[1] ?? [];
