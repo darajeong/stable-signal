@@ -2,7 +2,7 @@
 /**
  * 시그 레이더의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
  * 화면에는 사건 번호와 ACTION·SILENT·HOLD 대신 쉬운 이름을 쓴다. 번호는 펼친 상세에만 둔다.
- * - PendingRuns(받은 알림): 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
+ * - PendingRuns(승인 대기): 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
  * - BackendInbox(전체 처리 기록): 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
  * 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
  */
@@ -72,7 +72,7 @@ export function PendingRuns({ backend, alone }: { backend: ReturnType<typeof use
   if (!alone) return null;
   if (loading || waking) return <Card className="p-5"><p role="status" className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
   if (error || !state) return <Card className="p-5"><p className="text-[13px] text-warning">승인을 기다리는 일을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></Card>;
-  return <Card><Empty icon={<Sig size={60} mood="calm" />} title="승인을 기다리는 일이 없어요." desc="맡긴 공고가 바뀌어 시그가 수정안을 준비하면 여기에서 확인하고 승인해요." /></Card>;
+  return <Card><Empty icon={<Sig size={60} mood="calm" />} title="승인을 기다리는 일이 없어요." desc="지원 현황에서 서류 합격이나 처우 협의로 옮기면, 시그가 준비한 자료를 여기에서 확인하고 승인해요." /></Card>;
 }
 
 function Header({ count }: { count?: number }) {
@@ -87,22 +87,30 @@ function Header({ count }: { count?: number }) {
   );
 }
 
-/** 전체 처리 기록 위의 실제 실행 기록 */
-export function BackendInbox() {
-  const { state, error, waking, loading } = useBackendState();
+const FEW = 5;
+
+/** 전체 처리 기록의 실제 실행 기록. alone: 아래에 다른 기록이 없어서, 없으면 없다고 알려야 한다 */
+export function BackendInbox({ backend, alone }: { backend: ReturnType<typeof useBackendState>; alone: boolean }) {
+  const { state, error, waking, loading } = backend;
+  const accountId = useAccountId();
+  const [all, setAll] = React.useState(false);
   if (loading || waking) {
-    return <Card className="mb-5 p-4"><Header /><p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
+    return <Card className="mb-5 p-4">{!accountId && <Header />}<p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
   }
   if (error || !state) {
+    if (accountId) return <Card className="mb-5 p-5"><p className="text-[13px] text-warning">처리 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></Card>;
     return <Card className="mb-5 p-4"><Header /><p className="mt-2 text-[12px] text-muted">서버에 연결하지 못했어요. 아래 예시는 그대로 볼 수 있어요. ({error})</p></Card>;
   }
 
+  if (accountId && !state.runs.length) return alone ? <Card><Empty icon={<Sig size={60} mood="calm" />} title="아직 처리한 기록이 없어요." desc="공고 검색에서 공고의 변경 알림을 켜면, 시그가 다시 읽고 판단한 것이 여기에 남아요." /></Card> : null;
+
   return (
     <Card className="mb-5 p-4">
-      <Header count={state.runs.length} />
+      {!accountId && <div className={state.runs.length ? "mb-3" : undefined}><Header count={state.runs.length} /></div>}
       {state.runs.length === 0 ? <p className="mt-2 text-[12px] text-muted">아직 실제 실행 기록이 없어요.</p> : (
-        <ul className="mt-3 space-y-2">{state.runs.map((run) => <ActivityRow key={run.id} run={run} state={state} />)}</ul>
+        <ul className="space-y-2">{(all ? state.runs : state.runs.slice(0, FEW)).map((run) => <ActivityRow key={run.id} run={run} state={state} />)}</ul>
       )}
+      {state.runs.length > FEW && <Button size="sm" variant="ghost" className="mt-2 w-full" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "접기" : `${state.runs.length - FEW}개 더 보기`}</Button>}
     </Card>
   );
 }
