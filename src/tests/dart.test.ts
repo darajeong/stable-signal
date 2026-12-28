@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { companyCards, matchCompany, rememberCompany } from "@/features/dart/cards";
 import { companyFrom, DART_INDEX, isCorpCode, loadDart, mainStatement, NAMED, NO_NOTE, pctText, quoteText, ratios, shortWon, type DartCompany, type DartYear } from "@/features/dart/data";
-import { buildReport, projectFor, reportToText } from "@/features/report";
+import { buildReport, projectFor, reportLines, type RPage } from "@/features/report";
 import { COMPANIES } from "@/mocks/companies";
 import { PROJECTS } from "@/mocks/users";
 
@@ -117,12 +117,31 @@ describe("비율과 표시", () => {
   });
 });
 
+/** 노션에 넣는 글. 화면의 표와 글이 모두 들어 있다 */
+const textOf = (pages: RPage[]) => reportLines(pages).map((line) => line.text).join("\n");
+
 describe("기업 리포트", () => {
+  it.each(COMPANIES.map((c) => c.id))("%s: 노션에 넣을 줄은 서버가 받는 모양이고 빠진 쪽이 없다", async (id) => {
+    const pages = buildReport(COMPANIES.find((x) => x.id === id)!, await loadDart(id), PROJECTS), lines = reportLines(pages);
+    expect(lines.filter((x) => x.tag === "h2").map((x) => x.text)).toEqual(pages.slice(1).map((p) => p.title));
+    expect(lines.length).toBeLessThan(2000);
+    expect(lines.every((x) => ["h2", "h3", "p", "li"].includes(x.tag) && x.text.trim() && x.text.length < 6000)).toBe(true);
+  });
+  it("표는 노션에서 한 줄씩 읽히게 풀어 쓴다", () => {
+    const page = (blocks: RPage["blocks"]): RPage => ({ id: "s1", no: 2, section: "", title: "쪽", blocks });
+    expect(reportLines([page([
+      { t: "chart", kind: "revenue" }, { t: "table", head: ["연도", "매출액(억원)", "순이익(억원)"], rows: [["2025", 12345, "-"]] },
+      { t: "table", head: ["항목", "내용"], rows: [["본사", "서울"]] }, { t: "table", head: ["내용", "근거 (공시 원문)"], rows: [["수출이 늘었어요", "수출 증가"]] }, { t: "p", v: "약점" },
+    ])])).toEqual([
+      { tag: "h2", text: "쪽" }, { tag: "li", text: "2025: 매출액(억원) 12,345 · 순이익(억원) -" }, { tag: "li", text: "본사: 서울" },
+      { tag: "li", text: "수출이 늘었어요 (근거: 수출 증가)" }, { tag: "h3", text: "약점" },
+    ]);
+  });
   it("DART 숫자와 출처 주소를 쓰고 '가상'이라는 말이 없다", async () => {
     const c = COMPANIES.find((x) => x.id === "lg")!;
     const dart = await loadDart("lg");
     const pages = buildReport(c, dart, PROJECTS);
-    const text = reportToText(c, pages);
+    const text = textOf(pages);
     expect(pages.map((p) => p.no)).toEqual(pages.map((_, i) => i + 1));
     expect(text).toContain(Math.round(dart.finance["연결"].years.at(-1)!.revenue).toLocaleString());
     expect(text).toContain(`https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${dart.report.no}`);
@@ -135,7 +154,7 @@ describe("기업 리포트", () => {
     expect(pages.some((p) => p.id === "s5c")).toBe(!!dart.segments);
     expect(pages.some((p) => p.id === "s5d")).toBe(dart.rnd.length > 0);
     expect(pages.every((p) => p.blocks.length > 0)).toBe(true);
-    expect(reportToText(c, pages)).not.toMatch(/undefined|null|NaN/);
+    expect(textOf(pages)).not.toMatch(/undefined|null|NaN/);
   });
   it("필요한 역량과 겹치는 낱말이 없으면 내 경험을 억지로 잇지 않는다", () => {
     expect(projectFor("반도체 공정 설계", PROJECTS.filter((p) => !p.name.includes("반도체")).slice(0, 1))).toBeUndefined();
@@ -161,7 +180,7 @@ describe("기업 검색에서 찾은 다른 회사", () => {
     const old = { ...dart.finance["별도"], basis: "연결" as const, years: dart.finance["별도"].years.slice(0, -2) };
     expect(mainStatement({ 연결: old, 별도: dart.finance["별도"] }).basis).toBe("별도");
     expect(mainStatement({ 연결: { ...dart.finance["별도"], basis: "연결" as const }, 별도: dart.finance["별도"] }).basis).toBe("연결");
-    const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, PROJECTS), text = reportToText(c, pages);
+    const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, PROJECTS), text = textOf(pages);
     expect(text).toContain("별도 기준");
     expect(pages.some((p) => p.id === "s11" || p.id === "x4" || p.id === "s7")).toBe(false); // 예시 공고와 비교 회사가 없다
     expect(text).not.toMatch(/undefined|null|NaN|예제 공고/);
@@ -170,6 +189,6 @@ describe("기업 검색에서 찾은 다른 회사", () => {
     const dart = await outside({ finance: { 연결: empty("연결"), 별도: empty("별도") } });
     const c = companyFrom(dart.id, profile), pages = buildReport(c, dart, []);
     expect(pages.some((p) => p.id.startsWith("s5"))).toBe(false);
-    expect(reportToText(c, pages)).not.toMatch(/undefined|null|NaN|0년|매출액/);
+    expect(textOf(pages)).not.toMatch(/undefined|null|NaN|0년|매출액/);
   });
 });

@@ -15,7 +15,7 @@ const LAST = "ss-notion-place";
 const LINK = "font-medium text-primary hover:underline";
 type Lines = { tag: string; text: string }[];
 
-export function NotionSend({ open, onOpenChange, title, lines }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; lines: Lines }) {
+export function NotionSend({ open, onOpenChange, title, lines, instead = "전체 복사를 눌러 노션에 붙여넣어 주세요." }: { open: boolean; onOpenChange: (v: boolean) => void; title: string; lines: Lines; /** 노션을 쓸 수 없을 때 대신 할 일 */ instead?: string }) {
   const notion = useNotionLink();
   const [again, setAgain] = React.useState(false); // 토큰이 끝나서 다시 연결할 때
   if (open && notion.signedIn && notion.known && notion.ready && (!notion.on || again)) return <NotionDialog open onOpenChange={(v) => { if (!v) { setAgain(false); onOpenChange(false); } }} onConnected={() => { setAgain(false); void notion.refresh(); onOpenChange(true); }} />;
@@ -25,7 +25,7 @@ export function NotionSend({ open, onOpenChange, title, lines }: { open: boolean
         <DialogContent title="노션에 넣기" desc="고른 페이지 아래에 새 페이지를 만들어요. 노션에 있던 글은 바뀌지 않아요.">
           {!notion.signedIn ? <div className="space-y-4 text-[14px]"><p>내 노션에 넣으려면 먼저 로그인해 주세요. 지금은 둘러보기라서 노션을 연결할 수 없어요.</p><Link href="/login" className={buttonVariants({ size: "sm" })}>로그인하기</Link></div>
             : !notion.known ? <Waiting text="노션 연결을 확인하고 있어요…" />
-            : !notion.ready ? <p className="text-[14px]">지금은 노션을 쓸 수 없어요. 전체 복사를 눌러 노션에 붙여넣어 주세요.</p>
+            : !notion.ready ? <p className="text-[14px]">지금은 노션을 쓸 수 없어요. {instead}</p>
             : <Send title={title} lines={lines} name={notion.name} onReconnect={() => setAgain(true)} />}
         </DialogContent>
       )}
