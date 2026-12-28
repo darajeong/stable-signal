@@ -8,9 +8,8 @@ import { AccountSheet } from "./account-sheet";
 import { WorkspaceTracker } from "./workspace-tracker";
 import { Header } from "./header";
 import { MarketingFooter } from "./marketing";
-import { AIPanel, MailCount } from "./ai-panel";
+import { AIPanel, MailDot } from "./ai-panel";
 import { useMailNews } from "./use-mail-news";
-import { mailPosts } from "@/features/mail-talk";
 import { CommandPalette } from "./command";
 import { useUI } from "@/stores/ui";
 import { ensureSeed, useData, useMe } from "@/stores/data";
@@ -33,7 +32,7 @@ import { cn } from "@/lib/utils";
 function MobileNav() {
   const path = usePathname();
   const { setAiPanel, aiPanelOpen } = useUI();
-  const mail = mailPosts(useMailNews(false).untold).length;
+  const mail = useMailNews(false).untold.length > 0;
   const items = [
     { href: "/dashboard", label: "홈", icon: Home },
     { href: "/jobs", label: "직무 탐색", icon: Compass },
@@ -46,8 +45,8 @@ function MobileNav() {
       {items.map((it) => {
         const active = it.href === "/dashboard" ? path === it.href : it.href === "/career/profile" ? /^\/(career|my|settings)(\/|$)/.test(path) : navSection(path)?.href === it.href;
         if (it.href === "#ai") return (
-          <button key={it.label} onClick={() => setAiPanel(!aiPanelOpen)} aria-label={mail ? `AI 매니저, 메일로 온 공고 ${mail}개` : undefined} className="flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-primary">
-            <span className="relative -mt-5 rounded-full border border-border bg-surface p-1 shadow-[var(--shadow-md)]"><Sig size={34} mood="happy" />{mail > 0 && <MailCount n={mail} />}</span>
+          <button key={it.label} onClick={() => setAiPanel(!aiPanelOpen)} aria-label={mail ? "AI 매니저, 메일로 온 새 공고 있음" : undefined} className="flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium text-primary">
+            <span className="relative -mt-5 rounded-full border border-border bg-surface p-1 shadow-[var(--shadow-md)]"><Sig size={34} mood="happy" />{mail && <MailDot />}</span>
             {it.label}
           </button>
         );

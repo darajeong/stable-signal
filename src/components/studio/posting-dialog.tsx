@@ -34,12 +34,12 @@ const FIRST = 20, MOST = 60;
 /** 내 공고는 이만큼만 먼저 보여 줘서 아래의 실제 공고가 가려지지 않게 한다 */
 const MINE = 5;
 
-interface Props { ask: PostingAsk | null; onClose: () => void; targets: SheetTarget[]; target?: SheetTarget; /** 이미 있는 공고를 골랐을 때 */ onPick: (key: string) => void }
+interface Props { ask: PostingAsk | null; onClose: () => void; targets: SheetTarget[]; target?: SheetTarget; /** 이미 있는 공고를 골랐을 때 */ onPick: (key: string) => void; /** 어느 문서에서 열었는지. 없으면 경력기술서 */ doc?: string }
 export function PostingDialog(props: Props) {
   return <Dialog open={!!props.ask} onOpenChange={(open) => { if (!open) props.onClose(); }}>{props.ask && <Body {...props} ask={props.ask} />}</Dialog>;
 }
 
-function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingAsk }) {
+function Body({ ask, onClose, targets, target, onPick, doc }: Props & { ask: PostingAsk }) {
   const { d } = useUserData();
   const update = useData((s) => s.update);
   const [way, setWay] = React.useState(ask.way);
@@ -53,12 +53,12 @@ function Body({ ask, onClose, targets, target, onPick }: Props & { ask: PostingA
     }
     pick(`record:${id}`);
   };
-  return way === "search" ? <SearchJobs targets={targets} target={target} onPick={pick} onAdd={add} onDirect={() => setWay("direct")} />
+  return way === "search" ? <SearchJobs targets={targets} target={target} onPick={pick} onAdd={add} onDirect={() => setWay("direct")} doc={doc} />
     : <PasteJob file={ask.file} about={ask.about} onClose={onClose} onAdd={add} />;
 }
 type Add = (o: { text: string; company: string; title: string } & Pick<JobRecord, "via" | "source" | "filename">) => void;
 
-function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: SheetTarget[]; target?: SheetTarget; onPick: (key: string) => void; onAdd: Add; onDirect: () => void }) {
+function SearchJobs({ targets, target, onPick, onAdd, onDirect, doc }: { doc?: string; targets: SheetTarget[]; target?: SheetTarget; onPick: (key: string) => void; onAdd: Add; onDirect: () => void }) {
   const { d, mine: signedIn } = useUserData();
   const real = useQuery(REAL_JOBS);
   const [q, setQ] = React.useState("");
@@ -81,7 +81,7 @@ function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: She
     } catch (error) { toast.error((error as Error).message, { action: { label: "원문 보기", onClick: () => window.open(job.url, "_blank", "noopener,noreferrer") } }); } finally { setOpening(""); }
   };
   /** 써 둔 글이 있는 공고인지 */
-  const note = (key: string) => (key === (target?.key ?? NO_TARGET) ? <Badge size="sm" tone="primary">지금 보는 글</Badge> : Object.keys(d.careerSheets?.[key]?.items ?? {}).length ? <Badge size="sm" tone="outline">써 둔 글 있음</Badge> : null);
+  const note = (key: string) => (key === (target?.key ?? NO_TARGET) ? <Badge size="sm" tone="primary">지금 보는 글</Badge> : !doc && Object.keys(d.careerSheets?.[key]?.items ?? {}).length ? <Badge size="sm" tone="outline">써 둔 글 있음</Badge> : null);
   const row = (key: string, label: string) => <Row key={key} on={key === (target?.key ?? NO_TARGET)} label={label} disabled={!!opening} onClick={() => onPick(key)}>{note(key)}</Row>;
 
   return (
@@ -90,7 +90,7 @@ function SearchJobs({ targets, target, onPick, onAdd, onDirect }: { targets: She
         <div className="relative"><Search className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" /><Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="회사나 직무로 검색 (예: 쿠팡, 마케팅, PM)" className="pl-10" aria-label="공고 검색" autoComplete="off" /></div>
       </div>
       <div className="min-h-[46vh] space-y-4">
-        {!query && <ul>{row(NO_TARGET, "공고 없이 쓰기 · 기본 경력기술서")}</ul>}
+        {!query && <ul>{row(NO_TARGET, `공고 없이 쓰기 · 기본 ${doc ?? "경력기술서"}`)}</ul>}
         {mine.length > 0 && <Group title="내 공고">{(all || query ? mine : mine.slice(0, MINE)).map((t) => row(t.key, t.label))}{!all && !query && mine.length > MINE && <li><button type="button" onClick={() => setAll(true)} className="px-3 py-2 text-[13px] font-medium text-primary hover:underline">{mine.length - MINE}개 더 보기</button></li>}</Group>}
         {roles.length > 0 && <Group title="전에 직무로 써 둔 글">{roles.map((t) => row(t.key, t.label))}</Group>}
         {(real.isLoading || shown.length > 0) && (

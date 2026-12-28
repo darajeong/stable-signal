@@ -8,7 +8,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertTriangle, Check, ClipboardCopy, FileText, FolderOpen, ListPlus, Plus, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
+import { AlertTriangle, Check, ClipboardCopy, FolderOpen, ListPlus, Plus, Search, Sparkles, Trash2, Wand2, X } from "lucide-react";
 import { useData, useUserData, type UserData } from "@/stores/data";
 import { Badge, Callout, Card, Input, Label, NativeSelect, PageHeader, Textarea, Segmented } from "@/components/ui/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -22,7 +22,8 @@ import { latestVersion } from "@/features/agent/engine";
 import { changeTone, draftAnswer, fitLength, lengthOf, reviewCoverLetter, setParagraphHeadlines, type Basis, type DraftCompany, type Tone } from "@/features/cover-letter";
 import { QUESTION_KINDS, blanksIn, classifyQuestion, crossOverlaps, guessRoleKey, projectIdsOf, type QuestionKind } from "@/features/cover-letter-questions";
 import { ComboInput, type ComboOption } from "@/components/studio/combo-input";
-import { JdDialog, cleanJdTitle } from "@/components/studio/jd-dialog";
+import { CoverPostingBar } from "@/components/studio/cover-posting-bar";
+import { NO_TARGET, sheetTargets } from "@/features/career-sheet";
 import type { Company, Project, RoleKey } from "@/types";
 import { charCount, cn, uid } from "@/lib/utils";
 import { toast } from "sonner";
@@ -65,7 +66,11 @@ const roleVersion = (k: RoleKey) => ({
   preferred: ROLES[k].preferred.map((r, i) => ({ id: `${k}-p${i}`, text: r.text, competencies: r.c })),
 });
 
-const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question);
+/** 문항 칸에 회색으로 보이는 예시. 저장하지 않는다 */
+const EXAMPLE_QUESTION = "지원하게 된 동기에 대하여 서술해 주십시오.";
+/** 아직 아무것도 적지 않은 첫 문항. 무언가 적는 순간 진짜 문항이 된다 */
+const BLANK = "new";
+const kindOf = (it: Item): QuestionKind => (it.kind as QuestionKind) || classifyQuestion(it.question.trim() || EXAMPLE_QUESTION);
 /** 소제목은 문항마다 켜고 끈다. 따로 정하지 않았으면 지금 답변에 소제목이 있는지로 본다 */
 const headlinesOn = (it: Item) => it.headlines ?? splitParagraphs(it.text).some((p) => p.headline);
 const newSeed = () => Date.now() % 1000;
@@ -95,22 +100,10 @@ function Inner() {
   // 공고(JD)를 직접 붙여넣으면 그 공고의 자격요건으로 경험을 맞추고, 직무 유형도 공고에서 정한다
   const [jdText, setJdText] = React.useState(opened?.jdText ?? my?.record.text ?? d.coverLetters.find((c) => c.companyId === startId && c.jdText)?.jdText ?? "");
   const jd = jdText.trim() ? parseJD(jdText) : null;
-  const [jdOpen, setJdOpen] = React.useState(false);
   const roleKey: RoleKey = job?.roleKey ?? rec?.roleKey ?? roleOverride ?? jd?.roleKey ?? guessRoleKey(jobTitle);
   const [need, setNeed] = React.useState(opened?.need ?? "");
   const jdNeed = jd?.detected.length ? jd.detected.slice(0, 2).map((c) => compLabel(c.key)).join("·") : undefined;
   const draftCompany: Company | DraftCompany = company ?? { name: coName || "지원 회사", known: false, themes: [], products: [], need: need.trim() || jdNeed };
-  const applyJd = (text: string) => {
-    const pj = parseJD(text);
-    if (pj.companyName) setCompanyName(pj.companyName);
-    const jdTitle = cleanJdTitle(pj.title);
-    if (jdTitle) setJobTitle(jdTitle);
-    setRoleOverride(pj.roleKey);
-    setJdText(text);
-    setSelId(null);
-    setReview(null);
-    toast.success("공고를 반영했어요.", { description: `필수 요건 ${pj.required.length}개 · 우대 ${pj.preferred.length}개로 경험을 추천해요.` });
-  };
   const title = jobTitle.trim() || ROLES[roleKey].name;
   const companyOptions: ComboOption[] = [
     ...COMPANIES.map((c) => ({ value: c.id, label: c.name, hint: "기업 분석" })),
@@ -128,22 +121,54 @@ function Inner() {
     .sort((a, b) => (a.c.order ?? a.i) - (b.c.order ?? b.i))
     .map((x) => x.c);
   const [selId, setSelId] = React.useState<string | null>(opened?.id ?? null);
-  const cur = items.find((i) => i.id === selId) ?? items[0];
-  const curIndex = cur ? items.indexOf(cur) : -1;
+  /** 빈 문항에 적기 시작해서 만든 문항. 적는 도중에 칸이 새로 그려지지 않게 기억한다 */
+  const [born, setBorn] = React.useState<string | null>(null);
+  const make = (q: NewQuestion, order: number, id = uid("cl")): Item => ({ id, companyId, companyName: coName, jobId: job?.id, jobTitle: title, roleKey, need: need.trim() || undefined, jdText: jdText.trim() || undefined, question: q.question, limit: q.limit, basis: "withSpace", text: "", order, updatedAt: "" });
+  const cur = items.find((i) => i.id === selId) ?? items[0] ?? make({ question: "", limit: 800 }, 0, BLANK);
+  const curIndex = Math.max(0, items.indexOf(cur));
 
   const [pasteOpen, setPasteOpen] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   /** AI 초안에서 내 자료로 확인하지 못한 표현 */
   const [doubt, setDoubt] = React.useState<{ id: string; text: string; phrases: string[] } | null>(null);
   const [review, setReview] = React.useState<{ id: string; r: ReturnType<typeof reviewCoverLetter> } | null>(null);
-  const pickCompany = (name: string) => {
+  /** 회사를 적기 전에 쓴 문항은 회사를 정하면 따라간다. 이름을 한 글자씩 적는 동안에도 놓치지 않는다 */
+  const nameless = React.useRef<string[]>([]);
+  /** 이번에 적은 문항. 아직 답을 쓰지 않았으면 공고를 고를 때 따라간다 */
+  const justAdded = React.useRef<string[]>([]);
+  const changeCompany = (name: string) => {
+    if (companyId === "custom:") nameless.current = items.map((x) => x.id);
+    const ids = nameless.current, to = name.trim(), next = COMPANIES.find((c) => c.name === to)?.id ?? `custom:${to}`;
+    if (ids.length) update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (ids.includes(c.id) ? { ...c, companyId: next, companyName: to } : c)) }));
     setCompanyName(name);
+    setSelId(ids[0] ?? null);
+    setReview(null);
+  };
+  const pickCompany = (name: string) => {
+    changeCompany(name);
+    nameless.current = [];
     const known = COMPANIES.find((c) => c.name === name);
     const firstJob = known && !mine ? JOBS.find((j) => j.companyId === known.id)?.title : (d.jobHistory ?? []).find((r) => r.companyName === name)?.title;
     setJobTitle(firstJob ?? "");
     setRoleOverride(null);
-    setSelId(null);
-    setReview(null);
+  };
+
+  /* ── 어느 공고에 낼지 (맨 위) ── */
+  const targets = React.useMemo(() => sheetTargets(d).filter((t) => t.group === "내 공고"), [d]);
+  const usedRecord = jd && (d.jobHistory ?? []).find((r) => r.text?.trim() === jdText.trim());
+  const targetKey = usedRecord ? `record:${usedRecord.id}` : job ? `job:${job.id}` : NO_TARGET;
+  const pickPosting = (key: string) => {
+    if (key === NO_TARGET) { setJdText(""); setRoleOverride(null); if (job) setJobTitle(""); return; }
+    const now = useData.getState(), record = now.byUser[now.currentUserId].jobHistory?.find((r) => key === `record:${r.id}`); // 방금 넣은 공고일 수 있어 지금 값을 읽는다
+    const sample = JOBS.find((j) => key === `job:${j.id}`), name = record?.companyName ?? COMPANIES.find((c) => c.id === sample?.companyId)?.name;
+    if (!record && !sample) return;
+    nameless.current = items.filter((x) => justAdded.current.includes(x.id) && !x.text.trim()).map((x) => x.id);
+    changeCompany(name || companyName);
+    nameless.current = [];
+    setJobTitle(record?.title ?? sample!.title);
+    setRoleOverride(record?.roleKey ?? sample!.roleKey);
+    setJdText(record?.text ?? "");
+    toast.success("이 공고에 맞춰 쓸게요.", { description: "맞는 경험을 골라 추천해요." });
   };
 
   const m = matchJob({ jobId: job?.id ?? "custom", userId: d.userId, roleKey, version: jd ? { required: jd.required, preferred: jd.preferred } : (job && latestVersion(d, job.id)) || roleVersion(roleKey), projects: d.projects, profile: d.profile });
@@ -152,11 +177,19 @@ function Inner() {
 
   /* ── 저장 ── */
   const now = () => new Date().toISOString();
-  const patch = (id: string, p: Partial<Item>) => update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, ...p, updatedAt: now() } : c)) }));
+  const patch = (id: string, p: Partial<Item>) => {
+    if (id !== BLANK) { update((dd) => ({ coverLetters: dd.coverLetters.map((c) => (c.id === id ? { ...c, ...p, updatedAt: now() } : c)) })); return; }
+    const first = { ...make({ question: "", limit: 800 }, 0), ...p, updatedAt: now() };
+    update((dd) => ({ coverLetters: [...dd.coverLetters, first] }));
+    justAdded.current.push(first.id);
+    setBorn(first.id);
+    setSelId(first.id);
+  };
   const addItems = (qs: NewQuestion[]) => {
-    const base = items.length;
-    const fresh: Item[] = qs.map((q, k) => ({ id: uid("cl"), companyId, companyName: coName, jobId: job?.id, jobTitle: title, roleKey, need: need.trim() || undefined, jdText: jdText.trim() || undefined, question: q.question, limit: q.limit, basis: "withSpace", text: "", order: base + k, updatedAt: now() }));
-    update((dd) => ({ coverLetters: [...dd.coverLetters, ...fresh] }));
+    const base = items.length, empty = items.filter((x) => !x.question.trim() && !x.text.trim()).map((x) => x.id); // 글자 수만 바꿔 둔 빈 문항은 치운다
+    const fresh = qs.map((q, k) => ({ ...make(q, base + k), updatedAt: now() }));
+    update((dd) => ({ coverLetters: [...dd.coverLetters.filter((x) => !empty.includes(x.id)), ...fresh] }));
+    justAdded.current.push(...fresh.map((x) => x.id));
     setSelId(fresh[0].id);
     setPasteOpen(false);
     toast.success(`문항 ${qs.length}개를 추가했어요.`, { description: "문항을 하나씩 골라 초안을 만들어 보세요." });
@@ -177,16 +210,16 @@ function Inner() {
     version: jd ?? jobVersion ?? { ...roleVersion(roleKey), responsibilities: ROLES[roleKey].responsibilities.map((r) => r.text) },
   });
   const applied = d.projects.filter((p) => !p.archived);
-  const asksProject = !!cur && QUESTION_KINDS[kindOf(cur)].usesProject && cur.question.trim().length > 1 && applied.length > 0;
+  const asksProject = QUESTION_KINDS[kindOf(cur)].usesProject && cur.question.trim().length > 1 && applied.length > 0;
   // 문항에 맞는 프로젝트는 AI가 고른다. 문항이나 회사를 입력하는 동안에는 멈출 때까지 기다린다
   const picks = useSiteAi<PicksAi>("picks", asksProject ? { posting, question: cur.question.slice(0, 1000), documents: projectDocs(applied.slice(0, 35)), used: usedElsewhere(cur).slice(0, 40) } : null, 1200);
-  const recommendFor = (it: Item): { project: Project; reason: string }[] => (it.id === cur?.id && picks.data
+  const recommendFor = (it: Item): { project: Project; reason: string }[] => (it.id === cur.id && picks.data
     ? picks.data.picks.flatMap((x) => { const project = applied.find((p) => p.id === x.id); return project ? [{ project, reason: x.reason }] : []; })
     : m.topProjects.filter((t) => !usedElsewhere(it).includes(t.project.id)).slice(0, 3));
   /** 직접 고르지 않았을 때 AI가 쓸 프로젝트 2개: 다른 문항에 안 쓴 것 먼저, 모자라면 공고와 잘 맞는 순서로 */
   const autoFor = (it: Item) => [...new Set([...recommendFor(it), ...m.topProjects].map((t) => t.project.id))].slice(0, 2);
   const gen = async () => {
-    if (!cur) return;
+    if (!cur.question.trim()) return;
     const it = cur;
     const kind = kindOf(it);
     const usesProject = QUESTION_KINDS[kind].usesProject;
@@ -227,29 +260,14 @@ function Inner() {
   return (
     <div>
       <JourneyTop />
-      <PageHeader title="자기소개서 작성" desc="받은 문항을 붙여넣으면 문항마다 종류에 맞는 구조로, 글자 수에 맞는 초안을 만들어요. 쓴 내용은 바로 저장돼요." />
+      <PageHeader title="자기소개서 작성" desc="문항을 적으면 종류에 맞는 구조로, 글자 수에 맞는 초안을 만들어요. 쓴 내용은 바로 저장돼요." />
+      <CoverPostingBar label={jd || job ? [coName, title].filter(Boolean).join(" · ") : undefined} note={jd?.required.length ? `필수 요건 ${jd.required.length}개${jd.preferred.length ? ` · 우대 ${jd.preferred.length}개` : ""}를 읽었어요.` : undefined}
+        targets={targets} target={targets.find((t) => t.key === targetKey)} total={items.filter((i) => i.question.trim()).length} written={items.filter((i) => i.question.trim() && i.text.trim()).length} disabled={!!busyId} onPick={pickPosting} onPaste={() => setPasteOpen(true)} />
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-4">
           <Card className="space-y-4 p-5">
-            <div><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { setCompanyName(t); setSelId(null); setReview(null); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
+            <div onBlur={() => { nameless.current = []; }}><Label htmlFor="cl-company">기업명</Label><ComboInput id="cl-company" value={companyName} onChange={(t) => { changeCompany(t); if (JOBS.some((j) => j.title === jobTitle.trim() && COMPANIES.find((c) => c.id === j.companyId)?.name !== t.trim())) setJobTitle(""); }} onPick={(o) => pickCompany(o.label)} options={companyOptions} placeholder="회사 이름을 고르거나 입력" /></div>
             <div><Label htmlFor="cl-job">직무</Label><ComboInput id="cl-job" value={jobTitle} onChange={(t) => { setJobTitle(t); setRoleOverride(null); }} onPick={(o) => { setJobTitle(o.label); setRoleOverride(null); }} options={jobOptions} placeholder="직무 이름을 고르거나 입력" /></div>
-            {jd ? (
-              <div className="flex items-start gap-2.5 rounded-[10px] bg-primary-surface/60 p-3">
-                <FileText className="mt-0.5 size-4 shrink-0 text-primary" />
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13px] font-semibold">붙여넣은 공고로 써요</div>
-                  <div className="text-[12px] text-muted">필수 요건 {jd.required.length}개 · 우대 {jd.preferred.length}개{jdNeed ? ` · ${jdNeed}` : ""}</div>
-                  <div className="mt-1.5 flex gap-3 text-[12px] font-medium">
-                    <button type="button" onClick={() => setJdOpen(true)} className="text-primary underline-offset-2 hover:underline">공고 바꾸기</button>
-                    <button type="button" onClick={() => { setJdText(""); setRoleOverride(null); }} className="text-muted underline-offset-2 hover:underline">공고 빼기</button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <button type="button" onClick={() => setJdOpen(true)} className="flex w-full items-center gap-2 rounded-[10px] border border-dashed border-border px-3 py-2.5 text-left text-[13px] font-medium text-fg-2 hover:bg-surface-2/60">
-                <FileText className="size-4 text-primary" />목록에 없으면 공고(JD) URL·본문 넣기
-              </button>
-            )}
             {coName && !company && !jd && (
               <div className="rounded-[10px] bg-surface-2 p-3">
                 <p className="text-[12px] leading-relaxed text-muted">기업 분석에 없는 회사예요. 회사에 대한 사실은 지어내지 않고, 아래에 적은 내용만 반영해요.</p>
@@ -271,7 +289,7 @@ function Inner() {
               {items.length > 0 && <Button size="xs" variant="ghost" onClick={() => setPasteOpen(true)}><ListPlus />문항 추가</Button>}
             </div>
             {items.length === 0 ? (
-              <p className="px-5 py-4 text-[13px] text-muted">아직 문항이 없어요. 오른쪽에 받은 문항을 붙여넣어 주세요.</p>
+              <p className="px-5 py-4 text-[13px] text-muted">아직 문항이 없어요. 문항 칸에 적으면 여기에 모여요.</p>
             ) : (
               <ol className="divide-y divide-border">
                 {items.map((it, n) => {
@@ -284,7 +302,7 @@ function Inner() {
                       <button type="button" onClick={() => { setSelId(it.id); setReview(null); }} aria-current={it.id === cur?.id} className={cn("flex w-full items-start gap-2.5 px-5 py-3 text-left transition", it.id === cur?.id ? "bg-primary-surface/60" : "hover:bg-surface-2/60")}>
                         <span className={cn("num mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold", it.text.trim() ? "bg-primary text-primary-fg" : "bg-surface-2 text-muted")}>{it.text.trim() ? <Check className="size-3" /> : n + 1}</span>
                         <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 text-[13px] leading-snug font-medium">{it.question}</span>
+                          <span className={cn("line-clamp-2 text-[13px] leading-snug font-medium", !it.question.trim() && "text-muted")}>{it.question.trim() || "아직 문항을 적지 않았어요"}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-1">
                             <Badge size="sm" tone="outline">{QUESTION_KINDS[kind].label}</Badge>
                             {!it.text.trim() ? <span className="text-[11px] text-muted">작성 전 · {it.limit.toLocaleString()}자</span>
@@ -302,30 +320,13 @@ function Inner() {
           </Card>
         </div>
 
-        {cur ? (
-          <Editor key={cur.id} it={cur} n={curIndex + 1} items={items} busy={busyId === cur.id} onGen={gen} picks={picks} doubt={doubt?.id === cur.id && doubt.text === cur.text ? doubt.phrases : []} patch={(p) => patch(cur.id, p)} onRemove={() => removeItem(cur.id)}
+        <Editor key={cur.id === born ? BLANK : cur.id} it={cur} n={curIndex + 1} items={items} busy={busyId === cur.id} onGen={gen} picks={picks} doubt={doubt?.id === cur.id && doubt.text === cur.text ? doubt.phrases : []} patch={(p) => patch(cur.id, p)} onRemove={cur.id === BLANK ? undefined : () => removeItem(cur.id)}
             recommended={recommendFor(cur)} autoIds={autoFor(cur)} projects={d.projects.filter((p) => !p.archived)} projectName={projectName}
             valueKeywords={d.valuesUseInApplications ? d.valueKeywords : []}
             review={review?.id === cur.id ? review.r : null} onReview={() => setReview({ id: cur.id, r: reviewCoverLetter(cur.text, keywords) })}
             onSelect={setSelId} />
-        ) : (
-          <Card className="h-fit p-6">
-            <div className="flex items-start gap-3">
-              <ListPlus className="mt-0.5 size-6 shrink-0 text-primary" />
-              <div>
-                <div className="text-[16px] font-semibold">{coName || "지원 회사"}에 낼 자기소개서 문항을 넣어 주세요</div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted">받은 문항을 그대로 붙여넣으면 문항마다 나눠서 종류(지원 동기, 장단점, 영향을 준 책 …)와 글자 수를 알아봐요.</p>
-              </div>
-            </div>
-            <div className="mt-5"><QuestionPaste onAdd={addItems} /></div>
-            <div className="mt-4 border-t border-border pt-4">
-              <Button size="sm" variant="ghost" onClick={() => addItems([{ question: "지원 동기와 입사 후 포부를 작성해 주세요.", limit: 800 }])}><Plus />예시 문항 하나로 시작</Button>
-            </div>
-          </Card>
-        )}
       </div>
 
-      <JdDialog open={jdOpen} onOpenChange={setJdOpen} initial={jdText} onApply={applyJd} />
       <Dialog open={pasteOpen} onOpenChange={setPasteOpen}>
         <DialogContent title="문항 추가" desc="받은 문항을 붙여넣으면 나눠서 보여 드려요. 하나만 넣어도 돼요." size="lg">
           <div className="p-6"><QuestionPaste onAdd={addItems} autoFocus /></div>
@@ -338,7 +339,7 @@ function Inner() {
 /* ── 오른쪽: 문항 하나 ── */
 function Editor({ picks, doubt, valueKeywords, it, n, items, busy, onGen, patch, onRemove, recommended, autoIds, projects, projectName, review, onReview, onSelect }: {
   picks: ReturnType<typeof useSiteAi<PicksAi>>; doubt: string[];
-  valueKeywords: string[]; it: Item; n: number; items: Item[]; busy: boolean; onGen: () => void; patch: (p: Partial<Item>) => void; onRemove: () => void;
+  valueKeywords: string[]; it: Item; n: number; items: Item[]; busy: boolean; onGen: () => void; patch: (p: Partial<Item>) => void; onRemove?: () => void;
   recommended: { project: Project; reason: string }[]; autoIds: string[]; projects: UserData["projects"]; projectName: (id: string) => string | undefined;
   review: ReturnType<typeof reviewCoverLetter> | null; onReview: () => void; onSelect: (id: string) => void;
 }) {
@@ -368,9 +369,9 @@ function Editor({ picks, doubt, valueKeywords, it, n, items, busy, onGen, patch,
         <div className="flex items-start gap-3">
           <span className="num mt-1.5 grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[12px] font-semibold text-primary-fg">{n}</span>
           <div className="min-w-0 flex-1">
-            <Textarea rows={2} value={it.question} onChange={(e) => patch({ question: e.target.value })} className="resize-none text-[15px] font-semibold leading-snug" aria-label="문항" />
+            <Textarea rows={2} value={it.question} onChange={(e) => patch({ question: e.target.value })} placeholder={EXAMPLE_QUESTION} className="resize-none text-[15px] font-semibold leading-snug placeholder:font-normal" aria-label="문항" />
           </div>
-          <Button size="icon-sm" variant="ghost" onClick={onRemove} aria-label="이 문항 지우기"><Trash2 /></Button>
+          {onRemove && <Button size="icon-sm" variant="ghost" onClick={onRemove} aria-label="이 문항 지우기"><Trash2 /></Button>}
         </div>
         <div className="grid gap-3 sm:grid-cols-[120px_180px_1fr] sm:items-end">
           <div><Label htmlFor="cl-limit">글자 수</Label><Input id="cl-limit" type="number" value={it.limit} onChange={(e) => patch({ limit: Number(e.target.value) || 0 })} /></div>
@@ -439,7 +440,8 @@ function Editor({ picks, doubt, valueKeywords, it, n, items, busy, onGen, patch,
 
         <div className="flex flex-wrap justify-end gap-2">
           {busy && <span role="status" className="self-center text-[13px] text-muted">AI가 쓰고 있어요. 20초쯤 걸려요.</span>}
-          <Button onClick={onGen} loading={busy} disabled={busy || (auto && picks.loading)}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
+          {!it.question.trim() && <span className="self-center text-[13px] text-muted">위에 받은 문항을 적어 주세요.</span>}
+          <Button onClick={onGen} loading={busy} disabled={busy || !it.question.trim() || (auto && picks.loading)}><Wand2 />{it.text.trim() ? "이 문항 다시 작성" : "이 문항 초안 만들기"}</Button>
         </div>
       </Card>
 

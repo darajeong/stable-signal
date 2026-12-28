@@ -236,8 +236,8 @@ const onScroll = (cb: () => void) => { window.addEventListener("scroll", cb, { p
 /** 화면을 조금이라도 내렸는지. 내려서 읽는 동안에는 버튼을 얼굴만 남겨 다른 버튼을 덜 가린다 */
 const useScrolled = () => React.useSyncExternalStore(onScroll, () => window.scrollY > 40, () => false);
 
-/** 시그가 아직 말하지 않은 메일 공고 수 */
-export const MailCount = ({ n }: { n: number }) => <span className="num absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-surface bg-error px-1 text-[10px] leading-none font-bold text-white" aria-hidden>{n > 9 ? "9+" : n}</span>;
+/** 시그 얼굴 옆의 초록 점. 숫자는 보여 주지 않는다: 메시지는 하나인데 공고 수가 떠서 헷갈렸다 (12/28 다라) */
+export const MailDot = () => <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />;
 
 /** 메일로 온 공고가 있으면 홈에서 한 번 보이는 말풍선. 휴대폰에서도 보인다 */
 function useMailBubble() {
@@ -254,7 +254,7 @@ function useMailBubble() {
     const timer = setTimeout(dismiss, 15_000);
     return () => clearTimeout(timer);
   }, [show, dismiss]);
-  return { show, dismiss, text: show ? mailHint(fresh) : "", count: mailPosts(untold).length, example: !!mails?.example };
+  return { show, dismiss, text: show ? mailHint(fresh) : "", news: untold.length > 0, example: !!mails?.example };
 }
 
 export function AIPanel() {
@@ -306,7 +306,7 @@ export function AIPanel() {
         onClick={() => setAiPanel(!aiPanelOpen)}
         aria-expanded={aiPanelOpen}
         aria-controls="ai-manager"
-        aria-label={aiPanelOpen ? "AI 매니저 닫기" : mail.count ? `AI 매니저 열기, 메일로 온 공고 ${mail.count}개` : "AI 매니저 열기"}
+        aria-label={aiPanelOpen ? "AI 매니저 닫기" : mail.news ? "AI 매니저 열기, 메일로 온 새 공고 있음" : "AI 매니저 열기"}
         className={cn(launcher, aiPanelOpen ? "size-14 justify-center" : small ? "size-12 justify-center" : "h-14 gap-2.5 pr-5 pl-1.5")}
         title={small ? "AI 매니저" : undefined}
       >
@@ -316,7 +316,7 @@ export function AIPanel() {
           <>
             <span className={cn("relative flex items-center justify-center rounded-full bg-white", small ? "size-10" : "size-11")}>
               <Sig size={small ? 32 : 36} mood="happy" />
-              {mail.count ? <MailCount n={mail.count} /> : <span className="absolute right-0 bottom-0.5 size-3 rounded-full border-2 border-white bg-success" aria-hidden />}
+              <MailDot />
             </span>
             {!small && <span className="text-[15px] font-semibold tracking-[-0.01em]">AI 매니저</span>}
           </>

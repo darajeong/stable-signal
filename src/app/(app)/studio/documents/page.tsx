@@ -31,7 +31,7 @@ export default function DocumentsArchive() {
         href: withJob(`/studio/resume?doc=${encodeURIComponent(r.id)}&mode=edit`, job?.id), blocks: htmlToBlocks(r.html) };
     }),
     ...d.coverLetters.map((c) => ({
-      id: c.id, type: "자기소개서" as const, title: c.title ?? c.question, at: c.updatedAt,
+      id: c.id, type: "자기소개서" as const, title: c.title ?? (c.question || "문항을 적지 않은 자기소개서"), at: c.updatedAt,
       versions: undefined, company: co(c.companyId)?.name ?? c.companyName, posting: c.jobTitle ?? coverLetterJob(c)?.title,
       headline: currentHeadline(c.text), href: coverLetterHref(c), blocks: coverLetterBlocks(c.text),
     })),
