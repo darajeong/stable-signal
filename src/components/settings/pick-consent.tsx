@@ -49,8 +49,8 @@ export function PickConsent({ account, slack, open, onOpenChange }: { account: s
               {missing && <dd className="mt-1 text-fg-2">{missing}도 적어 두면 안 맞는 공고를 더 잘 걸러요. 안 적어도 켤 수 있어요. <Link href="/career/profile" className="font-medium text-primary hover:underline">적으러 가기</Link></dd>}</div>
             <div><dt className="font-semibold">맡기지 않는 것</dt><dd className="mt-1 text-fg-2">이름, 연락처, 연봉, 다닌 회사 이름 칸, 올린 파일은 보내지 않아요. 경험 글 안에 직접 적은 회사 이름은 함께 가요.</dd></div>
             <div><dt className="font-semibold">어떻게 쓰나요</dt><dd className="mt-1 text-fg-2">잠가서 저장하고, 메일이 오면 메일 속 공고와 함께 AI(OpenAI)가 비교하는 데만 써요. 내용을 고치면 이 브라우저가 다시 맡겨요.</dd></div>
-            <div><dt className="font-semibold">어디로 알려 주나요</dt><dd className="mt-1 text-fg-2">{slack ? "메일 한 통마다 고른 공고 하나를 내 슬랙과 ‘공고별 지원 준비’에서 볼 수 있어요." : "아직 슬랙을 연결하지 않아서 ‘공고별 지원 준비’에서만 볼 수 있어요. 환경설정 › 알림에서 내 슬랙을 연결하면 슬랙으로도 와요."}</dd></div>
-            <div><dt className="font-semibold">언제 지우나요</dt><dd className="mt-1 text-fg-2">환경설정 › 알림에서 끄거나, 메일 읽기를 모두 끄거나, 계정을 지우면 바로 지워요.</dd></div>
+            <div><dt className="font-semibold">어디로 알려 주나요</dt><dd className="mt-1 text-fg-2">{slack ? "메일 한 통마다 고른 공고 하나를 내 슬랙과 ‘공고별 지원 준비’에서 볼 수 있어요." : "아직 슬랙을 연결하지 않아서 ‘공고별 지원 준비’에서만 볼 수 있어요. 환경설정 › 연동에서 내 슬랙을 연결하면 슬랙으로도 와요."}</dd></div>
+            <div><dt className="font-semibold">언제 지우나요</dt><dd className="mt-1 text-fg-2">환경설정 › 연동에서 끄거나, 메일 읽기를 모두 끄거나, 계정을 지우면 바로 지워요.</dd></div>
           </dl>
           {!profile.experiences.length && <p role="status" className="mt-4 text-[13px] text-warning">저장한 경험이 없어서 희망 조건만으로 비교해요. <Link href="/career/experience" className="font-medium underline">내 경험 넣기</Link></p>}
         </DialogContent>

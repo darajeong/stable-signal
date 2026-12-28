@@ -71,7 +71,7 @@ function PickRow({ p, canSend, queryKey }: { p: MailPick; canSend: boolean; quer
     try {
       const { slack } = await sendPick(p.id);
       client.setQueryData<Mails>(queryKey, (old) => old?.pick ? { ...old, pick: { ...old.pick, picks: old.pick.picks.map((x) => (x.id === p.id ? { ...x, slack } : x)) } } : old);
-      if (slack === "보냄") toast.success("슬랙으로 보냈어요."); else if (slack === "보내는 중") toast("지금 보내고 있어요. 잠시만 기다려 주세요."); else toast.error("슬랙으로 보내지 못했어요.", { description: "환경설정 › 알림에서 슬랙 연결을 확인해 주세요." });
+      if (slack === "보냄") toast.success("슬랙으로 보냈어요."); else if (slack === "보내는 중") toast("지금 보내고 있어요. 잠시만 기다려 주세요."); else toast.error("슬랙으로 보내지 못했어요.", { description: "환경설정 › 연동에서 슬랙 연결을 확인해 주세요." });
     } catch (e) { toast.error("슬랙으로 보내지 못했어요.", reason(e)); }
     finally { setBusy(false); }
   };

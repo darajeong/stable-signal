@@ -1,5 +1,5 @@
 "use client";
-/** 환경설정 › 채용 사이트 소식: 네이버 메일 연결 (backend/app/naver_mail.py). 앱 비밀번호는 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
+/** 환경설정 › 연동 › 채용 사이트 소식: 네이버 메일 연결 (backend/app/naver_mail.py). 앱 비밀번호는 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
 import * as React from "react";
 import { toast } from "sonner";
 import { Input, Label } from "@/components/ui/primitives";

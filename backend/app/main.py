@@ -834,7 +834,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
         """지금 확인. 새로 온 알림 메일만 읽고, 확인한 뒤의 목록을 돌려준다. 공고 고르기는 뒤에서 이어서 한다(pick.working)."""
         owner, mails = access.account(), request.app.state.mails
         if not mails.boxes(owner):
-            raise HTTPException(409, "메일 읽기가 켜져 있지 않아요. 환경설정 › 알림에서 켜 주세요.")
+            raise HTTPException(409, "메일 읽기가 켜져 있지 않아요. 환경설정 › 연동에서 켜 주세요.")
         if not ai_limit.use(access.session_id):
             raise HTTPException(429, "오늘 쓸 수 있는 AI 횟수를 모두 썼어요. 내일 다시 쓸 수 있어요.")
         try:
@@ -935,7 +935,7 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
     def send_pick(pick_id: str, request: Request, access: AccessDep):
         owner = access.account()
         if not request.app.state.slack.status(owner)["on"]:
-            raise HTTPException(409, "슬랙이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
+            raise HTTPException(409, "슬랙이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
         try:
             return {"slack": request.app.state.picks.send_again(owner, pick_id)}
         except KeyError:
@@ -998,10 +998,10 @@ def create_app(settings: Settings | None = None, model=None) -> FastAPI:
             raise HTTPException(422, "앞으로 1년 안의 시각만 예약할 수 있어요.")
         owner, book = access.account_id or access.session_id, request.app.state.reminders
         if "slack" in body.channels and not request.app.state.slack.status(owner)["on"] and notify.check(settings, x_demo_key)["slack"] != "ready":
-            raise HTTPException(403, "슬랙이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
+            raise HTTPException(403, "슬랙이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
         linked = book.google.status(owner)
         if any(not linked[name] for name in ("gmail", "calendar") if name in body.channels):
-            raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 알림에서 연결해 주세요.")
+            raise HTTPException(409, "구글이 연결되어 있지 않아요. 환경설정 › 연동에서 연결해 주세요.")
         try:
             return book.create(owner, body)
         except reminders.TooMany:

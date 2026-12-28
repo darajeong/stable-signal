@@ -14,8 +14,8 @@ export function simulationOutbox(rows: readonly OutboxMessage[]) {
   return rows.filter(row => !row.idempotencyKey.startsWith("backend:"));
 }
 
-export const outboxHref = (approvalId: string) =>
-  `/inbox?tab=outbox&approval=${encodeURIComponent(approvalId)}#simulation-outbox`;
+/** 승인하고 남긴 기록은 그 요청의 검토 패널 안에 있다 */
+export const outboxHref = (approvalId: string) => `${approvalReviewHref(approvalId)}#sent-record`;
 
 export function notificationHref(
   notification: Notification,

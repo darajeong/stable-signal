@@ -110,16 +110,12 @@ function SlackLine({ links, state, busy, load, run }: Pick<Shared, "links" | "bu
   const { user } = useMe();
   const [open, setOpen] = React.useState(false);
   const [testing, setTesting] = React.useState(false);
-  const loaded = !!links;
-  React.useEffect(() => { // 이 줄의 길이가 서버 답에 따라 달라져서, #slack으로 들어왔으면 답이 온 뒤에 자리로 옮긴다
-    if (loaded && window.location.hash === "#slack") document.getElementById("slack")?.scrollIntoView({ block: "center" });
-  }, [loaded]);
   const mine = links?.my_slack;
   const changed = async () => { void client.invalidateQueries({ queryKey: mailsKey(account) }); await load(); };
   const connected = async () => {
     const first = !mine?.on;
     await changed(); // 내 슬랙이 받을 곳이 됐다는 서버 답을 먼저 받는다
-    if (first) await run(() => setAlerts(true, user.name), "저절로 오는 알림을 켜지 못했어요. 위의 '슬랙으로 받기'를 눌러 주세요.");
+    if (first) await run(() => setAlerts(true, user.name), "저절로 오는 알림을 켜지 못했어요. 아래 알림의 '슬랙으로 받기'를 눌러 주세요.");
   };
   const test = async () => {
     setTesting(true);
@@ -191,11 +187,11 @@ export function BookedReminders({ links, error, rows, busy, load, run }: Shared)
   );
 
   return (
-    <div id="reminders" className="scroll-mt-32 border-b border-border py-4">
+    <div id="reminders" className="scroll-mt-32 py-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-[14px] font-medium">내가 예약한 알림</div>
-          <div className="mt-0.5 text-[12px] text-muted">정한 시각에 한 번 와요. AI 매니저 시그에게 &lsquo;내일 오후 1시에 자소서 제출 알려줘&rsquo;라고 말해도 여기에 모여요.</div>
+          <div className="text-[16px] font-semibold">내가 예약한 알림</div>
+          <div className="mt-1 text-[13px] text-fg-2">정한 시각에 한 번 와요. AI 매니저 시그에게 &lsquo;내일 오후 1시에 자소서 제출 알려줘&rsquo;라고 말해도 여기에 모여요.</div>
         </div>
         <Button size="xs" variant="secondary" className="shrink-0" aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? "닫기" : <><Plus />알림 추가</>}</Button>
       </div>

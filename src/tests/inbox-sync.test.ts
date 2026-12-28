@@ -19,7 +19,7 @@ it.each(["lg-tvod", "samsung-gbs"])("%s 알림, 검토 상태, 홈 집계, 모�
   const rows = simulationOutbox(approved.outbox);
   expect(rows).toHaveLength(1);
   expect(rows[0].approvalId).toBe(request.id);
-  expect(outboxHref(request.id)).toContain(`approval=${request.id}`);
+  expect(outboxHref(request.id)).toBe(`${notificationHref(alert, state)}#sent-record`);
   expect(simulationOutbox([...rows, { ...rows[0], idempotencyKey: "backend:run" }])).toEqual(rows);
   expect(briefingItems(approved, now).awaitingReview).toHaveLength(briefingItems(state, now).awaitingReview.length - 1);
   expect(reject(state, request.id, FIXTURE_CLOCK).state.outbox).toHaveLength(0);

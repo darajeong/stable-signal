@@ -139,6 +139,6 @@ export function actHere(text: string, data: UserData, update: Update, now = new 
     update((d) => ({ settings: { ...d.settings, aiTone: tone.id } }));
     return assistant(`말투를 '${tone.id}'로 바꿨어요. 다음 답부터 적용돼요.`);
   }
-  if (/(슬랙|구글|메일|gmail|캘린더).{0,6}(연결|연동)/i.test(text)) return assistant("환경설정의 '알림'에서 연결할 수 있어요. 연결하면 알림을 예약할 때 바로 고를 수 있어요.", { evidence: [{ label: "연결하러 가기", href: "/settings#channels" }] });
+  if (/(슬랙|구글|메일|gmail|캘린더).{0,6}(연결|연동)/i.test(text)) return assistant("환경설정의 '연동'에서 연결할 수 있어요. 연결하면 알림을 예약할 때 바로 고를 수 있어요.", { evidence: [{ label: "연결하러 가기", href: "/settings#channels" }] });
   return scheduleReply(text, data, now) ?? newsReply(text, data);
 }

@@ -23,7 +23,8 @@ const drawn = Object.fromEntries(names.map((n) => [n, draw(n)])) as Record<Pictu
 
 /** 그림에 옮겨 적은 글과, 그 글이 있는 실제 화면 */
 const COPIED: [PictureName, string, string[]][] = [
-  ["alerts", "src/components/settings/alert-settings.tsx", ["저절로 오는 알림", "슬랙으로 받기", "받을 곳"]],
+  ["alerts", "src/components/settings/alert-settings.tsx", ["저절로 오는 알림", "슬랙으로 받기"]],
+  ["alerts", "src/app/(app)/settings/page.tsx", ["연동"]],
   ["alerts", "src/components/settings/connections.tsx", ["내 슬랙 연결", "메일에서 고른 공고, 저절로 오는 알림, 예약한 알림을 내 슬랙으로 받아요."]],
   ["alerts", "src/components/settings/mail-reading.tsx", ["채용 사이트 소식", "채용 사이트가 보낸 메일을 찾아, 메일 속 공고를 모두 홈에 보여 줘요. 마감이 가깝거나 바뀐 공고도 알려 줘요.", "켜면 구글 동의 화면이 열려요. 거기서 메일 읽기에 체크해 주세요."]],
   ["materials", "src/components/career/materials.tsx", ["경력기술서·이력서·포트폴리오를 끌어 놓거나 클릭하세요", "PDF·Word(.docx)·TXT·MD를 여러 개 한꺼번에 올려도 돼요. 한글(HWP) 파일과 포트폴리오 사이트는 PDF로 저장해서 올려 주세요.", "노션 페이지 링크", "https://github.com/내아이디", "공개 저장소의 코드, 문서, 내가 올린 작업 기록을 읽어요.", "자료를 넣으면 바로 분석해요", "프로젝트만 골라 기간·핵심성과·담당 역할·기술로 정리하고, 아래 ‘내 프로젝트’에 저절로 만들어요."]],

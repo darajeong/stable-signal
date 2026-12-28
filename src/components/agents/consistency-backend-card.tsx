@@ -62,7 +62,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
     try {
       const done = await decide(run.id, approved);
       recordSent(update, done, done.result.draft ?? run.result.draft);
-      if (done.status === "발송됨") toast.success("승인했어요. 수정 완료로 기록했어요.", { description: "지원서 파일은 바꾸지 않고 보낸 기록에만 남겨요(모의)." });
+      if (done.status === "발송됨") toast.success("승인했어요. 수정 완료로 기록했어요.", { description: "지원서 파일은 바꾸지 않고 처리 기록에만 남겨요(모의)." });
       else if (done.status === "거절") toast.message("거절했어요. 아무것도 기록하지 않아요.");
       else toast.warning(`처리되지 않았어요: ${done.status}`, { description: done.result.outcome_reason });
     } catch (e) {
@@ -137,7 +137,7 @@ export function ConsistencyBackendCard({ className }: { className?: string }) {
         {full && <DraftText className="mt-3 max-h-[320px] overflow-auto rounded-[10px] border border-border bg-surface p-3 font-sans text-[12px] leading-5 whitespace-pre-wrap scroll-thin" draft={run.result.draft} />}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button size="xs" variant="secondary" onClick={() => setFull((v) => !v)}>{full ? <ChevronUp /> : <ChevronDown />}{full ? "접기" : "수정안 전체 보기"}</Button>
-          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 보낸 기록에 1건 남겼어요(모의)</span>}
+          {run.status === "발송됨" && <span className="text-[12px] text-muted">지원서 파일은 바꾸지 않았어요. 처리 기록에 1건 남겼어요(모의)</span>}
           {(run.status === "거절" || run.status === "발송됨" || run.status === "무효") && <Button size="xs" variant="ghost" onClick={() => check()} disabled={busy} loading={busy}><RotateCcw />다시 검사</Button>}
           {run.status === "승인 대기" && (
             <div className="ml-auto flex gap-2">

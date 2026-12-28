@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useData, useUserData } from "@/stores/data";
 import type { AgentRun, ApprovalRequest } from "@/types";
 import { approvalStatusAt } from "@/features/agent/engine";
-import { approvalForDisplay, outboxHref, simulationOutbox } from "@/features/agent/inbox";
+import { approvalForDisplay, simulationOutbox } from "@/features/agent/inbox";
 import { useApprovalClock } from "./use-approval-clock";
 import { readReviewEvidence, reviseReviewDraft } from "@/features/agent/review";
 import { SAMSUNG_GBS } from "@/features/samsung-gbs";
@@ -37,7 +37,7 @@ export function WorkReview({ approval, fromHome, showTrace }: { approval: Approv
   const interview = approval.kind === "면접 준비 자료";
   const reviewApproval = approvalForDisplay(approval, d.knownVersions, clock);
   const pending = reviewApproval.status === "대기" || reviewApproval.status === "나중에";
-  const hasSentRecord = simulationOutbox(d.outbox).some(row => row.approvalId === approval.id);
+  const sent = simulationOutbox(d.outbox).find(row => row.approvalId === approval.id);
   const canEdit = pending && !approval.signal && !!approval.diff?.length && (d.knownVersions[approval.jobId] ?? 0) <= approval.jobVersion;
   const returnHref = fromHome ? "/dashboard#today" : `/inbox?tab=approvals&focus=${encodeURIComponent(approval.id)}`;
   const questions = interview && job ? QUESTIONS.filter(q => q.companyId === approval.companyId || q.roleKey === job.roleKey || !q.companyId).slice(0, 18) : [];
@@ -147,7 +147,14 @@ export function WorkReview({ approval, fromHome, showTrace }: { approval: Approv
         )}
         {run ? <WorkTrace run={run} fromHome={fromHome} initiallyOpen={showTrace} /> : <p className="text-sm text-muted">연결된 실행 기록이 없어요.</p>}
         {approval.signal?.type !== "consistency" && <ReviewDecision approval={reviewApproval} editing={!!draft} />}
-        {hasSentRecord && <Link href={outboxHref(approval.id)} className="inline-block text-sm font-medium text-primary hover:underline">이 요청의 보낸 기록 보기</Link>}
+        {sent && (
+          <section id="sent-record" className="scroll-mt-24 rounded-xl bg-surface-2 p-4" aria-label="승인하고 남긴 기록">
+            <h3 className="font-semibold">승인하고 남긴 기록</h3>
+            <p className="mt-1 text-xs text-muted">{fmtDateTime(sent.createdAt)} · {sent.channel} · 받는 곳 {sent.to} · 실제로 보내지는 않았어요.</p>
+            <p className="mt-3 text-sm font-medium">{sent.subject}</p>
+            <pre className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-sm text-fg-2">{sent.body}</pre>
+          </section>
+        )}
         <p className="text-xs text-muted">검토 기한 {fmtDateTime(approval.expiresAt)}</p>
       </Card>
     </section>

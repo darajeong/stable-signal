@@ -1,5 +1,5 @@
 "use client";
-/** 환경설정 › 받을 곳: 내 슬랙 연결 (backend/app/my_slack.py). 웹훅 주소는 비밀번호처럼 다룬다: 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
+/** 환경설정 › 연동: 내 슬랙 연결 (backend/app/my_slack.py). 웹훅 주소는 비밀번호처럼 다룬다: 서버에 잠가 두고 화면에 다시 보여 주지 않는다 */
 import * as React from "react";
 import { toast } from "sonner";
 import { Input, Label } from "@/components/ui/primitives";

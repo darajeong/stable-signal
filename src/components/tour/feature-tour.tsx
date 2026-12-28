@@ -2,7 +2,7 @@
 /**
  * 기능 안내 창 (12/28 다라가 정함). 가입할 때 이름과 상황만 묻고, 나머지 질문 대신 무엇을 할 수 있고 어디를 켜 두어야 하는지 보여 준다.
  * 가입을 마치면 저절로 열리고, 사용자 메뉴의 '기능 안내'에서 언제든 다시 연다. 이 순서대로 보라고 제목에 번호를 붙였다.
- * 위의 자리 이름(환경설정 › 알림)이나 그림을 누르면 그 화면으로 간다. 그렇게 나갔다가 다시 열면 보던 장부터 이어진다.
+ * 위의 자리 이름(환경설정 › 연동과 알림)이나 그림을 누르면 그 화면으로 간다. 그렇게 나갔다가 다시 열면 보던 장부터 이어진다.
  */
 import * as React from "react";
 import dynamic from "next/dynamic";
@@ -19,8 +19,8 @@ const Picture = dynamic(() => import("./pictures").then((m) => m.Picture), { ssr
 
 interface Step { where: string; href: string; title: string; how: React.ReactNode[]; note?: string; picture: PictureName }
 export const TOUR: Step[] = [
-  { where: "환경설정 › 알림", href: "/settings#notify", title: "메일 속 공고와 면접 소식을 슬랙으로 알려 드려요", picture: "alerts",
-    how: [<>Slack에서 <b>내 슬랙 연결</b>을 눌러요.</>, <>채용 사이트 소식의 <b>Gmail</b>을 켜요. 네이버 메일도 돼요.</>, <>맨 위 <b>슬랙으로 받기</b>가 켜져 있는지 봐요. 마감, 새 공고, 면접 전날 소식이 저절로 와요.</>],
+  { where: "환경설정 › 연동과 알림", href: "/settings#channels", title: "메일 속 공고와 면접 소식을 슬랙으로 알려 드려요", picture: "alerts",
+    how: [<>Slack에서 <b>내 슬랙 연결</b>을 눌러요.</>, <>채용 사이트 소식의 <b>Gmail</b>을 켜요. 네이버 메일도 돼요.</>, <>저절로 오는 알림의 <b>슬랙으로 받기</b>가 켜져 있는지 봐요. 마감, 새 공고, 면접 전날 소식이 저절로 와요.</>],
     note: "미리 켜 두어야 알림이 와요. 온 알림은 시그 레이더에 모여요." },
   { where: "MY 커리어 › 내 경험", href: "/career/experience", title: "가진 자료를 넣으면 경험을 대신 정리해요", picture: "materials",
     how: ["이력서나 포트폴리오를 PDF나 Word로 올려요.", "노션과 깃허브는 링크만 붙여넣어요. 노션은 처음에 한 번 연결해요.", "프로젝트마다 기간, 핵심성과, 담당 역할, 기술로 저절로 나뉘어요."] },
