@@ -9,6 +9,7 @@
 import type { CareerProfile, CompetencyKey, JobRequirement, Project, RoleKey } from "@/types";
 import type { JobRecord } from "@/features/job-history";
 import { matchJob, parseJD } from "@/features/analysis";
+import { knownYears } from "@/features/career-years";
 import { readiness, type Verdict } from "@/features/fit";
 import { currentVersion, JOBS } from "@/mocks/jobs";
 import { COMP_PREP, ROLE_PROFILE } from "@/mocks/role-insight";
@@ -51,7 +52,7 @@ export function buildSavedReport(records: JobRecord[], projects: Project[], prof
       const has = projects.some((p) => !p.archived && p.tools.some((x) => x.toLowerCase().includes(name.split(/[·\s]/)[0].toLowerCase())));
       bump(`t:${name}`, name, false, has);
     }
-    if (careerMin) bump("years", `경력 ${careerMin}년 이상`, true, profile.totalYears >= careerMin);
+    if (careerMin) bump("years", `경력 ${careerMin}년 이상`, true, (knownYears(profile) ?? 0) >= careerMin);
   }
 
   const total = postings.length;

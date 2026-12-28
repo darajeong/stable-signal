@@ -8,6 +8,7 @@ import { JD_DETAIL } from "@/mocks/jd-detail";
 const JD_TASK_MEANING = Object.values(JD_DETAIL).flatMap((d) => d.tasks.map((t) => [t.text, t.meaning] as const));
 import { COMPANIES } from "@/mocks/companies";
 import { findCompany } from "@/features/company-match";
+import { knownYears } from "@/features/career-years";
 
 /* ─────────────────────────────────────────────
    JD 파싱 (사용자 입력 텍스트)
@@ -211,7 +212,8 @@ function evaluateReq(req: Reqish, projects: Project[], profile: CareerProfile): 
   const evidence = ev.map((x) => ({ projectId: x.p.id, why: `${x.overlap.map(compLabel).join("·")} 경험 — ${x.p.quantitative[0] ?? x.p.outcome ?? "성과 미기재"}` }));
   let status: MatchResult["required"][number]["status"];
   if (yr !== null) {
-    status = profile.totalYears >= yr ? (ev.length ? "충족" : "부분 충족") : profile.totalYears >= yr - 1 ? "부분 충족" : "미충족";
+    const years = knownYears(profile);
+    status = years === null ? "확인 필요" : years >= yr ? (ev.length ? "충족" : "부분 충족") : years >= yr - 1 ? "부분 충족" : "미충족";
   } else if (!ev.length) status = "미충족";
   else {
     const best = ev[0];

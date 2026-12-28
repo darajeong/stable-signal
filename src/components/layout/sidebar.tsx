@@ -3,7 +3,7 @@ import { usePendingCount } from "@/components/inbox/use-approval-clock";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, LogOut, Moon, RefreshCw, Settings, Sun, UserRoundCog } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronsLeft, ChevronsRight, LogIn, LogOut, Moon, Settings, Sun } from "lucide-react";
 import { entryLink, workspaceDestination } from "@/lib/entry-navigation";
 import { signOut } from "@/features/backend/sign-in";
 import { NAV } from "@/lib/nav";
@@ -11,10 +11,8 @@ import { cn } from "@/lib/utils";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { useUI } from "@/stores/ui";
 import { useData, useMe } from "@/stores/data";
-import { USERS } from "@/mocks/users";
 import { Avatar } from "@/components/ui/primitives";
-import { Dropdown, DropdownContent, DropdownItem, DropdownLabel, DropdownSeparator, DropdownTrigger, Tip } from "@/components/ui/overlay";
-import { toast } from "sonner";
+import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger, Tip } from "@/components/ui/overlay";
 
 export function isActive(path: string, href: string) {
   if (href === "/dashboard") return path === "/dashboard";
@@ -77,38 +75,29 @@ export function SidebarNav({ collapsed, onNavigate }: { collapsed?: boolean; onN
   );
 }
 
-interface AccountItem { key: string; label: string; icon?: React.ReactNode; run: () => void; /** 지금 쓰는 데모 사용자 */ current?: boolean; /** 다른 화면으로 간다 */ page?: boolean }
+interface AccountItem { key: string; label: string; icon: React.ReactNode; run: () => void; /** 다른 화면으로 간다 */ page?: boolean }
 
-/** 사용자 메뉴 항목. PC 드롭다운(UserMenu)과 휴대폰의 아래에서 올라오는 메뉴(AccountSheet)가 같이 쓴다 */
+/**
+ * 사용자 메뉴 항목. PC 드롭다운(UserMenu)과 휴대폰의 아래에서 올라오는 메뉴(AccountSheet)가 같이 쓴다.
+ * 게스트와 로그인한 사람이 같은 메뉴를 본다(12/28 다라). 맨 아래만 로그인·회원가입과 로그아웃으로 다르다.
+ * 내 프로필은 상단 메뉴 MY 커리어에, 게스트 자료 초기화는 환경설정 › 개인정보에, 데모 사용자 고르기는 시그 데모에 있다.
+ */
 export function useAccountMenu() {
-  const { user, mine } = useMe();
+  const { user } = useMe();
   const router = useRouter();
-  const { switchUser, resetUser, isGuest } = useData();
+  const isGuest = useData((s) => s.isGuest);
   const { theme, setTheme, setTour } = useUI();
   const dark = theme === "dark";
-  const sections: { label?: string; items: AccountItem[] }[] = [];
-  // 데모 사용자는 게스트에게만 보인다. 로그인하면 내 작업 공간 하나만 쓴다
-  if (!mine) sections.push({
-    label: "데모 사용자 전환 (가상 프로필)",
-    items: USERS.map((u) => ({
-      key: u.id, label: u.name, icon: <Avatar name={u.name} color={u.avatarColor} size={18} />, current: u.id === user.id,
-      run: () => { switchUser(u.id); toast.success(`${u.name} 데모 사용자로 전환했어요.`, { description: "사용자별 데이터는 서로 분리되어 있어요." }); router.push("/dashboard"); },
-    })),
-  });
-  sections.push({ items: [
+  const sections: AccountItem[][] = [[
     { key: "theme", label: dark ? "라이트 모드" : "다크 모드", icon: dark ? <Sun /> : <Moon />, run: () => setTheme(dark ? "light" : "dark") },
-    { key: "profile", label: "내 프로필", icon: <UserRoundCog />, page: true, run: () => router.push("/career/profile") },
     { key: "settings", label: "환경설정", icon: <Settings />, page: true, run: () => router.push("/settings") },
     { key: "tour", label: "기능 안내", icon: <BookOpen />, run: () => setTour(true) },
-    ...(mine ? [] : [{ key: "reset", label: "데모 데이터 초기화", icon: <RefreshCw />, run: () => { if (!window.confirm(`${user.name}의 데모 데이터를 처음으로 되돌릴까요? 다른 데모 사용자의 자료는 그대로 남아요.`)) return; resetUser(); toast("현재 사용자의 데모 데이터를 초기화했어요."); } }]),
-  ] });
-  sections.push({ items: [
-    ...(isGuest ? [{ key: "login", label: "로그인·회원가입", page: true, run: () => {
+  ], [
+    isGuest ? { key: "login", label: "로그인·회원가입", icon: <LogIn />, page: true, run: () => {
       const { pathname, search, hash } = window.location;
       router.push(entryLink("/login", workspaceDestination(pathname + search + hash)));
-    } }] : []),
-    { key: "logout", label: isGuest ? "게스트 체험 종료" : "로그아웃", icon: <LogOut />, run: () => { signOut(); router.replace("/"); } },
-  ] });
+    } } : { key: "logout", label: "로그아웃", icon: <LogOut />, run: () => { signOut(); router.replace("/"); } },
+  ]];
   return { user, isGuest, sections };
 }
 
@@ -140,13 +129,7 @@ export function UserMenu({ collapsed, compact }: { collapsed?: boolean; compact?
         {sections.map((section, i) => (
           <React.Fragment key={i}>
             <DropdownSeparator />
-            {section.label && <DropdownLabel>{section.label}</DropdownLabel>}
-            {section.items.map((it) => (
-              <DropdownItem key={it.key} onSelect={it.run} icon={it.icon}>
-                <span className="flex-1">{it.label}</span>
-                {it.current && <span className="text-[11px] text-primary">현재</span>}
-              </DropdownItem>
-            ))}
+            {section.map((it) => <DropdownItem key={it.key} onSelect={it.run} icon={it.icon}>{it.label}</DropdownItem>)}
           </React.Fragment>
         ))}
       </DropdownContent>

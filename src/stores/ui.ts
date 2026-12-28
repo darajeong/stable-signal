@@ -15,6 +15,8 @@ interface UIState {
   notifOpen: boolean;
   /** 기능 안내 창 (components/tour) */
   tourOpen: boolean;
+  /** 안내에서 보던 장. 안내의 링크로 다른 화면에 갔다 와도 이어서 본다 */
+  tourAt: number;
   setTheme: (t: Theme) => void;
   toggleSidebar: () => void;
   setAiPanel: (v: boolean) => void;
@@ -23,6 +25,7 @@ interface UIState {
   setAccountMenu: (v: boolean) => void;
   setNotif: (v: boolean) => void;
   setTour: (v: boolean) => void;
+  setTourAt: (n: number) => void;
   aiDraft: string | null;
   askAI: (prompt: string) => void;
   consumeDraft: () => string | null;
@@ -39,6 +42,7 @@ export const useUI = create<UIState>()(
       accountMenuOpen: false,
       notifOpen: false,
       tourOpen: false,
+      tourAt: 0,
       aiDraft: null,
       setTheme: (theme) => { set({ theme }); applyTheme(theme); },
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
@@ -48,6 +52,7 @@ export const useUI = create<UIState>()(
       setAccountMenu: (accountMenuOpen) => set({ accountMenuOpen }),
       setNotif: (notifOpen) => set({ notifOpen }),
       setTour: (tourOpen) => set({ tourOpen }),
+      setTourAt: (tourAt) => set({ tourAt }),
       askAI: (prompt) => set({ aiDraft: prompt, aiPanelOpen: true }),
       consumeDraft: () => { const d = get().aiDraft; set({ aiDraft: null }); return d; },
     }),

@@ -52,7 +52,7 @@ describe("나와의 적합도", () => {
   it("지원 가능 판단: 경력이 크게 모자라면 '준비 후 도전'", () => {
     const { job, m } = setup("coupang-customer-insight");
     expect(readiness(m, s.profile, job.careerMin).verdict).toBe("지금 지원 가능");
-    expect(readiness(m, { ...s.profile, totalYears: 0 }, 5).verdict).toBe("1~2년 준비 후 도전");
+    expect(readiness(m, { ...s.profile, totalYears: 0, segment: "신입" }, 5).verdict).toBe("1~2년 준비 후 도전");
   });
 
   it("요구사항별 비교: 모든 필수·우대가 한 줄씩, 미충족엔 부족한 것과 준비할 것이 있다", () => {
