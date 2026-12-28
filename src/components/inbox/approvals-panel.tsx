@@ -9,12 +9,13 @@ import { useSearchParams } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { useUserData } from "@/stores/data";
 import type { ApprovalStatus } from "@/types";
-import { Card, Chip, Empty, SectionTitle, SimBadge } from "@/components/ui/primitives";
+import { Card, Chip, Empty } from "@/components/ui/primitives";
 import { ApprovalActions, ApprovalStatusBadge, DiffTable } from "@/components/agents/approval-actions";
 import { ApprovalMark, SignalSummary, SignalTypeBadge } from "@/components/agents/signal-detail";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime, fromNow } from "@/lib/utils";
 
+/** 승인 요청 목록. 제목은 화면(inbox/page.tsx)이 붙인다. review=1이면 그 요청의 검토 패널만 보여 준다 */
 export function ApprovalsPanel() {
   const sp = useSearchParams();
   const focus = sp.get("focus");
@@ -24,15 +25,11 @@ export function ApprovalsPanel() {
   const sentIds = new Set(simulationOutbox(d.outbox).map(row => row.approvalId));
   const focused = approvals.find((a) => a.id === focus);
   const [f, setF] = React.useState<"전체" | ApprovalStatus>(focused && focused.status !== "대기" ? "전체" : "대기");
-  React.useEffect(() => { if (focus) document.getElementById(`apr-${focus}`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [focus]);
   if (focused && sp.get("review") === "1") return <WorkReview key={focused.id} approval={focused} fromHome={sp.get("from") === "home"} showTrace={sp.get("process") === "1"} />;
   const list = approvals.filter((a) => f === "전체" || a.status === f);
   const counts = (s: ApprovalStatus) => approvals.filter((a) => a.status === s).length;
   return (
     <div>
-      <SectionTitle desc="예시 공고로 준비한 결과물이에요. 승인하기 전에는 아무 데도 보내지 않고, 승인할 때 공고가 또 바뀌지 않았는지 다시 확인해요.">
-        <span className="inline-flex items-center gap-2">예시 승인 요청<SimBadge label="예시" /></span>
-      </SectionTitle>
       <div className="mb-4 flex flex-wrap gap-1.5">{(["대기", "나중에", "승인", "거절", "무효화", "만료", "전체"] as const).map((s) => <Chip key={s} active={f === s} onClick={() => setF(s)}>{s === "무효화" ? "최신 변경으로 무효화" : s}{s !== "전체" && <span className="num text-[11px] opacity-70">{counts(s)}</span>}</Chip>)}</div>
       {list.length === 0 ? <Card><Empty icon={<Sig size={64} mood="calm" />} title="해당 상태의 승인 요청이 없어요." desc="새 공고 변화가 감지되면 여기로 모아 드릴게요." /></Card> : (
         <div className="space-y-3">

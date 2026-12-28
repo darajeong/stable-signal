@@ -1,15 +1,16 @@
 "use client";
 /**
- * 알림·발송 탭 위의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
+ * 시그 레이더의 '실제 백엔드' 칸 (노션 12/17 다라 '화면 연결'·'실행 기록 화면').
  * 화면에는 사건 번호와 ACTION·SILENT·HOLD 대신 쉬운 이름을 쓴다. 번호는 펼친 상세에만 둔다.
- * - approvals: 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
- * - activity: 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
- * 아래 목업 목록은 그대로 둔다. 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
+ * - PendingRuns(받은 알림): 백엔드 승인 대기 실행을 승인·거절 (POST /runs/{id}/decision)
+ * - BackendInbox(전체 처리 기록): 실행 기록. 열면 팀장의 계획·위임(/plan.json), /work/requirements.md, /work/matching.json, 적합도, LangSmith Trace 링크
+ * 백엔드가 꺼져 있으면 한 줄 안내만 보인다.
  */
 import * as React from "react";
 import { ArrowRight, CheckCircle2, ChevronDown, Circle, CircleDot, ExternalLink, Loader2, Server, XCircle } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Card } from "@/components/ui/primitives";
+import { Badge, Card, Empty } from "@/components/ui/primitives";
+import { Sig } from "@/components/brand/sig";
 import { Button } from "@/components/ui/button";
 import { REASONS } from "@/features/agent/engine";
 import { DECISION_SHORT } from "@/features/backend/demo-events";
@@ -18,8 +19,6 @@ import { useMe } from "@/stores/data";
 import { BackendError, type BackendRun, type BackendState } from "@/features/backend/client";
 import { traceUrl, useAccountId, useBackendState } from "@/features/backend/use-backend";
 import { cn, fromNow } from "@/lib/utils";
-
-type Tab = "approvals" | "activity";
 
 const ACTION_TONE = { ACTION: "success", SILENT: "neutral", HOLD: "warning" } as const;
 
@@ -30,10 +29,13 @@ function statusTone(status: string) {
   return "outline" as const;
 }
 
-export function BackendInbox({ tab }: { tab: Tab }) {
+export const waitingRuns = (state: BackendState | null) => state?.runs.filter((run) => run.status === "승인 대기") ?? [];
+
+/** 서버가 준비하고 승인을 기다리는 결과물. alone: 아래에 다른 요청 목록이 없어서, 없으면 없다고 알려야 한다 */
+export function PendingRuns({ backend, alone }: { backend: ReturnType<typeof useBackendState>; alone: boolean }) {
+  const { state, error, waking, loading, decide } = backend;
   const accountId = useAccountId();
-  const { user } = useMe();
-  const { state, error, waking, loading, decide } = useBackendState();
+  const pending = waitingRuns(state);
   const [busy, setBusy] = React.useState<string | null>(null);
 
   const onDecide = async (run: BackendRun, approved: boolean) => {
@@ -50,47 +52,54 @@ export function BackendInbox({ tab }: { tab: Tab }) {
     }
   };
 
-  const header = (count?: number) => (
+  if (state && !loading && pending.length > 0) return (
+    <Card className="mb-5 p-4">
+      {!accountId && <div className="mb-3"><Header count={pending.length} /></div>}
+      <ul className="space-y-2">
+        {pending.map((run) => (
+          <li key={run.id} className="rounded-[10px] border border-border p-3">
+            <RunLine run={run} title={runTitle(state, run)} />
+            {run.result.draft && <div className="mt-1 text-[12px] text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
+            <div className="mt-2 flex gap-2">
+              <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하기</Button>
+              <Button size="xs" variant="secondary" onClick={() => onDecide(run, false)} disabled={!!busy}><XCircle />거절</Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+  if (!alone) return null;
+  if (loading || waking) return <Card className="p-5"><p role="status" className="flex items-center gap-2 text-[13px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
+  if (error || !state) return <Card className="p-5"><p className="text-[13px] text-warning">승인을 기다리는 일을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p></Card>;
+  return <Card><Empty icon={<Sig size={60} mood="calm" />} title="승인을 기다리는 일이 없어요." desc="맡긴 공고가 바뀌어 시그가 수정안을 준비하면 여기에서 확인하고 승인해요." /></Card>;
+}
+
+function Header({ count }: { count?: number }) {
+  const accountId = useAccountId();
+  const { user } = useMe();
+  return (
     <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
       <Server className="size-4 text-primary" />AI 실제 실행
       <Badge tone="outline" size="sm">{accountId ? "내 계정" : `가상 사용자 ${user.name}`}</Badge>
       {count !== undefined && <Badge tone="neutral" size="sm">{count}건</Badge>}
     </div>
   );
+}
 
+/** 전체 처리 기록 위의 실제 실행 기록 */
+export function BackendInbox() {
+  const { state, error, waking, loading } = useBackendState();
   if (loading || waking) {
-    return <Card className="mb-5 p-4">{header()}<p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
+    return <Card className="mb-5 p-4"><Header /><p className="mt-2 flex items-center gap-2 text-[12px] text-muted"><Loader2 className="size-3.5 animate-spin" />{waking ? "서버 깨우는 중… (1분쯤 걸려요)" : "불러오는 중…"}</p></Card>;
   }
   if (error || !state) {
-    return <Card className="mb-5 p-4">{header()}<p className="mt-2 text-[12px] text-muted">서버에 연결하지 못했어요. 아래 예시는 그대로 볼 수 있어요. ({error})</p></Card>;
-  }
-
-  if (tab === "approvals") {
-    const pending = state.runs.filter((run) => run.status === "승인 대기");
-    return (
-      <Card className="mb-5 p-4">
-        {header(pending.length)}
-        {pending.length === 0 ? <p className="mt-2 text-[12px] text-muted">승인 대기 중인 실제 실행이 없어요.</p> : (
-          <ul className="mt-3 space-y-2">
-            {pending.map((run) => (
-              <li key={run.id} className="rounded-[10px] border border-border p-3">
-                <RunLine run={run} title={runTitle(state, run)} />
-                {run.result.draft && <div className="mt-1 text-[12px] text-fg-2">{run.result.draft.subject} → {run.result.draft.recipient || "받는 곳 없음"}</div>}
-                <div className="mt-2 flex gap-2">
-                  <Button size="xs" onClick={() => onDecide(run, true)} loading={busy === run.id} disabled={!!busy}><CheckCircle2 />승인하기</Button>
-                  <Button size="xs" variant="secondary" onClick={() => onDecide(run, false)} disabled={!!busy}><XCircle />거절</Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    );
+    return <Card className="mb-5 p-4"><Header /><p className="mt-2 text-[12px] text-muted">서버에 연결하지 못했어요. 아래 예시는 그대로 볼 수 있어요. ({error})</p></Card>;
   }
 
   return (
     <Card className="mb-5 p-4">
-      {header(state.runs.length)}
+      <Header count={state.runs.length} />
       {state.runs.length === 0 ? <p className="mt-2 text-[12px] text-muted">아직 실제 실행 기록이 없어요.</p> : (
         <ul className="mt-3 space-y-2">{state.runs.map((run) => <ActivityRow key={run.id} run={run} state={state} />)}</ul>
       )}

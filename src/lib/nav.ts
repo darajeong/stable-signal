@@ -111,7 +111,7 @@ export const ROUTE_LABELS: [RegExp, string[]][] = [
   [/^\/my\/strengths/, ["더보기", "강점과 약점 분석"]],
   [/^\/my\/fortune/, ["더보기", "오늘의 면접 운세"]],
   [/^\/settings/, ["환경설정"]],
-  [/^\/inbox/, ["시그 레이더"]],
+  [/^\/inbox/, ["시그 레이더", "받은 알림"]],
   [/^\/demo/, ["시그 레이더", "시그 데모"]],
 ];
 
