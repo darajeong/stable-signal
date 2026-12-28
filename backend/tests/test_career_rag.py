@@ -225,6 +225,60 @@ def test_ask_shows_pinned_documents():
     assert "] 마감: 1월 4일" in model.with_structured_output.return_value.invoke.call_args.args[0][1][1]
 
 
+def mail(n, title, text="공고 글: 제목만 알고 있음"):
+    return {"id": f"mail:{n}", "kind": "공고", "title": f"{title} (메일로 온 공고)", "text": text, "pin": True}
+
+
+MAILS = [mail(0, "가 · 데이터 분석가", "소식: 바뀜\n햇수 비교: 공고는 5년 이상, 사용자의 총 경력은 4.2년 → 0.8년 모자람"), mail(1, "나 · 용접공"),
+         mail(2, "다 · 제휴 담당자", "햇수 비교: 공고는 3년 이상, 사용자의 총 경력은 4.2년 → 채움"), mail(3, "라 · 제휴 매니저"), mail(4, "마 · 마케터")]
+# 문단 번호: 공고 101·103·104·105·106, 내 자료는 107부터
+
+
+def picked(number, fit="맞음", refs=(107,), reason="제휴 경험과 이어져요."):
+    return {"number": number, "fit": fit, "reason": reason, "refs": list(refs)}
+
+
+def asked(*answers, question="메일로 온 공고 중에 나랑 맞는 거 골라줘", **more):
+    model = fake(*answers)
+    return rag.ask(rag.AskBody(question=question, documents=[*MAILS, *DOCS], pick=True, **more), model, 0), model.with_structured_output.return_value.invoke.call_args_list
+
+
+def test_pick_orders_and_counts_by_code():
+    """모델은 공고마다 판정만 한다. 햇수가 모자란 공고는 뒤로 보내고, 3개까지 이유를 쓰고, 나머지는 이름과 개수만 말한다."""
+    result, calls = asked({"items": [picked(101), picked(103, "다름", ()), picked(104), picked(105, reason="제휴와 이어지지만 영어는 확인되지 않아요."), picked(106, "가까움")]})
+    text = result["answer"]
+    assert text.startswith("메일로 온 공고 5개 중 4개가") and "(메일로 온 공고)" not in text
+    assert [line.split(":")[0] for line in text.splitlines() if line.startswith("•")] == ["• 다 · 제휴 담당자", "• 라 · 제휴 매니저", "• 마 · 마케터"]
+    assert "경력 3년 이상 조건은 총 경력으로 채워요." in text and "이 밖에 '가 · 데이터 분석가'도 이어져요. 나머지 1개는 직무가 달라서 뺐어요." in text
+    assert len(calls) == 1 and "101" in calls[0].args[0][1][1] and [r["doc_id"] for r in result["refs"]] == ["p-ott", "mail:2", "mail:3", "mail:4"]
+
+
+def test_pick_says_the_missing_years_and_nothing_without_proof():
+    """모자란 햇수는 코드가 적는다. 내 자료에서 근거를 대지 못했거나 공고 문단만 근거로 댄 것은 맞는다고 하지 않는다."""
+    others = [picked(103, "다름", ()), picked(104, refs=()), picked(105, refs=(105,)), picked(106, "다름", ())]
+    assert "다만 경력 5년 이상을 찾는데 총 경력이 0.8년 모자라요." in asked({"items": [picked(101), *others]})[0]["answer"]
+    assert asked({"items": [picked(101, "다름", ()), *others]})[0]["answer"] == "메일로 온 공고 5개를 봤는데, 희망 직무나 해 온 일과 이어지는 공고는 없어요."
+
+
+def test_pick_asks_again_once_for_missed_postings():
+    full = [picked(n, "다름", ()) for n in (101, 103, 104, 105, 106)]
+    result, calls = asked({"items": [picked(104)]}, {"items": [*full[:2], picked(104), *full[3:]]})
+    assert "5개 중 1개" in result["answer"] and len(calls) == 2 and "나 · 용접공" in calls[1].args[0][1][1].split("주의:")[1]
+    result, calls = asked({"items": [picked(104)]}, {"items": [picked(104)]})
+    assert "4개는 판단하지 못했어요" in result["answer"] and len(calls) == 2
+    result, _ = asked({"items": [*full[:4], picked(106, reason="성과가 77% 늘었어요.")]}, {"items": [*full[:4], picked(106, reason="성과가 77% 늘었어요.")]})
+    assert result["unverified"] == ["77"]
+
+
+def test_mail_rules_only_when_mails_are_sent():
+    """메일 공고가 없는 질문에는 쓰던 지시문 그대로. 골라 달라는 표시만 있고 메일 공고가 없으면 평소처럼 답한다."""
+    model = fake(answer("네", [101]), answer("네", [101]))
+    rag.ask(rag.AskBody(question="협상 경험 있어?", documents=DOCS, pick=True), model, 0)
+    rag.ask(rag.AskBody(question="가 공고 나랑 맞아?", documents=[*MAILS, *DOCS]), model, 0)
+    system = [c.args[0][0][1] for c in model.with_structured_output.return_value.invoke.call_args_list]
+    assert system[0] == rag.ASK_PROMPT and system[1] == rag.ASK_PROMPT + rag.MAIL_PROMPT
+
+
 @pytest.fixture
 def client(tmp_path):
     model = fake(answer("있어요.", [102]), RuntimeError("비밀 내용"), answer("네", [101]))

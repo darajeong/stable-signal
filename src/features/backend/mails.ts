@@ -70,7 +70,7 @@ export interface Mails { /** 서버에 켜 두었는지 */ ready: boolean; /** �
 
 /** 같은 브라우저에서 다른 계정으로 로그인해도 섞이지 않게 계정 id를 붙인다 */
 export const mailsKey = (accountId: string | null) => ["alert-mails", accountId];
-export const readMails = () => call<Mails>("mails");
+export const readMails = (onWaking?: () => void) => call<Mails>("mails", undefined, onWaking);
 export const checkMails = () => api<Mails>("mails/check", { method: "POST" });
 /** on: 아직 읽는 다른 메일함이 있는지. 없으면 서버가 맡긴 경력 요약도 지웠다 */
 export interface Left { ok: boolean; on?: boolean }

@@ -8,7 +8,7 @@ export interface RagMatchItem { id: string; status: RagStatus; reason: string; e
 export interface RagMatch { ai: boolean; items: RagMatchItem[]; searched: number }
 export interface RagAnswer { ai: boolean; answer: string | null; rewrite: string; found: boolean; refs: RagEvidence[]; unverified: string[]; unsupported?: string[] }
 export interface RagMatchBody { requirements: { id: string; text: string }[]; documents: RagDoc[]; years?: number }
-export interface RagAskBody { question: string; documents: RagDoc[]; history: { role: "user" | "assistant"; text: string }[]; screen: string }
+export interface RagAskBody { question: string; documents: RagDoc[]; history: { role: "user" | "assistant"; text: string }[]; screen: string; /** 메일로 온 공고 중에 나와 맞는 것을 고르는 질문 */ pick?: boolean }
 
 async function call<T>(path: string, body: unknown, onWaking?: () => void, headers?: Record<string, string>): Promise<T> {
   try {
