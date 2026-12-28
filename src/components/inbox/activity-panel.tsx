@@ -9,11 +9,12 @@ import { isSilentRun, silentReasonCounts, silentReasonOf, silentReasons, type Si
 import { briefingItems } from "@/features/agent/briefing";
 import { DECISION_SHORT } from "@/features/backend/demo-events";
 import type { Decision } from "@/types";
-import { Card, Chip, Empty, Input, SectionTitle, SimBadge, Stat } from "@/components/ui/primitives";
+import { Card, Chip, Empty, Input, Stat } from "@/components/ui/primitives";
 import { RunView, DecisionBadge } from "@/components/agents/run-view";
 import { Sig } from "@/components/brand/sig";
 import { cn, fmtDateTime } from "@/lib/utils";
 
+/** 이 브라우저에 남은 처리 기록. 제목은 화면(inbox/page.tsx)이 붙인다 */
 export function ActivityPanel() {
   const sp = useSearchParams();
   const { d } = useUserData();
@@ -43,9 +44,6 @@ export function ActivityPanel() {
   return (
     <div>
       {approval && <Link href={approvalReviewHref(approval.id, sp.get("returnHome") === "1") + "&process=1#work-trace"} className="mb-4 inline-block text-sm font-medium text-primary hover:underline">검토 패널의 작업 과정으로 돌아가기</Link>}
-      <SectionTitle desc="시그가 예시 공고를 보고 판단한 기록이에요. 조용히 넘긴 일도 이유와 함께 남아요.">
-        <span className="inline-flex items-center gap-2">예시 처리 기록<SimBadge label="예시" /></span>
-      </SectionTitle>
       <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[["전체 처리", d.runs.length], [DECISION_SHORT.ACTION, d.runs.filter((r) => r.decision === "ACTION").length], [DECISION_SHORT.SILENT, silentRuns.length], [DECISION_SHORT.HOLD, d.runs.filter((r) => r.decision === "HOLD").length]].map(([l, v]) => <Card key={l as string} className="p-4"><Stat label={l} value={`${v}건`} /></Card>)}
       </div>
@@ -71,7 +69,7 @@ export function ActivityPanel() {
             {!list.length && <li><Empty title={f === "SILENT" ? "이 이유로 넘긴 기록이 없어요." : "기록이 없어요."} /></li>}
           </ul>
         </Card>
-        <div id="run-record" className="min-w-0 scroll-mt-24">
+        <div id="run-record" className="min-w-0 scroll-mt-[calc(var(--app-header)+69px)]">
           {run && selectedSilent && <Card className="mb-3 p-4"><p className="font-semibold">{silentReasons.find(item => item.id === silentReasonOf(run))?.label} · 추가 알림 0건</p><p className="mt-1 break-words text-sm text-fg-2">{run.reason}</p></Card>}
           {run ? <RunView key={run.id} run={run} /> : <Card><Empty icon={<Sig mood="calm" size={56} />} title={f === "SILENT" ? "기록을 고르면 넘긴 이유가 나와요." : "기록을 선택하세요."} /></Card>}
           {run && <Card className="mt-4 p-5 text-[13px]"><details><summary className="cursor-pointer font-semibold">개발자용 상세</summary><dl className="mt-3 grid grid-cols-[90px_minmax(0,1fr)] [&_dd]:break-words gap-y-1.5"><dt className="text-muted">판정</dt><dd>{run.decision}</dd><dt className="text-muted">사유 코드</dt><dd className="font-mono">{run.reasonCode}</dd><dt className="text-muted">이벤트 ID</dt><dd className="font-mono">{run.eventId}</dd><dt className="text-muted">공고</dt><dd>{run.jobId}</dd><dt className="text-muted">근거 재검색</dt><dd>{run.evidenceRetries}/2</dd><dt className="text-muted">알림</dt><dd>{run.notified ? "발송(앱 내)" : "없음 (SILENT)"}</dd><dt className="text-muted">상태</dt><dd>{run.status}</dd></dl></details></Card>}
